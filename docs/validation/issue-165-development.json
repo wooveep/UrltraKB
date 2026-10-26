@@ -595,14 +595,19 @@
     ],
     "actual_online_scale_completed": [],
     "independent_quality_acceptance": "insufficient",
-    "critical_content_policy": "any incorrect or missing required fact fails its case"
+    "critical_content_policy": "any incorrect or missing required fact fails its case",
+    "cpu_proven_physical_pages_per_document_scope": "Existing two-page bilingual smoke only; not independently calibrated quality or scale acceptance.",
+    "cpu_largest_executed_physical_pages_per_document": 8,
+    "cpu_eight_page_quality_calibration_passed": false,
+    "cpu_independent_quality_acceptance_pages": 0
   },
   "open_evidence": [
     "Target Paddle OCR and independent vision capability/quality probes are deferred.",
     "Independent table/formula/multicolumn/screenshot/unreadable-scan quality acceptance is incomplete.",
     "Native desktop acceptance and arm64/Windows/macOS runtime matrices are incomplete.",
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
-    "Development limits have not been calibrated and frozen for quality acceptance."
+    "Development limits have not been calibrated and frozen for quality acceptance.",
+    "The frozen eight-page local text calibration failed the English word-boundary/WER guard; no independent local quality set or 32-page expansion was executed."
   ],
   "offline_development": "available offline development checks passed; real-service, independent quality and remaining platform acceptance insufficient",
   "offline_corpus_followup": {
@@ -963,5 +968,42 @@
       "elapsed time"
     ],
     "replaces_independent_p9_acceptance": false
+  },
+  "offline_text_calibration_followup": {
+    "evidence_file": "issue-165-text-cpu.json",
+    "evidence_sha256": "b7d1e222dc419245fd7f0cdbd6d24f248dcb315862b35036dc69e99f5eeca1df",
+    "source_commit": "e6cfe682308206fdda663ff5311d1d18d55cc723",
+    "input_manifest_sha256": "177e664e6029d5d1739f263706dd85d925c7d3e73bb222d8db5e3242a33f6376",
+    "runner_sha256": "f30b6db7921997b426470e39ad2991b9c214ca279b59a88fde0c24cec17b825a",
+    "raw_report_sha256": "daca1210dd8a0df9500d575acf793dfee78c84839248931b9aab329fc7fdfc50",
+    "scope": "Failed synthetic single-column text calibration on Debian amd64; independent acceptance not executed",
+    "frozen_documents": 2,
+    "frozen_physical_pages": 16,
+    "executed_calibration_pages": 8,
+    "completed_cpu_captures": 8,
+    "runtime_gate": "ready",
+    "calibration_passed": false,
+    "max_whitespace_normalized_cer": 0.0,
+    "max_english_wer": 0.18518518518518517,
+    "calibration_english_wer_limit": 0.03,
+    "all_declared_critical_fact_spans_present": true,
+    "all_whole_page_lexical_matches": true,
+    "additional_code_boundary_guard_passed": false,
+    "failure_attribution": "Raw OCR line lost spaces; NW61 characters remain present, but ReferenceNW61 has no required code word boundary. No observed wrong number, code character or negation is claimed.",
+    "independent_acceptance_executed": false,
+    "thresholds_file_created": false,
+    "scope_expanded": false,
+    "real_cloud_ocr_calls": 0,
+    "vision_calls": 0,
+    "main_model_calls": 0,
+    "elapsed_seconds": 13.552019569033291,
+    "worker_max_rss_kib_range": [
+      306668,
+      351796
+    ],
+    "persistent_kb_bytes_after_read": 10590664,
+    "temporary_disk_peak": "insufficient; original private staging root not recorded",
+    "quality_acceptance": "insufficient; failed calibration retained, no heldout inference",
+    "scale_acceptance": "insufficient; eight-page execution observed, no passed eight-page quality stage or later expansion"
   }
 }

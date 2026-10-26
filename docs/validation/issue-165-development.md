@@ -20,9 +20,9 @@ branch as `7ab3cbde102d28c7f56669d5cf4c7f953512c8ce`. The corpus and blank-page
 follow-up described below was reviewed from the fixed source snapshot
 `828504a1540fd634816275016ba49d0508016aee`, whose parent is that implementation
 commit. The complete suite used its predecessor snapshot `f534edc`; the later
-affine-proof and test delta was checked separately. The commit containing this
-report includes the follow-up; do not use the
-remaining dirty worktree as a release snapshot. Thirty-two pre-existing modified
+affine-proof and test delta was checked separately. That correction is committed as `e6cfe682308206fdda663ff5311d1d18d55cc723`.
+The later text calibration below used a clean export of that exact commit and
+changed no product code. Do not use the remaining dirty worktree as a release snapshot. Thirty-two pre-existing modified
 or untracked files were captured separately. Unrelated physical-navigation code,
 tests and evidence were excluded from the implementation commit. Twenty-five
 original changes remain in the worktree; seven overlapping dependency-version
@@ -189,6 +189,68 @@ interaction. These observations do not establish independently calibrated qualit
 table/formula relationships, broad hidden-layer quality or document-scale
 throughput. Those acceptance gates remain insufficient.
 
+## Eight-page local text calibration: failed, independent set not run
+
+A separate bounded experiment froze two synthetic eight-page raster documents
+before inference: four English and four Chinese paragraphs per split, with
+different literal topics, fonts and positions between calibration and independent
+acceptance. Neither PDF has extractable native text. The
+[complete evidence bundle](issue-165-text-cpu.json) retains literal truth, original
+PDF/PNG hashes, exact generator and observer sources, limits, raw outputs, line
+coordinates, scores and native database/CAS bindings. The source was the clean
+`e6cfe682` export and the installed CPU profile was unchanged.
+
+Before any OCR, pure scoring reviews rejected three observer drafts that could
+hide numeric/code prefixes, missed negation or decimal changes. Those drafts and
+their rejection records remain in the bundle. Literal text and every PDF/PNG byte
+stayed unchanged; only pre-inference assertions and rubric metadata changed.
+The executed fourth freeze requires exact source-page bindings, all fact spans,
+ordered numeric/code/negation inventories and whole-page lexical equality. Its
+additional ten negative scoring checks passed before inference. The documented
+5-gram and visible-ink overlap checks describe this small split; they do not prove
+broad semantic independence or representative production coverage.
+
+The preregistered calibration limits were per-page whitespace-normalized CER
+at most 1.5%, English WER at most 3%, and all critical checks passed. Ordinary
+acceptance thresholds would be derived only from successful calibration and
+written before independent inference. These are experiment-specific criteria,
+not new calibrated product defaults or numerical thresholds prescribed by #132.
+
+All eight calibration pages completed actual CPU recognition with eight distinct
+workers. The runtime gate returned `ready`, all normalized character error rates
+were zero, and every declared critical fact span and whole-page lexical comparison
+matched. The first English page nevertheless had WER **5/27 = 18.52%**, above the
+3% limit. Its original final line was `thelockedbarrier.ReferenceNW61.`; the
+missing spaces are already present in RapidOCR's raw output and were preserved by
+the adapter. `NW61` retains its correct characters, but the conservative code
+inventory additionally failed because it lacks a word boundary after `Reference`.
+This evidence does not show a wrong number, changed code character or lost negation.
+The line confidence was 0.98712; that score does not prove word boundaries correct.
+
+**Calibration failed.** No ordinary thresholds were frozen, no independent
+acceptance OCR ran, and no 32-page expansion followed. Inputs, truth, model,
+rendering and scoring rules were not retuned after seeing the output. This is an
+eight-page execution observation, not a passed quality or scale stage. The runtime
+`ready` gate cannot substitute for external quality acceptance under the
+[#132 decision](https://github.com/wooveep/UrltraKB/issues/132#issuecomment-6073901747).
+
+The full experiment took 13.55 seconds with zero network attempts and zero target
+OCR, vision or main-model calls. The native ledger confirms eight verified local
+attempts, eight checkpoints, quota usage 8/8, no cache reuse and no cloud jobs,
+model-budget spend or publications. Worker-reported peak RSS ranged from
+306,668 to 351,796 KiB. Persistent KB storage after reading was 10,590,664 bytes;
+that is a snapshot, not a complete disk peak. The observer sampled only its
+configured temporary directory and did not record the original private staging
+base, so **temporary disk peak evidence is insufficient**. A later import-only
+diagnostic cannot reconstruct that startup state. The failed calibration does
+not establish native desktop behavior, table/formula quality, target-service
+compatibility, a completed compiler/reader chain or broad throughput.
+
+Both review axes independently verified the actual outputs, page/CAS bindings,
+WER calculation, unchanged inputs and stopped state without additional inference.
+This follow-up changes evidence only; the software tests recorded below apply to
+the unchanged product source and were not rerun solely for the report update.
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model
@@ -282,7 +344,7 @@ or scale acceptance.
 | A2 body/structure; A3 isolated observations; A4 page/assets | Protocol/evidence behavior passed; actual target output quality insufficient |
 | A7 jobs recovery; A8 paired settings; A9 budget/stop/batch | Offline behavior passed; production deployment acceptance insufficient |
 | A10 three-entry / native desktop | Shared entrypoints and offscreen Qt behavior passed; actual desktop interaction insufficient |
-| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; local proof is two physical pages per document |
+| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; eight-page local text execution failed calibration and did not proceed to independent acceptance |
 
 Development defaults in [default-limits.md](../default-limits.md) are conservative
 bounds, **not calibrated acceptance parameters**. Before target acceptance, fix
