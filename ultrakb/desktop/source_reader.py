@@ -34,6 +34,23 @@ class SourceReader(QDialog):
         hint = QLabel("导入时保留的原文 · 摘要、概念和实体请在知识页阅读")
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        recognition = source.get("recognition")
+        paused = bool(recognition and recognition["gate"] == "paused_required_body_gap")
+        if paused:
+            pages = sorted(
+                {
+                    gap["page"]
+                    for gap in recognition["gaps"]
+                    if gap["required"] and gap["status"] != "not_required"
+                }
+            )
+            pause = QLabel(
+                "识别暂停：必要正文尚未完成，尚未继续索引与知识生成。\n"
+                f"未完成物理页：{'、'.join(map(str, pages))}。"
+                "原件与本轮已保存结果仍可阅读。"
+            )
+            pause.setWordWrap(True)
+            layout.addWidget(pause)
         if source.get("processing"):
             decision = source["processing"]
             classification = {"short": "短文", "long": "长文"}[decision["length_class"]]
@@ -73,7 +90,8 @@ class SourceReader(QDialog):
                 f"知识修订：{source.get('knowledge_revision_id') or '尚未发布'}\n"
                 f"目标修订：{target_revision}\n"
                 f"依据有效性：{source.get('validity', 'current')}\n"
-                f"处理状态：{source.get('status', '')}\n{source.get('message') or ''}"
+                f"处理状态：{'识别暂停' if paused else source.get('status', '')}\n"
+                f"{source.get('message') or ''}"
             )
             revision.setWordWrap(True)
             layout.addWidget(revision)

@@ -31,6 +31,7 @@ class RecognitionDialog(QDialog):
         super().__init__(window)
         self.window, self.kb, self.source_id, self.scope = window, kb, source_id, scope
         self._preview, self._closed, self._busy = None, False, False
+        self._preview_generation = 0
         self.setWindowTitle("PDF 识别与继续")
         self.resize(760, 660)
         layout = QVBoxLayout(self)
@@ -90,10 +91,15 @@ class RecognitionDialog(QDialog):
         )
 
     def reload(self):
+        if self._closed:
+            return
+        self._preview_generation += 1
+        generation = self._preview_generation
+        self._preview = None
+        self.execute_button.setEnabled(False)
         if self._busy:
             return
-        self._busy, self._preview = True, None
-        self.execute_button.setEnabled(False)
+        self._busy = True
         action = self.action.currentData()
 
         def operation():
@@ -110,6 +116,9 @@ class RecognitionDialog(QDialog):
         def loaded(value, error):
             self._busy = False
             if self._closed:
+                return
+            if generation != self._preview_generation or action != self.action.currentData():
+                self.reload()
                 return
             if error:
                 self.status.setText("记录繁忙或已变更，请刷新预览。")
@@ -168,6 +177,9 @@ class RecognitionDialog(QDialog):
 
     def execute(self):
         if self._preview is None or self._busy:
+            return
+        if self._preview.action != self.action.currentData():
+            self.reload()
             return
         self.window.manager.submit(
             self.kb,

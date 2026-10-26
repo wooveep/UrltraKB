@@ -167,6 +167,11 @@ def _payload(
     from .storage_conversion_metadata import conversion_metadata
 
     metadata = conversion_metadata(catalog, target, processing)
+    from .recognition_reading import processing_summary
+
+    recognition = processing_summary(catalog, processing)
+    if recognition is not None:
+        metadata["recognition"] = recognition
     if "retention.json" in files:
         from .storage_retained_inputs import RetainedContent
 

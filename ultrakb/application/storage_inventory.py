@@ -14,6 +14,8 @@ def catalog_sources(catalog, *, include_removed=False):
 
 
 def unit_inventory(catalog, target, actual, scope):
+    from .recognition_reading import processing_gate
+
     processing = catalog.processing(target.processing_id)
     used = catalog.processing(actual.processing_id) if actual else None
     decision = used.decision if used else None
@@ -27,6 +29,8 @@ def unit_inventory(catalog, target, actual, scope):
         if exclusion
         else "completed"
         if complete
+        else "paused_required_body_gap"
+        if processing_gate(catalog, target.processing_id) == "paused_required_body_gap"
         else "empty"
         if content_state == "empty"
         else "failed"

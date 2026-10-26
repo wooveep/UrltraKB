@@ -58,7 +58,14 @@
         "bytes": 158064640,
         "snapshot": "828504a1540fd634816275016ba49d0508016aee"
       }
-    }
+    },
+    "desktop_followup_source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+    "desktop_followup_archive": {
+      "path": "/tmp/ultrakb-issue165/desktop-final-source.tar",
+      "sha256": "690684b6543300b84f5eb34827ab4791b1bafe73b00ea8d0c624e1e593506672",
+      "tree": "b34d6057507c793de503f2949bd0309497c027c4"
+    },
+    "desktop_full_tracked_files_verified_unchanged": 4496
   },
   "dependencies": {
     "httpx": "0.28.1",
@@ -435,6 +442,43 @@
         "ultrakb/recognition/blank_page.py"
       ],
       "subsequent_delta_checks": "clean-corpus-gram-delta.log"
+    },
+    "desktop-final-focused.log": {
+      "status": "passed",
+      "source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+      "summary": "130 passed, 7 skipped, 1 warning in 207.79s (0:03:27)",
+      "sha256": "0745f613487f5bb6adcf96bd80d7870ec5a8cb22e781a01d40ab0aab87ee2898",
+      "elapsed_seconds": 211.26327804103494,
+      "native_selected": 16,
+      "native_collected": 16,
+      "layers_collected": {
+        "integration": 132,
+        "unit": 5
+      },
+      "layers_selected": {
+        "integration": 132,
+        "unit": 5
+      },
+      "all_five_runtime_source_origins_verified": true
+    },
+    "desktop-final-full.log": {
+      "status": "passed",
+      "source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+      "summary": "3934 passed, 26 skipped, 561 deselected, 386 warnings in 2400.88s (0:40:00)",
+      "sha256": "976a61365f72b102aed825b2c4d815e55fcafb9b91d31af8dae865778b1bcde1",
+      "elapsed_seconds": 2405.944254453003,
+      "native_selected": 106,
+      "native_collected": 145,
+      "layers_collected": {
+        "unit": 922,
+        "integration": 3038,
+        "live": 561
+      },
+      "layers_selected": {
+        "unit": 922,
+        "integration": 3038
+      },
+      "all_five_runtime_source_origins_verified": true
     }
   },
   "static_checks": {
@@ -456,6 +500,23 @@
       "mypy_source_files_at_run": 623,
       "mypy_log_sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28",
       "format_log_sha256": "7acac8122701c0d9ee1c5c622cf18840779b8cd08ace77d7c5d4dba73a7b7a03"
+    },
+    "desktop_clean_export": {
+      "ruff": {
+        "source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+        "exit_code": 0,
+        "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "format": {
+        "source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+        "exit_code": 0,
+        "sha256": "4e044c3e6ad5ebab82e2c76b4b9f9566379b6cbaef6d3949453c1ab205a1361b"
+      },
+      "mypy": {
+        "source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+        "exit_code": 0,
+        "sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28"
+      }
     }
   },
   "requirements": {
@@ -473,7 +534,8 @@
     },
     "R04": {
       "offline_behavior": "passed",
-      "real_service_acceptance": "insufficient"
+      "real_service_acceptance": "insufficient",
+      "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient"
     },
     "R05": {
       "offline_behavior": "passed",
@@ -509,7 +571,8 @@
     },
     "R13": {
       "offline_behavior": "passed",
-      "real_service_acceptance": "insufficient"
+      "real_service_acceptance": "insufficient",
+      "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient"
     },
     "R14": {
       "offline_behavior": "passed",
@@ -539,11 +602,13 @@
     },
     "A5": {
       "status": "insufficient",
-      "offline_behavior": "passed"
+      "offline_behavior": "passed",
+      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance"
     },
     "A6": {
       "status": "insufficient",
-      "offline_behavior": "passed"
+      "offline_behavior": "passed",
+      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance"
     },
     "A7": {
       "status": "insufficient",
@@ -559,7 +624,8 @@
     },
     "A10": {
       "status": "insufficient",
-      "offline_behavior": "passed"
+      "offline_behavior": "passed",
+      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance"
     },
     "A11": {
       "status": "insufficient",
@@ -568,11 +634,11 @@
   },
   "review": {
     "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
-    "standards": "passed; prior affine downsampling finding fixed and rechecked",
-    "spec": "passed; prior R04 affine no-body finding fixed and rechecked",
-    "reviewed_commit": "828504a1540fd634816275016ba49d0508016aee",
+    "standards": "passed; paused-source and explicit-action follow-ups rechecked",
+    "spec": "no new actionable implementation findings; existing P9 acceptance remains insufficient",
+    "reviewed_commit": "526b50742a49e0c0e797f577338afa174f4fa3d0",
     "unresolved_actionable_findings": 0,
-    "final_edits_after_review": "evidence Markdown/JSON, byte-identical frozen corpus manifest and user guide only; source and tests fixed",
+    "final_edits_after_review": "Evidence Markdown/JSON and archived synthetic input/screenshots only; all eight reviewed source/test files byte-identical to the frozen snapshot.",
     "original_implementation_reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
     "closed_followup_findings": [
       {
@@ -581,6 +647,13 @@
         "spec": "P1 R04 necessary tail waived",
         "rechecked_snapshot": "828504a1540fd634816275016ba49d0508016aee",
         "status": "closed; exact same frozen PDF and pixels, public regression paused"
+      },
+      {
+        "source_snapshot": "59313c0109cd1717b5c8f9547c47802ccb1c9aa5",
+        "standards": "P1 obsolete preview may execute an action no longer selected by the user",
+        "spec": "P1 R13/R10 explicit operation authorization differs from the displayed selection",
+        "rechecked_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+        "status": "closed by immediate invalidation, generation/action-bound callback refresh and execute guard; real Qt/LocalIO/TaskManager regression red then green"
       }
     ]
   },
@@ -604,7 +677,7 @@
   "open_evidence": [
     "Target Paddle OCR and independent vision capability/quality probes are deferred.",
     "Independent table/formula/multicolumn/screenshot/unreadable-scan quality acceptance is incomplete.",
-    "Native desktop acceptance and arm64/Windows/macOS runtime matrices are incomplete.",
+    "Native source X11 skip/pause/off-role continuation passed; full frozen desktop, remaining flows and arm64/Windows/macOS runtime matrices remain incomplete.",
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance.",
     "The frozen eight-page local text calibration failed the English word-boundary/WER guard; no independent local quality set or 32-page expansion was executed."
@@ -971,7 +1044,7 @@
   },
   "offline_text_calibration_followup": {
     "evidence_file": "issue-165-text-cpu.json",
-    "evidence_sha256": "7e5f9061f2e90d42b0391bd13f31a06aef4647d8c1c2d88560a3c14897d386f7",
+    "evidence_sha256": "b804be60bebb87476da3687d4e8d22fa9a5717c4cb08244199a27e26be1bac8e",
     "source_commit": "e6cfe682308206fdda663ff5311d1d18d55cc723",
     "input_manifest_sha256": "177e664e6029d5d1739f263706dd85d925c7d3e73bb222d8db5e3242a33f6376",
     "runner_sha256": "f30b6db7921997b426470e39ad2991b9c214ca279b59a88fde0c24cec17b825a",
@@ -1008,7 +1081,7 @@
   },
   "offline_text_word_boundary_diagnostic": {
     "evidence_file": "issue-165-text-cpu.json",
-    "evidence_sha256": "7e5f9061f2e90d42b0391bd13f31a06aef4647d8c1c2d88560a3c14897d386f7",
+    "evidence_sha256": "b804be60bebb87476da3687d4e8d22fa9a5717c4cb08244199a27e26be1bac8e",
     "source_commit": "56fde619c9d3fc5a91a463cf562194476afa6bbd",
     "plan_sha256": "c7f66eef6f83e952611065259bd2a12a73b412adc47e17ac350c7642ff482b54",
     "diagnostic_input_sha256": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
@@ -1043,5 +1116,48 @@
     "main_model_calls": 0,
     "quality_acceptance": "insufficient",
     "overall_p9_acceptance": "insufficient"
+  },
+  "last_updated": "2026-10-27",
+  "offline_desktop_x11_followup": {
+    "evidence_file": "issue-165-desktop-x11.json",
+    "evidence_sha256": "019463d4c617d6c03d22075c6c9f19172b069f3ffd9318db5887966058916086",
+    "source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+    "scope": "Debian amd64 source desktop, native Qt xcb on a private Xvfb display: skip independent roles, create an empty KB, select/import one fixed scan and read its paused retained source, save off recognition settings and explicitly reprocess once. Verify old fixed summary via public application reading.",
+    "status": "passed for the bounded zero-inference source flow only",
+    "ui_elapsed_seconds": 9.077720496046823,
+    "launcher_elapsed_seconds": 11.68164376000641,
+    "retained_processing_targets": 2,
+    "historical_fixed_summary_unchanged": true,
+    "historical_read_scope": "Public application read after native UI continuation; no GUI citation-navigation claim",
+    "verified_cas_files": 22,
+    "worker_processes_reaped": 2,
+    "cpu_ocr_calls": 0,
+    "cloud_ocr_calls": 0,
+    "vision_calls": 0,
+    "main_model_calls": 0,
+    "all_five_runtime_source_origins_verified": true,
+    "overall_a10_acceptance": "insufficient; remaining native/frozen/platform flows unexecuted",
+    "overall_p9_acceptance": "insufficient"
+  },
+  "offline_text_crop_padding_diagnostic": {
+    "evidence_file": "issue-165-text-cpu.json",
+    "evidence_sha256": "b804be60bebb87476da3687d4e8d22fa9a5717c4cb08244199a27e26be1bac8e",
+    "source_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+    "plan_sha256": "2079d29913f4426d255906664d330b339f1aece0fd6009894f78fd12dbcf9d6a",
+    "scope": "Two-call local CPU diagnosis on one already-failed calibration PNG; not production, independent acceptance, compilation or scale evidence",
+    "actual_local_cpu_calls": 2,
+    "baseline_english_wer": 0.18518518518518517,
+    "candidate_english_wer": 0.0,
+    "candidate_literal_passed": false,
+    "critical_error": "The padded candidate changes NW61 to Nw61; case-folded WER cannot offset this code-case error.",
+    "product_changed": false,
+    "models_changed": false,
+    "independent_set_executed": false,
+    "thresholds_changed": false,
+    "scale_expanded": false,
+    "real_cloud_ocr_calls": 0,
+    "vision_calls": 0,
+    "main_model_calls": 0,
+    "overall_quality_acceptance": "insufficient; original failed calibration retained"
   }
 }

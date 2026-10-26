@@ -1,6 +1,7 @@
 # PDF recognition: development evidence for #165
 
-Date: 2026-10-26. Scope: [#165](https://github.com/wooveep/UrltraKB/issues/165),
+Date: 2026-10-26; desktop and bounded CPU diagnostic follow-up: 2026-10-27.
+Scope: [#165](https://github.com/wooveep/UrltraKB/issues/165),
 P0–P9 ([#166](https://github.com/wooveep/UrltraKB/issues/166)–[#176](https://github.com/wooveep/UrltraKB/issues/176)).
 The machine-readable companion is [issue-165-development.json](issue-165-development.json).
 
@@ -22,7 +23,11 @@ follow-up described below was reviewed from the fixed source snapshot
 commit. The complete suite used its predecessor snapshot `f534edc`; the later
 affine-proof and test delta was checked separately. That correction is committed as `e6cfe682308206fdda663ff5311d1d18d55cc723`.
 The later text calibration below used a clean export of that exact commit and
-changed no product code. Do not use the remaining dirty worktree as a release snapshot. Thirty-two pre-existing modified
+changed no product code. The desktop pause/action follow-up used the separately
+reviewed source snapshot `526b50742a49e0c0e797f577338afa174f4fa3d0`, archive
+SHA-256 `690684b6543300b84f5eb34827ab4791b1bafe73b00ea8d0c624e1e593506672`;
+its source and all four vendored SDK imports were verified before execution.
+Do not use the remaining dirty worktree as a release snapshot. Thirty-two pre-existing modified
 or untracked files were captured separately. Unrelated physical-navigation code,
 tests and evidence were excluded from the implementation commit. Twenty-five
 original changes remain in the worktree; seven overlapping dependency-version
@@ -273,6 +278,125 @@ for this image; they do not establish the general root cause or rule out other
 configurations. The failed calibration, original calibration criteria, unopened independent
 set and unexpanded scale remain unchanged.
 
+A subsequent two-call diagnostic at the unchanged CPU worker source in
+`526b5074` compared the same original image with only a 15% white top/bottom
+margin added inside recognition-crop normalization. The baseline reproduced
+**5/27** WER. The padded candidate restored the missing spaces and reached zero
+case-folded WER, but changed the critical code **`NW61` to `Nw61`**. Its prewritten
+whole-literal check therefore failed. This candidate was not adopted; low ordinary
+error cannot offset a critical-code error.
+
+Both variants recorded identical original crop hashes and detector polygons.
+The final-line CTC trace had zero winning space tokens at baseline and four with
+padding, locating this particular difference before output joining. That
+observation shows sensitivity to crop normalization for this image, not a safe
+general correction. The complete plan, instrumented worker, decoder traces,
+raw outputs, scoring source and stopped journal are archived in the same text
+bundle. An unexecuted preflight draft is retained separately; attempted-event
+counters and explicit PNG pixel bounds were added before the first inference,
+without changing the materials, candidate margin, criteria or two-call cap.
+
+The two distinct workers completed in 2.87 seconds of summed invocation time,
+reported 348,632 and 351,632 KiB peak RSS, and recorded no blocked network or
+spawn events. Models, installed profile, product code and original calibration
+criteria stayed unchanged. The independent set and scale expansion remain
+unexecuted; complete disk-peak and end-to-end throughput evidence are still
+insufficient.
+
+## Native X11 source desktop: skip and paused reading
+
+On 2026-10-27, a separate clean source export at `526b5074` exercised the
+Debian amd64 desktop using Qt 6.11.2's native `xcb` backend on a private Xvfb
+display. The [desktop evidence bundle](issue-165-desktop-x11.json) retains the
+frozen plans, exact observers, eight setup/pause histories and three continuation
+histories, raw results, native-ledger audit, input PDF and thirteen before/after
+screenshots. Before actions, this final run verified the actual UltraKB,
+PageIndex, ChatIndex, ConDB and LiteLLM imports inside the exact source export.
+This is an
+offline source application observation, not frozen-release or complete platform
+acceptance.
+
+Actual mouse clicks skipped the main, OCR and vision roles independently,
+confirmed the local target and created an empty KB. The OCR/vision controls
+remained off with empty keys. Global role defaults stayed unchanged; only the
+normal `default_kb` and `known_kbs` registry entries changed to register the new
+target. A real Qt file selector then submitted the unchanged synthetic one-page
+raster PDF whose SHA-256 is
+`91905c3522e16553b1f23562c9420c0f189eeef36a6fb8401bb23a2be53de708`.
+
+The pre-fix native import correctly stopped at `paused_required_body_gap`, but
+the document row labelled it **处理失败** and the reader showed only the internal
+`retained_without_knowledge` state. Clicking the actual **阅读** button did open
+the retained reader; an earlier synthetic double-click timeout did not prove
+reading was blocked. The corrected inventory now preserves the exact processing
+gate. The shared source-reading result also exposes that selected processing's
+fixed recognition manifest and required gaps, with source/gate validation and
+no recognition dispatch. Explicit later reprocessing cannot replace an older
+reader target's recognition summary.
+
+The corrected flow also used the document row's actual **PDF 识别、配置与继续**
+menu, saved the off OCR/vision settings to this KB, selected **从原件重新识别全部**
+and explicitly confirmed one new round. The second task correctly paused again.
+Its fixed target and request differ from the first; public application reads at
+the old retained target return an identical recognition summary before and after
+this continuation. This checks historical storage binding, not native citation
+navigation.
+
+The native flow passed against the corrected clean source in 9.08 seconds;
+the launcher, including interpreter startup and final process wait, took 11.68
+seconds.
+The row now says **识别暂停**, **阅读** remains enabled and **提问** stays disabled.
+The reader explains that necessary body recognition is unfinished on physical
+page 1, indexing and knowledge generation have paused, and the original and
+saved results remain available. It still reports knowledge as unpublished.
+The original-PDF button was present; launching an external PDF viewer was not
+part of this run.
+
+![Paused scan retained in the native document list](issue-165-desktop-x11/07-paused-scan.png)
+
+![Native reader explains the necessary-body gap](issue-165-desktop-x11/08-paused-source-reader.png)
+
+Read-only native audit verified all 22 retained CAS files, the original PDF,
+both exact request/processing/manifest bindings and both closed recognition scopes.
+Two recognition control-run records exist, with **zero OCR attempts**, zero
+recognition results/checkpoints, zero cloud submissions, zero model requests,
+zero index revisions and zero model-budget use. The sole knowledge publication
+contains only the three KB initialization files; this import published no
+knowledge. An inherited startup guard covered the GUI and spawned Python
+processes, with four recorded guard loads and no blocked network events; the GUI
+also observed no network attempts. All recorded GUI/guard processes had exited
+and both task workers were confirmed reaped after the run.
+
+Four public regression tests failed against the unchanged pre-fix source:
+document status/actions, retained required gaps, historical summary binding and
+the native reader's pause explanation. A later targeted review on `59313c01`
+confirmed a separate P1: changing the continuation action while its previous
+preview was loading could display the new choice but submit the old action.
+An old unknown-resubmission or reprocess action could therefore execute after
+the user selected a different operation. Action changes now immediately invalidate
+the old preview, obsolete callbacks trigger a fresh read for the latest choice,
+and execution checks the action again. A real Qt/LocalIO/TaskManager regression
+failed before this fix and passed afterward by requiring the selected
+`reprocess_all` to create a new paused target. Both review axes independently
+closed this P1 at `526b5074`, with zero new actionable findings. The corrected
+source passed clean Ruff, formatting, type checks and 130 focused regressions
+(7 optional CPU cases skipped; native 16/16).
+
+Observer failures are retained separately: selecting the base interpreter instead
+of the venv, an I/O-drain observation timeout, an overly broad global-file
+comparison and an unguarded multiprocessing harness. The first continuation
+observer did not commit a highlighted popup selection; its second draft used
+the ordinary published-source reader, which correctly returned `None` for the
+unpublished paused target. Those two drafts also omitted the inherited guard's
+log-location variable, so their startup-hook failures cannot establish guard
+coverage. The final run supplies that variable, verifies all guard loads and
+reads the explicit retained target from the completed task result. None of these
+observer failures establishes a further product defect. This limited UI pass
+does not repair the failed CPU text calibration or cover installed CPU import
+through the UI, cloud recovery, every setup mode, the full compiler chain,
+frozen desktop artifacts, other operating systems or document-scale acceptance.
+A10 and G4 therefore remain **insufficient**.
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model
@@ -314,6 +438,14 @@ this evidence.
   module sizes and all seven installed-CPU cases (native 7/7 for this selection).
   Only `blank_page.py` and its public gate regressions changed after the full-suite
   snapshot. The final working-tree CPU/gate selection also passed all 26 cases.
+- Final desktop source full suite at `526b5074`: 3934 passed, 26 skipped, 561 deselected, 386 warnings in 2400.88s (0:40:00). All 4,496 tracked files stayed byte-identical; UltraKB and the four local SDK origins were verified inside that export. Native accounting: 106/145.
+- Desktop pause/action correction at `526b5074`: 130 passed, 7 optional CPU cases
+  skipped in 207.79 seconds; native 16/16. The source and all four local SDK imports
+  were checked inside the frozen export. An earlier interrupted broad run at
+  `59313c01` omitted SDK path isolation and is not acceptance evidence; its three
+  observed failing cases passed in the corrected five-case environment retest.
+  The run stopped when the separately reviewed action P1 required a new freeze;
+  pytest also reported an interrupted-fixture teardown error.
 - `ruff check .`: passed. `ruff format --check .`: passed (1,209 files at the final run).
   `mypy ultrakb`: passed (623 modules at the final run).
   The separate clean export also passed Ruff, formatting (1,205 files, excluding
@@ -324,6 +456,9 @@ this evidence.
   The implementation commit changed only evidence after that review. The later
   corpus/blank-page follow-up was reviewed separately at `828504a`; both axes
   rechecked and closed their shear finding with zero remaining actionable findings.
+  The desktop follow-up was rechecked at `526b5074`; both axes closed the action
+  P1 and reported zero new actionable findings. The clean export passed formatting
+  for 1,206 files and type checking for 623 modules.
 - Full suite and final review results are recorded in the JSON companion. Earlier
   failing runs are diagnostic history and are not acceptance results.
 
@@ -365,7 +500,7 @@ or scale acceptance.
 | A1 classification; A5 pause/original; A6 cache/history | Offline behavior passed; independent real-service acceptance insufficient |
 | A2 body/structure; A3 isolated observations; A4 page/assets | Protocol/evidence behavior passed; actual target output quality insufficient |
 | A7 jobs recovery; A8 paired settings; A9 budget/stop/batch | Offline behavior passed; production deployment acceptance insufficient |
-| A10 three-entry / native desktop | Shared entrypoints and offscreen Qt behavior passed; actual desktop interaction insufficient |
+| A10 three-entry / native desktop | Shared entrypoints and offscreen Qt behavior passed; Debian source X11 skip/pause/read flow passed; frozen desktop, remaining flows and platform matrix insufficient |
 | A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; eight-page local text execution failed calibration and did not proceed to independent acceptance |
 
 Development defaults in [default-limits.md](../default-limits.md) are conservative

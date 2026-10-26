@@ -56,6 +56,7 @@ _STATUS = {
     "retired": "已停用",
     "removed": "已撤下",
     "awaiting_confirmation": "等待确认贡献",
+    "paused_required_body_gap": "识别暂停",
 }
 
 

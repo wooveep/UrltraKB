@@ -1,6 +1,10 @@
 """CLI, HTTP and desktop workers share the retained PDF gate and explicit actions."""
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -84,3 +88,154 @@ def test_three_adapters_keep_paused_body_and_original_without_any_models(
         assert db.connection.execute(
             "SELECT count(*) FROM ukb_recognition_cloud_submissions"
         ).fetchone() == (0,)
+
+
+def test_document_list_keeps_a_paused_pdf_readable_without_offering_knowledge(kb_dir, tmp_path):
+    from ultrakb.application.document_actions import document_inventory
+
+    with open_database(kb_dir, read_only=True) as db:
+        scope = storage_scope(kb_dir, db.identity)
+    original = make_pdf(tmp_path / "scan.pdf")
+    imported = import_document(kb_dir, original, scope=scope)
+    assert imported.units[0].status == "paused_required_body_gap"
+
+    [row] = document_inventory(kb_dir, scope=scope)
+    assert row.status == "识别暂停"
+    assert row.actions["read"].allowed
+    assert row.actions["retry"].allowed
+    assert not row.actions["ask"].allowed
+    assert not row.actions["recompile"].allowed
+
+
+def test_retained_pdf_reading_exposes_its_fixed_required_gaps(kb_dir, tmp_path):
+    from ultrakb.documents import read_document_source
+
+    with open_database(kb_dir, read_only=True) as db:
+        scope = storage_scope(kb_dir, db.identity)
+    original = make_pdf(tmp_path / "scan.pdf")
+    imported = import_document(kb_dir, original, scope=scope)
+    original.unlink()
+    [unit] = imported.units
+
+    source = read_document_source(
+        kb_dir, imported.source_id, unit_revision_id=unit.target_revision_id, scope=scope
+    )
+    assert source is not None
+    summary = source["recognition"]
+    assert summary["request_id"] == unit.recovery_point
+    assert summary["classification"] == "scan_only"
+    assert summary["gate"] == "paused_required_body_gap"
+    assert [
+        (gap["page"], gap["status"], gap["required"])
+        for gap in summary["gaps"]
+        if gap["kind"] == "body"
+    ] == [(1, "not_attempted", True), (2, "not_attempted", True)]
+
+
+def test_retained_reader_does_not_adopt_a_later_recognition_manifest(kb_dir, tmp_path):
+    from ultrakb.application.recognition_actions import continue_recognition
+    from ultrakb.documents import read_document_source
+
+    with open_database(kb_dir, read_only=True) as db:
+        scope = storage_scope(kb_dir, db.identity)
+    imported = import_document(kb_dir, make_pdf(tmp_path / "scan.pdf"), scope=scope)
+    old_target = imported.units[0].target_revision_id
+    before = read_document_source(
+        kb_dir, imported.source_id, unit_revision_id=old_target, scope=scope
+    )["recognition"]
+    preview = preview_recognition(kb_dir, imported.source_id, action="reprocess_all", scope=scope)
+    continued = continue_recognition(kb_dir, preview, scope=scope)
+    new_target = continued.units[0].target_revision_id
+    assert new_target != old_target
+    current = read_document_source(
+        kb_dir, imported.source_id, unit_revision_id=new_target, scope=scope
+    )["recognition"]
+    assert current["request_id"] != before["request_id"]
+    assert current["manifest_digest"] != before["manifest_digest"]
+    assert (
+        read_document_source(kb_dir, imported.source_id, unit_revision_id=old_target, scope=scope)[
+            "recognition"
+        ]
+        == before
+    )
+
+
+@pytest.mark.native
+def test_native_source_reader_explains_a_paused_pdf(kb_dir, tmp_path):
+    pytest.importorskip("PySide6.QtWidgets")
+    with open_database(kb_dir, read_only=True) as db:
+        scope = storage_scope(kb_dir, db.identity)
+    imported = import_document(kb_dir, make_pdf(tmp_path / "scan.pdf"), scope=scope)
+    expected = tmp_path / "reader-target.json"
+    expected.write_text(
+        json.dumps(
+            {
+                "source_id": imported.source_id,
+                "unit_revision_id": imported.units[0].target_revision_id,
+            }
+        )
+    )
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import runpy, sys; from pathlib import Path; "
+            "sys.path.insert(0, str(Path(sys.argv[1]).parent)); "
+            "runpy.run_path(sys.argv[1])['_exercise_paused_reader']"
+            "(Path(sys.argv[2]), Path(sys.argv[3]))",
+            str(Path(__file__).resolve()),
+            str(kb_dir),
+            str(expected),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env={
+            **os.environ,
+            "QT_QPA_PLATFORM": "offscreen",
+            "ULTRAKB_CONFIG_DIR": str(tmp_path / "reader-settings"),
+            "PYTHON_DOTENV_DISABLED": "1",
+        },
+    )
+    assert process.returncode == 0, process.stdout + process.stderr
+
+
+def _exercise_paused_reader(root, expected_path):
+    import time
+    from types import SimpleNamespace
+
+    from PySide6.QtWidgets import QApplication, QLabel, QWidget
+
+    from ultrakb.desktop.io import LocalIO
+    from ultrakb.desktop.source_reader import show_source
+    from ultrakb.documents import read_document_view
+
+    expected = json.loads(expected_path.read_text())
+    display = read_document_view(
+        root, expected["source_id"], unit_revision_id=expected["unit_revision_id"]
+    )
+    app = QApplication.instance() or QApplication([])
+    window = QWidget()
+    window.io = LocalIO(window)
+    window.read_scope = display.scope
+    window.appearance = SimpleNamespace(dark=False)
+    window.zoom = SimpleNamespace(currentData=lambda: 1)
+    window._follow_link = lambda url: None
+    dialog = show_source(window, root, display)
+    try:
+        app.processEvents()
+        labels = "\n".join(
+            label.text() for label in dialog.findChildren(QLabel) if label.isVisible()
+        )
+        assert "识别暂停" in labels, labels
+        assert "必要正文" in labels, labels
+        assert "未完成物理页：1、2" in labels, labels
+        assert "尚未发布" in labels, labels
+    finally:
+        dialog.close()
+        window.io.stop()
+        end = time.monotonic() + 5
+        while not window.io.stopped() and time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.01)
+        assert window.io.stopped()

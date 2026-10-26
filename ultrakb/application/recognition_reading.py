@@ -10,6 +10,38 @@ from ultrakb.storage.blobs import read_bytes
 from ultrakb.storage.coordination import storage_stage
 
 
+def processing_gate(catalog, processing_id):
+    """Read the gate bound to this exact visible processing, without dispatching."""
+    from ultrakb.storage.recognition_binding import require_binding, require_processing_visible
+
+    with storage_stage(catalog.root, catalog.identity, read_only=True) as db:
+        require_processing_visible(db, processing_id)
+        return require_binding(db, processing_id)
+
+
+def processing_summary(catalog, processing):
+    """Project recognition metadata from this processing's retained manifest."""
+    from ultrakb.recognition.models import FrozenRecognition
+    from ultrakb.storage.recognition_binding import MANIFEST_PATH
+
+    gate = processing_gate(catalog, processing.processing_id)
+    if gate is None:
+        return None
+    manifest = next(file for file in processing.files if file.path == MANIFEST_PATH)
+    frozen = FrozenRecognition.model_validate_json(
+        catalog.read_processed(processing.processing_id, MANIFEST_PATH)
+    )
+    if frozen.source_revision_id != processing.source_revision_id or frozen.gate != gate:
+        raise ValueError("Recognition metadata differs from the selected processing")
+    return {
+        "request_id": frozen.request_id,
+        "manifest_digest": manifest.digest,
+        "classification": frozen.classification,
+        "gate": frozen.gate,
+        "gaps": [gap.model_dump(mode="json") for gap in frozen.gaps],
+    }
+
+
 def recognition_status(kb_dir, request_id, *, scope=None):
     scope = resolve_scope(kb_dir, scope)
     store = RecognitionStore(kb_dir, scope.knowledge.identity)
