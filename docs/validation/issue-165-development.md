@@ -628,6 +628,92 @@ remain unchanged. Online roles, the actual full compiler chain, online scale,
 clean-OS installation/release and remaining platform coverage are still missing.
 A10, G4, P9 and the parent issue remain **insufficient**.
 
+## Offline CPU whitespace recovery on reused calibration inputs
+
+The [whitespace follow-up](issue-165-cpu-spacing.json) freezes seven source/test
+files at `d78e7fb8`. A public prepare/project/read regression first
+failed while reusing the old fused result, then passed with a separate generation
+and preserved the old fixed result and original PDF. The refined installed-CPU
+selection passed **8 cases**, observing nine whole-page workers. The independent
+acceptance material was not executed.
+
+The correction inserts spaces only when original CTC character correspondence
+and three grayscale ink masks agree on a large physical gap. Missing, malformed
+or non-finite evidence preserves the original. It never rewrites non-whitespace
+characters or removes existing spaces. Each retained line keeps `model_text`,
+original confidence semantics and accepted boundary witnesses. Original crop
+ordinals plus final text/bbox checks bind repeated strings to their physical rows.
+Both application source digests and the complete policy enter generation/cache
+identity. The worker executes verified helper bytes and the parent checks its
+actual source/policy receipt; old fixed-result reading stays local.
+
+![Original physical crop with the missing word separators](issue-165-cpu-spacing/original-line-crop.png)
+
+The previous `e6cfe682` eight-page failure remains unchanged. From the clean d78
+export, the same eight physical inputs produced exactly the same original model
+texts. Four spaces were restored on English page 1; the other seven pages were
+unchanged. All eight reused calibration cases now pass the original strict facts
+and word-boundary guards: whitespace-normalized CER is zero and English WER is
+zero. The old formulas derive CER `.005` and English WER `.02`; these are known
+calibration thresholds, not production-default or independent acceptance.
+An English-only scoring branch initially divided by zero on Chinese text after
+all eight workers completed. Its failure is retained; a provider-disabled fixed
+read re-scored those same bytes using the earlier Chinese-WER `null` convention.
+
+Four additional fixed calibration challenges remain **1/4 quality passed**,
+including when repeated from the clean export with identical inputs and outputs.
+Ordinary codes pass. The decimal/time page still lacks separators around critical
+literals, the tracked identifier is already `N W 6 1` in raw model text, and the
+duplicated paragraphs already contain `Nw61` instead of `NW61`. The new policy
+only adds `Thelimit → The limit` on that decimal page; it does not fix or conceal
+the remaining errors. Strict contiguous code/number occurrence checks fail them
+even where whitespace-normalized CER or case-folded WER would hide a defect.
+Runtime `ready` denotes retained complete OCR evidence, not critical semantic
+accuracy. The independent set and all scale expansion stay closed.
+
+All four actual Linux entrypoints were built with the unchanged lock and pinned
+resources, with zero downloads or services. Their shared SHA-256 is
+`3db3d8900cdf85101cc681b73c1375df0a1f3356974c3f443f59ae8387cb0615`. The inventory maps
+20,317 files and 7,766 embedded modules, including the exact standalone
+worker/helper sources. The actual frozen CLI initialized a private KB, ran one
+explicit generated-pixel self-check and one known-page import. Its native ledger
+contains one document attempt/result/checkpoint and one closed scope; 18 CAS
+files and the original PDF passed audit. The model's fused line and all four
+insertions remain inspectable. Actual frozen CLI and authenticated loopback HTTP
+then returned identical complete fixed JSON with zero further CPU work. There
+were no cloud, vision, main-model, index or compilation records. Every frozen
+file stayed exact after the observations. This does not establish a new GUI,
+compiler-chain, installation or other-platform flow.
+
+Failed observer/setup attempts are archived. They include an omitted HOME,
+confused OCR mode/backend, an asset-media filter, an HTTP request-method
+attribute, two Office prerequisite path layouts and the initial full run stopped
+at 197.26 seconds when `du` raced a test-owned deleted directory. These are not
+product failures or completed passes. The final namespace owner handles signals
+before spawning, cleans PID/starttime/namespace-verified children and counts
+transient missing paths during sampling. A detached-descendant SIGTERM diagnostic
+passed after preserving its initial InterruptedError/EINTR failure. Disk figures
+remain best-effort path samples: concurrent ancestor replacement can redirect
+traversal; they are not atomic/global peaks or filesystem/admission isolation.
+RSS samples exclude the observer and count shared mappings per child process.
+
+The completed clean-source offline suite passed: **3942 passed, 25 skipped, 561 deselected, 386 warnings in 2769.22s (0:46:09)**.
+Ruff, formatting and mypy passed (624 modules); all 4,372 exported files and four
+local SDK origins/provenance remained exact after the suite. Eight optional CPU
+cases stayed disabled in this full run and were covered by the separate enabled
+selection above. The archived observations total 36 local CPU calls; real OCR
+cloud, vision and main services stayed at zero. Original 25 dirty files and 32
+baseline snapshots remain preserved.
+
+The throwaway logic prototype and its verdict are captured on local branch
+`codex/prototype-ocr-spacing-v1` at `da55eabf`; its portable HTML logic was
+replayed in Node. Browser visual verification is absent because the `file:`
+request was blocked; no alternate serving/browser workaround was used. The
+implementation pointer is kept here because GitHub writes were outside scope.
+The report separates this bounded recovery from the remaining failed challenges.
+P9, independent quality, online scale, the full production compiler chain and the
+parent issue remain **insufficient**.
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model
@@ -750,7 +836,7 @@ or scale acceptance.
 | A2 body/structure; A3 isolated observations; A4 page/assets | Protocol/evidence behavior passed; actual target output quality insufficient |
 | A7 jobs recovery; A8 paired settings; A9 budget/stop/batch | Offline behavior passed; production deployment acceptance insufficient |
 | A10 three-entry / native desktop | Shared entrypoints and offscreen Qt passed; Debian source/frozen X11 all-off flows, frozen CLI/TCP HTTP fixed reads, and bounded frozen offline CPU import/single-page continuation passed; remaining flows, release and platform matrix insufficient |
-| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; eight-page local text execution failed calibration and did not proceed to independent acceptance |
+| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; the reused eight-page calibration now passes with conservative whitespace recovery, but four strict challenges pass only 1/4 and independent/scale acceptance remains unexecuted |
 
 Development defaults in [default-limits.md](../default-limits.md) are conservative
 bounds, **not calibrated acceptance parameters**. Before target acceptance, fix

@@ -1,0 +1,15 @@
+{
+  "scope": "Regression fixture from previously seen calibration page 1 only; synthetic raster, no independent-set material.",
+  "source_pdf_sha256": "e8042979df34b1fe98269c14560f1ca503945adff4cb778f540da0db7725da3d",
+  "source_physical_page": 1,
+  "pdf_sha256": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+  "pymupdf_1_5_png_sha256": "4f89a74aeae3c40aedf38197a1fecf4a89958bb22f31842b74f1787591366c73",
+  "recognition_input_png_sha256": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+  "decoded_rgb_pixels_sha256": "750d408c58f5aa1e18adda71945395ef8c936e16af0a0a8a4ff3afc2b6e20d01",
+  "raster_pixel_dimensions": [
+    893,
+    1263
+  ],
+  "truth": "The station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.",
+  "source_calibration_report_sha256": "69df86784fba08382d0fe41380102b35390bb5bcff8479e2a1f0566aa120ec23"
+}

@@ -63,6 +63,29 @@ def main():
             path = Path(request["root"]) / name
             if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError("Installed OCR artifact changed")
+        application_artifacts, application_sources = {}, {}
+        for name in ("cpu_worker.py", "cpu_spacing.py"):
+            path = Path(__file__).with_name(name)
+            payload = path.read_bytes()
+            actual = hashlib.sha256(payload).hexdigest()
+            if path.is_symlink() or actual != request["application_artifacts"][name]:
+                raise ValueError("CPU application source differs from its captured generation")
+            application_artifacts[name] = actual
+            application_sources[name] = payload
+        # Execute exactly the verified source, never an ordinary import's cached bytecode.
+        spacing_namespace = {
+            "__name__": "_ultrakb_cpu_spacing",
+            "__file__": str(Path(__file__).with_name("cpu_spacing.py")),
+        }
+        exec(
+            compile(application_sources["cpu_spacing.py"], spacing_namespace["__file__"], "exec"),
+            spacing_namespace,
+        )
+        SPACING_POLICY = spacing_namespace["SPACING_POLICY"]
+        CpuWordSpacing = spacing_namespace["CpuWordSpacing"]
+
+        if request["whitespace_policy"] != SPACING_POLICY:
+            raise ValueError("CPU whitespace policy changed")
         started = time.monotonic()
         import importlib.metadata
 
@@ -73,15 +96,20 @@ def main():
         from rapidocr import RapidOCR
 
         engine = RapidOCR(params=request["parameters"])
+        spacing = CpuWordSpacing(engine, request["whitespace_policy"])
         initialized = time.monotonic()
         result = engine(Path(request["input"]))
         lines = []
         if result.txts is not None:
             for index, text in enumerate(result.txts):
-                line = {"text": text}
+                readable, witness = spacing.line(index, text)
+                line = {"text": readable, "model_text": text, "whitespace": witness}
                 if result.scores is not None:
                     line["score"] = float(result.scores[index])
-                    line["score_semantics"] = "RapidOCR recognition confidence"
+                    line["score_semantics"] = (
+                        "RapidOCR original recognition confidence; "
+                        "inserted whitespace has separate pixel/CTC witnesses"
+                    )
                 if result.boxes is not None:
                     line["polygon"] = result.boxes[index].tolist()
                     line["coordinate_space"] = "input_pixels"
@@ -93,7 +121,10 @@ def main():
             "engine": "rapidocr",
             "version": "3.4.0",
             "text": "\n".join(line["text"] for line in lines),
+            "model_text": "\n".join(line["model_text"] for line in lines),
             "lines": lines,
+            "application_artifacts": application_artifacts,
+            "whitespace_policy": SPACING_POLICY,
             "initialization_seconds": initialized - started,
             "inference_seconds": time.monotonic() - initialized,
             "completed_input_digest": hashlib.sha256(

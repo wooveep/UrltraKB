@@ -1,5 +1,6 @@
 """Optional real CPU engine evidence, independent of cloud credentials or traffic."""
 
+import json
 import os
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from recognition_fixtures import make_pdf
 
 from ultrakb.recognition import RecognitionSettings, prepare_pdf, project_result, read_result
 from ultrakb.recognition.local import LocalOCR
+from ultrakb.recognition.ocr import OcrOutput
+from ultrakb.recognition.store import RecognitionStore
 from ultrakb.storage.catalog_store import CatalogStore
 from ultrakb.storage.database import create_database
 
@@ -121,3 +124,85 @@ def test_installed_cpu_does_not_turn_an_unreadable_scan_into_verified_body(tmp_p
     assert len(frozen.pages) == 1
     assert any(g.required and g.status == "unverified" for g in frozen.gaps)
     assert catalog.read_original(revision.revision_id).startswith(b"%PDF-")
+
+
+def test_installed_cpu_recovers_word_spaces_without_reusing_old_spacing_result(tmp_path):
+    supplied = os.environ.get("ULTRAKB_TEST_CPU_PROFILE")
+    if not supplied:
+        pytest.skip("Explicit installed CPU profile required; this test never downloads it")
+    adapter = LocalOCR(Path(supplied))
+    fixture = Path(__file__).parent / "fixtures/pdf-spacing-calibration.pdf"
+    truth = json.loads(fixture.with_suffix(".json").read_text())["truth"]
+    original = fixture.read_bytes()
+    previous_text = (
+        "The station ticket office opens at 07:45. Platform 6 serves\n"
+        "the morning train. Keep the yellow lane clear. Do not cross\n"
+        "thelockedbarrier.ReferenceNW61."
+    )
+    previous_profile = adapter.profile.model_copy(
+        update={
+            "parameters": {"device": "CPU", "threads": 1, "runtime": "1.23.2"},
+            "artifacts": {
+                name: value
+                for name, value in adapter.profile.artifacts.items()
+                if not name.startswith("application/")
+            },
+        }
+    )
+
+    def previous_generation(image, attempt):
+        # External provider replay warms the historical content cache; no model runs.
+        return OcrOutput(
+            text=previous_text,
+            raw=json.dumps({"fixture": "previous CPU generation", "text": previous_text}).encode(),
+            profile=previous_profile,
+        )
+
+    previous_generation.profile = previous_profile
+    root = tmp_path / "kb"
+    identity = create_database(root)
+    catalog = CatalogStore(root, identity)
+    revision = catalog.admit(fixture, source_key="spacing")
+    settings = RecognitionSettings(
+        ocr="auto",
+        max_pages=1,
+        max_bytes=len(original),
+        max_pixels=1_500_000,
+        max_ocr_calls=1,
+        max_vision_calls=0,
+        max_cloud_requests=0,
+        max_download_bytes=0,
+        max_seconds=30.0,
+    )
+    previous = prepare_pdf(
+        root,
+        identity,
+        revision.revision_id,
+        operation_id="previous-spacing",
+        ocr=previous_generation,
+        settings=settings,
+    )
+    historical = read_result(root, identity, previous.request_id)
+    result = prepare_pdf(
+        root,
+        identity,
+        revision.revision_id,
+        operation_id="new-spacing",
+        ocr=adapter,
+        settings=settings,
+    )
+    frozen = read_result(root, identity, result.request_id)
+    assert frozen.gate == "ready", frozen.gaps
+    assert " ".join(project_result(frozen).pages[0].split()) == truth
+    store = RecognitionStore(root, identity)
+    outputs = [
+        json.loads(store.read_asset(result.request_id, asset.digest))
+        for asset in frozen.assets
+        if asset.media_type == "application/octet-stream"
+    ]
+    actual = next(value for value in outputs if value.get("transport") == "local_worker")
+    assert actual["model_text"] == previous_text
+    assert actual["text"] == project_result(frozen).pages[0]
+    assert read_result(root, identity, previous.request_id) == historical
+    assert project_result(historical).pages[0] == previous_text
+    assert catalog.read_original(revision.revision_id) == original

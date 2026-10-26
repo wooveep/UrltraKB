@@ -1,0 +1,3556 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-26T23:48:33.074122+00:00",
+  "issue": "https://github.com/wooveep/UrltraKB/issues/165",
+  "scope": "Conservative missing-whitespace recovery for a reused local CPU calibration case; exact source/policy identity, old-result stability and bounded actual frozen CLI/HTTP execution. General OCR/P9 quality remains insufficient.",
+  "overall_p9_acceptance": "insufficient",
+  "overall_parent_acceptance": "insufficient",
+  "parent_issue_closed": false,
+  "source": {
+    "parent": "f0687c5fb0451ebc527150482cadef175c17db73",
+    "snapshot": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "tree": "d28c67e9dabac2c485a26b0e835ddb81cb6e8873",
+    "source_root": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source",
+    "files": [
+      "ultrakb/recognition/cpu_spacing.py",
+      "ultrakb/recognition/cpu_worker.py",
+      "ultrakb/recognition/local.py",
+      "packaging/desktop/desktop.spec",
+      "tests/test_recognition_local_cpu.py",
+      "tests/fixtures/pdf-spacing-calibration.pdf",
+      "tests/fixtures/pdf-spacing-calibration.json"
+    ],
+    "file_sha256": {
+      "ultrakb/recognition/cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+      "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+      "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+      "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+      "tests/test_recognition_local_cpu.py": "2ffef9e7545bd48f0194f51cb8008b342a47746a0b4165c142fe41e7540c19ee",
+      "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+      "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+    },
+    "review_baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "main_index_sha256": "545f83c9fbaacc83a226e7632d92aad52c9ad0c46f0e67f23ef2a55b8b6ce759",
+    "original_dirty_files_unchanged": 25,
+    "scope": "Conservative pixel/CTC whitespace insertion with preserved raw model text, actual source/policy generation identity and physical ordinal binding. Not general OCR quality acceptance."
+  },
+  "source_archive": {
+    "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "sha256": "84c271b288978b9f7ef01e8ea7d2e15a0e2922b98a00b6d7f67aae5d6909a28a",
+    "bytes": 78291179,
+    "members": 4373,
+    "all_member_bytes_verified": true,
+    "elapsed_seconds": 9.98223068198422,
+    "source_manifest_sha256": "1730042425717bc89581fe1b343b2ecd1979bb960c2a7cb373ad8bec84f6c6c2",
+    "scope": "Official selected Git blob export plus manifest; excludes venv/build/generated inputs and original 25 dirty changes."
+  },
+  "source_retention": {
+    "ref": "refs/ultrakb/evidence/issue165-cpu-spacing-v1",
+    "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "purpose": "Retain the exact validated source candidate Git objects against collection without changing current branch, worktree or index. Final implementation remains committed on current branch.",
+    "current_branch_and_index_unchanged": true
+  },
+  "prototype": {
+    "branch": "codex/prototype-ocr-spacing-v1",
+    "commit": "da55eabf2bd7a52d4b0af82e6ec9abbe8b45d2ca",
+    "parent": "bf8e23c038fa857c7792cea6f544606cd889c528",
+    "captured_files": 31,
+    "captured_file_sha256": {
+      "ultrakb/recognition/spacing.prototype.html": "420d865d4708794f3c4bc1262075e2b806db05c8bd88fa8cc7dde0118de68c2b",
+      "ultrakb/recognition/spacing_prototype.py": "87268603078743f88acbe476ab230c447004e7be6cc49447a1a06b45e1bd3773",
+      "experiments/p9-spacing/prototype-data.json": "54004a8e59618cdd43031b759d44b03dcaf09c64eeca5d030f41e91a152990f9",
+      "experiments/p9-spacing/prototype-plan-v2.json": "bff061660ebfd25f90f014419c261b18c10b7a5334083439a19445db8f4f74f1",
+      "experiments/p9-spacing/prototype-replay.json": "4ac3c97c3243f1000830e429e0ea1633ded1ea068e398209ac1bf833b4679d48",
+      "experiments/p9-spacing/guard-validation.json": "485079e69eb75e3d2d4a54a8318a1d0efdc25bad6e584c17175d9946cd949d0b",
+      "experiments/p9-spacing/html-guard-validation.json": "d19d25eec4a6bbd8b4d6c43d626803072b53200fa293d672a51f89a81ec4f623",
+      "experiments/p9-spacing/python-port-replay.json.before-shape-guard": "f3dfa10206c27a7a6799606fed42a5cbfb6174dab36d510553ffa6bb6d70d798",
+      "experiments/p9-spacing/measure.py": "472ac6beacc338d851dd3f6b3077248991d9aca3fd353c4780244413a7407463",
+      "experiments/p9-spacing/prepare_prototype.py": "36165dfb4ae3c6972dac33e46bf863802f80f3841e5fac6a4e3824a224011280",
+      "experiments/p9-spacing/replay_prototype.mjs": "4491441856e23b591016f7a9436346afb9f2ad8f358bae9ae1de67e42eed3b5f",
+      "experiments/p9-spacing/spacing.prototype.template.html": "0f9a05354af7afe7cf2f52393341335e09c209968cb19c8273e2e1567a7ebb78",
+      "experiments/p9-spacing/verdict.json": "03d42c15aae560f926a5d5b8469ed143e09934152b648ddbaf907382d1dd21a5",
+      "experiments/p9-spacing/executed-original/plan.json": "a3485e9f8de0ec8cac796053806009a561bfaae594cbed05f53a9aa17ac8bae0",
+      "experiments/p9-spacing/executed-original/execution-freeze.json": "92c4e7c69682c9307b96904c74b2e49a8aa1c4829d893cda2515b9f09c4449cd",
+      "experiments/p9-spacing/executed-original/report.json": "25b2dc0dd19d5ef7c144b6187851c0d1bf718b90e48917678e313bcb486e76a0",
+      "experiments/p9-spacing/executed-original/spacing_prototype.py": "2a8c71e8a42b726b5ca02c713f9be5a3ef1880ba6d8b4e67f97c683cb43b81eb",
+      "experiments/p9-spacing/executed-original/worker_prototype.py": "5ebc4fb141c112032d3a983e220ccd744573a70a0661dfe0c8cc2c7e6cc6760e",
+      "experiments/p9-spacing/challenges/plan.json": "6a90bc59af94f66efd26390aed6043e8526a8a5fdca9b46065cba251e5cf45af",
+      "experiments/p9-spacing/challenges/materials.json": "77a7819edb8286a05abdf3aa20cd1540beac1b54a68bfe516d5e8de31ca125bf",
+      "experiments/p9-spacing/challenges/material-plan.json": "8a9c22f2729df4e099ee36cfa17c13abfb3a7fde3db6c43eba399e94d1b835ee",
+      "experiments/p9-spacing/challenges/generate.py": "860303a08f06ddf28b5f84854cc046118686a100ae2b7ff5b69711cf52d8f15f",
+      "experiments/p9-spacing/challenges/run_case.py": "1f04a2fa6785b6547c3a550d17d158a725e56e50c72066e9319694ad7a2f6e69",
+      "experiments/p9-spacing/challenges/score_frozen.py": "d97b92540692e570eb8666a7f9e4ad7365352db4d3f5bf7c2c646621e4d11c15",
+      "experiments/p9-spacing/challenges/scoring.py": "9f78ed0ea4228d196e8bcdc5625168fb392d8fe76b49e1df4dc7387eae35122e",
+      "experiments/p9-spacing/challenges/observation.json": "5e63fdcbf2f8344047c850e6490a23643cce32fc1235a986afba73d9bd175a80",
+      "experiments/p9-spacing/challenges/posthoc-report.json": "53144e068af911a0adf3578ce9345518f0561fd99b5498bb805feebeccc2541e",
+      "experiments/p9-spacing/challenges/raw-02ce8d9ae8f6bae46e94533b08aef5fef98de6ef850bfa1fcaabc2998a433347.json": "02ce8d9ae8f6bae46e94533b08aef5fef98de6ef850bfa1fcaabc2998a433347",
+      "experiments/p9-spacing/challenges/raw-7061e8fc25df6c240bafda72d8b7537151a6ba50e860dbbfa836df3eeb59fe2e.json": "7061e8fc25df6c240bafda72d8b7537151a6ba50e860dbbfa836df3eeb59fe2e",
+      "experiments/p9-spacing/challenges/raw-c0aa15a009f6ce27f01743b1fd85b4fee3f86c2efd040172cb22d4a2a7dce602.json": "c0aa15a009f6ce27f01743b1fd85b4fee3f86c2efd040172cb22d4a2a7dce602",
+      "experiments/p9-spacing/challenges/raw-e3738f096e2382b9e6080ddfbb6c335fd8c516a96145311583b97dd6a10d6644.json": "e3738f096e2382b9e6080ddfbb6c335fd8c516a96145311583b97dd6a10d6644"
+    },
+    "verdict_sha256": "03d42c15aae560f926a5d5b8469ed143e09934152b648ddbaf907382d1dd21a5",
+    "main_branch_unchanged": true,
+    "main_index_byte_unchanged": true,
+    "initial_capture_preflight_failure": "Optional current python-port-replay.json did not exist; exact guarded all-23 replay is guard-validation.json. Initial private-index-only attempt changed no branch or main index."
+  },
+  "prototype_verdict": {
+    "question": "Can exact pixel/CTC agreement recover absent word boundaries without changing non-whitespace model characters or misbinding repeated lines?",
+    "decision": "Adopt conservative insertion with three-mask finite shape guards, physical crop/final-line binding, original model text and full policy/source generation identity.",
+    "bounded_evidence": {
+      "original_eight_calibration_pages_passed": 8,
+      "source_calibration_report_sha256": "6f61848e1b694c2c8447ca235e04751b600d770c841f11f248c8e411e768a73d",
+      "new_challenge_pages_passed": 1,
+      "new_challenge_pages": 4,
+      "challenge_report_sha256": "53144e068af911a0adf3578ce9345518f0561fd99b5498bb805feebeccc2541e",
+      "unchanged_nonwhitespace_on_all_challenges": true
+    },
+    "limitations": "New challenge quality is 1/4: underlying model loses separators, splits tracked code, changes code case. These failures remain. No independent, scale, main/vision/cloud acceptance. Prototype UI not browser-rendered because file: policy denied; exact embedded pure logic was executed in Node only.",
+    "immutable_primary_execution": "Original executed eight-page prototype code/plan/result are retained separately; later guards were validated by zero-inference replay of all 23 captures plus explicit invalid controls.",
+    "actual_implementation_source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "real_service_calls": 0,
+    "overall_p9_acceptance": "insufficient",
+    "no_github_write": "User scope forbids GitHub writes; implementation context pointer is recorded locally in validation docs."
+  },
+  "browser_ui_verified": false,
+  "generation_policy": {
+    "id": "pixel-ctc-whitespace-v1",
+    "grayscale_thresholds": [
+      64,
+      128,
+      192
+    ],
+    "minimum_gap_median_ratio": 2.5,
+    "minimum_ctc_space_probability": 0.02,
+    "maximum_peak_distance_crop_heights": 0.5,
+    "minimum_nonwhitespace_characters": 8
+  },
+  "identity_contract": "Application worker/helper source hashes are captured once in GenerationProfile.artifacts and the complete policy parameters are part of cache identity. Worker compiles verified helper bytes and returns actual calculated hashes/policy. Parent checks the receipt; existing fixed-result reads never dispatch.",
+  "raw_model_text_preserved": true,
+  "physical_line_binding": "Original crop ordinal, final original text and final detector bbox all agree before using a proposal; repeated strings are not identity.",
+  "guard_replay": {
+    "scope": "Zero-inference replay of every already-recorded original CTC/pixel observation plus explicitly mutated evidence controls; not another CPU/PDF/independent run.",
+    "original_eight_case_report_file": "p9-spacing-calibration-prototype-v1/report.json",
+    "original_eight_case_report_sha256": "25b2dc0dd19d5ef7c144b6187851c0d1bf718b90e48917678e313bcb486e76a0",
+    "old_plan_original_eight_page_report_sha256_source_file": "p9-text-cpu-v4/calibration-results.json",
+    "rows": [
+      {
+        "page": 1,
+        "crop_pixels_sha256": "421fd0d41cc2b8582df96e1c034f7e799cc4bf82e3a96303b56c346cdac2a7cf",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 1,
+        "crop_pixels_sha256": "c91ebcc9768dc6fee2a81e0f4c86fbe4762498a3e4357fdfd8851d71e412e190",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 1,
+        "crop_pixels_sha256": "df7f804ef9668f35aa4cc8b63a8071c763ba9762bfddfb72fae70392c2a8544f",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 2,
+        "crop_pixels_sha256": "0097fecf2110dab6cf2e46163621c6596eb7b0776e8308498dc71255746634d8",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 2,
+        "crop_pixels_sha256": "29b765c8c69abb87784b257f019183c7fdf73684e3ce36452a1a13bf766888b9",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 2,
+        "crop_pixels_sha256": "4825db00235f965d5a40a54ebb2c79b3f7080e47a2ba0f60501903970117620f",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 3,
+        "crop_pixels_sha256": "060adc5deb8b2fbb7e5d7f224a9462918bf60cba6c8ecd7465103736832ee7c1",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 3,
+        "crop_pixels_sha256": "eccd09d066cccadb11b1ba3ae8d9cf7385b88f03e86c7f256a4b61a42c395ed9",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 3,
+        "crop_pixels_sha256": "84d047b3564dccb5392771b206223aecf597c48031eca9fb43b6373c39b0b00a",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 4,
+        "crop_pixels_sha256": "b224bc01b2e7db8d4c434b5c1cf4db1eefd1069e1bdd89623c2c10afdfea2bd8",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 4,
+        "crop_pixels_sha256": "e3de0056c28a937d0eb5967e33ae8e80c36fae72a84957e08f7b5b601a588773",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 4,
+        "crop_pixels_sha256": "64b55b93a93446c2cdcf67d27efc65b4243647e2d5e48bb1dac338c9c55994e4",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 5,
+        "crop_pixels_sha256": "4b136216b93717c385e6b4176e99d8e220b97275656bcb4bdd811a87f84c3caa",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 5,
+        "crop_pixels_sha256": "30377686c86ebefa7818cdf7013956414a0d01cd966746a995e08d280892c9c1",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 5,
+        "crop_pixels_sha256": "1a7d50ae6b57d17eb75ad8ba4c8f01c425c6dfe20a3fbe36292507f5b1e3adbc",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 6,
+        "crop_pixels_sha256": "9185b35475838b41c7f0b0b240422f01d3d922e255f86b546e05c0ebacc6f62f",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 6,
+        "crop_pixels_sha256": "4c1257ee766f2ce172eb70ab930c4ff7e8c5571c3e6de576139d1ffe7aeccb6c",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 7,
+        "crop_pixels_sha256": "b8a8be07029aff3508bff720596c5caa6f30f10599303725ed876d02548a1bc8",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 7,
+        "crop_pixels_sha256": "4df81e2d19d758cef466ad0973050da0ce77ab24ca7e285aab145b4a04a0812e",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 7,
+        "crop_pixels_sha256": "bbace67b9ff954d79a63ecc42eba2a4730433c24bb4be69349f2abca03e1cc94",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 7,
+        "crop_pixels_sha256": "61647823b45f7a6d33d8c1f8a8313ba60fe1c2736abf01ce28ec0dd6f270d134",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 8,
+        "crop_pixels_sha256": "57c06d24ab23460a6201d39682a3d8ebe92c2ea44383d07cf94849110d7f76b6",
+        "text_and_insertions_unchanged": true
+      },
+      {
+        "page": 8,
+        "crop_pixels_sha256": "4b99740257e5dd7e4dc7e29535599c018fc478f77def1bfe139b1cac57a394e8",
+        "text_and_insertions_unchanged": true
+      }
+    ],
+    "synthetic_controls": [
+      {
+        "control": "empty_masks",
+        "prototype_and_production_retain_original": true
+      },
+      {
+        "control": "missing_mask",
+        "prototype_and_production_retain_original": true
+      },
+      {
+        "control": "duplicate_mask",
+        "prototype_and_production_retain_original": true
+      },
+      {
+        "control": "nan_probability",
+        "prototype_and_production_retain_original": true
+      },
+      {
+        "control": "nan_peak",
+        "prototype_and_production_retain_original": true
+      },
+      {
+        "control": "negative_width",
+        "prototype_and_production_retain_original": true
+      },
+      {
+        "control": "invalid_run",
+        "prototype_and_production_retain_original": true
+      },
+      {
+        "control": "invalid_gap",
+        "prototype_and_production_retain_original": true
+      }
+    ],
+    "production_spacing_source_sha256": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+    "prototype_python_source_sha256": "87268603078743f88acbe476ab230c447004e7be6cc49447a1a06b45e1bd3773",
+    "new_model_inference_calls": 0,
+    "real_service_calls": 0,
+    "all_actual_proposals_unchanged": true,
+    "empty_and_malformed_masks_rejected": true
+  },
+  "html_logic_replay": {
+    "scope": "Exact embedded pure JS only, not browser UI verification",
+    "cases": [
+      {
+        "kind": "empty_masks",
+        "rejected": true
+      },
+      {
+        "kind": "missing_mask",
+        "rejected": true
+      },
+      {
+        "kind": "duplicate_mask",
+        "rejected": true
+      },
+      {
+        "kind": "nan_probability",
+        "rejected": true
+      },
+      {
+        "kind": "nan_peak",
+        "rejected": true
+      },
+      {
+        "kind": "negative_width",
+        "rejected": true
+      },
+      {
+        "kind": "invalid_run",
+        "rejected": true
+      },
+      {
+        "kind": "invalid_gap",
+        "rejected": true
+      }
+    ],
+    "new_model_inference_calls": 0
+  },
+  "tdd": {
+    "valid_red": {
+      "exit_code": 1,
+      "elapsed_seconds": 3.6697147419909015,
+      "source_before_fix": "f0687c5fb0451ebc527150482cadef175c17db73",
+      "test_file_sha256": "228f9a72efc4a444364060ab6fd73177d832217739ac66a551a224a6555049b8",
+      "log_sha256": "f1facbecdff0b19526902a1f2a8f5dd115a3f31912ed3b1760bffe47d5425937",
+      "command": [
+        "unshare",
+        "--user",
+        "--map-root-user",
+        "--net",
+        "/home/cloudyi/CodeWorkspace/UrltraKB/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "tests/test_recognition_local_cpu.py::test_installed_cpu_recovers_word_spaces_without_reusing_old_spacing_result",
+        "--test-layer",
+        "offline",
+        "-q",
+        "--tb=short",
+        "--basetemp",
+        "/tmp/ultrakb-issue165/p9-spacing-tdd-v1/red-final-pytest"
+      ]
+    },
+    "initial_green": {
+      "exit_code": 0,
+      "elapsed_seconds": 5.071737502003089,
+      "source_sha256": {
+        "ultrakb/recognition/cpu_spacing.py": "dbf30691fddd76210d10cd148051ccf87afe6aeaad8706b2f387e90fd5d9ab53",
+        "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+        "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+        "tests/test_recognition_local_cpu.py": "228f9a72efc4a444364060ab6fd73177d832217739ac66a551a224a6555049b8",
+        "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+        "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+        "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+      },
+      "log_sha256": "624493dfb1a4eb6f9d4f14b7d2c51de55ced84659e0ecf0ddb3aa9835df0f54e",
+      "command": [
+        "unshare",
+        "--user",
+        "--map-root-user",
+        "--net",
+        "/home/cloudyi/CodeWorkspace/UrltraKB/.venv/bin/python",
+        "-B",
+        "-m",
+        "pytest",
+        "tests/test_recognition_local_cpu.py::test_installed_cpu_recovers_word_spaces_without_reusing_old_spacing_result",
+        "--test-layer",
+        "offline",
+        "-q",
+        "--tb=short",
+        "--basetemp",
+        "/tmp/ultrakb-issue165/p9-spacing-tdd-v1/green-pytest"
+      ]
+    },
+    "final_refined_cpu_suite": {
+      "summary": "8 passed in 16.29s",
+      "observer_elapsed_seconds": 18.832256813009735,
+      "source_sha256": {
+        "ultrakb/recognition/cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+        "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+        "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+        "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+        "tests/test_recognition_local_cpu.py": "2ffef9e7545bd48f0194f51cb8008b342a47746a0b4165c142fe41e7540c19ee",
+        "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+        "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+      },
+      "log_sha256": "db8e5509c482c58612127495bd943ef532896c4ec3bc595aa1b3dc8ee202f30d",
+      "observation_sha256": "7e23d81e9bb14be24fb1ee1165a1ec70e55a8c996e55e15dc68087e9bb688152",
+      "observed_whole_page_worker_starts": 9,
+      "all_recorded_processes_reaped": true,
+      "original_dirty_files_byte_unchanged": 25,
+      "external_service_calls": 0,
+      "independent_set_calls": 0,
+      "overall_acceptance": "insufficient",
+      "scope": "Working-tree optional CPU integration behavior and source-profile cache separation, not independent quality."
+    },
+    "old_fixed_result_and_original_preserved": true,
+    "preflight_failures": "Wrong initial input-encoding hash assumption and too-small fixture byte ceiling retained, not counted as behavioral RED. The latest raw-return assertion uses the actual retained octet-stream media type."
+  },
+  "original_failed_calibration": {
+    "source_commit": "e6cfe682308206fdda663ff5311d1d18d55cc723",
+    "report_file": "p9-text-cpu-v4/calibration-results.json",
+    "report_sha256": "69df86784fba08382d0fe41380102b35390bb5bcff8479e2a1f0566aa120ec23",
+    "english_wer": 0.18518518518518517,
+    "status": "historical failure retained, not rewritten"
+  },
+  "known_eight_page_calibration": {
+    "interpretation": {
+      "status": "passed",
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "source_root": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source",
+      "scope_correction": "posthoc-report copied a Working-tree scope label from its diagnostic template, but imports asserted and executed inside the official immutable d78 export; exact origins, source hashes and request prove clean-source calibration. Not independent acceptance.",
+      "source_report_sha256": "6f61848e1b694c2c8447ca235e04751b600d770c841f11f248c8e411e768a73d",
+      "original_failed_calibration_results_sha256": "69df86784fba08382d0fe41380102b35390bb5bcff8479e2a1f0566aa120ec23",
+      "rows": [
+        {
+          "page": 1,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 4
+        },
+        {
+          "page": 2,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 0
+        },
+        {
+          "page": 3,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 0
+        },
+        {
+          "page": 4,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 0
+        },
+        {
+          "page": 5,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 0
+        },
+        {
+          "page": 6,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 0
+        },
+        {
+          "page": 7,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 0
+        },
+        {
+          "page": 8,
+          "exact_old_input_digest": true,
+          "exact_old_model_text": true,
+          "exact_projected_candidate_text": true,
+          "spacing_insertions": 0
+        }
+      ],
+      "quality_passed": 8,
+      "quality_cases": 8,
+      "derived_thresholds": {
+        "cer": 0.005,
+        "en_wer": 0.02
+      },
+      "strict_critical_codes_preserved": true,
+      "new_worker_calls_in_audit": 0,
+      "real_service_calls": 0,
+      "independent_set_executed": false,
+      "challenge_gate": "failed; expansion closed",
+      "overall_p9_acceptance": "insufficient"
+    },
+    "report": {
+      "derived_thresholds_from_original_eight_only": {
+        "cer": 0.005,
+        "en_wer": 0.02
+      },
+      "challenge_quality_gate": "failed; no independent/scale expansion",
+      "scope": "Working-tree public-module calibration challenges only. Not independent or release acceptance.",
+      "plan_sha256": "45187b5742940ea1668121543ea24673affcedcc4b63f335ac00df38acb96274",
+      "source_sha256": {
+        "ultrakb/recognition/cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+        "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+        "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+        "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+        "tests/test_recognition_local_cpu.py": "2ffef9e7545bd48f0194f51cb8008b342a47746a0b4165c142fe41e7540c19ee",
+        "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+        "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+      },
+      "frozen_read_score_seconds": 0.18131554103456438,
+      "original_execution_observation_sha256": "0c7280e49f37ecbfcde605f8412fde92f8fc9a3157a2b8857045860a7f4bceeb",
+      "new_ocr_calls_during_scoring": 0,
+      "collection_repair": "English-only WER is undefined for pure Chinese text; original scorer divided by zero after all eight worker captures. Read same fixed result with old language convention, without prepare/provider execution.",
+      "rows": [
+        {
+          "page": 1,
+          "kind": "original-calibration-en",
+          "truth": "The station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.",
+          "model_text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthelockedbarrier.ReferenceNW61.",
+          "text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthe locked barrier. Reference NW61.",
+          "capture_digest": "a6f42e9f4b5cf9404a9c9e7fcf9e8bc8fc3e7b8722601bb709d15ecd8c9530c7",
+          "input_digest": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "fact": "07:45",
+              "present": true
+            },
+            {
+              "fact": "Platform 6",
+              "present": true
+            },
+            {
+              "fact": "Do not cross the locked barrier",
+              "present": true
+            },
+            {
+              "fact": "NW61",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "07:45",
+                "6",
+                "61"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "NW61"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "07:45",
+                "6",
+                "61"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "NW61"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [
+            {
+              "literal": "NW61",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            }
+          ],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "The station ticket office opens at 07:45. Platform 6 serves",
+              "text": "The station ticket office opens at 07:45. Platform 6 serves",
+              "polygon": [
+                [
+                  62.0,
+                  126.0
+                ],
+                [
+                  790.0,
+                  129.0
+                ],
+                [
+                  790.0,
+                  159.0
+                ],
+                [
+                  62.0,
+                  157.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "c91ebcc9768dc6fee2a81e0f4c86fbe4762498a3e4357fdfd8851d71e412e190",
+                "crop_width": 728,
+                "crop_height": 31
+              }
+            },
+            {
+              "model_text": "the morning train. Keep the yellow lane clear. Do not cross",
+              "text": "the morning train. Keep the yellow lane clear. Do not cross",
+              "polygon": [
+                [
+                  62.0,
+                  171.0
+                ],
+                [
+                  802.0,
+                  171.0
+                ],
+                [
+                  802.0,
+                  201.0
+                ],
+                [
+                  62.0,
+                  201.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "df7f804ef9668f35aa4cc8b63a8071c763ba9762bfddfb72fae70392c2a8544f",
+                "crop_width": 740,
+                "crop_height": 30
+              }
+            },
+            {
+              "model_text": "thelockedbarrier.ReferenceNW61.",
+              "text": "the locked barrier. Reference NW61.",
+              "polygon": [
+                [
+                  63.0,
+                  214.0
+                ],
+                [
+                  527.0,
+                  214.0
+                ],
+                [
+                  527.0,
+                  240.0
+                ],
+                [
+                  63.0,
+                  240.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [
+                  {
+                    "after_character": 2,
+                    "left": "e",
+                    "right": "l",
+                    "ctc_space_probability": 0.08258021622896194,
+                    "pixel_gaps": [
+                      {
+                        "threshold": 64,
+                        "gap": 12,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 128,
+                        "gap": 10,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 192,
+                        "gap": 10,
+                        "median_gap": 2.0
+                      }
+                    ]
+                  },
+                  {
+                    "after_character": 8,
+                    "left": "d",
+                    "right": "b",
+                    "ctc_space_probability": 0.1092144176363945,
+                    "pixel_gaps": [
+                      {
+                        "threshold": 64,
+                        "gap": 12,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 128,
+                        "gap": 12,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 192,
+                        "gap": 11,
+                        "median_gap": 2.0
+                      }
+                    ]
+                  },
+                  {
+                    "after_character": 16,
+                    "left": ".",
+                    "right": "R",
+                    "ctc_space_probability": 0.03232290968298912,
+                    "pixel_gaps": [
+                      {
+                        "threshold": 64,
+                        "gap": 14,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 128,
+                        "gap": 14,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 192,
+                        "gap": 12,
+                        "median_gap": 2.0
+                      }
+                    ]
+                  },
+                  {
+                    "after_character": 25,
+                    "left": "e",
+                    "right": "N",
+                    "ctc_space_probability": 0.09905143082141876,
+                    "pixel_gaps": [
+                      {
+                        "threshold": 64,
+                        "gap": 12,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 128,
+                        "gap": 12,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 192,
+                        "gap": 11,
+                        "median_gap": 2.0
+                      }
+                    ]
+                  }
+                ],
+                "status": "applied",
+                "reason": "pixel and CTC agreement",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "421fd0d41cc2b8582df96e1c034f7e799cc4bf82e3a96303b56c346cdac2a7cf",
+                "crop_width": 464,
+                "crop_height": 26
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 2,
+          "kind": "original-calibration-zh",
+          "truth": "仓库今天接收四十二个木箱。蓝色标签表示已经检查，红色标签表示等待复核。每箱净重十二千克，禁止堆放在消防通道。",
+          "model_text": "仓库今天接收四十二个木箱。蓝色标签表示已经检查，红色\n标签表示等待复核。每箱净重十二千克，禁止堆放在消防通\n道。",
+          "text": "仓库今天接收四十二个木箱。蓝色标签表示已经检查，红色\n标签表示等待复核。每箱净重十二千克，禁止堆放在消防通\n道。",
+          "capture_digest": "3231e6083d88568db8905c32766fa467a9d61c1a67dfa8df2286c870400a3f1a",
+          "input_digest": "e304347bbb25b99af70d33a0f4041012c390073e2984a014f9c06824bcf2b6fc",
+          "cer": 0.0,
+          "english_wer": null,
+          "critical_facts": [
+            {
+              "fact": "四十二个木箱",
+              "present": true
+            },
+            {
+              "fact": "净重十二千克",
+              "present": true
+            },
+            {
+              "fact": "禁止堆放在消防通道",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "四十二",
+                "十二千"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "禁止"
+              ]
+            },
+            "actual": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "四十二",
+                "十二千"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "禁止"
+              ]
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "仓库今天接收四十二个木箱。蓝色标签表示已经检查，红色",
+              "text": "仓库今天接收四十二个木箱。蓝色标签表示已经检查，红色",
+              "polygon": [
+                [
+                  66.0,
+                  128.0
+                ],
+                [
+                  802.0,
+                  128.0
+                ],
+                [
+                  802.0,
+                  154.0
+                ],
+                [
+                  66.0,
+                  154.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "29b765c8c69abb87784b257f019183c7fdf73684e3ce36452a1a13bf766888b9",
+                "crop_width": 736,
+                "crop_height": 26
+              }
+            },
+            {
+              "model_text": "标签表示等待复核。每箱净重十二千克，禁止堆放在消防通",
+              "text": "标签表示等待复核。每箱净重十二千克，禁止堆放在消防通",
+              "polygon": [
+                [
+                  65.0,
+                  167.0
+                ],
+                [
+                  802.0,
+                  167.0
+                ],
+                [
+                  802.0,
+                  193.0
+                ],
+                [
+                  65.0,
+                  193.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "4825db00235f965d5a40a54ebb2c79b3f7080e47a2ba0f60501903970117620f",
+                "crop_width": 737,
+                "crop_height": 26
+              }
+            },
+            {
+              "model_text": "道。",
+              "text": "道。",
+              "polygon": [
+                [
+                  61.0,
+                  199.0
+                ],
+                [
+                  108.0,
+                  204.0
+                ],
+                [
+                  105.0,
+                  238.0
+                ],
+                [
+                  57.0,
+                  233.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "0097fecf2110dab6cf2e46163621c6596eb7b0776e8308498dc71255746634d8",
+                "crop_width": 48,
+                "crop_height": 34
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 3,
+          "kind": "original-calibration-en",
+          "truth": "The practice room contains 14 chairs and two whiteboards. Maintain a clear exit at all times. The wall clock uses a 3 V battery. Never block the doorway.",
+          "model_text": "The practice room contains 14 chairs and two whiteboards.\nMaintain a clear exit at all times. The wall clock uses a 3 V\nbattery. Never block the doorway.",
+          "text": "The practice room contains 14 chairs and two whiteboards.\nMaintain a clear exit at all times. The wall clock uses a 3 V\nbattery. Never block the doorway.",
+          "capture_digest": "c15ad248355ba93f711e9e09dd03729176c48fb5b424d904004f283dd282e40f",
+          "input_digest": "ceb43af074ea09c5e850f4c2b856318401b6d1bd6260aad8bb380778c89a1f39",
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "fact": "14 chairs and two whiteboards",
+              "present": true
+            },
+            {
+              "fact": "3 V battery",
+              "present": true
+            },
+            {
+              "fact": "Never block the doorway",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "14",
+                "3"
+              ],
+              "chinese_numbers": [],
+              "codes": [],
+              "number_words": [
+                "two"
+              ],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "14",
+                "3"
+              ],
+              "chinese_numbers": [],
+              "codes": [],
+              "number_words": [
+                "two"
+              ],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "The practice room contains 14 chairs and two whiteboards.",
+              "text": "The practice room contains 14 chairs and two whiteboards.",
+              "polygon": [
+                [
+                  63.0,
+                  126.0
+                ],
+                [
+                  804.0,
+                  128.0
+                ],
+                [
+                  804.0,
+                  158.0
+                ],
+                [
+                  63.0,
+                  157.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "eccd09d066cccadb11b1ba3ae8d9cf7385b88f03e86c7f256a4b61a42c395ed9",
+                "crop_width": 741,
+                "crop_height": 31
+              }
+            },
+            {
+              "model_text": "Maintain a clear exit at all times. The wall clock uses a 3 V",
+              "text": "Maintain a clear exit at all times. The wall clock uses a 3 V",
+              "polygon": [
+                [
+                  62.0,
+                  170.0
+                ],
+                [
+                  801.0,
+                  170.0
+                ],
+                [
+                  801.0,
+                  199.0
+                ],
+                [
+                  62.0,
+                  199.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "84d047b3564dccb5392771b206223aecf597c48031eca9fb43b6373c39b0b00a",
+                "crop_width": 739,
+                "crop_height": 29
+              }
+            },
+            {
+              "model_text": "battery. Never block the doorway.",
+              "text": "battery. Never block the doorway.",
+              "polygon": [
+                [
+                  62.0,
+                  211.0
+                ],
+                [
+                  488.0,
+                  213.0
+                ],
+                [
+                  488.0,
+                  244.0
+                ],
+                [
+                  62.0,
+                  243.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "060adc5deb8b2fbb7e5d7f224a9462918bf60cba6c8ecd7465103736832ee7c1",
+                "crop_width": 426,
+                "crop_height": 32
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 4,
+          "kind": "original-calibration-zh",
+          "truth": "温室的水箱容量为九十升。上午八点开始浇水，每次持续七分钟。管理员需要先检查阀门，未确认水位之前不得启动水泵。",
+          "model_text": "温室的水箱容量为九十升。上午八点开始浇水，每次持续七\n分钟。管理员需要先检查阀门，未确认水位之前不得启动水\n泵。",
+          "text": "温室的水箱容量为九十升。上午八点开始浇水，每次持续七\n分钟。管理员需要先检查阀门，未确认水位之前不得启动水\n泵。",
+          "capture_digest": "cefd6da9937632bbddca428b83afbcfc2c61b2ba95e969850f4fe4032d1c121e",
+          "input_digest": "2d214ce17ce268b05f25c10c22b10f0c5039fe71663e508d57f3f91b3875dd9a",
+          "cer": 0.0,
+          "english_wer": null,
+          "critical_facts": [
+            {
+              "fact": "九十升",
+              "present": true
+            },
+            {
+              "fact": "上午八点",
+              "present": true
+            },
+            {
+              "fact": "七分钟",
+              "present": true
+            },
+            {
+              "fact": "未确认水位之前不得启动水泵",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "九十",
+                "八",
+                "七"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "未",
+                "不得"
+              ]
+            },
+            "actual": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "九十",
+                "八",
+                "七"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "未",
+                "不得"
+              ]
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "温室的水箱容量为九十升。上午八点开始浇水，每次持续七",
+              "text": "温室的水箱容量为九十升。上午八点开始浇水，每次持续七",
+              "polygon": [
+                [
+                  64.0,
+                  127.0
+                ],
+                [
+                  804.0,
+                  127.0
+                ],
+                [
+                  804.0,
+                  156.0
+                ],
+                [
+                  64.0,
+                  156.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "e3de0056c28a937d0eb5967e33ae8e80c36fae72a84957e08f7b5b601a588773",
+                "crop_width": 740,
+                "crop_height": 29
+              }
+            },
+            {
+              "model_text": "分钟。管理员需要先检查阀门，未确认水位之前不得启动水",
+              "text": "分钟。管理员需要先检查阀门，未确认水位之前不得启动水",
+              "polygon": [
+                [
+                  65.0,
+                  167.0
+                ],
+                [
+                  803.0,
+                  167.0
+                ],
+                [
+                  803.0,
+                  193.0
+                ],
+                [
+                  65.0,
+                  193.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "64b55b93a93446c2cdcf67d27efc65b4243647e2d5e48bb1dac338c9c55994e4",
+                "crop_width": 738,
+                "crop_height": 26
+              }
+            },
+            {
+              "model_text": "泵。",
+              "text": "泵。",
+              "polygon": [
+                [
+                  62.0,
+                  203.0
+                ],
+                [
+                  105.0,
+                  203.0
+                ],
+                [
+                  105.0,
+                  237.0
+                ],
+                [
+                  62.0,
+                  237.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "b224bc01b2e7db8d4c434b5c1cf4db1eefd1069e1bdd89623c2c10afdfea2bd8",
+                "crop_width": 43,
+                "crop_height": 34
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 5,
+          "kind": "original-calibration-en",
+          "truth": "Workshop counter 8 holds the brass gauges. The spare cable is 26 m long. Return each tool to its marked tray. Do not operate the cutter without its guard.",
+          "model_text": "Workshop counter 8 holds the brass gauges. The spare\ncable is 26 m long. Return each tool to its marked tray. Do\nnot operate the cutter without its guard.",
+          "text": "Workshop counter 8 holds the brass gauges. The spare\ncable is 26 m long. Return each tool to its marked tray. Do\nnot operate the cutter without its guard.",
+          "capture_digest": "869aa56625a99e711651e4bb02a6e563aca0c333aa7d6a0ffb320ca364a671c0",
+          "input_digest": "954e23a5f9dd2ad2130c8dfd71d9c1b0f23f1e42e0354cd4ee0239b9eaddfefe",
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "fact": "counter 8",
+              "present": true
+            },
+            {
+              "fact": "26 m long",
+              "present": true
+            },
+            {
+              "fact": "Do not operate the cutter without its guard",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "8",
+                "26"
+              ],
+              "chinese_numbers": [],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [
+                "not",
+                "without"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "8",
+                "26"
+              ],
+              "chinese_numbers": [],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [
+                "not",
+                "without"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "Workshop counter 8 holds the brass gauges. The spare",
+              "text": "Workshop counter 8 holds the brass gauges. The spare",
+              "polygon": [
+                [
+                  63.0,
+                  126.0
+                ],
+                [
+                  765.0,
+                  129.0
+                ],
+                [
+                  765.0,
+                  161.0
+                ],
+                [
+                  63.0,
+                  159.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "30377686c86ebefa7818cdf7013956414a0d01cd966746a995e08d280892c9c1",
+                "crop_width": 702,
+                "crop_height": 33
+              }
+            },
+            {
+              "model_text": "cable is 26 m long. Return each tool to its marked tray. Do",
+              "text": "cable is 26 m long. Return each tool to its marked tray. Do",
+              "polygon": [
+                [
+                  65.0,
+                  171.0
+                ],
+                [
+                  795.0,
+                  171.0
+                ],
+                [
+                  795.0,
+                  201.0
+                ],
+                [
+                  65.0,
+                  201.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "1a7d50ae6b57d17eb75ad8ba4c8f01c425c6dfe20a3fbe36292507f5b1e3adbc",
+                "crop_width": 730,
+                "crop_height": 30
+              }
+            },
+            {
+              "model_text": "not operate the cutter without its guard.",
+              "text": "not operate the cutter without its guard.",
+              "polygon": [
+                [
+                  64.0,
+                  213.0
+                ],
+                [
+                  559.0,
+                  213.0
+                ],
+                [
+                  559.0,
+                  243.0
+                ],
+                [
+                  64.0,
+                  243.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "4b136216b93717c385e6b4176e99d8e220b97275656bcb4bdd811a87f84c3caa",
+                "crop_width": 495,
+                "crop_height": 30
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 6,
+          "kind": "original-calibration-zh",
+          "truth": "博物馆本周展示一百零五枚纪念章。东侧展柜保存复制品，西侧展柜保存原件。参观者可以拍照，但禁止使用闪光灯。",
+          "model_text": "博物馆本周展示一百零五枚纪念章。东侧展柜保存复制品，\n西侧展柜保存原件。参观者可以拍照，但禁止使用闪光灯。",
+          "text": "博物馆本周展示一百零五枚纪念章。东侧展柜保存复制品，\n西侧展柜保存原件。参观者可以拍照，但禁止使用闪光灯。",
+          "capture_digest": "8f7878b425b1abf8142c612f7e0cd4790e1f2854028e027b5c0ecadae110dab4",
+          "input_digest": "cb46c1dd0ac966690e9e47eb632dcccaed99400a009715301e6c8c3c6ac28e73",
+          "cer": 0.0,
+          "english_wer": null,
+          "critical_facts": [
+            {
+              "fact": "一百零五枚纪念章",
+              "present": true
+            },
+            {
+              "fact": "东侧展柜保存复制品",
+              "present": true
+            },
+            {
+              "fact": "西侧展柜保存原件",
+              "present": true
+            },
+            {
+              "fact": "禁止使用闪光灯",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "一百零五"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "禁止"
+              ]
+            },
+            "actual": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "一百零五"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "禁止"
+              ]
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "博物馆本周展示一百零五枚纪念章。东侧展柜保存复制品，",
+              "text": "博物馆本周展示一百零五枚纪念章。东侧展柜保存复制品，",
+              "polygon": [
+                [
+                  64.0,
+                  125.0
+                ],
+                [
+                  794.0,
+                  127.0
+                ],
+                [
+                  794.0,
+                  156.0
+                ],
+                [
+                  64.0,
+                  155.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "9185b35475838b41c7f0b0b240422f01d3d922e255f86b546e05c0ebacc6f62f",
+                "crop_width": 730,
+                "crop_height": 30
+              }
+            },
+            {
+              "model_text": "西侧展柜保存原件。参观者可以拍照，但禁止使用闪光灯。",
+              "text": "西侧展柜保存原件。参观者可以拍照，但禁止使用闪光灯。",
+              "polygon": [
+                [
+                  65.0,
+                  166.0
+                ],
+                [
+                  785.0,
+                  166.0
+                ],
+                [
+                  785.0,
+                  195.0
+                ],
+                [
+                  65.0,
+                  195.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "4c1257ee766f2ce172eb70ab930c4ff7e8c5571c3e6de576139d1ffe7aeccb6c",
+                "crop_width": 720,
+                "crop_height": 29
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 7,
+          "kind": "original-calibration-en",
+          "truth": "The music school lends 32 score books every Friday. Return borrowed books within 9 days. Write the shelf code LP72 on the receipt. No food is allowed beside the instruments.",
+          "model_text": "The music school lends 32 score books every Friday.\nReturn borrowed books within 9 days. Write the shelf code\nLP72 on the receipt. No food is allowed beside the\ninstruments.",
+          "text": "The music school lends 32 score books every Friday.\nReturn borrowed books within 9 days. Write the shelf code\nLP72 on the receipt. No food is allowed beside the\ninstruments.",
+          "capture_digest": "2651731fa4324eacf36cfe978b258930b23c863c3d33783537a7bcec15d7ec20",
+          "input_digest": "7cec17102e12242da1a0b5e4c3d6ee7a1e4cb202ad0a095bf53c52ca70e93807",
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "fact": "32 score books",
+              "present": true
+            },
+            {
+              "fact": "9 days",
+              "present": true
+            },
+            {
+              "fact": "LP72",
+              "present": true
+            },
+            {
+              "fact": "No food is allowed",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "32",
+                "9",
+                "72"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "LP72"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "no"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "32",
+                "9",
+                "72"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "LP72"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "no"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [
+            {
+              "literal": "LP72",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            }
+          ],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "The music school lends 32 score books every Friday.",
+              "text": "The music school lends 32 score books every Friday.",
+              "polygon": [
+                [
+                  60.0,
+                  124.0
+                ],
+                [
+                  735.0,
+                  128.0
+                ],
+                [
+                  734.0,
+                  161.0
+                ],
+                [
+                  60.0,
+                  158.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "4df81e2d19d758cef466ad0973050da0ce77ab24ca7e285aab145b4a04a0812e",
+                "crop_width": 675,
+                "crop_height": 34
+              }
+            },
+            {
+              "model_text": "Return borrowed books within 9 days. Write the shelf code",
+              "text": "Return borrowed books within 9 days. Write the shelf code",
+              "polygon": [
+                [
+                  63.0,
+                  170.0
+                ],
+                [
+                  800.0,
+                  170.0
+                ],
+                [
+                  800.0,
+                  200.0
+                ],
+                [
+                  63.0,
+                  200.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "61647823b45f7a6d33d8c1f8a8313ba60fe1c2736abf01ce28ec0dd6f270d134",
+                "crop_width": 737,
+                "crop_height": 30
+              }
+            },
+            {
+              "model_text": "LP72 on the receipt. No food is allowed beside the",
+              "text": "LP72 on the receipt. No food is allowed beside the",
+              "polygon": [
+                [
+                  62.0,
+                  213.0
+                ],
+                [
+                  700.0,
+                  213.0
+                ],
+                [
+                  700.0,
+                  242.0
+                ],
+                [
+                  62.0,
+                  242.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "bbace67b9ff954d79a63ecc42eba2a4730433c24bb4be69349f2abca03e1cc94",
+                "crop_width": 638,
+                "crop_height": 29
+              }
+            },
+            {
+              "model_text": "instruments.",
+              "text": "instruments.",
+              "polygon": [
+                [
+                  60.0,
+                  252.0
+                ],
+                [
+                  220.0,
+                  255.0
+                ],
+                [
+                  220.0,
+                  286.0
+                ],
+                [
+                  60.0,
+                  282.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 3,
+                "crop_pixels_sha256": "b8a8be07029aff3508bff720596c5caa6f30f10599303725ed876d02548a1bc8",
+                "crop_width": 160,
+                "crop_height": 31
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 8,
+          "kind": "original-calibration-zh",
+          "truth": "码头的橙色浮标距离岸边三十六米。值班人员每隔两小时记录风向。大雾期间暂停小船出航，不得移动白色警示牌。",
+          "model_text": "码头的橙色浮标距离岸边三十六米。值班人员每隔两小时记\n录风向。大雾期间暂停小船出航，不得移动白色警示牌。",
+          "text": "码头的橙色浮标距离岸边三十六米。值班人员每隔两小时记\n录风向。大雾期间暂停小船出航，不得移动白色警示牌。",
+          "capture_digest": "e86704c697efa4d4fd40f782d7735cf8e648fe6bc3d9370780b5b690124685f1",
+          "input_digest": "65011435cb2b03142ad71883b08b824e2df595f9ecc8b2f62059b6feabbeb69b",
+          "cer": 0.0,
+          "english_wer": null,
+          "critical_facts": [
+            {
+              "fact": "三十六米",
+              "present": true
+            },
+            {
+              "fact": "每隔两小时",
+              "present": true
+            },
+            {
+              "fact": "大雾期间暂停小船出航",
+              "present": true
+            },
+            {
+              "fact": "不得移动白色警示牌",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "三十六",
+                "两"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "暂停",
+                "不得"
+              ]
+            },
+            "actual": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "三十六",
+                "两"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "暂停",
+                "不得"
+              ]
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "码头的橙色浮标距离岸边三十六米。值班人员每隔两小时记",
+              "text": "码头的橙色浮标距离岸边三十六米。值班人员每隔两小时记",
+              "polygon": [
+                [
+                  65.0,
+                  128.0
+                ],
+                [
+                  802.0,
+                  128.0
+                ],
+                [
+                  802.0,
+                  154.0
+                ],
+                [
+                  65.0,
+                  154.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "4b99740257e5dd7e4dc7e29535599c018fc478f77def1bfe139b1cac57a394e8",
+                "crop_width": 737,
+                "crop_height": 26
+              }
+            },
+            {
+              "model_text": "录风向。大雾期间暂停小船出航，不得移动白色警示牌。",
+              "text": "录风向。大雾期间暂停小船出航，不得移动白色警示牌。",
+              "polygon": [
+                [
+                  65.0,
+                  166.0
+                ],
+                [
+                  755.0,
+                  166.0
+                ],
+                [
+                  755.0,
+                  195.0
+                ],
+                [
+                  65.0,
+                  195.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "unsupported character set or length",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "57c06d24ab23460a6201d39682a3d8ebe92c2ea44383d07cf94849110d7f76b6",
+                "crop_width": 690,
+                "crop_height": 29
+              }
+            }
+          ],
+          "quality_passed": true
+        }
+      ],
+      "request_id": "e9a6250068514abaa8ad50efc67bce80",
+      "manifest_digest": "bbb94b5c48bb3c7d3186779f99c3aed0e43ee20d772e08194ca6b0feb0c00e75",
+      "gate": "ready",
+      "gaps": [],
+      "completed_worker_captures": 8,
+      "distinct_worker_pids": 8,
+      "candidate_quality_passed": true,
+      "actual_application_artifacts": {
+        "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+        "cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c"
+      },
+      "whitespace_policy": {
+        "id": "pixel-ctc-whitespace-v1",
+        "grayscale_thresholds": [
+          64,
+          128,
+          192
+        ],
+        "minimum_gap_median_ratio": 2.5,
+        "minimum_ctc_space_probability": 0.02,
+        "maximum_peak_distance_crop_heights": 0.5,
+        "minimum_nonwhitespace_characters": 8
+      },
+      "real_service_calls": 0,
+      "independent_set_executed": false,
+      "overall_p9_acceptance": "insufficient"
+    },
+    "engine_calls": 8,
+    "original_input_and_model_text_exact": true,
+    "all_physical_projections_equal_retained_candidate": true,
+    "same_inputs_reused_for_development": true,
+    "independent_acceptance": false
+  },
+  "four_page_challenges": {
+    "interpretation": {
+      "status": "executed_quality_failed",
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "clean_export_challenge_report_sha256": "167f64dae388a85ee4399fdd563e1f3f3f8a50096446666d235f651f769ab47e",
+      "same_working_tree_raw_and_candidate_texts": true,
+      "quality_passed": 1,
+      "cases": 4,
+      "strict_critical_results": [
+        {
+          "page": 1,
+          "kind": "codes",
+          "critical_passed": true,
+          "cer": 0.0,
+          "english_wer": 0.0
+        },
+        {
+          "page": 2,
+          "kind": "decimals",
+          "critical_passed": false,
+          "cer": 0.0,
+          "english_wer": 0.23809523809523808
+        },
+        {
+          "page": 3,
+          "kind": "tracking",
+          "critical_passed": false,
+          "cer": 0.0,
+          "english_wer": 0.4444444444444444
+        },
+        {
+          "page": 4,
+          "kind": "duplicate",
+          "critical_passed": false,
+          "cer": 0.007692307692307693,
+          "english_wer": 0.0
+        }
+      ],
+      "independent_set_executed": false,
+      "scale_expansion_permitted": false,
+      "real_service_calls": 0,
+      "overall_p9_acceptance": "insufficient"
+    },
+    "report": {
+      "scope": "Clean exported-source public-module calibration challenges only. Not independent or release acceptance.",
+      "plan_sha256": "c120ddb2e8d17dd5e8b5478b0975d58f8d41d569d53f16103e3c7d520fa406f7",
+      "source_sha256": {
+        "ultrakb/recognition/cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+        "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+        "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+        "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+        "tests/test_recognition_local_cpu.py": "2ffef9e7545bd48f0194f51cb8008b342a47746a0b4165c142fe41e7540c19ee",
+        "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+        "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+      },
+      "elapsed_seconds": 6.540344092994928,
+      "rows": [
+        {
+          "page": 1,
+          "kind": "codes",
+          "truth": "Codes: NW61, HT83, AB12, RZ804.\nNever insert spaces inside these codes.",
+          "model_text": "Codes: NW61,HT83,AB12, RZ804.\nNever insert spaces inside these codes.",
+          "text": "Codes: NW61,HT83,AB12, RZ804.\nNever insert spaces inside these codes.",
+          "capture_digest": "36e27fac0867b005b9195a23476a7c6541af58a5d5d69e56acfc1a21db79325e",
+          "input_digest": "b726945371a4f27b8fca8d0d66f18773d0a1e52c3ad01fd110d2500b222a4ca3",
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "fact": "Codes: NW61, HT83, AB12, RZ804.\nNever insert spaces inside these codes.",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "61",
+                "83",
+                "12",
+                "804"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "NW61",
+                "HT83",
+                "AB12",
+                "RZ804"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "61",
+                "83",
+                "12",
+                "804"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "NW61",
+                "HT83",
+                "AB12",
+                "RZ804"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [
+            {
+              "literal": "NW61",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            },
+            {
+              "literal": "HT83",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            },
+            {
+              "literal": "AB12",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            },
+            {
+              "literal": "RZ804",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            }
+          ],
+          "critical_passed": true,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "Codes: NW61,HT83,AB12, RZ804.",
+              "text": "Codes: NW61,HT83,AB12, RZ804.",
+              "polygon": [
+                [
+                  51.0,
+                  139.0
+                ],
+                [
+                  456.0,
+                  139.0
+                ],
+                [
+                  456.0,
+                  168.0
+                ],
+                [
+                  51.0,
+                  168.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "fc8bc662f46718da2c24992d80f8a3a8273ed0205bebac124ec91802aca6c69c",
+                "crop_width": 405,
+                "crop_height": 29
+              }
+            },
+            {
+              "model_text": "Never insert spaces inside these codes.",
+              "text": "Never insert spaces inside these codes.",
+              "polygon": [
+                [
+                  50.0,
+                  189.0
+                ],
+                [
+                  520.0,
+                  189.0
+                ],
+                [
+                  520.0,
+                  219.0
+                ],
+                [
+                  50.0,
+                  219.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "917f7f7e64fd8521246e05d345d232d10abeed30733e9db9dd83dd9510e1d0c4",
+                "crop_width": 470,
+                "crop_height": 30
+              }
+            }
+          ],
+          "quality_passed": true
+        },
+        {
+          "page": 2,
+          "kind": "decimals",
+          "truth": "The limit is 3.75 V at 07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+          "model_text": "Thelimit is3.75 Vat07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+          "text": "The limit is3.75 Vat07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+          "capture_digest": "4b21666e68a39e216a39d30483d01b089d6e4547ee2e69e5a04c09b5771cfe72",
+          "input_digest": "f0f93c68320f908a42d6822b5c74a9e7c12e94571a50b5cbd8c2fe20408c6924",
+          "cer": 0.0,
+          "english_wer": 0.23809523809523808,
+          "critical_facts": [
+            {
+              "fact": "The limit is 3.75 V at 07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "3.75",
+                "07:45",
+                "0.05",
+                "12.50",
+                "92"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "LK92"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "3.75",
+                "07:45",
+                "0.05",
+                "12.50",
+                "92"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "LK92"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [
+            {
+              "literal": "3.75",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 0,
+              "matched": false
+            },
+            {
+              "literal": "07:45",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 0,
+              "matched": false
+            },
+            {
+              "literal": "0.05",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            },
+            {
+              "literal": "12.50",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            },
+            {
+              "literal": "LK92",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 1,
+              "matched": true
+            }
+          ],
+          "critical_passed": false,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "Thelimit is3.75 Vat07:45.",
+              "text": "The limit is3.75 Vat07:45.",
+              "polygon": [
+                [
+                  51.0,
+                  140.0
+                ],
+                [
+                  367.0,
+                  140.0
+                ],
+                [
+                  367.0,
+                  166.0
+                ],
+                [
+                  51.0,
+                  166.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [
+                  {
+                    "after_character": 2,
+                    "left": "e",
+                    "right": "l",
+                    "ctc_space_probability": 0.20239946246147156,
+                    "pixel_gaps": [
+                      {
+                        "threshold": 64,
+                        "gap": 11,
+                        "median_gap": 4.0
+                      },
+                      {
+                        "threshold": 128,
+                        "gap": 10,
+                        "median_gap": 3.0
+                      },
+                      {
+                        "threshold": 192,
+                        "gap": 9,
+                        "median_gap": 3.0
+                      }
+                    ]
+                  }
+                ],
+                "status": "applied",
+                "reason": "pixel and CTC agreement",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "0dc6efe719628504a395a68105028f5f359396cff440c31bd87cf897f19e8c9a",
+                "crop_width": 316,
+                "crop_height": 26
+              }
+            },
+            {
+              "model_text": "Do not change 0.05 A or 12.50 kPa.",
+              "text": "Do not change 0.05 A or 12.50 kPa.",
+              "polygon": [
+                [
+                  50.0,
+                  189.0
+                ],
+                [
+                  465.0,
+                  189.0
+                ],
+                [
+                  465.0,
+                  219.0
+                ],
+                [
+                  50.0,
+                  219.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "ee37441b14dbc752bf543c97dbf577721c426996b9a9e51fe493fb612774dbbc",
+                "crop_width": 415,
+                "crop_height": 30
+              }
+            },
+            {
+              "model_text": "Reference LK92.",
+              "text": "Reference LK92.",
+              "polygon": [
+                [
+                  50.0,
+                  239.0
+                ],
+                [
+                  244.0,
+                  239.0
+                ],
+                [
+                  244.0,
+                  266.0
+                ],
+                [
+                  50.0,
+                  266.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "8304efc2c78eae3071d742a826a2c1b7d20ac05fd44fcd4163f03826aa4ec8f9",
+                "crop_width": 194,
+                "crop_height": 27
+              }
+            }
+          ],
+          "quality_passed": false
+        },
+        {
+          "page": 3,
+          "kind": "tracking",
+          "truth": "Identifier NW61 stays intact.\nNever split the printed identifier.",
+          "model_text": "Identifier N W 6 1 stays intact.\nNever split the printed identifier.",
+          "text": "Identifier N W 6 1 stays intact.\nNever split the printed identifier.",
+          "capture_digest": "0e2c2df174b69e046a2986e12939c5472204d58ffcadee99a5243e5309455c46",
+          "input_digest": "ff2be38cbb30826db8310548261a2b63daaf6c3b83c2b70359350f303de12963",
+          "cer": 0.0,
+          "english_wer": 0.4444444444444444,
+          "critical_facts": [
+            {
+              "fact": "Identifier NW61 stays intact.\nNever split the printed identifier.",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "61"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "NW61"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "6",
+                "1"
+              ],
+              "chinese_numbers": [],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "matched": false,
+            "whole_page_lexical_match": true
+          },
+          "strict_literal_boundaries": [
+            {
+              "literal": "NW61",
+              "expected_exact_bounded_occurrences": 1,
+              "actual_exact_bounded_occurrences": 0,
+              "matched": false
+            }
+          ],
+          "critical_passed": false,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "Identifier N W 6 1 stays intact.",
+              "text": "Identifier N W 6 1 stays intact.",
+              "polygon": [
+                [
+                  49.0,
+                  138.0
+                ],
+                [
+                  406.0,
+                  139.0
+                ],
+                [
+                  406.0,
+                  169.0
+                ],
+                [
+                  49.0,
+                  168.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "185658868d2546d7f23958605de4943f0de4af4bc8473e55c19f5c04aaba1932",
+                "crop_width": 357,
+                "crop_height": 30
+              }
+            },
+            {
+              "model_text": "Never split the printed identifier.",
+              "text": "Never split the printed identifier.",
+              "polygon": [
+                [
+                  50.0,
+                  189.0
+                ],
+                [
+                  444.0,
+                  189.0
+                ],
+                [
+                  444.0,
+                  219.0
+                ],
+                [
+                  50.0,
+                  219.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "001d08f8214648aac515ab32f32f5b381b9c28f0f776c93bd78e4b4efc06a91f",
+                "crop_width": 394,
+                "crop_height": 30
+              }
+            }
+          ],
+          "quality_passed": false
+        },
+        {
+          "page": 4,
+          "kind": "duplicate",
+          "truth": "The station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.\nThe station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.",
+          "model_text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthe locked barrier. Reference Nw61.\nThe station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthe locked barrier. Reference Nw61.",
+          "text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthe locked barrier. Reference Nw61.\nThe station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthe locked barrier. Reference Nw61.",
+          "capture_digest": "8939602c3068bafd8d043d69c254f8d1553a6c4da6e66543f0e32f61933b28c1",
+          "input_digest": "ee8e99f5bdec448bc5eff47f8e0ef53ad126fdfedfd6d85969ca0617fe32e61d",
+          "cer": 0.007692307692307693,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "fact": "The station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.\nThe station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.",
+              "present": false
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "07:45",
+                "6",
+                "61",
+                "07:45",
+                "6",
+                "61"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "NW61",
+                "NW61"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not",
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "07:45",
+                "6",
+                "61",
+                "07:45",
+                "6",
+                "61"
+              ],
+              "chinese_numbers": [],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [
+                "not",
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "matched": false,
+            "whole_page_lexical_match": false
+          },
+          "strict_literal_boundaries": [
+            {
+              "literal": "NW61",
+              "expected_exact_bounded_occurrences": 2,
+              "actual_exact_bounded_occurrences": 0,
+              "matched": false
+            }
+          ],
+          "critical_passed": false,
+          "nonwhitespace_preserved": true,
+          "physical_projection_matches_capture": true,
+          "spacing_lines": [
+            {
+              "model_text": "The station ticket office opens at 07:45. Platform 6 serves",
+              "text": "The station ticket office opens at 07:45. Platform 6 serves",
+              "polygon": [
+                [
+                  62.0,
+                  126.0
+                ],
+                [
+                  789.0,
+                  128.0
+                ],
+                [
+                  789.0,
+                  158.0
+                ],
+                [
+                  62.0,
+                  157.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 0,
+                "crop_pixels_sha256": "e91e03aa3cdcb8179c7b564d74ce3e1ba639867e934be619d6ee5a998813eec3",
+                "crop_width": 727,
+                "crop_height": 31
+              }
+            },
+            {
+              "model_text": "the morning train. Keep the yellow lane clear. Do not cross",
+              "text": "the morning train. Keep the yellow lane clear. Do not cross",
+              "polygon": [
+                [
+                  61.0,
+                  169.0
+                ],
+                [
+                  803.0,
+                  169.0
+                ],
+                [
+                  803.0,
+                  202.0
+                ],
+                [
+                  61.0,
+                  202.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 1,
+                "crop_pixels_sha256": "560c0dcf293feb34b4767f5368baa0b1297a7c279358827a6ec444cea096ee5a",
+                "crop_width": 742,
+                "crop_height": 33
+              }
+            },
+            {
+              "model_text": "the locked barrier. Reference Nw61.",
+              "text": "the locked barrier. Reference Nw61.",
+              "polygon": [
+                [
+                  62.0,
+                  212.0
+                ],
+                [
+                  528.0,
+                  212.0
+                ],
+                [
+                  528.0,
+                  241.0
+                ],
+                [
+                  62.0,
+                  241.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 2,
+                "crop_pixels_sha256": "a41260d4ffd0bcd5f9ed76ed983885decbabaa376431d5f4ed2450e3b1683679",
+                "crop_width": 466,
+                "crop_height": 29
+              }
+            },
+            {
+              "model_text": "The station ticket office opens at 07:45. Platform 6 serves",
+              "text": "The station ticket office opens at 07:45. Platform 6 serves",
+              "polygon": [
+                [
+                  62.0,
+                  426.0
+                ],
+                [
+                  790.0,
+                  428.0
+                ],
+                [
+                  790.0,
+                  459.0
+                ],
+                [
+                  62.0,
+                  457.0
+                ]
+              ],
+              "whitespace": {
+                "status": "unchanged",
+                "insertions": [],
+                "reason": "pixel/CTC character correspondence not established",
+                "recognition_index": 3,
+                "crop_pixels_sha256": "ec913cabb8d03dc206d30d67f1304ad0125853ffe6432d4c6e23a06a0b6d84a3",
+                "crop_width": 728,
+                "crop_height": 31
+              }
+            },
+            {
+              "model_text": "the morning train. Keep the yellow lane clear. Do not cross",
+              "text": "the morning train. Keep the yellow lane clear. Do not cross",
+              "polygon": [
+                [
+                  64.0,
+                  471.0
+                ],
+                [
+                  802.0,
+                  471.0
+                ],
+                [
+                  802.0,
+                  501.0
+                ],
+                [
+                  64.0,
+                  501.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 4,
+                "crop_pixels_sha256": "db7d224c342bd49c06e3754261b6562897557255b570fdf98a1541bce831f8ab",
+                "crop_width": 738,
+                "crop_height": 30
+              }
+            },
+            {
+              "model_text": "the locked barrier. Reference Nw61.",
+              "text": "the locked barrier. Reference Nw61.",
+              "polygon": [
+                [
+                  62.0,
+                  512.0
+                ],
+                [
+                  530.0,
+                  512.0
+                ],
+                [
+                  530.0,
+                  541.0
+                ],
+                [
+                  62.0,
+                  541.0
+                ]
+              ],
+              "whitespace": {
+                "insertions": [],
+                "status": "unchanged",
+                "reason": "no missing separator established",
+                "recognition_index": 5,
+                "crop_pixels_sha256": "112447f82198d25272f5701ef8fe405997c21d6afffa7bbc3e426a34b93506f8",
+                "crop_width": 468,
+                "crop_height": 29
+              }
+            }
+          ],
+          "quality_passed": false
+        }
+      ],
+      "request_id": "15218b0bab2843dc93c5bd9a0fac17ac",
+      "manifest_digest": "73242c172cffb09b4015a70d6c35be0cf26578354aafe871e0ea0d510b8c4839",
+      "gate": "ready",
+      "gaps": [],
+      "completed_worker_captures": 4,
+      "distinct_worker_pids": 4,
+      "candidate_quality_passed": false,
+      "actual_application_artifacts": {
+        "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+        "cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c"
+      },
+      "whitespace_policy": {
+        "id": "pixel-ctc-whitespace-v1",
+        "grayscale_thresholds": [
+          64,
+          128,
+          192
+        ],
+        "minimum_gap_median_ratio": 2.5,
+        "minimum_ctc_space_probability": 0.02,
+        "maximum_peak_distance_crop_heights": 0.5,
+        "minimum_nonwhitespace_characters": 8
+      },
+      "real_service_calls": 0,
+      "independent_set_executed": false,
+      "overall_p9_acceptance": "insufficient"
+    },
+    "quality_passed": 1,
+    "cases": 4,
+    "overall_quality_passed": false,
+    "gate_warning": "Runtime gate ready reports complete OCR evidence; critical quality evaluation still fails three cases. It is not semantic accuracy acceptance.",
+    "working_tree_precursor_calls": 4,
+    "clean_export_recheck_calls": 4,
+    "same_input_and_output_texts": true,
+    "new_policy_changes": "Only Thelimit to The limit on decimal page; the pre-existing missing separators, tracked code spaces and Nw61 case error remain.",
+    "independent_or_scale_expanded": false
+  },
+  "frozen_build": {
+    "status": "passed",
+    "source_identity": {
+      "version": "0.1.dev333+gd78e7fb8df59",
+      "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+    },
+    "entrypoints": {
+      "UltraKB": {
+        "sha256": "3db3d8900cdf85101cc681b73c1375df0a1f3356974c3f443f59ae8387cb0615",
+        "bytes": 39268768,
+        "inode": 53368171
+      },
+      "UltraKBCLI": {
+        "sha256": "3db3d8900cdf85101cc681b73c1375df0a1f3356974c3f443f59ae8387cb0615",
+        "bytes": 39268768,
+        "inode": 53368171
+      },
+      "UltraKBAPI": {
+        "sha256": "3db3d8900cdf85101cc681b73c1375df0a1f3356974c3f443f59ae8387cb0615",
+        "bytes": 39268768,
+        "inode": 53368171
+      },
+      "UltraKBVerify": {
+        "sha256": "3db3d8900cdf85101cc681b73c1375df0a1f3356974c3f443f59ae8387cb0615",
+        "bytes": 39268768,
+        "inode": 53368171
+      }
+    },
+    "observation_sha256": "31ced787759672011163601a3ff24ffa61e3cf9ee6a536b08a0749304414b974",
+    "plan_sha256": "5aa77400a688744bdad8fc627508b84d2cef2dfcfeb95b3c60f8f0332474209c",
+    "log_sha256": "35794e6cecd30cde3b3352d008e79d5e61c750a8c5b1495fa7d2fbb32c8637b4",
+    "elapsed_seconds": 57.65492957201786,
+    "sampled_rss_kib": 503220,
+    "sampled_private_apparent_bytes": 2523751505,
+    "exact_worker_and_helper_source_included": true,
+    "inference_calls": 0,
+    "external_service_calls": 0,
+    "scope": "Actual complete PyInstaller build and included standalone sources; not installation/GUI/platform acceptance."
+  },
+  "frozen_inventory": {
+    "asset": {
+      "path": "docs/validation/issue-165-cpu-spacing/frozen-inventory.json.gz",
+      "sha256": "4573dee3e21c527a248c7ddb48a57ff771db80ac5028c09a93cb949501f5fc09",
+      "bytes": 1551055,
+      "uncompressed_sha256": "ef894b3282067cad19f73259288e529c7d7df2aa7fec8c13c399ad661b0f4a01",
+      "uncompressed_bytes": 11668889
+    },
+    "mapped_files": 20317,
+    "embedded_modules": 7766,
+    "all_actual_files_unchanged": true,
+    "source_mapping_scope": "Primary build inputs only, not complete nested license/source redistribution or clean-OS installation acceptance."
+  },
+  "frozen_entries": {
+    "status": "passed",
+    "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "entrypoint_sha256": "3db3d8900cdf85101cc681b73c1375df0a1f3356974c3f443f59ae8387cb0615",
+    "original_partial_runner_failure": {
+      "result_sha256": "62afa4728dc931f649f14b8b586a792bbe2a3a5caf0af29eaec742ad01ae8e42",
+      "reason": "HTTP request-method observer attribute after complete CLI CPU/self-check/add/read; no product error or repeated OCR."
+    },
+    "completed_cli_commands": [
+      {
+        "name": "01-init",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+          "init",
+          "--model",
+          "gpt-5.4",
+          "--language",
+          "en"
+        ],
+        "exit_code": 0,
+        "stdout_sha256": "5093a799f99ce863f5c4e99eaddbfc0e8b4b5b8a531ce911e62525dc9d8e1e53",
+        "stderr_sha256": "6778fa3c14635d037aa71be9b0b8758409447d950689b485c1366347da03cc00"
+      },
+      {
+        "name": "02-private-settings",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/.venv/bin/python",
+          "-B",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/prepare_frozen_settings_v2.py",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/frozen-entries-v2/libraries/SpacingKB",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/frozen-entries-v2/settings-before.json"
+        ],
+        "exit_code": 0,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "6a334d77b0482af40fa7d41e8e0c01aac4505614fe55794585fd9ce416c7cd3b"
+      },
+      {
+        "name": "03-self-check",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+          "recognition",
+          "cpu-self-check"
+        ],
+        "exit_code": 0,
+        "stdout_sha256": "734eb8e09257543b6c41579907363ffa46666f7ec5294207b3cb38a704346493",
+        "stderr_sha256": "445929d2e2e9d91554dc5c26d7e46fe8bb9e1c07cffe9bcaf6995c4dc012e774"
+      },
+      {
+        "name": "04-add",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+          "--kb-dir",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/frozen-entries-v2/libraries/SpacingKB",
+          "add",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/tests/fixtures/pdf-spacing-calibration.pdf",
+          "--no-download-remote-assets"
+        ],
+        "exit_code": 0,
+        "stdout_sha256": "47463187dbe93a18937cb806e1238ee78b74e43d6bdc13acf1a1462b1e382d9a",
+        "stderr_sha256": "a1073e238d782ff500073238172ca1bf2103015de0309d4a3c36c289e4427ea6"
+      },
+      {
+        "name": "05-read",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+          "--kb-dir",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/frozen-entries-v2/libraries/SpacingKB",
+          "recognition",
+          "read",
+          "bebe4ea404d64a72b789db02ba078dd7"
+        ],
+        "exit_code": 0,
+        "stdout_sha256": "1218173db0887e28565bc08655297979a605db898faf30ba7094394737caa80a",
+        "stderr_sha256": "c60465f25042080a0dbd8796b0a3dd3212b93312f9434d928c56f57dcb3c1ae2"
+      }
+    ],
+    "actual_two_cpu_observation_sha256": "a65baea0357d94ea05ce81cdd145f9facbc0f4e3643695058df5e328dbeee934",
+    "fixed_cli_http_read_result_sha256": "9ac959ca3fbe986f5ca0292771ee563467fbdadc23fbc0babaec9043c8972f12",
+    "retained_request_id": "bebe4ea404d64a72b789db02ba078dd7",
+    "manifest_digest": "fb2e278a649b8859a47efa6b6167abe5508097069ca0872aaf64a50b9c458838",
+    "cas_files_verified": 18,
+    "scopes": [
+      [
+        "closed",
+        1
+      ]
+    ],
+    "counts": {
+      "ukb_recognition_attempts": 1,
+      "ukb_recognition_results": 1,
+      "ukb_recognition_checkpoints": 1,
+      "ukb_recognition_cloud_submissions": 0,
+      "ukb_usage_requests": 0,
+      "ukb_index_revisions": 0,
+      "ukb_compile_records": 0
+    },
+    "original_preserved": true,
+    "raw_worker_sha256": "dc234100d43ed35ded3ec11f1e91782046a8167f80e73308418de078e1033e03",
+    "raw_model_text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthelockedbarrier.ReferenceNW61.",
+    "readable_text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthe locked barrier. Reference NW61.",
+    "insertions": [
+      {
+        "after_character": 2,
+        "left": "e",
+        "right": "l",
+        "ctc_space_probability": 0.08258021622896194,
+        "pixel_gaps": [
+          {
+            "threshold": 64,
+            "gap": 12,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 128,
+            "gap": 10,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 192,
+            "gap": 10,
+            "median_gap": 2.0
+          }
+        ]
+      },
+      {
+        "after_character": 8,
+        "left": "d",
+        "right": "b",
+        "ctc_space_probability": 0.1092144176363945,
+        "pixel_gaps": [
+          {
+            "threshold": 64,
+            "gap": 12,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 128,
+            "gap": 12,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 192,
+            "gap": 11,
+            "median_gap": 2.0
+          }
+        ]
+      },
+      {
+        "after_character": 16,
+        "left": ".",
+        "right": "R",
+        "ctc_space_probability": 0.03232290968298912,
+        "pixel_gaps": [
+          {
+            "threshold": 64,
+            "gap": 14,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 128,
+            "gap": 14,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 192,
+            "gap": 12,
+            "median_gap": 2.0
+          }
+        ]
+      },
+      {
+        "after_character": 25,
+        "left": "e",
+        "right": "N",
+        "ctc_space_probability": 0.09905143082141876,
+        "pixel_gaps": [
+          {
+            "threshold": 64,
+            "gap": 12,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 128,
+            "gap": 12,
+            "median_gap": 3.0
+          },
+          {
+            "threshold": 192,
+            "gap": 11,
+            "median_gap": 2.0
+          }
+        ]
+      }
+    ],
+    "actual_application_artifacts": {
+      "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+      "cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c"
+    },
+    "whitespace_policy": {
+      "id": "pixel-ctc-whitespace-v1",
+      "grayscale_thresholds": [
+        64,
+        128,
+        192
+      ],
+      "minimum_gap_median_ratio": 2.5,
+      "minimum_ctc_space_probability": 0.02,
+      "maximum_peak_distance_crop_heights": 0.5,
+      "minimum_nonwhitespace_characters": 8
+    },
+    "worker_max_rss": {
+      "value": 352844,
+      "unit": "KiB"
+    },
+    "self_check": {
+      "profile_id": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+      "text": "UltraKB CPU 42",
+      "elapsed_seconds": 1.6236281400197186,
+      "input_digest": "a4e0feb40d12fdcd6274dc32801fb39f699a36b5113904fd7bc9f65caab845b3",
+      "capture_digest": "2bcc3517c17905fb2b9277878fc23816b5529731a0f5569a74216ffba6b567b1"
+    },
+    "observed_cpu_starts": 2,
+    "actual_document_attempts": 1,
+    "fixed_read_cpu_starts": 0,
+    "real_service_calls": 0,
+    "independent_set_executed": false,
+    "scope": "Known calibration input in actual frozen CLI, exact fixed CLI/HTTP reads; no GUI, broad OCR quality, compiler, release or other-platform claim.",
+    "overall_p9_acceptance": "insufficient"
+  },
+  "post_execution_artifacts": {
+    "status": "passed",
+    "source_identity": {
+      "version": "0.1.dev333+gd78e7fb8df59",
+      "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+    },
+    "inventory_sha256": "ef894b3282067cad19f73259288e529c7d7df2aa7fec8c13c399ad661b0f4a01",
+    "mapped_frozen_files": 20317,
+    "mapped_embedded_modules": 7766,
+    "all_actual_files_unchanged_after_frozen_cli_http": true,
+    "ignored_office_files_verified": 14029,
+    "test_layout_restored": true,
+    "source_and_original_dirty_files_unchanged": true,
+    "initial_inventory_layout_failures_retained": 2,
+    "inference_calls": 0
+  },
+  "automated_checks": {
+    "ruff": {
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "."
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 0.11527010798454285,
+      "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev333+gd78e7fb8df59",
+          "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev333+gd78e7fb8df59",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "1730042425717bc89581fe1b343b2ecd1979bb960c2a7cb373ad8bec84f6c6c2",
+      "summary": null,
+      "network_namespace": "net:[4026534382]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+    },
+    "format": {
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/.venv/bin/python",
+        "-m",
+        "ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 0.06523519300390035,
+      "log_sha256": "4e044c3e6ad5ebab82e2c76b4b9f9566379b6cbaef6d3949453c1ab205a1361b",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev333+gd78e7fb8df59",
+          "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev333+gd78e7fb8df59",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "1730042425717bc89581fe1b343b2ecd1979bb960c2a7cb373ad8bec84f6c6c2",
+      "summary": null,
+      "network_namespace": "net:[4026534382]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+    },
+    "mypy": {
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/.venv/bin/python",
+        "-m",
+        "mypy",
+        "ultrakb"
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 6.4746143410447985,
+      "log_sha256": "6c64419d9aadcfb578cabaf1be5582aad7d0447e21332885f9ca68b4c9459f2f",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev333+gd78e7fb8df59",
+          "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev333+gd78e7fb8df59",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "1730042425717bc89581fe1b343b2ecd1979bb960c2a7cb373ad8bec84f6c6c2",
+      "summary": null,
+      "network_namespace": "net:[4026534382]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+    },
+    "focused": {
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_recognition_local_cpu.py",
+        "tests/test_pdf_recognition_workflow.py",
+        "tests/test_recognition_evidence_types.py",
+        "tests/test_recognition_entrypoints.py",
+        "tests/test_recognition_settings.py",
+        "tests/test_application_boundaries.py",
+        "tests/test_file_size.py",
+        "-q",
+        "--tb=short",
+        "--test-layer",
+        "offline",
+        "--test-layer-report",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/checks-focused-layers.json",
+        "--basetemp",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/checks-focused-pytest"
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 27.06923345598625,
+      "log_sha256": "3ef19dbec1fa81adb722a46fb1d4e019dbcf186c2880f4178d01b544fbf253f5",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev333+gd78e7fb8df59",
+          "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev333+gd78e7fb8df59",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "1730042425717bc89581fe1b343b2ecd1979bb960c2a7cb373ad8bec84f6c6c2",
+      "summary": "26 passed, 8 skipped, 1 warning in 22.55s",
+      "network_namespace": "net:[4026534327]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+    },
+    "full": {
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "--test-layer",
+        "offline",
+        "--test-layer-report",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/checks-full_retry-layers.json",
+        "--basetemp",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/checks-full_retry-pytest"
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 2775.86483275902,
+      "log_sha256": "fae6002da5b2fc841a0cc362577eacc3c02125ba91eefa68918b4b0da6cbbb5a",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev333+gd78e7fb8df59",
+          "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev333+gd78e7fb8df59",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "1730042425717bc89581fe1b343b2ecd1979bb960c2a7cb373ad8bec84f6c6c2",
+      "summary": "3942 passed, 25 skipped, 561 deselected, 386 warnings in 2769.22s (0:46:09)",
+      "network_namespace": "net:[4026534327]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+    },
+    "working_tree_installed_cpu": {
+      "summary": "8 passed in 16.29s",
+      "observer_elapsed_seconds": 18.832256813009735,
+      "source_sha256": {
+        "ultrakb/recognition/cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+        "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+        "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+        "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+        "tests/test_recognition_local_cpu.py": "2ffef9e7545bd48f0194f51cb8008b342a47746a0b4165c142fe41e7540c19ee",
+        "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+        "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+      },
+      "log_sha256": "db8e5509c482c58612127495bd943ef532896c4ec3bc595aa1b3dc8ee202f30d",
+      "observation_sha256": "7e23d81e9bb14be24fb1ee1165a1ec70e55a8c996e55e15dc68087e9bb688152",
+      "observed_whole_page_worker_starts": 9,
+      "all_recorded_processes_reaped": true,
+      "original_dirty_files_byte_unchanged": 25,
+      "external_service_calls": 0,
+      "independent_set_calls": 0,
+      "overall_acceptance": "insufficient",
+      "scope": "Working-tree optional CPU integration behavior and source-profile cache separation, not independent quality."
+    },
+    "post_full_source": {
+      "status": "passed",
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "source_manifest_sha256": "1730042425717bc89581fe1b343b2ecd1979bb960c2a7cb373ad8bec84f6c6c2",
+      "verified_exported_files": 4372,
+      "exact_export_and_all_four_sdk_provenance_unchanged": true,
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev333+gd78e7fb8df59",
+          "commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev333+gd78e7fb8df59",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-spacing-source-v1/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "observer_sha256": "e82400192ab0b030821ad9876d130377e110fb1fe71c5c4a4b9d536178969646",
+      "elapsed_seconds": 2.928159007045906,
+      "real_service_calls": 0,
+      "scope": "After completed full_retry, recheck every official source byte and exact file set, installed local SDK versions/module origins and recorded provenance. Static/pre/post/full runtime identities agree."
+    },
+    "initial_full_interruption": {
+      "status": "interrupted_by_observer",
+      "source_commit": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+      "old_observer_sha256": "7242cfdb8a4f8995a37dfdc9f8d6fb4608648c96787bc059a0709dd7a464fa0a",
+      "old_observation_sha256": "b6126daf751f14d9103e89042fa5407e5b4538e1a9514557cc2e1614eade20b8",
+      "old_full_log_sha256": "e1984e54eb12fe15607c526b53b0d91d2be6c34f1a12ad4b8c9bce6c1f992ead",
+      "reason": "du -sb encountered a test-owned directory concurrently removed and returned status 1. Observer treated this sampling race as fatal and terminated its own namespace. No full-suite pass claimed.",
+      "new_observer_sha256": "ac6a526ae564ea407cb046b364249647f897bd8ffaa4c208ef8d5a4733104d50",
+      "source_unchanged": true,
+      "forced_cleanup_record_retained": true,
+      "remaining_namespace_processes": 0,
+      "inference_calls": 0
+    }
+  },
+  "review": {
+    "source_snapshot": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "review_baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "source_file_sha256": {
+      "ultrakb/recognition/cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+      "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+      "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+      "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+      "tests/test_recognition_local_cpu.py": "2ffef9e7545bd48f0194f51cb8008b342a47746a0b4165c142fe41e7540c19ee",
+      "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+      "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+    },
+    "standards": {
+      "actionable_product_findings": 0,
+      "closed_observer_findings": [
+        "empty/malformed pixel/CTC witness guard",
+        "finally covers the whole Popen chain",
+        "SIGTERM cleanup handler before spawn",
+        "disk sampling ENOENT race",
+        "best-effort sampling scope rather than anti-replacement claim"
+      ]
+    },
+    "spec": {
+      "actionable_product_findings": 0,
+      "evidence_scope": "Original eight-page calibration passed, separate four challenges failed overall, frozen known fixture CLI/HTTP proved; independent/scale/services/P9 remain insufficient."
+    },
+    "full_suite_status": "passed; final evidence review still to be performed",
+    "scope_interpretation_sha256": "673902c944d1afa8d7d36b6031f6302aba1cd865d31cf945b5613d5e29dbe46e",
+    "full_summary": "3942 passed, 25 skipped, 561 deselected, 386 warnings in 2769.22s (0:46:09)",
+    "full_log_sha256": "fae6002da5b2fc841a0cc362577eacc3c02125ba91eefa68918b4b0da6cbbb5a",
+    "post_full_source_verified": true
+  },
+  "resource_measurement_scope": {
+    "scope": "Disk figures from all path-based observers in this follow-up are best-effort pathname traversal samples. Static symlinks are normally skipped, but a directory/ancestor concurrently replaced by a symlink can redirect subsequent pathname resolution. The v3 receipt phrase no symlink following is not an anti-replacement guarantee. These figures are neither atomic snapshots, instantaneous/global peaks nor a filesystem confinement or product admission boundary. Product input/model limits remain enforced separately by existing application admission; owned-process cleanup uses PID/starttime/network namespace identity.",
+    "frozen_observer_v3_sha256": "ac6a526ae564ea407cb046b364249647f897bd8ffaa4c208ef8d5a4733104d50",
+    "review_resolution": "Standards reviewer accepted explicit sampling-scope narrowing; running frozen observer stays unchanged, no new full test required solely for this wording.",
+    "applies_to": [
+      "working-tree challenges/suite",
+      "original calibration and clean-source challenges",
+      "frozen build/entries/fixed reads/inventory",
+      "initial interrupted full and full_retry"
+    ],
+    "raw_receipts_preserved": true,
+    "source_changed": false,
+    "rss_scope": "Periodic RSS sums for observed application/checker/test children in the fresh owned network namespace, excluding the observation script itself. Shared mappings count once per sampled process; this is not unique physical memory or a complete instantaneous/global peak."
+  },
+  "call_accounting": {
+    "prototype_original_calibration_cpu_calls": 8,
+    "initial_tdd_green_cpu_calls": 1,
+    "working_tree_challenge_cpu_calls": 4,
+    "refined_working_tree_cpu_regression_calls": 9,
+    "clean_export_original_calibration_cpu_calls": 8,
+    "clean_export_challenge_cpu_calls": 4,
+    "frozen_self_check_and_document_cpu_starts": 2,
+    "new_local_cpu_calls_this_followup": 36,
+    "independent_set_cpu_calls": 0,
+    "real_cloud_ocr_calls": 0,
+    "real_vision_calls": 0,
+    "real_main_model_calls": 0,
+    "scope": "Separate pre-frozen bounded observations, no service inference. Full pytest uses normal offline fixtures and optional installed-CPU cases remain disabled."
+  },
+  "failure_history": [
+    "Initial challenge child HOME omitted; lifecycle setup failed before OCR.",
+    "Working-tree challenge scorer filtered JSON media and missed octet-stream captures; same frozen evidence re-scored with zero inference.",
+    "Original eight-page scorer divided by zero for pure-Chinese English WER after eight workers; same evidence re-scored with the previous language convention, zero inference.",
+    "First SIGTERM diagnostic used InterruptedError swallowed as EINTR; two sleepers later absent; successful RuntimeError-handler diagnostic retains exact cleanup.",
+    "Frozen fixture confused mode with backend; failed before inference.",
+    "HTTP observer used Request.method after complete two-CPU CLI flow; fixed reads used same result with zero inference.",
+    "Inventory failed on external Office prerequisite ownership, then missing recorded absolute path; ordinary source layout plus alias resolved identical inputs, no TOC/source/frozen changes.",
+    "Initial full stopped at 197.26 seconds because du raced a test-owned deleted directory; completed full_retry uses same source and counts transient missing paths."
+  ],
+  "preservation": {
+    "original_dirty_files_byte_unchanged": 25,
+    "baseline_snapshots_verified": 32,
+    "baseline_files_still_exact_in_workspace": 19,
+    "prior_evidence_bundles_unchanged": true,
+    "unrelated_navigation_changes_committed": false
+  },
+  "primary_evidence": {
+    "raw_archive": {
+      "path": "docs/validation/issue-165-cpu-spacing/raw-evidence.json.gz",
+      "sha256": "2f27445d0a0ff51120accef68394873ca75aa2eeb5567d9f750f8e06eea62f17",
+      "bytes": 6473555,
+      "uncompressed_sha256": "d238ce50fc6f0543de14e733d363a52f5726c3e29a00a4148df28e445cfd33a5",
+      "uncompressed_bytes": 24638083
+    },
+    "raw_records": 342,
+    "inventory_archive": {
+      "path": "docs/validation/issue-165-cpu-spacing/frozen-inventory.json.gz",
+      "sha256": "4573dee3e21c527a248c7ddb48a57ff771db80ac5028c09a93cb949501f5fc09",
+      "bytes": 1551055,
+      "uncompressed_sha256": "ef894b3282067cad19f73259288e529c7d7df2aa7fec8c13c399ad661b0f4a01",
+      "uncompressed_bytes": 11668889
+    },
+    "crop": {
+      "path": "docs/validation/issue-165-cpu-spacing/original-line-crop.png",
+      "sha256": "b54e54a045196ccbbae45d12b70f45efb467fd2d9a604f66d824c385adfa5cc0",
+      "bytes": 13989
+    },
+    "all_decoded_record_bytes_verified": true
+  },
+  "open_acceptance": "Additional calibration challenges fail overall. Independent OCR/vision quality, online scale 8→32→128→500, actual production main-model chain, remaining native/platform/release coverage remain insufficient. Real services remain deferred by the user.",
+  "final_review": {
+    "source_snapshot": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "comparison_base": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "source_file_sha256": {
+      "ultrakb/recognition/cpu_spacing.py": "70e2f6d136ce18d4be10d96060ff75bcd1406f3338bc3653001b220f7efa969c",
+      "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+      "ultrakb/recognition/local.py": "3770dbc418c407fc83e487ec0ddb9fd25f131be551524b77c8477024278d51b4",
+      "packaging/desktop/desktop.spec": "49c1d92cf0e4131848ae5839a7aa0e8d890c2d5ddd1f1c3281fa2d6dab954c50",
+      "tests/test_recognition_local_cpu.py": "2ffef9e7545bd48f0194f51cb8008b342a47746a0b4165c142fe41e7540c19ee",
+      "tests/fixtures/pdf-spacing-calibration.pdf": "1d73ce162e9a07a01ca1b57773865436edac139f3a13add2bc03fd86b0d9e936",
+      "tests/fixtures/pdf-spacing-calibration.json": "fb7a0b37130c1ecd960f19e5257a181a3e3b9e66113179e48e47d8fa6ce696b8"
+    },
+    "reviewed_evidence_sha256": "13c31ebc98db89aca6923c69052e3b9fe36a59b29b38fa2f7dabf8770a58ad39",
+    "reviewed_master_sha256": "4a91d9cf27ba2608794a79de42604151cbf010ccc97e68f36f47fcf8743b0390",
+    "reviewed_markdown_sha256": "abb5672c6b81f54537ec9575bd40d582fc3a1b9328cd02510e5e4a96c5d68c7a",
+    "full_summary": "3942 passed, 25 skipped, 561 deselected, 386 warnings in 2769.22s (0:46:09)",
+    "full_log_sha256": "fae6002da5b2fc841a0cc362577eacc3c02125ba91eefa68918b4b0da6cbbb5a",
+    "standards": {
+      "reviewer": "/root/standards_review",
+      "actionable_findings": 0,
+      "hard_findings": 0,
+      "heuristic_findings": 0,
+      "conclusion": "Final Standards: hard 0, heuristic 0, actionable 0. Seven source files and 4,372 exported files match d78. Complete full result/log, 342 decoded raw records, all three assets and 20,317-file/7,766-module inventory verified. Thirteen-file scope excludes the original 25 dirty files; 32 snapshots, 19 exact workspace baselines, index and retained source ref are preserved. Best-effort sampling limits, failure history, challenge 1/4 failure, zero services, absent independent acceptance and insufficient P9/parent are accurately retained."
+    },
+    "spec": {
+      "reviewer": "/root/spec_review",
+      "actionable_findings": 0,
+      "conclusion": "Final Spec: zero actionable findings. Complete full result/log and native selection accounting agree. Post-full source and four SDK origins remain exact. Reports, 342 decoded raw records, inventory and thirteen-file scope agree. Clean-export four challenges reproduce the same 1/4 quality pass and overall failure. Known eight-page calibration 8/8, 36 local CPU calls, zero real services and preserved original work are correctly scoped. Independent quality, scale, P9 and the parent issue remain insufficient."
+    },
+    "review_execution": {
+      "read_only": true,
+      "test_reruns": 0,
+      "inference_calls": 0,
+      "real_service_calls": 0,
+      "file_writes": 0
+    },
+    "post_review_changes": "Only append this receipt and final preservation receipt to the reviewed evidence, then refresh master evidence hash/review metadata and last_updated. Seven source/test files, raw archive, three assets and Markdown stay byte-identical. Reviewed hashes identify the pre-receipt draft and do not claim a self-referential final hash.",
+    "overall_p9_acceptance": "insufficient",
+    "overall_parent_acceptance": "insufficient",
+    "recorded_at": "2026-10-26T23:54:21.557952+00:00"
+  },
+  "final_preservation": {
+    "status": "passed",
+    "source_snapshot": "d78e7fb8df5920cb7c0e309a445e4056bec98168",
+    "frozen_files_verified_after_full": 20317,
+    "inventory_sha256": "ef894b3282067cad19f73259288e529c7d7df2aa7fec8c13c399ad661b0f4a01",
+    "all_frozen_files_and_sizes_unchanged": true,
+    "source_and_test_files_byte_exact": 7,
+    "original_dirty_files_byte_unchanged": 25,
+    "baseline_snapshots_verified": 32,
+    "baseline_files_still_exact_in_workspace": 19,
+    "main_index_byte_unchanged_and_empty": true,
+    "elapsed_seconds": 1.2920628599822521,
+    "new_inference_calls": 0,
+    "real_service_calls": 0
+  }
+}
