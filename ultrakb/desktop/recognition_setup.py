@@ -84,6 +84,20 @@ class RecognitionSetup(QWidget):
             not self.busy and selected in {"local_light", "dedicated", "reuse_main"}
         )
 
+    def load_settings(self, settings):
+        selected = (
+            settings.backend
+            if self.role == "ocr" and settings.mode == "auto"
+            else settings.source
+            if self.role == "vision" and settings.enabled
+            else "off"
+        )
+        self.choice.setCurrentIndex(self.choice.findData(selected))
+        self.model.setText(settings.model)
+        self.endpoint.setText(settings.endpoint or "")
+        if self.role == "vision":
+            self.verified = settings.verified_connection
+
     def draft(self):
         selected = self.choice.currentData()
         if self.role == "ocr":
@@ -103,10 +117,11 @@ class RecognitionSetup(QWidget):
                 model=self.model.text().strip(),
                 verified_connection=self.verified,
             )
-        return value.model_dump(mode="json"), (self.key.text().strip() or None) if selected in {
-            "cloud_full",
-            "dedicated",
-        } else None
+        # The settings API merges these visible fields with the latest saved
+        # admission policy; a stale dialog must not replace hidden limits.
+        return value.model_dump(mode="json", exclude_unset=True), (
+            (self.key.text().strip() or None) if selected in {"cloud_full", "dedicated"} else None
+        )
 
     def perform(self):
         selected = self.choice.currentData()
@@ -168,10 +183,8 @@ class RecognitionSetup(QWidget):
 
         def operation():
             from ultrakb.recognition.cpu_package import import_cpu_package
-            from ultrakb.recognition.cpu_self_check import self_check
 
-            root, _ = import_cpu_package(package)
-            return self_check(root)
+            return import_cpu_package(package)
 
         def finished(_, error):
             self.busy = False

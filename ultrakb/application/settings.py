@@ -249,6 +249,14 @@ def _apply_kb_config_patch(kb_dir: Path, request: KbConfigPatchRequest) -> None:
         # while an absent field is left unchanged. model_fields_set (via
         # exclude_unset) distinguishes the two; a None value = explicit null.
         dumped = validated.model_dump(exclude_unset=True)
+        # Roles override the global object as a whole. Seed a first local
+        # override from the latest inherited role while both settings locks are
+        # held, so a connection edit cannot silently raise hidden limits.
+        inherited = _load_global_config_unlocked()
+        for role in ("ocr", "vision"):
+            if isinstance(dumped.get(role), dict) and config.get(role) is None:
+                if isinstance(inherited.get(role), dict):
+                    config[role] = inherited[role]
         config = _merge_config_patch(config, dumped)
         save_config(config_path, config)
 

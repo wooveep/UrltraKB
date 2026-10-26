@@ -32,6 +32,7 @@ class RecognitionDialog(QDialog):
         self.window, self.kb, self.source_id, self.scope = window, kb, source_id, scope
         self._preview, self._closed, self._busy = None, False, False
         self._preview_generation = 0
+        self._settings_loaded = False
         self.setWindowTitle("PDF 识别与继续")
         self.resize(760, 660)
         layout = QVBoxLayout(self)
@@ -51,11 +52,14 @@ class RecognitionDialog(QDialog):
         self.tabs.addTab(self.details, "固定范围与缺口")
         self.ocr = RecognitionSetup(window.io, "ocr", self)
         self.vision = RecognitionSetup(window.io, "vision", self)
+        self.ocr.setEnabled(False)
+        self.vision.setEnabled(False)
         self.tabs.addTab(self.ocr, "配置 OCR")
         self.tabs.addTab(self.vision, "配置图片理解")
         layout.addWidget(self.tabs)
         actions = QHBoxLayout()
         self.save = QPushButton("保存此知识库的识别设置并预览")
+        self.save.setEnabled(False)
         self.save.clicked.connect(self.save_settings)
         self.refresh = QPushButton("刷新预览")
         self.refresh.clicked.connect(self.reload)
@@ -73,18 +77,14 @@ class RecognitionDialog(QDialog):
 
         def loaded(value, error):
             if error or self._closed:
+                if error and not self._closed:
+                    self.status.setText("识别设置未读取，不能保存。请关闭窗口后重试。")
                 return
             for panel, settings in ((self.ocr, value.ocr), (self.vision, value.vision)):
-                choice = (
-                    settings.backend
-                    if panel is self.ocr and settings.mode == "auto"
-                    else (settings.source if panel is self.vision and settings.enabled else "off")
-                )
-                panel.choice.setCurrentIndex(panel.choice.findData(choice))
-                panel.model.setText(settings.model)
-                panel.endpoint.setText(settings.endpoint or "")
-                if panel is self.vision:
-                    panel.verified = settings.verified_connection
+                panel.load_settings(settings)
+                panel.setEnabled(True)
+            self._settings_loaded = True
+            self.save.setEnabled(True)
 
         self.window.io.submit(
             lambda: read_kb_config(self.kb), loaded, kb=self.kb, obsolete=lambda: self._closed
@@ -146,6 +146,8 @@ class RecognitionDialog(QDialog):
         from ultrakb.application.settings import apply_kb_config_patch
         from ultrakb.application.settings_data import KbConfigPatchRequest
 
+        if not self._settings_loaded or self._closed:
+            return
         try:
             ocr, ocr_key = self.ocr.draft()
             vision, vision_key = self.vision.draft()

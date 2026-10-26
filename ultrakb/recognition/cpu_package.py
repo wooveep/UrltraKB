@@ -44,6 +44,7 @@ def export_cpu_package(destination, *, root=None, check_stop=lambda: None):
 
 
 def import_cpu_package(package, *, destination=None, check_stop=lambda: None):
+    """Validate and self-check the package before atomically installing it."""
     destination = Path(destination) if destination else profile_root()
     if destination.exists():
         raise FileExistsError("An existing CPU installation is never overwritten")

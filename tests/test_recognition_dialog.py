@@ -60,6 +60,146 @@ def test_latest_selected_recognition_action_is_the_one_that_executes(kb_dir, tmp
     assert process.returncode == 0, process.stdout + process.stderr
 
 
+@pytest.mark.parametrize("concurrent", [False, True])
+@pytest.mark.parametrize("inherited", [False, True])
+def test_editing_recognition_connection_preserves_existing_limits(
+    kb_dir, tmp_path, concurrent, inherited
+):
+    pytest.importorskip("PySide6.QtWidgets")
+    from ultrakb.application.settings import apply_kb_config_patch
+    from ultrakb.application.settings_data import KbConfigPatchRequest
+
+    imported = import_document(kb_dir, make_pdf(tmp_path / "scan.pdf"))
+    limits = {
+        "max_pages": 3,
+        "max_bytes": 123456,
+        "max_pixels": 123456,
+        "max_ocr_calls": 0,
+        "max_seconds": 17.5,
+        "max_cloud_requests": 0,
+        "max_download_bytes": 0,
+        "poll_interval": 0.75,
+    }
+    apply_kb_config_patch(
+        kb_dir,
+        KbConfigPatchRequest(
+            kb=kb_dir.name,
+            config={
+                "ocr": {"limits": limits, "discovered_attachments": "allowed"},
+                "vision": {"max_calls": 0, "max_output_tokens": 1929},
+            },
+        ),
+    )
+    expected = tmp_path / "retained-settings.json"
+    expected.write_text(
+        json.dumps(
+            {
+                "source_id": imported.source_id,
+                "limits": limits,
+                "concurrent": concurrent,
+                "inherited": inherited,
+            }
+        )
+    )
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import runpy, sys; from pathlib import Path; "
+            "sys.path.insert(0, str(Path(sys.argv[1]).parent)); "
+            "runpy.run_path(sys.argv[1])['_exercise_connection_edit']"
+            "(Path(sys.argv[2]), Path(sys.argv[3]))",
+            str(Path(__file__).resolve()),
+            str(kb_dir),
+            str(expected),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env={
+            **os.environ,
+            "QT_QPA_PLATFORM": "offscreen",
+            "ULTRAKB_CONFIG_DIR": str(tmp_path / "dialog-settings"),
+            "PYTHON_DOTENV_DISABLED": "1",
+        },
+    )
+    assert process.returncode == 0, process.stdout + process.stderr
+
+
+def _exercise_connection_edit(root, expected_path):
+    import time
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from ultrakb.application.settings import (
+        apply_global_config_patch,
+        apply_kb_config_patch,
+        read_kb_config,
+    )
+    from ultrakb.application.settings_data import GlobalConfigPatchRequest, KbConfigPatchRequest
+    from ultrakb.desktop.io import LocalIO
+    from ultrakb.desktop.recognition_dialog import RecognitionDialog
+
+    expected = json.loads(expected_path.read_text())
+    if expected["inherited"]:
+        apply_kb_config_patch(
+            root, KbConfigPatchRequest(kb=root.name, config={"ocr": None, "vision": None})
+        )
+        apply_global_config_patch(
+            GlobalConfigPatchRequest(
+                config={
+                    "ocr": {"limits": expected["limits"], "discovered_attachments": "allowed"},
+                    "vision": {"max_calls": 0, "max_output_tokens": 1929},
+                }
+            )
+        )
+        assert read_kb_config(root).sources["ocr"] == "global"
+    app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    window = QWidget()
+    window.io = LocalIO(window)
+    dialog = RecognitionDialog(window, root, expected["source_id"])
+    dialog.show()
+
+    def wait(condition):
+        end = time.monotonic() + 15
+        while not condition():
+            app.processEvents()
+            time.sleep(0.01)
+            assert time.monotonic() < end
+
+    try:
+        assert not dialog.save.isEnabled(), (
+            "Saving must wait until the existing recognition settings have loaded"
+        )
+        wait(lambda: dialog.execute_button.isEnabled() and not window.io._callbacks)
+        dialog.ocr.choice.setCurrentIndex(dialog.ocr.choice.findData("cloud_full"))
+        dialog.ocr.endpoint.setText("https://new.example/ocr/jobs")
+        if expected["concurrent"]:
+            changes = {"ocr": {"limits": {"max_seconds": 11.0}}}
+            if expected["inherited"]:
+                apply_global_config_patch(GlobalConfigPatchRequest(config=changes))
+            else:
+                apply_kb_config_patch(root, KbConfigPatchRequest(kb=root.name, config=changes))
+            expected["limits"]["max_seconds"] = 11.0
+        QTest.mouseClick(dialog.save, Qt.MouseButton.LeftButton)
+        wait(lambda: "已保存" in dialog.status.text() and not window.io._callbacks)
+        saved = read_kb_config(root)
+        assert saved.ocr.endpoint == "https://new.example/ocr/jobs"
+        assert saved.ocr.mode == "auto" and saved.ocr.backend == "cloud_full"
+        assert saved.ocr.limits.model_dump().items() >= expected["limits"].items(), (
+            "Editing a connection must retain the user's OCR admission limits"
+        )
+        assert saved.ocr.discovered_attachments == "allowed"
+        assert saved.vision.max_calls == 0 and saved.vision.max_output_tokens == 1929
+    finally:
+        dialog.close()
+        window.io.stop()
+        wait(window.io.stopped)
+
+
 def _exercise_action_change(root, expected_path):
     import time
 

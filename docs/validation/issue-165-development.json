@@ -77,7 +77,32 @@
       "elapsed_seconds": 2.958394099958241,
       "scope": "Only verified official source-export files and its manifest, excluding venv, build/dist and generated resources."
     },
-    "frozen_debian_full_exported_files_verified_unchanged": 4369
+    "frozen_debian_full_exported_files_verified_unchanged": 4369,
+    "frozen_cpu_followup_source_snapshot": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+    "frozen_cpu_source_archive": {
+      "source_commit": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+      "sha256": "4eee285044fccbde3060adff0ecfcccf95ca06abf11013a235a08b7a2e4ec2b2",
+      "bytes": 78258556,
+      "elapsed_seconds": 6.63486568396911,
+      "members": 4370,
+      "all_member_bytes_verified": true,
+      "source_manifest_sha256": "0fdd39adec812c693c92d2baf7e4db5e1b33bb535ece8d020460e37e6fd6e4bf",
+      "scope": "Official exported Git blob bytes plus source-export.json only; excludes build artifacts, ignored resources and dependency environments; preserves immutable dangling source candidate.",
+      "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source-export.tar.gz"
+    },
+    "frozen_cpu_inherited_source_snapshot": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+    "frozen_cpu_inherited_source_archive": {
+      "source_commit": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+      "sha256": "d894afa18bad035d89dc6e214565492ca4b7a1b4a88bd37cfb7f302daddbaa26",
+      "bytes": 78261145,
+      "members": 4370,
+      "all_member_bytes_verified": true,
+      "elapsed_seconds": 6.592459592036903,
+      "source_manifest_sha256": "405490085c7a00a1e3cf38e2dd464f0d279716b7306ce0594c9102aacb499434",
+      "scope": "Official exported Git blobs plus manifest only; no venv/generated/build inputs. Candidate preserved independently of branch commit.",
+      "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source-export.tar.gz"
+    },
+    "frozen_cpu_inherited_full_exported_files_verified_unchanged": 4369
   },
   "dependencies": {
     "httpx": "0.28.1",
@@ -601,6 +626,323 @@
         "observer_sha256": "c97701f5220ae75c9f025f0f32ea220b4202398f601de5abfdb9591ea9042d06",
         "real_service_calls": 0
       }
+    },
+    "frozen_cpu_settings_and_continue": {
+      "source_snapshot": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+      "focused": {
+        "source_commit": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/.venv/bin/python",
+          "-m",
+          "pytest",
+          "tests/test_recognition_dialog.py",
+          "tests/test_recognition_settings.py",
+          "tests/test_setup_wizard.py",
+          "tests/test_recognition_local_cpu.py",
+          "tests/test_recognition_continue.py",
+          "tests/test_recognition_entrypoints.py",
+          "tests/test_application_boundaries.py",
+          "tests/test_file_size.py",
+          "-q",
+          "--tb=short",
+          "--test-layer",
+          "offline",
+          "--test-layer-report",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/checks-focused-layers.json",
+          "--basetemp",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/checks-focused-pytest"
+        ],
+        "exit_code": 0,
+        "stop_reason": null,
+        "elapsed_seconds": 76.68445006100228,
+        "log_sha256": "2362f912b307e35add3dab3a1682b17db7a9844688fcdc5f5c716b798196f4f7",
+        "runtime": {
+          "identity": {
+            "version": "0.1.dev332+gfda72b77b3f3",
+            "commit": "fda72b77b3f34c8afd759529015cbd5d0996ca8b"
+          },
+          "origins": {
+            "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/ultrakb/__init__.py",
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/PageIndex/pageindex/__init__.py",
+            "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ChatIndex/ctree/__init__.py",
+            "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ConDB/contextdb/__init__.py",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/LiteLLM/litellm/__init__.py"
+          },
+          "versions": {
+            "ultrakb": "0.1.dev332+gfda72b77b3f3",
+            "pageindex": "0.3.0.dev3+urltrakb.19",
+            "ictree": "0.1.0+urltrakb.4",
+            "pageindex-condb": "1.0+urltrakb.8",
+            "litellm": "1.87.2+urltrakb.4"
+          },
+          "vendors": {
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/PageIndex/pageindex",
+            "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ChatIndex/ctree",
+            "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ConDB/contextdb",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/LiteLLM/litellm"
+          }
+        },
+        "source_manifest_sha256": "0fdd39adec812c693c92d2baf7e4db5e1b33bb535ece8d020460e37e6fd6e4bf",
+        "summary": "30 passed, 7 skipped, 1 warning in 73.10s (0:01:13)",
+        "network_namespace": "net:[4026533392]",
+        "interfaces": [
+          [
+            1,
+            "lo"
+          ]
+        ],
+        "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+      },
+      "public_settings_regressions": "red then green; custom/zero budgets, settings-load guard and concurrent tightening",
+      "actual_native_cpu_flow": "passed within the known one-page functional scope",
+      "full_status": "interrupted_for_later_inherited_role_defect"
+    },
+    "frozen_cpu_full": {
+      "status": "interrupted_for_later_inherited_role_defect",
+      "check": {
+        "source_commit": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/.venv/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--test-layer",
+          "offline",
+          "--test-layer-report",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/checks-full-layers.json",
+          "--basetemp",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/checks-full-pytest"
+        ],
+        "exit_code": 1,
+        "stop_reason": null,
+        "elapsed_seconds": 632.2071256139898,
+        "log_sha256": "690b9144aea80c3024f5c9a2425733fc2d9a53b9e7aa85a4831952ce6b5851d1",
+        "runtime": {
+          "identity": {
+            "version": "0.1.dev332+gfda72b77b3f3",
+            "commit": "fda72b77b3f34c8afd759529015cbd5d0996ca8b"
+          },
+          "origins": {
+            "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/ultrakb/__init__.py",
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/PageIndex/pageindex/__init__.py",
+            "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ChatIndex/ctree/__init__.py",
+            "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ConDB/contextdb/__init__.py",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/LiteLLM/litellm/__init__.py"
+          },
+          "versions": {
+            "ultrakb": "0.1.dev332+gfda72b77b3f3",
+            "pageindex": "0.3.0.dev3+urltrakb.19",
+            "ictree": "0.1.0+urltrakb.4",
+            "pageindex-condb": "1.0+urltrakb.8",
+            "litellm": "1.87.2+urltrakb.4"
+          },
+          "vendors": {
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/PageIndex/pageindex",
+            "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ChatIndex/ctree",
+            "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/ConDB/contextdb",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v1/source/vendor/LiteLLM/litellm"
+          }
+        },
+        "source_manifest_sha256": "0fdd39adec812c693c92d2baf7e4db5e1b33bb535ece8d020460e37e6fd6e4bf",
+        "summary": null,
+        "network_namespace": "net:[4026533391]",
+        "interfaces": [
+          [
+            1,
+            "lo"
+          ]
+        ],
+        "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+      },
+      "layers": {
+        "collected": {
+          "unit": 922,
+          "integration": 3041,
+          "live": 561
+        },
+        "selected": {
+          "unit": 922,
+          "integration": 3041
+        },
+        "native_collected": 147,
+        "native_selected": 108
+      },
+      "reported_nodes": 4524,
+      "source_posttest": {
+        "source_commit": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+        "verified_exported_files": 4369,
+        "all_exported_bytes_unchanged": true,
+        "source_manifest_sha256": "0fdd39adec812c693c92d2baf7e4db5e1b33bb535ece8d020460e37e6fd6e4bf"
+      },
+      "official_post_validation": "No completed full-suite acceptance; new corrected candidate requires final full validation."
+    },
+    "frozen_cpu_inherited_full": {
+      "status": "passed",
+      "check": {
+        "source_commit": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/.venv/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--test-layer",
+          "offline",
+          "--test-layer-report",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/checks-full-layers.json",
+          "--basetemp",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/checks-full-pytest"
+        ],
+        "exit_code": 0,
+        "stop_reason": null,
+        "elapsed_seconds": 2450.205218008021,
+        "log_sha256": "6f6c2d000d529a14b2f324ae131ab8d55596eb087021ae8707b5a94d96724cc3",
+        "runtime": {
+          "identity": {
+            "version": "0.1.dev332+g8b9537567eec",
+            "commit": "8b9537567eec23a87ba345b4cdde81ce73d39566"
+          },
+          "origins": {
+            "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/ultrakb/__init__.py",
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/PageIndex/pageindex/__init__.py",
+            "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ChatIndex/ctree/__init__.py",
+            "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ConDB/contextdb/__init__.py",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/LiteLLM/litellm/__init__.py"
+          },
+          "versions": {
+            "ultrakb": "0.1.dev332+g8b9537567eec",
+            "pageindex": "0.3.0.dev3+urltrakb.19",
+            "ictree": "0.1.0+urltrakb.4",
+            "pageindex-condb": "1.0+urltrakb.8",
+            "litellm": "1.87.2+urltrakb.4"
+          },
+          "vendors": {
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/PageIndex/pageindex",
+            "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ChatIndex/ctree",
+            "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ConDB/contextdb",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/LiteLLM/litellm"
+          }
+        },
+        "source_manifest_sha256": "405490085c7a00a1e3cf38e2dd464f0d279716b7306ce0594c9102aacb499434",
+        "summary": "3942 passed, 24 skipped, 561 deselected, 386 warnings in 2445.11s (0:40:45)",
+        "network_namespace": "net:[4026533391]",
+        "interfaces": [
+          [
+            1,
+            "lo"
+          ]
+        ],
+        "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+      },
+      "layers": {
+        "collected": {
+          "unit": 922,
+          "integration": 3044,
+          "live": 561
+        },
+        "selected": {
+          "unit": 922,
+          "integration": 3044
+        },
+        "native_collected": 149,
+        "native_selected": 110
+      },
+      "reported_nodes": 4527,
+      "source_posttest": {
+        "source_commit": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+        "verified_exported_files": 4369,
+        "all_exported_bytes_unchanged": true,
+        "source_manifest_sha256": "405490085c7a00a1e3cf38e2dd464f0d279716b7306ce0594c9102aacb499434"
+      },
+      "official_post_validation": {
+        "status": "passed",
+        "source_commit": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+        "scope": "After full pytest, official verify_source checks exact application file set and every source hash again; verify_local_vendors checks installed local versions, module paths and complete recorded provenance. Also require official manifest bytes to match all pre-suite static checks. No application/model dispatch.",
+        "source_manifest_sha256": "405490085c7a00a1e3cf38e2dd464f0d279716b7306ce0594c9102aacb499434",
+        "verified_exported_files": 4369,
+        "exact_export_and_all_four_sdk_provenance_unchanged": true,
+        "runtime": {
+          "identity": {
+            "version": "0.1.dev332+g8b9537567eec",
+            "commit": "8b9537567eec23a87ba345b4cdde81ce73d39566"
+          },
+          "vendors": {
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/PageIndex/pageindex",
+            "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ChatIndex/ctree",
+            "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ConDB/contextdb",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/LiteLLM/litellm"
+          }
+        },
+        "observer_sha256": "c97701f5220ae75c9f025f0f32ea220b4202398f601de5abfdb9591ea9042d06",
+        "real_service_calls": 0
+      }
+    },
+    "frozen_cpu_inherited_focus": {
+      "source_commit": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/test_recognition_dialog.py",
+        "tests/test_recognition_settings.py",
+        "tests/test_setup_wizard.py",
+        "tests/test_recognition_local_cpu.py",
+        "tests/test_recognition_continue.py",
+        "tests/test_recognition_entrypoints.py",
+        "tests/test_application_boundaries.py",
+        "tests/test_file_size.py",
+        "tests/test_config.py",
+        "tests/test_api.py",
+        "-q",
+        "--tb=short",
+        "--test-layer",
+        "offline",
+        "--test-layer-report",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/checks-focused-layers.json",
+        "--basetemp",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/checks-focused-pytest"
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 100.51931676996173,
+      "log_sha256": "33505fd949384e4c47d779349c28be8455bf12a963a0232574d41a1e8e5eb186",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev332+g8b9537567eec",
+          "commit": "8b9537567eec23a87ba345b4cdde81ce73d39566"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev332+g8b9537567eec",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-cpu-v2/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "405490085c7a00a1e3cf38e2dd464f0d279716b7306ce0594c9102aacb499434",
+      "summary": "249 passed, 7 skipped, 6 deselected, 9 warnings in 96.76s (0:01:36)",
+      "network_namespace": "net:[4026533392]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
     }
   },
   "static_checks": {
@@ -656,6 +998,40 @@
         "exit_code": 0,
         "log_sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28"
       }
+    },
+    "frozen_cpu_candidate": {
+      "ruff": {
+        "source_snapshot": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+        "exit_code": 0,
+        "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "format": {
+        "source_snapshot": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+        "exit_code": 0,
+        "log_sha256": "7acac8122701c0d9ee1c5c622cf18840779b8cd08ace77d7c5d4dba73a7b7a03"
+      },
+      "mypy": {
+        "source_snapshot": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+        "exit_code": 0,
+        "log_sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28"
+      }
+    },
+    "frozen_cpu_inherited_candidate": {
+      "ruff": {
+        "source_snapshot": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+        "exit_code": 0,
+        "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "format": {
+        "source_snapshot": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+        "exit_code": 0,
+        "log_sha256": "7acac8122701c0d9ee1c5c622cf18840779b8cd08ace77d7c5d4dba73a7b7a03"
+      },
+      "mypy": {
+        "source_snapshot": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+        "exit_code": 0,
+        "log_sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28"
+      }
     }
   },
   "requirements": {
@@ -675,7 +1051,8 @@
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
       "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient",
-      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
     },
     "R05": {
       "offline_behavior": "passed",
@@ -696,7 +1073,8 @@
     "R09": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
-      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
     },
     "R10": {
       "offline_behavior": "passed",
@@ -704,26 +1082,34 @@
     },
     "R11": {
       "offline_behavior": "passed",
-      "real_service_acceptance": "insufficient"
+      "real_service_acceptance": "insufficient",
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
+      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed."
     },
     "R12": {
       "offline_behavior": "passed",
-      "real_service_acceptance": "insufficient"
+      "real_service_acceptance": "insufficient",
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
+      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed."
     },
     "R13": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
-      "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient"
+      "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient",
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
     },
     "R14": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
-      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
+      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed."
     },
     "R15": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
-      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
     }
   },
   "acceptance": {
@@ -747,13 +1133,15 @@
       "status": "insufficient",
       "offline_behavior": "passed",
       "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
-      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance"
+      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
     },
     "A6": {
       "status": "insufficient",
       "offline_behavior": "passed",
       "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
-      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance"
+      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
     },
     "A7": {
       "status": "insufficient",
@@ -761,17 +1149,20 @@
     },
     "A8": {
       "status": "insufficient",
-      "offline_behavior": "passed"
+      "offline_behavior": "passed",
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
     },
     "A9": {
       "status": "insufficient",
-      "offline_behavior": "passed"
+      "offline_behavior": "passed",
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
     },
     "A10": {
       "status": "insufficient",
       "offline_behavior": "passed",
       "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
-      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance"
+      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
     },
     "A11": {
       "status": "insufficient",
@@ -780,11 +1171,11 @@
   },
   "review": {
     "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
-    "standards": "passed; c9cff56c HTTP summary correction and final frozen/Linux evidence rechecked",
-    "spec": "no new actionable implementation/evidence findings; existing P9 acceptance remains insufficient",
-    "reviewed_commit": "c9cff56cd23de526b3f7828f92b908fac373c782",
+    "standards": "passed; 8b953756 six-file source and final bounded CPU/inheritance evidence/full suite rechecked",
+    "spec": "zero new actionable implementation/evidence findings; inherited P1 closed, failed quality calibration and P9 insufficiency retained",
+    "reviewed_commit": "8b9537567eec23a87ba345b4cdde81ce73d39566",
     "unresolved_actionable_findings": 0,
-    "final_edits_after_review": "Evidence Markdown/JSON and archived screenshots/inventories only; both source/test files byte-identical to frozen c9cff56c. Existing 25 dirty files preserved.",
+    "final_edits_after_review": "Evidence Markdown/JSON and archived observations only; all six source/test files byte-identical to frozen 8b953756; original 25 dirty files preserved.",
     "original_implementation_reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
     "closed_followup_findings": [
       {
@@ -821,6 +1212,66 @@
         "statement": "最终 Standards：零 actionable findings；硬规则、启发式均为 0 项。最新包 SHA 与提供值一致；186 条原始记录、22 张 PNG、两份 gzip inventory 的哈希与数量匹配。全量结果、日志 SHA 和主报告一致：3937 passed、24 skipped、561 deselected；native 106/145。独立核验全部 4,369 个导出文件；两个已审源码文件、原有 25 处改动及 32 份基线快照均未改变。初始失败、环境复测及 b3 GUI／c9 HTTP 边界保留完整；P9 和 parent 仍为 insufficient。未重新运行测试、服务、推理或修改文件。"
       },
       "post_review_edits": "Only embed these two final review statements, add a matching review-status sentence to Markdown and update master-reference hashes. All source/test files, full results and observed evidence remain unchanged."
+    },
+    "frozen_cpu_inherited_source_review": {
+      "created_utc": "2026-10-26T20:57:26.511168+00:00",
+      "source_snapshot": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+      "comparison_base": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "source_files": {
+        "ultrakb/desktop/recognition_setup.py": "0b10fac7b52bcc095b8b89d85fd3eafa14b4c1fe1360f3d51f5f7fdc1153ace5",
+        "ultrakb/desktop/recognition_dialog.py": "51297b74e946fb12f998e32db589e3f2ef741561265fba64597c2d790de8c488",
+        "ultrakb/recognition/cpu_package.py": "9d5dc4430622fd33829a967ca5c0efda7ef06f80c57ff46e5424e93ad4495a8f",
+        "tests/test_recognition_dialog.py": "669c52425b9b7de21225c5c94799d2a8425e687dac981fbcbb040947afdd4be9",
+        "ultrakb/application/settings.py": "0c27906089457dd97c0812b5ba14a64f05dca7b69af7945ce53327688ee17ee0",
+        "tests/test_recognition_settings.py": "ff2fb2d8b529b8232257610eb9a015b38a521f96cb05161775186f81677961b4"
+      },
+      "source_standards_actionable": 0,
+      "source_spec_actionable": 0,
+      "closed_finding": {
+        "severity": "P1",
+        "problem": "First partial local OCR/vision role override reset inherited global hidden policy.",
+        "closure": "Both independent reviewers confirmed latest inherited-role seeding under existing KB/global locks; null-revert and existing local-role behavior retained. Real public API/Qt red 3failed1passed then green7passed/native5/5."
+      },
+      "standards": "P1 closed. Hard rules and heuristics zero new actionable findings. Six-file hash map verified.",
+      "spec": "P1 closed. Six files verified, latest global rather than stale UI used, shared config inherited/local/concurrent/revert behavior correct.",
+      "runtime_evidence": "New immutable candidate build/native configuration-only observation and final full still pending. Earlier two-call native CPU flow is scoped to fda explicit local limits.",
+      "services_and_inference_run_by_reviewers": 0,
+      "overall_p9_acceptance": "insufficient"
+    },
+    "frozen_cpu_inherited_final_review": {
+      "created_utc": "2026-10-26T21:47:33.571746+00:00",
+      "source_snapshot": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+      "comparison_base": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "source_files_sha256": {
+        "ultrakb/desktop/recognition_setup.py": "0b10fac7b52bcc095b8b89d85fd3eafa14b4c1fe1360f3d51f5f7fdc1153ace5",
+        "ultrakb/desktop/recognition_dialog.py": "51297b74e946fb12f998e32db589e3f2ef741561265fba64597c2d790de8c488",
+        "ultrakb/recognition/cpu_package.py": "9d5dc4430622fd33829a967ca5c0efda7ef06f80c57ff46e5424e93ad4495a8f",
+        "tests/test_recognition_dialog.py": "669c52425b9b7de21225c5c94799d2a8425e687dac981fbcbb040947afdd4be9",
+        "ultrakb/application/settings.py": "0c27906089457dd97c0812b5ba14a64f05dca7b69af7945ce53327688ee17ee0",
+        "tests/test_recognition_settings.py": "ff2fb2d8b529b8232257610eb9a015b38a521f96cb05161775186f81677961b4"
+      },
+      "reviewed_evidence_bundle_sha256": "8859f84ce605d4154156e52a63f8c2c9b9ebcd299fe25aac210345fe69e3e15f",
+      "reviewed_master_sha256": "cbea8502951492891b6b96bd0c1980e5c23ba289392dc85ed658cd4811d55943",
+      "reviewed_previous_cpu_companion_sha256": "a55dcb8a2e639afdbc1fedb3712067722966829f92a9b7fa8499d3795d9a853e",
+      "full_log_sha256": "6f6c2d000d529a14b2f324ae131ab8d55596eb087021ae8707b5a94d96724cc3",
+      "full_summary": "3942 passed, 24 skipped, 561 deselected, 386 warnings in 2445.11s (0:40:45)",
+      "standards": {
+        "reviewer": "/root/standards_review",
+        "hard_rule_findings": 0,
+        "heuristic_findings": 0,
+        "actionable_findings": 0,
+        "verification": "Final full exit 0 and exact summary/log SHA/native 110 selected of 149 collected; all 71 raw receipts, eight PNGs, three gzip archives and companion/master references verified. Six source/test and 4369 export files, four SDK provenance, 25 original dirty files, 32 snapshots and main index preserved. Exact 46-file private-index whitelist disjoint from original dirt. Failed/interrupted observations and insufficient quality/P9/parent status retained.",
+        "tests_gui_inference_services_or_writes_performed": false
+      },
+      "spec": {
+        "reviewer": "/root/spec_review",
+        "actionable_findings": 0,
+        "verification": "Final SHA and 71 raw receipts, full exit 0/3942 passed/24 skipped/561 deselected and native selected/collected 110/149 checked. Official 4369 source files and four SDK verification and six unchanged source/test files confirmed. Whitelist 6 source/test plus 4 reports plus 36 assets equals 46 and excludes all original 25 dirty files. fda interruption, exactly two prior fda CPU observations, zero new 8b inference, failed quality calibration and P9/parent insufficiency remain accurate.",
+        "tests_gui_inference_services_or_writes_performed": false
+      },
+      "post_review_changes": "Append this receipt to the reviewed evidence JSON and refresh the master reference/review fields only; the reviewed Markdown, all six source/test files and all observed artifacts remain unchanged. The reviewed bundle/master SHA values identify the pre-receipt draft and do not form a self-referential hash.",
+      "overall_p9_acceptance": "insufficient",
+      "overall_parent_acceptance": "insufficient"
     }
   },
   "limits": {
@@ -843,7 +1294,7 @@
   "open_evidence": [
     "Target Paddle OCR and independent vision capability/quality probes are deferred.",
     "Independent table/formula/multicolumn/screenshot/unreadable-scan quality acceptance is incomplete.",
-    "Source and actual frozen Debian all-off X11 pause/reprocess plus CLI/TCP HTTP fixed reads passed; remaining native flows, installed CPU GUI, release/installation and arm64/Windows/macOS runtime matrices remain incomplete.",
+    "Source/frozen Debian all-off flows, frozen CLI/TCP HTTP reads and bounded frozen offline CPU package import/single-page continuation passed; remaining native flows, clean-OS release/installation and arm64/Windows/macOS matrices remain incomplete.",
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance.",
     "The frozen eight-page local text calibration failed the English word-boundary/WER guard; no independent local quality set or 32-page expansion was executed."
@@ -1283,7 +1734,7 @@
     "quality_acceptance": "insufficient",
     "overall_p9_acceptance": "insufficient"
   },
-  "last_updated": "2026-10-27",
+  "last_updated": "2026-10-26T21:47:33.737414+00:00",
   "offline_desktop_x11_followup": {
     "evidence_file": "issue-165-desktop-x11.json",
     "evidence_sha256": "019463d4c617d6c03d22075c6c9f19172b069f3ffd9318db5887966058916086",
@@ -1344,6 +1795,46 @@
     "real_service_calls": 0,
     "local_cpu_calls": 0,
     "http_summary_defect": "fixed test-first, affected artifact rebuilt; actual HTTP retains frozen recognition summary and selected historical target",
+    "full_p9_acceptance": "insufficient"
+  },
+  "offline_frozen_cpu_followup": {
+    "evidence_file": "issue-165-frozen-cpu.json",
+    "evidence_sha256": "a55dcb8a2e639afdbc1fedb3712067722966829f92a9b7fa8499d3795d9a853e",
+    "source_snapshot": "fda72b77b3f34c8afd759529015cbd5d0996ca8b",
+    "scope": "Actual complete frozen Linux artifact after desktop admission-preservation fixes; native offline CPU package import/self-check, explicit one-page gap completion, literal original reading and frozen CLI historical reads. Known functional input and existing fixed CPU package reused. No independent quality, scale, online/main-model, clean-OS, release or other-platform acceptance.",
+    "status": "passed for bounded actual frozen offline CPU import/self-check, known one-page gap completion and historical CLI reads; full source checks interrupted_for_later_inherited_role_defect",
+    "build_artifact_sha256": "aa48091050d74861111abfe80fdcf3844c51e1e6eb0db97438bdaaf222bb0bbd",
+    "frozen_entrypoints": 4,
+    "inventory_files": 18692,
+    "embedded_modules": 7765,
+    "gui_observation_seconds_including_operator": 248.11181938601658,
+    "local_cpu_invocations_observed": 2,
+    "installed_artifacts_verified": 7330,
+    "verified_cas_files": 30,
+    "closed_scopes": 3,
+    "old_fixed_records_unchanged": 2,
+    "actual_cli_fixed_read_seconds": 7.263960045995191,
+    "real_service_calls": 0,
+    "quality_acceptance": "not exercised; prior calibration remains failed",
+    "full_p9_acceptance": "insufficient"
+  },
+  "offline_frozen_cpu_inherited_followup": {
+    "evidence_file": "issue-165-frozen-cpu-inherited.json",
+    "evidence_sha256": "1fcbd25a21565a211717cb1f10c7a768c69bef23326f4d80f894dd968f565e16",
+    "source_snapshot": "8b9537567eec23a87ba345b4cdde81ce73d39566",
+    "scope": "Corrected shared settings admission inheritance after the first native CPU observation. Rebuilt actual complete Linux artifact, native configuration-only Save after deliberate concurrent global tightening, public API/Qt regressions and final clean source checks. No new recognition, CPU or real service invocation.",
+    "status": "bounded actual native inherited/concurrent role Save passed; final full passed",
+    "build_artifact_sha256": "1a3ccbfb80e14867dd06d9d1679ad4e4f3ef40efea67a291f2254b66d6db6d70",
+    "frozen_entrypoints": 4,
+    "inventory_files": 18692,
+    "embedded_modules": 7765,
+    "gui_seconds_including_operator": 79.23508318996755,
+    "new_cpu_calls": 0,
+    "real_service_calls": 0,
+    "cas_files_verified": 22,
+    "old_fixed_records_and_closed_scopes_unchanged": 2,
+    "copied_kb_files_unchanged_except_config": 35,
+    "quality_acceptance": "not exercised; prior calibration still failed",
     "full_p9_acceptance": "insufficient"
   }
 }

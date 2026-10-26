@@ -483,11 +483,150 @@ incorrectly requested `required_pages`; the public contract uses `gaps`. Its
 corrected run compares the whole fixed summary. None of those observer failures
 is promoted to a product or acceptance pass.
 
-The bounded frozen all-off flow adds A10 evidence. Installed CPU import through
-this GUI, online roles, the full compiler chain, complete resource peaks, other
-platforms and independent quality/scale acceptance remain insufficient. The
+The bounded frozen all-off flow adds A10 evidence. That b3/c9 observation did not
+exercise installed CPU import through the GUI, online roles or the full compiler
+chain; complete resource peaks, other platforms and independent quality/scale
+acceptance remain insufficient. The
 failed CPU calibration and unadopted critical-code diagnostic remain unchanged.
 P9 and the parent issue remain incomplete.
+
+## Actual frozen Debian offline CPU continuation
+
+The [offline CPU desktop evidence](issue-165-frozen-cpu.json) uses candidate
+`fda72b77` (`0.1.dev332+gfda72b77b3f3`). Preparing this native flow exposed two
+desktop defects: saving a role connection replaced hidden admission limits with
+defaults, and the GUI repeated the package installer's completed self-check.
+A full settings snapshot also overwrote limits tightened after the dialog loaded.
+Role drafts now submit their explicit form fields to the shared locked merge;
+saving waits for the initial settings read. Real Qt/LocalIO/public-settings
+regressions failed before the corrections and passed afterward, including zero
+call budgets and a concurrent time-limit reduction. Package import relies on its
+existing integrity check and self-check before atomic installation.
+
+The unchanged lock and previously verified resources produced all four actual
+Linux entrypoints without downloading anything. Their shared SHA-256 is
+`aa48091050d74861111abfe80fdcf3844c51e1e6eb0db97438bdaaf222bb0bbd`.
+The inventory maps 18,692 files and 7,765 embedded modules, including the exact
+three changed product modules. Every frozen file and size remained unchanged
+after the native observation and CLI reads. The official source archive retains
+the 4,369 exported files plus their manifest; it excludes dependency environments
+and generated build resources.
+
+An external X11 observer reopened a byte-exact private clone of the earlier
+paused GUI KB. It selected **本地 CPU**, used the actual file picker to import
+the existing 200,506,878-byte offline package, and observed
+**离线包已安装并通过自检。** All 7,330 installed artifacts subsequently matched
+their manifest. The captured self-check response reads `UltraKB CPU 42`.
+Saving local CPU settings preserved the one-document-call allowance and zero
+cloud, download, vision and main-model limits. The original historical KB and
+global role defaults stayed unchanged.
+
+![Offline CPU package import and self-check in the frozen desktop](issue-165-frozen-cpu/09-import-self-check-passed.png)
+
+One explicit **补齐未识别范围** confirmation processed the unchanged physical
+page. The new fixed recognition result is `ready`, with literal text:
+`Pressure is 17 kPa. Never reverse the leads.` The actual original reader shows
+that text under physical page 1. The native task receipt records
+`awaiting_model_configuration`; no index or imported knowledge was published.
+Only the three KB initialization files exist in the sole publication.
+
+![Ready recognition and retained literal physical-page text](issue-165-frozen-cpu/14-ready-recognition-preview.png)
+
+![Recognized body in the actual frozen original reader](issue-165-frozen-cpu/15-recognized-original-reader.png)
+
+Read-only audit verified 30 CAS files, one verified local document attempt, one
+result/checkpoint and three closed scopes. Both historical paused manifests,
+requests and processing bindings remained byte-identical. Three actual frozen
+CLI reads returned the complete retained JSON for those two old targets and the
+new ready target. This establishes fixed-target stability; it does not exercise
+GUI citation-history navigation or launch an external original viewer.
+
+The process observer saw two owned CPU workers: one installer self-check and
+one document attempt. Both raw responses were captured and matched their input
+digests and attempt tokens; the installer status, single persisted attempt,
+operation journal and task receipt corroborate this bounded flow. Polling alone
+is not an exhaustive global call counter or a gate before inference. Native
+ledgers contain zero cloud submissions/events, vision quotas, model requests,
+model-budget use, index revisions and compilation records. All native children,
+GUI, Xvfb and observer exited; the GUI returned 0 without forced cleanup.
+
+The 248.11-second observation includes operator input and inspection. Across
+5,001 samples, GUI plus observed descendants reached an aggregate 1,123,212 KiB
+RSS and the private UI/TMP directories reached 519,603,864 apparent bytes.
+RSS sums shared mappings; neither number is a guaranteed instantaneous or
+system-wide peak. The disk scope excludes the existing package, build and global
+caches. The post-read persistent KB is 4,499,938 bytes. Separate worker reports
+retain initialization/inference time and maximum RSS; these known inputs do not
+establish cold/warm, throughput or quality acceptance.
+
+Observer failures remain evidence. Review found a partial-startup cleanup gap;
+it was fixed and independently rechecked before execution. The first launcher
+then closed stdin immediately because the PTY was omitted. It performed zero UI
+operations and zero CPU calls, and all known processes were reaped. A separate
+plan and fresh clone kept the PTY open and completed the flow above. Screenshots
+17/18 show the task cleanup/details panel despite their observer filenames;
+the missing-main-configuration conclusion comes from the native task receipt.
+
+The focused candidate checks passed 30 cases, with seven optional installed-CPU
+cases intentionally skipped. Ruff, formatting (1,205 files) and mypy (623
+modules) passed in the official export. Initial source review missed a further
+P1: a first partial local role override could shadow an inherited global object
+and reset its hidden limits. A configuration-only probe reproduced OCR 0→500
+and vision 0→16 without inference. The shared writer now seeds that first role
+override from the latest global role under the existing locks; real API and Qt
+local/inherited/concurrent/revert regressions passed seven cases. The correction
+is frozen separately at `8b953756`; its artifact, native configuration check
+and completed final full validation are recorded below.
+The `fda72b77` full suite was deliberately interrupted after 632.21 seconds for
+that new correction; its fixture teardown KeyError and KeyboardInterrupt remain
+archived. It is not a completed pass. The earlier bounded native CPU observation
+uses explicit local limits and remains within that narrower valid scope.
+
+The [corrected inherited-role evidence](issue-165-frozen-cpu-inherited.json)
+records the rebuilt `8b953756` artifact, SHA-256
+`1a3ccbfb80e14867dd06d9d1679ad4e4f3ef40efea67a291f2254b66d6db6d70`.
+Its complete inventory again maps 18,692 files and 7,765 embedded modules; the
+shared settings module matches the corrected source. All files stayed unchanged
+after a separate actual frozen GUI observation. A fresh paused-KB clone first
+inherited private global OCR/vision limits. After the native dialog loaded,
+one deliberate external writer used the public settings API to tighten the
+global time limit from 17.5 to 11 seconds. Saving the edited OCR connection in
+the actual GUI retained that latest limit, both zero-call caps, hidden
+page/byte/pixel/cloud/download limits, attachment allowance and vision output
+limit of 1,929 tokens. No continuation, install, import or verification was run.
+
+![Edited connection saved in the corrected frozen desktop](issue-165-frozen-cpu-inherited/07-inherited-role-saved.png)
+
+The controls show the connection edit and save. Hidden values are verified by
+the public fixture reads and native configuration, not by visible form fields.
+Both old fixed records and 22 CAS files remained exact; only `config.yaml`
+changed among the 36 copied KB files. There were no new tasks, imports,
+recognition rounds, attempts, model/index/compilation rows or publications.
+The GUI exited 0 without forced cleanup, with all recorded processes gone.
+This 79.24-second observation includes operator input and the deliberate
+concurrent fixture write. Across 1,558 samples, aggregate RSS was 380,296 KiB
+and private UI/TMP apparent bytes were 4,229,265; the same sampling limitations
+apply. An initial read-only auditor assumed the raw file materialized its
+default profile key. Its KeyError and the corrected default projection are
+retained, with no source change, GUI rerun or inference.
+
+The corrected export passed 249 focused cases, with seven optional CPU cases
+skipped and six live cases deselected (native 15/15). Ruff, formatting and mypy
+passed; both independent source reviewers closed the inherited-policy P1 with
+zero new actionable findings. The `8b953756` complete offline suite passed:
+**3942 passed, 24 skipped, 561 deselected, 386 warnings in 2445.11s (0:40:45)**. Native accounting was 110/149.
+All 4,369 exported source files stayed byte-identical;
+official source identity, exact file set and all four installed local SDK
+origins/provenance were verified again after the suite. Optional installed-CPU
+cases stayed disabled. The two actual CPU calls above remain scoped to
+`fda72b77`; the corrected native observation intentionally made zero calls.
+
+This adds bounded native offline CPU evidence to A10. The input is a reused
+known functional fixture, so the failed eight-page English calibration
+(WER 5/27), unadopted critical-code diagnostic and unexecuted independent set
+remain unchanged. Online roles, the actual full compiler chain, online scale,
+clean-OS installation/release and remaining platform coverage are still missing.
+A10, G4, P9 and the parent issue remain **insufficient**.
 
 ## Automated verification
 
@@ -610,7 +749,7 @@ or scale acceptance.
 | A1 classification; A5 pause/original; A6 cache/history | Offline behavior passed; independent real-service acceptance insufficient |
 | A2 body/structure; A3 isolated observations; A4 page/assets | Protocol/evidence behavior passed; actual target output quality insufficient |
 | A7 jobs recovery; A8 paired settings; A9 budget/stop/batch | Offline behavior passed; production deployment acceptance insufficient |
-| A10 three-entry / native desktop | Shared entrypoints and offscreen Qt passed; Debian source and actual frozen X11 all-off pause/reprocess flows plus actual frozen CLI/TCP HTTP fixed reads passed; remaining flows, installed CPU GUI, release and platform matrix insufficient |
+| A10 three-entry / native desktop | Shared entrypoints and offscreen Qt passed; Debian source/frozen X11 all-off flows, frozen CLI/TCP HTTP fixed reads, and bounded frozen offline CPU import/single-page continuation passed; remaining flows, release and platform matrix insufficient |
 | A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; eight-page local text execution failed calibration and did not proceed to independent acceptance |
 
 Development defaults in [default-limits.md](../default-limits.md) are conservative
