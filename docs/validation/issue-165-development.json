@@ -65,7 +65,19 @@
       "sha256": "690684b6543300b84f5eb34827ab4791b1bafe73b00ea8d0c624e1e593506672",
       "tree": "b34d6057507c793de503f2949bd0309497c027c4"
     },
-    "desktop_full_tracked_files_verified_unchanged": 4496
+    "desktop_full_tracked_files_verified_unchanged": 4496,
+    "frozen_debian_http_followup_source_snapshot": "c9cff56cd23de526b3f7828f92b908fac373c782",
+    "frozen_debian_source_archive": {
+      "source_commit": "c9cff56cd23de526b3f7828f92b908fac373c782",
+      "source_tree": "1af7f59231d78075ce922f636ab9f559cc7a80c9",
+      "files": 4370,
+      "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source-export.tar.gz",
+      "sha256": "0de391ea22d1e40c402423c384e386278a7e3d6bde5cbd153392bf4e80f517a4",
+      "bytes": 78282718,
+      "elapsed_seconds": 2.958394099958241,
+      "scope": "Only verified official source-export files and its manifest, excluding venv, build/dist and generated resources."
+    },
+    "frozen_debian_full_exported_files_verified_unchanged": 4369
   },
   "dependencies": {
     "httpx": "0.28.1",
@@ -479,6 +491,116 @@
         "integration": 3038
       },
       "all_five_runtime_source_origins_verified": true
+    },
+    "frozen_http_source_metadata": {
+      "source_snapshot": "c9cff56cd23de526b3f7828f92b908fac373c782",
+      "public_http_regression": "red then green",
+      "actual_frozen_tcp_read": "passed",
+      "initial_focus": "1 failed, 178 passed, 5 deselected, 8 warnings in 62.47s (0:01:02)",
+      "initial_focus_status": "one file-size environment failure; 178 other tests passed",
+      "environment_retest": "failed file-size gate passed with unchanged 14,029 Office resource hashes and unchanged exported source",
+      "full_status": "passed"
+    },
+    "frozen_debian_full": {
+      "status": "passed",
+      "check": {
+        "source_commit": "c9cff56cd23de526b3f7828f92b908fac373c782",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/.venv/bin/python",
+          "-m",
+          "pytest",
+          "-q",
+          "--tb=short",
+          "--test-layer",
+          "offline",
+          "--test-layer-report",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/checks-full-layers.json",
+          "--basetemp",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/checks-full-pytest"
+        ],
+        "exit_code": 0,
+        "stop_reason": null,
+        "elapsed_seconds": 2352.3140353769995,
+        "log_sha256": "5074cd2c6fc2d1c3be7743c158b48cd59637a98e5a034116a1147a21561ae795",
+        "runtime": {
+          "identity": {
+            "version": "0.1.dev331+gc9cff56cd23d",
+            "commit": "c9cff56cd23de526b3f7828f92b908fac373c782"
+          },
+          "origins": {
+            "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/ultrakb/__init__.py",
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/PageIndex/pageindex/__init__.py",
+            "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/ChatIndex/ctree/__init__.py",
+            "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/ConDB/contextdb/__init__.py",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/LiteLLM/litellm/__init__.py"
+          },
+          "versions": {
+            "ultrakb": "0.1.dev331+gc9cff56cd23d",
+            "pageindex": "0.3.0.dev3+urltrakb.19",
+            "ictree": "0.1.0+urltrakb.4",
+            "pageindex-condb": "1.0+urltrakb.8",
+            "litellm": "1.87.2+urltrakb.4"
+          },
+          "vendors": {
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/PageIndex/pageindex",
+            "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/ChatIndex/ctree",
+            "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/ConDB/contextdb",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/LiteLLM/litellm"
+          }
+        },
+        "source_manifest_sha256": "deb6b768bf75e78e43ffc233dc13e183c83e4d2e07cbf86a67cdfee6112e11e4",
+        "summary": "3937 passed, 24 skipped, 561 deselected, 386 warnings in 2347.21s (0:39:07)",
+        "network_namespace": "net:[4026533391]",
+        "interfaces": [
+          [
+            1,
+            "lo"
+          ]
+        ],
+        "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+      },
+      "layers": {
+        "collected": {
+          "unit": 922,
+          "integration": 3039,
+          "live": 561
+        },
+        "selected": {
+          "unit": 922,
+          "integration": 3039
+        },
+        "native_collected": 145,
+        "native_selected": 106
+      },
+      "reported_nodes": 4522,
+      "source_posttest": {
+        "source_commit": "c9cff56cd23de526b3f7828f92b908fac373c782",
+        "verified_exported_files": 4369,
+        "all_exported_bytes_unchanged": true,
+        "source_manifest_sha256": "deb6b768bf75e78e43ffc233dc13e183c83e4d2e07cbf86a67cdfee6112e11e4"
+      },
+      "official_post_validation": {
+        "status": "passed",
+        "source_commit": "c9cff56cd23de526b3f7828f92b908fac373c782",
+        "scope": "After full pytest, official verify_source checks exact application file set and every source hash again; verify_local_vendors checks installed local versions, module paths and complete recorded provenance. Also require official manifest bytes to match all pre-suite static checks. No application/model dispatch.",
+        "source_manifest_sha256": "deb6b768bf75e78e43ffc233dc13e183c83e4d2e07cbf86a67cdfee6112e11e4",
+        "verified_exported_files": 4369,
+        "exact_export_and_all_four_sdk_provenance_unchanged": true,
+        "runtime": {
+          "identity": {
+            "version": "0.1.dev331+gc9cff56cd23d",
+            "commit": "c9cff56cd23de526b3f7828f92b908fac373c782"
+          },
+          "vendors": {
+            "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/PageIndex/pageindex",
+            "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/ChatIndex/ctree",
+            "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/ConDB/contextdb",
+            "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-frozen-desktop-v2/source/vendor/LiteLLM/litellm"
+          }
+        },
+        "observer_sha256": "c97701f5220ae75c9f025f0f32ea220b4202398f601de5abfdb9591ea9042d06",
+        "real_service_calls": 0
+      }
     }
   },
   "static_checks": {
@@ -517,6 +639,23 @@
         "exit_code": 0,
         "sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28"
       }
+    },
+    "frozen_debian_candidate": {
+      "ruff": {
+        "source_snapshot": "c9cff56cd23de526b3f7828f92b908fac373c782",
+        "exit_code": 0,
+        "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "format": {
+        "source_snapshot": "c9cff56cd23de526b3f7828f92b908fac373c782",
+        "exit_code": 0,
+        "log_sha256": "7acac8122701c0d9ee1c5c622cf18840779b8cd08ace77d7c5d4dba73a7b7a03"
+      },
+      "mypy": {
+        "source_snapshot": "c9cff56cd23de526b3f7828f92b908fac373c782",
+        "exit_code": 0,
+        "log_sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28"
+      }
     }
   },
   "requirements": {
@@ -535,7 +674,8 @@
     "R04": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
-      "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient"
+      "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient",
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
     },
     "R05": {
       "offline_behavior": "passed",
@@ -555,7 +695,8 @@
     },
     "R09": {
       "offline_behavior": "passed",
-      "real_service_acceptance": "insufficient"
+      "real_service_acceptance": "insufficient",
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
     },
     "R10": {
       "offline_behavior": "passed",
@@ -576,11 +717,13 @@
     },
     "R14": {
       "offline_behavior": "passed",
-      "real_service_acceptance": "insufficient"
+      "real_service_acceptance": "insufficient",
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
     },
     "R15": {
       "offline_behavior": "passed",
-      "real_service_acceptance": "insufficient"
+      "real_service_acceptance": "insufficient",
+      "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient"
     }
   },
   "acceptance": {
@@ -603,12 +746,14 @@
     "A5": {
       "status": "insufficient",
       "offline_behavior": "passed",
-      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance"
+      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
+      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance"
     },
     "A6": {
       "status": "insufficient",
       "offline_behavior": "passed",
-      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance"
+      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
+      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance"
     },
     "A7": {
       "status": "insufficient",
@@ -625,7 +770,8 @@
     "A10": {
       "status": "insufficient",
       "offline_behavior": "passed",
-      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance"
+      "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
+      "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance"
     },
     "A11": {
       "status": "insufficient",
@@ -634,11 +780,11 @@
   },
   "review": {
     "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
-    "standards": "passed; paused-source and explicit-action follow-ups rechecked",
-    "spec": "no new actionable implementation findings; existing P9 acceptance remains insufficient",
-    "reviewed_commit": "526b50742a49e0c0e797f577338afa174f4fa3d0",
+    "standards": "passed; c9cff56c HTTP summary correction and final frozen/Linux evidence rechecked",
+    "spec": "no new actionable implementation/evidence findings; existing P9 acceptance remains insufficient",
+    "reviewed_commit": "c9cff56cd23de526b3f7828f92b908fac373c782",
     "unresolved_actionable_findings": 0,
-    "final_edits_after_review": "Evidence Markdown/JSON and archived synthetic input/screenshots only; all eight reviewed source/test files byte-identical to the frozen snapshot.",
+    "final_edits_after_review": "Evidence Markdown/JSON and archived screenshots/inventories only; both source/test files byte-identical to frozen c9cff56c. Existing 25 dirty files preserved.",
     "original_implementation_reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
     "closed_followup_findings": [
       {
@@ -655,7 +801,27 @@
         "rechecked_snapshot": "526b50742a49e0c0e797f577338afa174f4fa3d0",
         "status": "closed by immediate invalidation, generation/action-bound callback refresh and execute guard; real Qt/LocalIO/TaskManager regression red then green"
       }
-    ]
+    ],
+    "frozen_debian_final_review": {
+      "source_snapshot": "c9cff56cd23de526b3f7828f92b908fac373c782",
+      "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "reviewed_bundle_sha256": "5f6e2f7ff32fcd7e149693b847d5348c297d900e856e96009a24b7a47f3901b0",
+      "full_log_sha256": "5074cd2c6fc2d1c3be7743c158b48cd59637a98e5a034116a1147a21561ae795",
+      "spec": {
+        "actionable_findings": 0,
+        "final_full_result_verified": true,
+        "statement": "最终 Spec 结论：零 actionable findings。已核验给定证据 SHA、186 份原始记录及全量日志：3937 passed、24 skipped、561 deselected，exit 0。主报告引用一致；4,369 导出文件未变、官方 source/vendor 复核及双冻结产物各 18,692 文件复核记录齐全。未发现验收夸大：全量通过仅指离线代码验证；b3 GUI／c9 HTTP 分界、原 CPU 校准失败、真实服务零调用和 P9／父票不足均保留。最终 full 已完成证据核验。未修改文件或运行测试、服务、推理。"
+      },
+      "created_utc": "2026-10-26T20:02:45.430612+00:00",
+      "standards": {
+        "actionable_findings": 0,
+        "hard_rule_findings": 0,
+        "heuristic_findings": 0,
+        "final_full_result_verified": true,
+        "statement": "最终 Standards：零 actionable findings；硬规则、启发式均为 0 项。最新包 SHA 与提供值一致；186 条原始记录、22 张 PNG、两份 gzip inventory 的哈希与数量匹配。全量结果、日志 SHA 和主报告一致：3937 passed、24 skipped、561 deselected；native 106/145。独立核验全部 4,369 个导出文件；两个已审源码文件、原有 25 处改动及 32 份基线快照均未改变。初始失败、环境复测及 b3 GUI／c9 HTTP 边界保留完整；P9 和 parent 仍为 insufficient。未重新运行测试、服务、推理或修改文件。"
+      },
+      "post_review_edits": "Only embed these two final review statements, add a matching review-status sentence to Markdown and update master-reference hashes. All source/test files, full results and observed evidence remain unchanged."
+    }
   },
   "limits": {
     "development_defaults_calibrated": false,
@@ -677,7 +843,7 @@
   "open_evidence": [
     "Target Paddle OCR and independent vision capability/quality probes are deferred.",
     "Independent table/formula/multicolumn/screenshot/unreadable-scan quality acceptance is incomplete.",
-    "Native source X11 skip/pause/off-role continuation passed; full frozen desktop, remaining flows and arm64/Windows/macOS runtime matrices remain incomplete.",
+    "Source and actual frozen Debian all-off X11 pause/reprocess plus CLI/TCP HTTP fixed reads passed; remaining native flows, installed CPU GUI, release/installation and arm64/Windows/macOS runtime matrices remain incomplete.",
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance.",
     "The frozen eight-page local text calibration failed the English word-boundary/WER guard; no independent local quality set or 32-page expansion was executed."
@@ -1159,5 +1325,25 @@
     "vision_calls": 0,
     "main_model_calls": 0,
     "overall_quality_acceptance": "insufficient; original failed calibration retained"
+  },
+  "offline_frozen_debian_followup": {
+    "evidence_file": "issue-165-frozen-debian.json",
+    "evidence_sha256": "7b8a4d413c240494450fe4e678c24bb2d0f5fc5ec26979aa47b24d7d660529c3",
+    "source_snapshot": "c9cff56cd23de526b3f7828f92b908fac373c782",
+    "gui_source_commit": "b3d3b63f0f078c4572ebae88a25d9218eaa632f3",
+    "scope": "Actual complete four-entry Linux PyInstaller application build, bounded external-input native X11 GUI skip/import/pause/configure/reprocess, and actual frozen CLI/TCP HTTP retained/historical reads. Frozen GUI flow belongs to b3d3b63f; the affected HTTP response seam was rebuilt and checked at c9cff56c. No new quality, scale, CPU-inference, production-service, release or cross-platform acceptance.",
+    "status": "passed for the bounded actual frozen all-off/native and CLI/TCP HTTP fixed-read flows only; full source checks passed",
+    "build_artifact_sha256": "f54b7f5e8c3f653489726a58b6ac606bcbcb2b74973a7095ac4d321ba70932e7",
+    "frozen_entrypoints": 4,
+    "inventory_files_each": 18692,
+    "embedded_modules_each": 7765,
+    "gui_observation_seconds_including_operator": 310.16227342002094,
+    "actual_cli_http_read_seconds": 10.133482923964038,
+    "verified_cas_files_total": 56,
+    "closed_scopes": 4,
+    "real_service_calls": 0,
+    "local_cpu_calls": 0,
+    "http_summary_defect": "fixed test-first, affected artifact rebuilt; actual HTTP retains frozen recognition summary and selected historical target",
+    "full_p9_acceptance": "insufficient"
   }
 }

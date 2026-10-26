@@ -160,6 +160,74 @@ def test_retained_reader_does_not_adopt_a_later_recognition_manifest(kb_dir, tmp
     )
 
 
+def test_http_source_reader_preserves_required_gaps_and_fixed_history(
+    kb_dir, tmp_path, monkeypatch
+):
+    from ultrakb.api import create_app
+    from ultrakb.config import register_kb_alias
+
+    with open_database(kb_dir, read_only=True) as db:
+        scope = storage_scope(kb_dir, db.identity)
+    original = make_pdf(tmp_path / "scan.pdf")
+    imported = import_document(kb_dir, original, scope=scope)
+    original.unlink()
+    [old_unit] = imported.units
+    register_kb_alias("recognition-reader", kb_dir)
+    monkeypatch.setenv("ULTRAKB_API_TOKEN", "recognition-offline-token")
+    headers = {"Authorization": "Bearer recognition-offline-token"}
+    selected = {
+        "kb": "recognition-reader",
+        "hash": imported.source_id,
+        "unit_revision_id": old_unit.target_revision_id,
+    }
+    with TestClient(create_app()) as client:
+        response = client.post("/api/v1/document/source", json=selected, headers=headers)
+        assert response.status_code == 200, response.text
+        before = response.json()["recognition"]
+        assert before["request_id"] == old_unit.recovery_point
+        assert before["gate"] == "paused_required_body_gap"
+        assert before["classification"] == "scan_only"
+        assert [(gap["page"], gap["required"]) for gap in before["gaps"]] == [
+            (1, True),
+            (2, True),
+        ]
+        preview = client.post(
+            "/api/v1/recognition/preview",
+            json={
+                "kb": "recognition-reader",
+                "source_id": imported.source_id,
+                "action": "reprocess_all",
+            },
+            headers=headers,
+        )
+        assert preview.status_code == 200, preview.text
+        continued = client.post(
+            "/api/v1/recognition/continue",
+            json={"kb": "recognition-reader", "preview": preview.json()},
+            headers=headers,
+        )
+        assert continued.status_code == 200, continued.text
+        [new_unit] = continued.json()["units"]
+        assert new_unit["target_revision_id"] != old_unit.target_revision_id
+        historical = client.post("/api/v1/document/source", json=selected, headers=headers)
+        assert historical.status_code == 200, historical.text
+        assert historical.json()["recognition"] == before
+        current = client.post(
+            "/api/v1/document/source",
+            json={**selected, "unit_revision_id": new_unit["target_revision_id"]},
+            headers=headers,
+        )
+        assert current.status_code == 200, current.text
+        after = current.json()["recognition"]
+        assert after["request_id"] == new_unit["recovery_point"] != before["request_id"]
+        assert after["manifest_digest"] != before["manifest_digest"]
+    with open_database(kb_dir, read_only=True) as db:
+        assert db.connection.execute("SELECT count(*) FROM ukb_usage_requests").fetchone() == (0,)
+        assert db.connection.execute(
+            "SELECT count(*) FROM ukb_recognition_attempts"
+        ).fetchone() == (0,)
+
+
 @pytest.mark.native
 def test_native_source_reader_explains_a_paused_pdf(kb_dir, tmp_path):
     pytest.importorskip("PySide6.QtWidgets")

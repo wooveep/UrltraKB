@@ -430,6 +430,7 @@ class DocumentSourceRequest(PublishedReadRequest):
 
 class DocumentSourceResponse(BaseModel):
     content_state: str = "content"
+    recognition: dict | None = Field(default=None, exclude_if=lambda value: value is None)
     images: list[dict] = Field(default_factory=list)
     publication_id: str | None = None
     unit_id: str | None = None

@@ -27,6 +27,13 @@ changed no product code. The desktop pause/action follow-up used the separately
 reviewed source snapshot `526b50742a49e0c0e797f577338afa174f4fa3d0`, archive
 SHA-256 `690684b6543300b84f5eb34827ab4791b1bafe73b00ea8d0c624e1e593506672`;
 its source and all four vendored SDK imports were verified before execution.
+The complete Linux desktop was subsequently frozen from `b3d3b63f` and observed
+through external native input. A real HTTP response omission found in that
+artifact was corrected at the reviewed source snapshot
+`c9cff56cd23de526b3f7828f92b908fac373c782`. Its official source archive SHA-256 is
+`0de391ea22d1e40c402423c384e386278a7e3d6bde5cbd153392bf4e80f517a4`.
+The rebuilt HTTP seam and earlier GUI flow have separate artifact identities in
+the [frozen Debian evidence](issue-165-frozen-debian.json).
 Do not use the remaining dirty worktree as a release snapshot. Thirty-two pre-existing modified
 or untracked files were captured separately. Unrelated physical-navigation code,
 tests and evidence were excluded from the implementation commit. Twenty-five
@@ -64,9 +71,9 @@ worktree.
 | P4-C / #171 | Single-image jobs protocol, durable POST intent, known-job recovery, bounded GET retries, response/asset capture and content cache | Loopback protocol passed; real Paddle deployment insufficient |
 | P5 / #172 | Image-only vision role, independent configuration, provenance, shared content cache and historical text counterevidence | Actual SDK loopback pixels passed; real model capability/quality insufficient |
 | P6 / #173 | One frozen result feeds retained processing, indexing/compilation gates, reader and typed source evidence; historical versions stay fixed | Offline application/evidence behavior passed; full real-model short/long chain insufficient |
-| P7 / #174 | Shared CLI/HTTP/runtime use cases, fixed continue previews and seven-step optional creation setup | Offline three-entry and Qt tests passed; native interactive desktop acceptance insufficient |
+| P7 / #174 | Shared CLI/HTTP/runtime use cases, fixed continue previews and seven-step optional creation setup | Offline three-entry and bounded frozen Debian skip/pause/reprocess flow passed; remaining native flows and platform acceptance insufficient |
 | P8 / #175 | Crash/checkpoint recovery, response-loss replay, scope ownership, batch visibility, settings/backup and compatibility regressions | Automated offline evidence recorded below |
-| P9 / #176 | Reproducible CPU verification script, machine report, explicit platform/quality/scale limits | **Insufficient; not closed** |
+| P9 / #176 | Reproducible CPU verification, complete four-entry local Linux build, native pause flow and actual TCP reading evidence; explicit quality/scale/platform limits | **Insufficient; not closed** |
 
 ## Requirement-to-evidence map
 
@@ -117,7 +124,7 @@ The raw values, truth, source/image hashes and frozen limits are in the JSON rep
 
 | Distribution target | Source CPU evidence | Frozen app / native desktop evidence |
 | --- | --- | --- |
-| Debian amd64 / Python 3.12.13 | Actual offline install, import/export, self-check and four readable pages passed | Recorded separately in JSON; full interactive acceptance remains insufficient |
+| Debian amd64 / Python 3.12.13 | Actual offline install, import/export, self-check and four readable pages passed | Actual four-entry build and bounded native skip/import/pause/reprocess passed; remaining flows, clean installation and release acceptance insufficient |
 | Debian arm64 | Insufficient | Insufficient |
 | Windows x64 | Insufficient; launcher source is present, OS process ownership still needs native verification | Insufficient |
 | macOS arm64 | Insufficient; native supervisor/wheel/runtime proof still needed | Insufficient |
@@ -397,6 +404,91 @@ through the UI, cloud recovery, every setup mode, the full compiler chain,
 frozen desktop artifacts, other operating systems or document-scale acceptance.
 A10 and G4 therefore remain **insufficient**.
 
+## Actual frozen Debian desktop and TCP HTTP
+
+The [frozen application bundle](issue-165-frozen-debian.json) records two actual
+complete PyInstaller builds, rather than the earlier minimal CPU probe.
+The first uses committed source `b3d3b63f`; the HTTP correction uses
+`c9cff56c`. Each official source export installed the unchanged lock and all
+four local SDKs into its own venv. PyInstaller 6.22.2, hooks 2026.7, altgraph
+0.17.5 and setuptools 84.0.0 were fixed before freezer execution. Rendering,
+Office, CFB and tokenizer inputs were checked against their exact manifests.
+Preparation downloaded three unauthenticated, hash-verified static tokenizer
+vocabularies (5,285,662 bytes); these were not model or recognition requests.
+The second build reused all four vocabulary files without downloading anything.
+Both builds and all runtime children ran in fresh Linux network namespaces with
+no external interfaces or routes. Only loopback was enabled for TCP HTTP.
+
+All four real entrypoints—`UltraKB`, `UltraKBCLI`, `UltraKBAPI` and
+`UltraKBVerify`—were built. The rebuilt entrypoint SHA-256 is
+`f54b7f5e8c3f653489726a58b6ac606bcbcb2b74973a7095ac4d321ba70932e7`;
+Linux stores the identical four executables as hard links. Each full frozen
+inventory maps 18,692 files and 7,765 embedded modules to primary build inputs.
+Both complete inventories are archived as lossless gzip companions with the
+compressed and original hashes. This is local build evidence; nested dependency,
+source and licence redistribution review and clean-OS installation remain outside
+this observation. No release was published.
+
+An external observer launched the first actual `UltraKB` executable on private
+Xvfb/Qt `xcb`, without importing application code or using editable-source
+`PYTHONPATH`. Actual mouse/key input skipped main, OCR and vision independently,
+created `FrozenKB`, selected the unchanged 11,973-byte raster PDF, opened its
+paused source reader, saved off OCR/vision settings, chose **从原件重新识别全部**,
+confirmed that action and exited through the native menu. The reader explains
+the necessary body gap on physical page 1. Its original button was present;
+an external PDF viewer was not launched.
+
+![Paused scan in the actual frozen desktop](issue-165-frozen-debian/09-paused-scan.png)
+
+![Necessary-body explanation in the actual frozen reader](issue-165-frozen-debian/10-paused-reader.png)
+
+The GUI exited normally with code 0; both task workers, GUI, Xvfb and observer
+were reaped. All 22 CAS files and both exact request/processing bindings passed
+read-only audit. Both scopes closed with zero OCR attempts/results/checkpoints,
+cloud submissions, model requests, index revisions and model-budget use. The
+import published no knowledge; only the initial three KB files exist. The old
+manifest and binding stayed unchanged after reprocessing. The 310.16-second
+observation includes operator input and inspection, so it is not throughput.
+GUI peak RSS was not recorded. The 3,016,619-byte persistent KB snapshot is
+not a temporary or persistent disk peak.
+
+Actual frozen CLI import and TCP HTTP multipart upload each retained the same
+paused page in their own KB. Subsequent observations reused these closed targets
+without repeating imports. Both adapters read the old GUI request after its
+native reprocessing and returned identical fixed JSON. Real authenticated
+`/api/v1/document/source` then exposed a product omission: its response model
+dropped the shared reader's `recognition` summary. A public HTTP regression
+failed before adding the optional response field and passed afterward; it also
+deletes the external original and checks that later reprocessing preserves the
+old selected summary without model use.
+
+The corrected complete artifact passed the actual CLI/TCP HTTP read and preview
+observation in 10.13 seconds. HTTP retained reading now preserves the exact
+`request_id`, `manifest_digest`, classification, gate and required physical-page
+`gaps`; an explicitly selected old GUI target keeps its original summary.
+Post-read audit checked all 56 CAS files across the three KBs, four closed scopes
+and zero inference, model budget or imported knowledge. The API shut down normally.
+The native GUI observation remains scoped to `b3d3b63f`; only the API response
+model and regression test changed in `c9cff56c`, and its affected seam was rebuilt
+and rechecked. This does not establish GUI citation-history navigation.
+
+Failed observations remain archived. An overlong private `TMPDIR` prevented the
+first Qt local socket from opening; the same minimal Qt probe failed with and
+without a network namespace at 128 bytes and passed at 70 bytes. A short private
+temp directory fixed the environment without application changes. That first
+observer also lost its GUI exit status during teardown; the successful observer
+closes Qt before Xvfb. CLI stdin, response-shape and portable-KB-name mistakes
+are retained separately from the actual response-model defect. A later observer
+incorrectly requested `required_pages`; the public contract uses `gaps`. Its
+corrected run compares the whole fixed summary. None of those observer failures
+is promoted to a product or acceptance pass.
+
+The bounded frozen all-off flow adds A10 evidence. Installed CPU import through
+this GUI, online roles, the full compiler chain, complete resource peaks, other
+platforms and independent quality/scale acceptance remain insufficient. The
+failed CPU calibration and unadopted critical-code diagnostic remain unchanged.
+P9 and the parent issue remain incomplete.
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model
@@ -439,6 +531,21 @@ this evidence.
   Only `blank_page.py` and its public gate regressions changed after the full-suite
   snapshot. The final working-tree CPU/gate selection also passed all 26 cases.
 - Final desktop source full suite at `526b5074`: 3934 passed, 26 skipped, 561 deselected, 386 warnings in 2400.88s (0:40:00). All 4,496 tracked files stayed byte-identical; UltraKB and the four local SDK origins were verified inside that export. Native accounting: 106/145.
+- Frozen HTTP correction at `c9cff56c`: **3,937 passed, 24 skipped, 561 live
+  tests deselected**, 386 warnings in 2,347.21 seconds (39:07), with no failures.
+  The official export's 4,369 source files stayed byte-identical. After the suite,
+  official source verification rechecked the exact application file set and all
+  four local SDK versions, paths and provenance. The source manifest also matched
+  all pre-suite static checks. Native accounting was 106/145; selected layers
+  were 922 unit and 3,039 integration cases. This clean export passed Ruff,
+  formatting (1,205 files) and mypy (623 modules).
+- The same candidate's focused selection initially had 178 passes and one
+  file-size failure: copying ignored Office prerequisites into the package made
+  the detector scan third-party Python standard-library files. The failed log is
+  retained. Moving only that runtime outside the source and adding the normal
+  resource symlink preserved all 14,029 file hashes and all exported source bytes;
+  the single failed gate then passed without changing tests or thresholds.
+  The full-suite result above uses this normalized resource layout.
 - Desktop pause/action correction at `526b5074`: 130 passed, 7 optional CPU cases
   skipped in 207.79 seconds; native 16/16. The source and all four local SDK imports
   were checked inside the frozen export. An earlier interrupted broad run at
@@ -459,6 +566,9 @@ this evidence.
   The desktop follow-up was rechecked at `526b5074`; both axes closed the action
   P1 and reported zero new actionable findings. The clean export passed formatting
   for 1,206 files and type checking for 623 modules.
+  The frozen HTTP source/evidence follow-up at `c9cff56c` was finally reviewed
+  against the same approved opening HEAD after the complete suite finished.
+  Both axes verified the final results and reported zero actionable findings.
 - Full suite and final review results are recorded in the JSON companion. Earlier
   failing runs are diagnostic history and are not acceptance results.
 
@@ -500,7 +610,7 @@ or scale acceptance.
 | A1 classification; A5 pause/original; A6 cache/history | Offline behavior passed; independent real-service acceptance insufficient |
 | A2 body/structure; A3 isolated observations; A4 page/assets | Protocol/evidence behavior passed; actual target output quality insufficient |
 | A7 jobs recovery; A8 paired settings; A9 budget/stop/batch | Offline behavior passed; production deployment acceptance insufficient |
-| A10 three-entry / native desktop | Shared entrypoints and offscreen Qt behavior passed; Debian source X11 skip/pause/read flow passed; frozen desktop, remaining flows and platform matrix insufficient |
+| A10 three-entry / native desktop | Shared entrypoints and offscreen Qt passed; Debian source and actual frozen X11 all-off pause/reprocess flows plus actual frozen CLI/TCP HTTP fixed reads passed; remaining flows, installed CPU GUI, release and platform matrix insufficient |
 | A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; eight-page local text execution failed calibration and did not proceed to independent acceptance |
 
 Development defaults in [default-limits.md](../default-limits.md) are conservative
