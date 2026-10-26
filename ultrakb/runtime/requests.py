@@ -83,6 +83,7 @@ class ImportFile(ViewSelection):
     source: str
     wait_for_stable: bool = False
     download_remote_assets: bool | None = field(default=None, kw_only=True)
+    recognition_permission: Literal["allowed", "deferred"] = field(default="allowed", kw_only=True)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -90,6 +91,8 @@ class ImportFile(ViewSelection):
 
         if not Path(self.source).is_absolute():
             raise ValueError("Import source must be an absolute path")
+        if self.recognition_permission not in {"allowed", "deferred"}:
+            raise ValueError("Unknown recognition permission")
         if type(self.wait_for_stable) is not bool:
             raise ValueError("Invalid input stability policy")
         if (
@@ -350,8 +353,20 @@ class ReprocessSource(ViewSelection):
             raise ValueError("Reprocessing requires a source and a reviewed preview token")
 
 
+@dataclass(frozen=True)
+class ContinueRecognition(ViewSelection):
+    preview: str = field(repr=False)
+
+    def __post_init__(self):
+        super().__post_init__()
+        from ultrakb.application.recognition_actions import RecognitionPreview
+
+        RecognitionPreview.model_validate_json(self.preview)
+
+
 UnitRequest = (
-    RetrySource
+    ContinueRecognition
+    | RetrySource
     | ReprocessSource
     | RunPendingJob
     | RetryWorksheet
@@ -374,6 +389,7 @@ UnitRequest = (
     | GenerateGraph
 )
 REQUEST_TYPES = (
+    ContinueRecognition,
     RetrySource,
     ReprocessSource,
     RunPendingJob,
@@ -406,6 +422,7 @@ def requires_model(request: UnitRequest) -> bool:
         (
             ImportFile,
             ImportUrl,
+            ContinueRecognition,
             AskQuestion,
             ContinueConversation,
             RecompileDocument,

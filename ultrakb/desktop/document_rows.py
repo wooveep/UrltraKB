@@ -42,6 +42,10 @@ def row_command(panel, identity, name):
         panel.details.setVisible(True)
     elif name == "recompile":
         panel.recompile(all_docs=False)
+    elif name == "recognition":
+        from ultrakb.desktop.recognition_dialog import RecognitionDialog
+
+        RecognitionDialog(panel.window, panel.kb, identity.value, scope=panel.scope).show()
     elif name == "ask":
         from ultrakb.desktop.document_focus import ask_from_document
 
@@ -84,6 +88,9 @@ def show_menu(panel, identity, button):
         action.triggered.connect(
             lambda _checked=False, name=name: row_command(panel, identity, name)
         )
+    if identity.kind == "source" and row.document.get("name", "").lower().endswith(".pdf"):
+        action = menu.addAction("PDF 识别、配置与继续…")
+        action.triggered.connect(lambda: row_command(panel, identity, "recognition"))
     menu.popup(button.mapToGlobal(button.rect().bottomLeft()))
     panel._row_menu = menu
 

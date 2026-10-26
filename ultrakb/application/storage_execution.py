@@ -47,7 +47,18 @@ def begin_storage_execution(root: Path, context: ExecutionContext) -> Iterator[L
             return
         # An idle connection preserves WAL coordination across short callbacks.
         # It holds neither a SQL snapshot nor a reclamation lease during model waits.
-        with _running(context), open_database(root, expected=identity, read_only=True):
+        from ultrakb.recognition.controller import user_round_controller
+
+        with (
+            _running(context),
+            user_round_controller(
+                root,
+                identity,
+                context.operation_id,
+                enabled=context.budget_route == "new_user_round",
+            ),
+            open_database(root, expected=identity, read_only=True),
+        ):
             if context.snapshot is None:
                 with context.activity("preparing"):
                     context.snapshot = capture_storage_config(
@@ -60,7 +71,7 @@ def begin_storage_execution(root: Path, context: ExecutionContext) -> Iterator[L
                 context.on_snapshot(context.snapshot)
             if context.snapshot.kb_dir != str(root):
                 raise ValueError("Execution context belongs to another knowledge base")
-            if context.require_verified_connection:
+            if context.require_verified_connection and not context.recognition_phase:
                 from .model_connections import require_verified_connection
 
                 require_verified_connection(context.snapshot)
@@ -68,7 +79,9 @@ def begin_storage_execution(root: Path, context: ExecutionContext) -> Iterator[L
                 context.snapshot.install_worker_environment()
             if context.executor is None:
                 context.executor = executor_from_snapshot(
-                    context.snapshot, lambda: context.cancelled()
+                    context.snapshot,
+                    lambda: context.cancelled(),
+                    recognition=context.recognition_phase,
                 )
             executor = context.executor
             store = ExecutionStore(root, identity)
@@ -92,7 +105,35 @@ def begin_storage_execution(root: Path, context: ExecutionContext) -> Iterator[L
                 application_task_id=context.usage_task_id,
                 application_unit_id=context.usage_unit_id,
                 parent_application_task_id=context.parent_usage_task_id,
+                budget_route=context.budget_route,
+                operation_id=context.operation_id,
+                action=context.action,
             )
+            if context.recognition_phase:
+                from dataclasses import replace
+
+                budget = store.budget(execution.model_budget_id)
+                if budget.deadline_at is not None:
+                    captured_deadline = time.monotonic() + max(0, budget.deadline_at - time.time())
+                    executor.policy = replace(
+                        executor.policy,
+                        deadline=min(executor.policy.deadline or float("inf"), captured_deadline),
+                    )
+                    executor.budget.policy = executor.policy
+                if executor.calls == 0 and budget.used:
+                    from ultrakb.storage.coordination import storage_stage
+
+                    with storage_stage(root, identity, read_only=True) as db:
+                        stages = dict(
+                            db.connection.execute(
+                                "SELECT json_extract(payload_json,'$.stage'),count(*) "
+                                "FROM ukb_usage_requests WHERE model_budget_id=? AND "
+                                "budget_charged=1 "
+                                "GROUP BY json_extract(payload_json,'$.stage')",
+                                (execution.model_budget_id,),
+                            )
+                        )
+                    executor.budget.restore(budget.used, stages)
             context.storage_execution = execution
             context._storage_result = "completed"
             usage = StoredModelUsage(root, identity, execution, on_event=context.on_event)

@@ -628,14 +628,14 @@ wheels = [
 
 [[package]]
 name = "ictree"
-version = "0.1.0+urltrakb.3"
+version = "0.1.0+urltrakb.4"
 source = { editable = "vendor/ChatIndex" }
 dependencies = [
     { name = "litellm" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "litellm", specifier = "==1.87.2+urltrakb.3" }]
+requires-dist = [{ name = "litellm", specifier = "==1.87.2+urltrakb.4" }]
 
 [[package]]
 name = "idna"
@@ -774,7 +774,7 @@ wheels = [
 
 [[package]]
 name = "litellm"
-version = "1.87.2+urltrakb.3"
+version = "1.87.2+urltrakb.4"
 source = { editable = "vendor/LiteLLM" }
 dependencies = [
     { name = "aiohttp" },
@@ -1274,7 +1274,7 @@ wheels = [
 
 [[package]]
 name = "pageindex"
-version = "0.3.0.dev3+urltrakb.17"
+version = "0.3.0.dev3+urltrakb.19"
 source = { editable = "vendor/PageIndex" }
 dependencies = [
     { name = "httpx", extra = ["socks"] },
@@ -1292,7 +1292,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", extras = ["socks"], specifier = "==0.28.1" },
-    { name = "litellm", specifier = "==1.87.2+urltrakb.3" },
+    { name = "litellm", specifier = "==1.87.2+urltrakb.4" },
     { name = "openai", specifier = "==2.44.0" },
     { name = "openai-agents", specifier = "==0.17.3" },
     { name = "pydantic", specifier = "==2.13.4" },
@@ -1305,7 +1305,7 @@ requires-dist = [
 
 [[package]]
 name = "pageindex-condb"
-version = "1.0+urltrakb.7"
+version = "1.0+urltrakb.8"
 source = { editable = "vendor/ConDB" }
 dependencies = [
     { name = "jinja2" },
@@ -1318,7 +1318,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "jinja2", specifier = "==3.1.6" },
-    { name = "litellm", specifier = "==1.87.2+urltrakb.3" },
+    { name = "litellm", specifier = "==1.87.2+urltrakb.4" },
     { name = "python-dotenv", specifier = "==1.2.2" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "tiktoken", specifier = "==0.13.0" },
@@ -2245,6 +2245,7 @@ dependencies = [
     { name = "charset-normalizer" },
     { name = "click" },
     { name = "defusedxml" },
+    { name = "httpx" },
     { name = "ictree" },
     { name = "json-repair" },
     { name = "litellm" },
@@ -2299,7 +2300,8 @@ requires-dist = [
     { name = "click", specifier = "==8.4.0" },
     { name = "defusedxml", specifier = "==0.7.1" },
     { name = "fastapi", marker = "extra == 'api'", specifier = "==0.139.0" },
-    { name = "httpx", marker = "extra == 'dev'" },
+    { name = "httpx", specifier = "==0.28.1" },
+    { name = "httpx", marker = "extra == 'dev'", specifier = "==0.28.1" },
     { name = "ictree", editable = "vendor/ChatIndex" },
     { name = "json-repair", specifier = "==0.59.10" },
     { name = "litellm", editable = "vendor/LiteLLM" },

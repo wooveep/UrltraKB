@@ -57,7 +57,7 @@ def page_roles(page: dict) -> list[dict]:
     roles = page.get("content_spans")
     if not isinstance(roles, list):
         raise ValueError("Native source roles require recorded content spans")
-    stop = 0
+    stop, previous_start, image_stop, table = 0, -1, 0, None
     for role in roles:
         if not isinstance(role, dict) or role.get("role") not in {"table", "image"}:
             raise ValueError("Invalid native source role")
@@ -66,10 +66,25 @@ def page_roles(page: dict) -> list[dict]:
             not isinstance(span, list)
             or len(span) != 2
             or any(type(n) is not int for n in span)
-            or not stop <= span[0] < span[1] <= len(page["content"])
+            or not 0 <= span[0] < span[1] <= len(page["content"])
+            or span[0] < previous_start
         ):
             raise ValueError("Invalid native source role span")
-        stop = span[1]
+        # A recorded table can contain an image occurrence. Sibling regions
+        # remain disjoint; partial overlaps never establish either source role.
+        nested_image = (
+            role["role"] == "image"
+            and table is not None
+            and table[0] <= span[0] < span[1] <= table[1]
+            and image_stop <= span[0]
+        )
+        if span[0] < stop and not nested_image:
+            raise ValueError("Invalid native source role span")
+        stop, previous_start = max(stop, span[1]), span[0]
+        if role["role"] == "table":
+            table = span
+        else:
+            image_stop = span[1]
         generated = role.get("generated_span")
         if generated is not None and (
             role["role"] != "image"
@@ -131,7 +146,14 @@ def qualify_pages(source: dict) -> dict:
             {**asdict(ref), "start": left + ref.start, "end": left + ref.end}
             for ref in page_images(page)
         )
-    return {**source, "_qualified_page_tables": tables, "_qualified_page_images": images}
+    from ultrakb.recognition.projection import selection_types
+
+    return {
+        **source,
+        "_qualified_page_tables": tables,
+        "_qualified_page_images": images,
+        "_evidence_types": selection_types(source),
+    }
 
 
 def page_image_selection(page: dict, spans: list[dict], *, complete: bool) -> dict:

@@ -38,6 +38,32 @@ def image_digest(url: str) -> str | None:
     return None
 
 
+def require_vision_input(messages) -> None:
+    """The independent image role receives actual bounded pixels and text."""
+    images, texts = 0, 0
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, str):
+            texts += bool(content.strip())
+        elif isinstance(content, list):
+            for block in content:
+                if block.get("type") == "text":
+                    texts += bool(block.get("text", "").strip())
+                elif block.get("type") == "image_url":
+                    url = block.get("image_url", {}).get("url", "")
+                    if (
+                        not url.startswith("data:image/")
+                        or len(url) > 24 * 1024 * 1024
+                        or (image_digest(url) is None)
+                    ):
+                        raise ValueError("Vision requires bounded actual image bytes")
+                    images += 1
+                else:
+                    raise ValueError("Unsupported vision input")
+    if not images or not texts:
+        raise ValueError("Vision requires both text and actual pixels")
+
+
 def request_image_digests(value) -> set[str]:
     """Recognize OpenAI, Anthropic and Gemini image blocks, never quoted prose."""
     found: set[str] = set()

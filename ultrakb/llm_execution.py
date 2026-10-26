@@ -16,42 +16,19 @@ import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any, Callable, Iterator, Mapping
+from typing import Any, Callable, Iterator
 
 import litellm
 
 from ultrakb.config import LlmCredentialBundle
+from ultrakb.llm_bindings import _SDK_AUTH_PROVIDERS as _SDK_AUTH_PROVIDERS
+from ultrakb.llm_bindings import ROLES, RoleBindings
 from ultrakb.llm_usage import UsageScope, active_scope
 from ultrakb.llm_usage_transport import observe_model_call
 from ultrakb.locks import LockCancelled
 from ultrakb.model_timing import ModelSlot
 from ultrakb.model_tokenizer import ContextCapacityError, TokenMeasure
 
-ROLES = frozenset(
-    {
-        "compile",
-        "document_index",
-        "conversation_index",
-        "conversation_retrieval",
-        "knowledge_retrieval",
-        "answer",
-    }
-)
-# These SDKs use device login, workload credentials, or an unauthenticated
-# local daemon instead of the task's API-key bundle.
-_SDK_AUTH_PROVIDERS = frozenset(
-    {
-        "chatgpt",
-        "github_copilot",
-        "bedrock",
-        "bedrock_converse",
-        "vertex_ai",
-        "vertex_ai_beta",
-        "sagemaker",
-        "ollama",
-        "ollama_chat",
-    }
-)
 _GENERATION = frozenset(
     {
         "temperature",
@@ -84,103 +61,6 @@ class ModelBudgetExceeded(RuntimeError):
 
 class ModelDeadlineExceeded(TimeoutError):
     """The task deadline expired; late model results cannot be published."""
-
-
-@dataclass(frozen=True, init=False)
-class RoleBindings:
-    _payload: str = field(repr=False)
-
-    def __init__(
-        self,
-        model: str,
-        bundle: LlmCredentialBundle,
-        *,
-        conversation_model: str | None = None,
-        retrieval_model: str | None = None,
-        model_table: dict | None = None,
-        generation: dict | None = None,
-    ):
-        from ultrakb.config_validation import validate_role_generation
-
-        generation = validate_role_generation(generation)
-        models = {role: model for role in ROLES}
-        if conversation_model is not None:
-            models["conversation_index"] = conversation_model
-        if retrieval_model is not None:
-            models.update(
-                conversation_retrieval=retrieval_model, knowledge_retrieval=retrieval_model
-            )
-        if any(not isinstance(value, str) or not value.strip() for value in models.values()):
-            raise ValueError("Role models must be nonempty strings")
-        if model_table is None:
-            from litellm.litellm_core_utils.get_model_cost_map import get_model_cost_map_source_info
-
-            model_table = get_model_cost_map_source_info()
-        object.__setattr__(
-            self,
-            "_payload",
-            json.dumps(
-                {
-                    "models": models,
-                    "credentials": asdict(bundle),
-                    "model_table": model_table,
-                    "generation": generation,
-                }
-            ),
-        )
-
-    def model(self, role: str) -> str:
-        if role not in ROLES:
-            raise ValueError(f"Unknown model role: {role}")
-        return json.loads(self._payload)["models"][role]
-
-    def generation_options(self, role: str) -> dict:
-        self.model(role)
-        return json.loads(self._payload)["generation"].get(role, {})
-
-    def credentials(self) -> LlmCredentialBundle:
-        return LlmCredentialBundle(**json.loads(self._payload)["credentials"])
-
-    def validate_request_credentials(
-        self, role: str, headers: Mapping[str, str], *, selected_auth: str | None = None
-    ) -> None:
-        """Reject implicit API-key fallback at the actual model-send boundary."""
-        bundle = self.credentials()
-        model = self.model(role)
-        provider = model.split("/", 1)[0] if "/" in model else "openai"
-        sdk_auth = provider in _SDK_AUTH_PROVIDERS
-        # Azure also supports Entra/workload tokens. An API-key header here
-        # would instead come from an uncaptured SDK/environment fallback.
-        if provider in {"azure", "azure_ai"}:
-            sdk_auth = "api-key" not in headers
-        elif provider in {"ollama", "ollama_chat"}:
-            captured_headers = {key.lower(): value for key, value in bundle.extra_headers.items()}
-            sdk_auth = not headers.get("authorization") or headers.get("authorization") == (
-                captured_headers.get("authorization")
-            )
-        if selected_auth is not None:
-            sdk_auth = selected_auth == "sdk" and "api-key" not in headers
-        if not bundle.api_key and not sdk_auth:
-            raise litellm.AuthenticationError(
-                message=(
-                    "No API key was captured for this model task; "
-                    "configure credentials and start a new task"
-                ),
-                model=model,
-                llm_provider=provider,
-            )
-
-    def public_identity(self) -> dict:
-        values = json.loads(self._payload)
-        return {
-            "models": values["models"],
-            "model_table": values["model_table"],
-            "role_generation": values["generation"],
-            "timeout": values["credentials"]["timeout"],
-            "endpoint_fingerprint": hashlib.sha256(
-                json.dumps(values["credentials"]["base_url"], ensure_ascii=False).encode()
-            ).hexdigest(),
-        }
 
 
 @dataclass(frozen=True)
@@ -523,6 +403,8 @@ class CompletionExecutor:
         return kwargs
 
     def request_measure(self, role):
+        if role == "vision":
+            return self.request_measures.get(role)
         if role == "document_index" and self.index_capacity_policy is not None:
             return TokenMeasure(self.index_capacity_policy)
         if role == "compile":
@@ -725,13 +607,18 @@ def raise_if_terminal(error: BaseException) -> None:
         raise error
 
 
-def executor_from_snapshot(snapshot, cancelled: Callable[[], bool]) -> CompletionExecutor:
+def executor_from_snapshot(snapshot, cancelled: Callable[[], bool], *, recognition=False):
     values = snapshot.values()
     config = values["effective"]
     from ultrakb.config_validation import validate_model_policy
 
     options = validate_model_policy(config)
     deadline_seconds = options.pop("deadline_seconds", None)
+    if recognition:
+        from ultrakb.recognition_config import settings_from_values
+
+        seconds = settings_from_values(config).max_seconds
+        deadline_seconds = min(deadline_seconds or float("inf"), seconds)
     policy = ModelCallPolicy(
         **options,
         cancelled=cancelled,
@@ -751,15 +638,22 @@ def executor_from_snapshot(snapshot, cancelled: Callable[[], bool]) -> Completio
         retrieval_model=config.get("retrieval_model"),
         model_table=values.get("model_table"),
         generation=config.get("role_generation"),
+        vision_model=values.get("recognition_connections", {}).get("vision_model"),
+        vision_bundle=LlmCredentialBundle(**values["recognition_connections"]["vision"])
+        if values.get("recognition_connections", {}).get("vision")
+        else None,
+        vision_verified=values.get("recognition_connections", {}).get("vision_verified", False),
     )
     from ultrakb.execution_capacity import captured_capacity_policy, compile_measure
 
     executor = CompletionExecutor(bindings, policy)
+    if recognition and not bindings.configured("compile"):
+        return executor
     executor.compile_capacity = compile_measure(snapshot, bindings.model("compile"))
     executor.index_capacity_policy = captured_capacity_policy(
         snapshot, bindings.model("document_index")
     )
-    for role in ROLES - {"compile", "document_index"}:
+    for role in ROLES - {"compile", "document_index", "vision"}:
         role_capacity = captured_capacity_policy(snapshot, bindings.model(role))
         if not role_capacity["unknown_reason"]:
             executor.request_measures[role] = TokenMeasure(role_capacity)

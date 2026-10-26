@@ -2,11 +2,11 @@
   "schema_version": 2,
   "distribution": "litellm",
   "module": "litellm",
-  "version": "1.87.2+urltrakb.3",
+  "version": "1.87.2+urltrakb.4",
   "repository": "https://github.com/BerriAI/litellm",
   "commit": "1296275dc52d9f4e05696380735037fbb841fcc3",
   "license": "MIT",
-  "local_version": "1.87.2+urltrakb.3",
+  "local_version": "1.87.2+urltrakb.4",
   "retrieved": "2026-10-06",
   "upstream_archive": {
     "url": "https://api.github.com/repos/BerriAI/litellm/tarball/1296275dc52d9f4e05696380735037fbb841fcc3",
@@ -2830,10 +2830,10 @@
     "Exclude top-level enterprise, proxy extras, service workspaces and standalone CLI entry points; retain the upstream MIT license."
   ],
   "local_patch": {
-    "date": "2026-10-07",
-    "purpose": "Offline initialization, verified model table, isolated request options, explicit zero retries, and honest missing usage; preserve provider conversion and SDK types. 本地 `.3` 在 Anthropic 原始流事件边界合并累计用量：message_start 的输入和缓存计数保留到仅带输出计数的 message_delta，避免最终回答及账本丢失输入用量。 Optional per-attempt SDK authentication selection receipt distinguishes Azure AI/Databricks workload credentials from API-key fallback without changing provider selection.",
+    "date": "2026-10-26",
+    "purpose": "Offline initialization, verified model table, isolated request options, explicit zero retries, and honest missing usage; preserve provider conversion and SDK types. 本地 `.3` 在 Anthropic 原始流事件边界合并累计用量：message_start 的输入和缓存计数保留到仅带输出计数的 message_delta，避免最终回答及账本丢失输入用量。 Optional per-attempt SDK authentication selection receipt distinguishes Azure AI/Databricks workload credentials from API-key fallback without changing provider selection. Local .4 preserves typed image_url content on explicitly image-verified DeepSeek routes; main roles retain the application text-only guard.",
     "modified": {
-      "pyproject.toml": "10967258993e5e37f36928eabd35d779bf6f68cae41f995c5ede2c59044a73e3",
+      "pyproject.toml": "1eec4a270c8ae4ba375a856806865badf510d7e82de077a0b3973a25f64e3502",
       "litellm/utils.py": "c4769544245807da499be63217b7dcfc9ceec0d8fec67a0463290c57b1c3dacc",
       "litellm/__init__.py": "b752fc4ed51c94d365313fe3b974e39885b04dabebfbbea68cacb0b1632d3b8c",
       "litellm/types/utils.py": "3c65c3aedae38d3bce064d053fefdc66eac641cfe5fb2b1f45f2e5733e8178de",
@@ -2845,11 +2845,12 @@
       "litellm/llms/anthropic/chat/handler.py": "39e21848b13f02096251e211c952acb1a196409ee7199394c023f6e76ff3c0f8",
       "litellm/llms/azure_ai/chat/transformation.py": "b26cc7e25b4066b4fc488e849506f2127725fb9401430ba670a8c41bae313cf1",
       "litellm/llms/azure/common_utils.py": "0568e40a8f6dfe5ebf57504d4b241c81da542106fcf1de8e02bdd6b0e5b50e94",
-      "litellm/llms/databricks/common_utils.py": "2fbe3a05843442c34d987ecd11d9694dc4bcf000c03510248c7b15573aad919b"
+      "litellm/llms/databricks/common_utils.py": "2fbe3a05843442c34d987ecd11d9694dc4bcf000c03510248c7b15573aad919b",
+      "litellm/llms/deepseek/chat/transformation.py": "a7e5c86cad5519b52969dbb67addd9bf15b123fb4164a586262e2f7122e340ec"
     },
     "added": {
       "README.urltrakb.md": "e0e4fce839b1671e8591b5b68aa871f0a03034c904e7b293a528a5f152241410",
-      "litellm/_urltrakb_source.json": "e95eeaaa6457cab095d0703660a3662277fe75cf2009355b7c88fd89482fd023",
+      "litellm/_urltrakb_source.json": "d37fbb18e6425151049844e896855bd136135c40c5d06fa690b083996195c3d9",
       "litellm/_urltrakb_model_table.json": "abb899db37656a8b9ffaa0e009cb6aed12a2425ce907292603e5ad5e46bd65e6",
       "litellm/_urltrakb_auth.py": "69e89d0313e0984c461ade9385975c8b4cceac123172e72922ccf8319432674c"
     },

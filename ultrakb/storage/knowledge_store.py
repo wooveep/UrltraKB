@@ -108,6 +108,7 @@ class BoundKnowledge:
     def read(self, path: str) -> bytes:
         _path(path)
         with storage_stage(self.root, self.identity, read_only=True) as db:
+            self._require_publication(db)
             row = db.connection.execute(
                 "SELECT f.digest FROM ukb_publications p JOIN ukb_revision_files f "
                 "ON f.revision_id = p.revision_id WHERE p.publication_id = ? "
@@ -120,6 +121,7 @@ class BoundKnowledge:
 
     def files(self) -> dict[str, str]:
         with storage_stage(self.root, self.identity, read_only=True) as db:
+            self._require_publication(db)
             return dict(
                 db.connection.execute(
                     "SELECT f.path, f.digest FROM ukb_publications p JOIN ukb_revision_files f "
@@ -197,6 +199,9 @@ class BoundKnowledge:
             return require_navigation(db, self.publication.revision_id)
 
     def _require_publication(self, db):
+        from .recognition_binding import require_revision_visible
+
+        require_revision_visible(db, self.publication.revision_id)
         if (
             db.connection.execute(
                 "SELECT 1 FROM ukb_publications WHERE publication_id = ? AND revision_id = ? "
@@ -605,6 +610,9 @@ class KnowledgeStore:
             ).fetchone()
             if not row:
                 raise FileNotFoundError("This knowledge publication is unavailable")
+            from .recognition_binding import require_revision_visible
+
+            require_revision_visible(db, row[0])
             if require_ready_navigation:
                 require_navigation(db, row[0])
             return BoundKnowledge(
@@ -627,6 +635,9 @@ class KnowledgeStore:
             ).fetchone()
             if row is None:
                 raise FileNotFoundError("This retained knowledge revision was never published")
+            from .recognition_binding import require_revision_visible
+
+            require_revision_visible(db, revision_id)
             require_navigation(db, revision_id)
             return BoundKnowledge(
                 self.root, self.identity, Publication(row[0], revision_id, view_id)

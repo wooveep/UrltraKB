@@ -2,11 +2,11 @@
   "schema_version": 2,
   "distribution": "pageindex-condb",
   "module": "contextdb",
-  "version": "1.0+urltrakb.7",
+  "version": "1.0+urltrakb.8",
   "repository": "https://github.com/VectifyAI/ConDB",
   "commit": "62da030426b3eee96a77b464e7007cdf8530c42e",
   "license": "Apache-2.0",
-  "local_version": "1.0+urltrakb.7",
+  "local_version": "1.0+urltrakb.8",
   "retrieved": "2026-10-06",
   "upstream_archive": {
     "url": "https://api.github.com/repos/VectifyAI/ConDB/tarball/62da030426b3eee96a77b464e7007cdf8530c42e",
@@ -89,8 +89,8 @@
     "contextdb/llm.py: join every assistant text block in order instead of dropping all but the last; verify tools/cache/usage/error behavior over real LiteLLM HTTP requests."
   ],
   "local_patch": {
-    "date": "2026-10-18",
-    "purpose": "Lossless document navigation and original payloads; injected native TreeDB, composable savepoint transactions, ordered paths, schema-validated sealed read-only access. Strict ctree.retrieval v1 adapter verifies complete role-filtered conversation prefixes and rejects legacy previews. 本地 `.4` 仅更新 LiteLLM 精确依赖到 `1.87.2+urltrakb.3`；数据库 schema 与交换格式不变。 Local .5 binds rank schema IDs to the actual candidate set.; Conversation beam ranks declared-role message excerpts and returns exchanges, not navigation topics. Local .7 uses tree-local entity keys, explicit independently versioned schema initialization, borrowed owner-controlled connections, prepared rows and CAS entity/attribute resolution for shared-host bounded builds.",
+    "date": "2026-10-26",
+    "purpose": "Lossless document navigation and original payloads; injected native TreeDB, composable savepoint transactions, ordered paths, schema-validated sealed read-only access. Strict ctree.retrieval v1 adapter verifies complete role-filtered conversation prefixes and rejects legacy previews. 本地 `.4` 仅更新 LiteLLM 精确依赖到 `1.87.2+urltrakb.3`；数据库 schema 与交换格式不变。 Local .5 binds rank schema IDs to the actual candidate set.; Conversation beam ranks declared-role message excerpts and returns exchanges, not navigation topics. Local .7 uses tree-local entity keys, explicit independently versioned schema initialization, borrowed owner-controlled connections, prepared rows and CAS entity/attribute resolution for shared-host bounded builds. Pin the audited image-preserving LiteLLM local .4 SDK dependency.",
     "modified": {
       "contextdb/__init__.py": "5bb2370ec3e8643ea17864d9c05005cc6bf5d45c092772fc4aa9f9a8293b7fbe",
       "contextdb/adapter/base.py": "c87fffee8112299ef6b7e719d1ffed8ebc3f1d7a186f2f864c97207ae081c138",
@@ -104,11 +104,11 @@
       "contextdb/retriever/algorithm/block_retriever_filesystem.py": "e7d05eb54440cbf0822d5dffde84b7966dcdba9ea1b51fd13104a1a2f5c8f372",
       "contextdb/retriever/algorithm/block_retriever_legacy.py": "541f630f5d8075d39b373246a02e4d80384ce9baa196c357e6196b5664cffebe",
       "contextdb/retriever/base.py": "a6f3e3ed7fe3e6fb8a685125770161bcdfa64da28cf5751e986e55d59ea9ed0b",
-      "pyproject.toml": "b3081024daa320b4d597202a9c64b41d15b815a7d29c276ace531cc142e18eda"
+      "pyproject.toml": "2173e21e8f9e0ded47f576111a2eaaa7f754731d439367852bd79819d89aa4fa"
     },
     "added": {
       "README.urltrakb.md": "c3ba6443ac11a474bee8f877e14010eb9766c4e6aee2707072b1bfb2b564b098",
-      "contextdb/_urltrakb_source.json": "781ce590a83f8447392863ab7e339151d7d8acffc817e66ddbf90ef894e3d2bd",
+      "contextdb/_urltrakb_source.json": "8b29705f3e421da22cd5506a6fbfde56b396e168d33f2d8448c63bc0d68a3d18",
       "contextdb/adapter/chatindex.py": "fcd971601531ce4e61a8022057a781920be9040d3b0ca6851481157fc37e5a71",
       "contextdb/adapter/document.py": "bef41d72cc526315ac79bc1996c31e7cd3bfc1dfd334be4dbe38376a4fa6d1b4",
       "contextdb/adapter/protocol.py": "bce0c553b317ed1930bb211fe087ee974fef039ae045a6da6d0e1945a1756564",

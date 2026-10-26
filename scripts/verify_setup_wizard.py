@@ -89,6 +89,36 @@ def main():
         assert wizard.step == 0 and not wizard.primary.isEnabled() and window.kb is None
         capture(wizard, "01-provider")
         checks.append("First launch opens independent setup; no KB is created before confirmation")
+        wizard.skip.click()
+        assert wizard.step == 3
+        capture(wizard, "optional-ocr")
+        wizard.skip.click()
+        assert wizard.step == 4
+        capture(wizard, "optional-vision")
+        wizard.skip.click()
+        assert wizard.step == 5
+        wizard.name.setText("离线空库")
+        wizard.directory.setText(str(root / "libraries"))
+        offline_target = wizard.target()
+        wizard.primary.click()
+        assert wizard.step == 6 and not offline_target.exists()
+        wizard.primary.click()
+        wait(lambda: window.kb == offline_target and not window.io._callbacks)
+        from ultrakb.application.settings import read_kb_config
+
+        optional = read_kb_config(offline_target)
+        assert optional.ocr.mode == "off" and not optional.vision.enabled
+        assert "rapidocr" not in sys.modules and "onnxruntime" not in sys.modules
+        assert not boundary.requests
+        untouched_global = config.GLOBAL_CONFIG_PATH.read_bytes()
+        checks.append(
+            "Skipping all roles creates a readable empty KB "
+            "without OCR installation or model requests"
+        )
+        window._create_kb()
+        wizard = window._creation_dialog
+        wait(lambda: wizard.connection.view is not None)
+
         wizard.connection.service.setFocus()
         QTest.keyClick(wizard.connection.service, Qt.Key.Key_Home)
         QTest.keyClick(wizard.connection.service, Qt.Key.Key_Tab)
@@ -114,7 +144,7 @@ def main():
         wizard.connection.fetch_models.click()
         wait(lambda: not wizard.connection.busy)
         assert wizard.connection.model.currentText() == "deepseek-flash"
-        assert not config.GLOBAL_CONFIG_PATH.exists()
+        assert config.GLOBAL_CONFIG_PATH.read_bytes() == untouched_global
         wizard.primary.click()
         wait(lambda: not wizard.connection.busy)
         assert wizard.step == 2 and wizard.connection.state.code == "authentication"
@@ -151,6 +181,11 @@ def main():
         window._create_kb()
         wizard = window._creation_dialog
         wait(lambda: wizard.step == 3)
+        assert wizard.ocr_setup.choice.currentData() == "off"
+        wizard.skip.click()
+        assert wizard.step == 4 and wizard.vision_setup.choice.currentData() == "off"
+        wizard.skip.click()
+        assert wizard.step == 5
         assert read_connection_state().state == "passed"
         assert read_settings_view().values.model == "deepseek/deepseek-flash"
         assert read_settings_view().values.model_capacity is not None
@@ -160,7 +195,7 @@ def main():
         )
         wizard.name.setText("..")
         wizard.primary.click()
-        assert wizard.step == 3 and wizard.kb_status.isVisible()
+        assert wizard.step == 5 and wizard.kb_status.isVisible()
         assert wizard.rect().contains(wizard.kb_status.geometry())
         wizard.name.setText("首次知识库")
         wizard.directory.setText(str(root / "libraries"))
@@ -168,7 +203,7 @@ def main():
         capture(wizard, "04-knowledge-base")
         wizard.primary.click()
         target = wizard.target()
-        assert wizard.step == 4 and not target.exists()
+        assert wizard.step == 6 and not target.exists()
         assert not wizard.kb_status.isVisible()
         capture(wizard, "05-review")
         wizard.reject()
@@ -180,6 +215,11 @@ def main():
         window._create_kb()
         wizard = window._creation_dialog
         wait(lambda: wizard.step == 3)
+        assert wizard.ocr_setup.choice.currentData() == "off"
+        wizard.skip.click()
+        assert wizard.step == 4 and wizard.vision_setup.choice.currentData() == "off"
+        wizard.skip.click()
+        assert wizard.step == 5
         assert len(boundary.requests) == requests
         wizard.name.setText(target.name)
         wizard.directory.setText(str(target.parent))
@@ -262,6 +302,11 @@ def main():
         window._create_kb()
         wizard = window._creation_dialog
         wait(lambda: wizard.step == 3)
+        assert wizard.ocr_setup.choice.currentData() == "off"
+        wizard.skip.click()
+        assert wizard.step == 4 and wizard.vision_setup.choice.currentData() == "off"
+        wizard.skip.click()
+        assert wizard.step == 5
         for theme in ("浅色", "深色"):
             window.theme.setCurrentText(theme)
             for width, height in ((720, 680), (480, 560)):

@@ -609,9 +609,13 @@ def add(ctx, path, download_remote_assets):
             return
         total = len(files)
         click.echo(f"Found {total} supported file(s) in {path}.")
-        for i, f in enumerate(files, 1):
-            click.echo(f"\n[{i}/{total}] ", nl=False)
-            add_single_file(f, kb_dir, **options)
+        from ultrakb.application.recognition_batch import import_batch
+
+        with import_batch(kb_dir, options["context"]):
+            for i, f in enumerate(files, 1):
+                click.echo(f"\n[{i}/{total}] ", nl=False)
+                if add_single_file(f, kb_dir, **options) == "stopped":
+                    break
     else:
         if target.suffix.lower() not in SUPPORTED_EXTENSIONS:
             click.echo(
@@ -2132,3 +2136,7 @@ cli.add_command(process_pending_command)
 cli.add_command(settings)
 cli.add_command(tasks)
 cli.add_command(storage)
+
+from ultrakb.cli_recognition import recognition
+
+cli.add_command(recognition)

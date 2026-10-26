@@ -297,6 +297,15 @@ class UsageStore:
                 ).fetchone()
                 if stage != (request.execution_id, stage_code, "started"):
                     raise ValueError("A request must belong to its actual active stage attempt")
+            if request.operation == "vision":
+                if not connection.execute(
+                    "UPDATE ukb_recognition_vision_quotas SET used=used+1 "
+                    "WHERE model_budget_id=? AND used<max_calls",
+                    (model_budget_id,),
+                ).rowcount:
+                    from ultrakb.llm_execution import StageBudgetExceeded
+
+                    raise StageBudgetExceeded("The persisted vision allowance is exhausted")
             reserved = connection.execute(
                 "UPDATE ukb_model_budgets SET used = used + 1 WHERE model_budget_id = ? "
                 "AND (max_calls IS NULL OR used < max_calls) "

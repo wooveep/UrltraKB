@@ -13,6 +13,7 @@ from .knowledge_inputs import PAGE_INPUT_SCHEMA
 from .lint_schema import LINT_SCHEMA
 from .projection_schema import PROJECTION_SCHEMA
 from .publication_schema import PUBLICATION_SCHEMA
+from .recognition_schema import RECOGNITION_SCHEMA
 from .refresh_schema import REFRESH_SCHEMA
 from .tree_schema import TREE_SCHEMA
 
@@ -274,4 +275,5 @@ SCHEMA = (
     + GENERATION_SCHEMA
     + IMPORT_CANDIDATE_SCHEMA
     + DISCOVERY_SCHEMA
+    + RECOGNITION_SCHEMA
 )

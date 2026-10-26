@@ -68,6 +68,10 @@ def initialize_kb(
             config["model"] = model
         if language is not None:
             config["language"] = language
+        # Creation is safe even if global defaults enabled external recognition.
+        # Only the user's subsequent accepted selections enable these roles.
+        config["ocr"] = {"mode": "off"}
+        config["vision"] = {"enabled": False}
         validate_runtime_config(config, allow_inherited=True)
         environment = _environment(
             root,

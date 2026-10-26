@@ -38,6 +38,7 @@ def _context(scope, work, context):
         executor=None,
         resume_storage_execution_id=resume,
         storage_pending_attempt_id=work.attempt_id,
+        recognition_permission="deferred",
     )
 
 

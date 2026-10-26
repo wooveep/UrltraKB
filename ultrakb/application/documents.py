@@ -140,17 +140,20 @@ def import_document(
     """Process one complete item and report only resources actually retained."""
     if download_remote_assets is not None and type(download_remote_assets) is not bool:
         raise ValueError("download_remote_assets must be a boolean")
-    scope = resolve_scope(kb_dir, scope)
+    from .recognition_batch import batch_member
     from .storage_ingestion import import_stored_document
 
-    return import_stored_document(
-        scope,
-        source,
-        bundle=bundle,
-        context=context,
-        prepared=prepared,
-        origin_url=origin_url,
-        source_root=source_root,
-        on_event=on_event,
-        download_remote_assets=download_remote_assets,
-    )
+    context = context or ExecutionContext()
+    with batch_member(kb_dir, context):
+        scope = resolve_scope(kb_dir, scope)
+        return import_stored_document(
+            scope,
+            source,
+            bundle=bundle,
+            context=context,
+            prepared=prepared,
+            origin_url=origin_url,
+            source_root=source_root,
+            on_event=on_event,
+            download_remote_assets=download_remote_assets,
+        )

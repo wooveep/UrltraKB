@@ -20,6 +20,7 @@ from typing import Any, Sequence
 from ultrakb.config_state import ConfigSnapshot
 from ultrakb.locks import atomic_write_json
 from ultrakb.runtime.input_store import InputStore
+from ultrakb.runtime.recognition_batch import finish_batch, prepare_batch
 from ultrakb.runtime.records import (
     TERMINAL,
     PendingStop,
@@ -43,6 +44,7 @@ class _Task:
     wait_delay: float = 0.25
     require_verified_connection: bool = False
     config_location: tuple[Path, Path] | None = None
+    recognition_batch: Any = field(default=None, repr=False)
 
 
 @dataclass
@@ -130,6 +132,7 @@ class TaskManager:
 
     def _update(self, task: _Task, *, persist: bool = True, **values: Any) -> None:
         task.view = replace(task.view, **values)
+        finish_batch(task)
         if persist:
             try:
                 self._persist(task)
@@ -409,6 +412,8 @@ class TaskManager:
         return not self._thread.is_alive()
 
     def _start(self, task: _Task) -> None:
+        if not prepare_batch(task, self._update):
+            return
         index = len(task.view.results)
         identity = task.identities[index]
         parent, child = self._context.Pipe()
@@ -427,6 +432,7 @@ class TaskManager:
                 task.view.retry_of,
                 task.require_verified_connection,
                 task.config_location,
+                task.recognition_batch.owner if task.recognition_batch else None,
             ),
             name=f"ultrakb-unit-{identity.task_id[:8]}-{identity.unit_id}",
         )

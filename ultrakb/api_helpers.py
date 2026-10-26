@@ -8,7 +8,7 @@ import json
 import os
 import threading
 import uuid
-from contextlib import aclosing
+from contextlib import aclosing, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, AsyncGenerator, AsyncIterator, Callable
 
@@ -38,6 +38,7 @@ from ultrakb.api_watch_events import _stream_watch_events as _stream_watch_event
 from ultrakb.application.documents import _add_for_api
 from ultrakb.application.execution import ExecutionContext
 from ultrakb.application.knowledge_bases import initialize_kb
+from ultrakb.application.recognition_batch import import_batch
 from ultrakb.application.removal import run_remove_for_api
 from ultrakb.application.uploads import published_input
 from ultrakb.config import (
@@ -291,18 +292,19 @@ async def _run_add_uploads(
     results = []
     context = ExecutionContext()
     try:
-        for saved_path, original_name in saved_uploads:
-            results.append(
-                await _add_saved_file(
-                    kb_dir,
-                    saved_path,
-                    original_name,
-                    bundle=bundle,
-                    context=context,
-                    scope=scope,
-                    download_remote_assets=download_remote_assets,
+        with import_batch(kb_dir, context) if len(saved_uploads) > 1 else nullcontext():
+            for saved_path, original_name in saved_uploads:
+                results.append(
+                    await _add_saved_file(
+                        kb_dir,
+                        saved_path,
+                        original_name,
+                        bundle=bundle,
+                        context=context,
+                        scope=scope,
+                        download_remote_assets=download_remote_assets,
+                    )
                 )
-            )
     finally:
         _cleanup_uploads(saved_uploads)
     return _summarize_add_results(kb, results)
@@ -320,54 +322,58 @@ async def _stream_add_uploads(
     results: list[AddFileItem] = []
     context = ExecutionContext()
     try:
-        yield _sse(
-            "start",
-            {"endpoint": "add", "kb": kb, "file_count": len(saved_uploads)},
-        )
-        for saved_path, original_name in saved_uploads:
-            loop = asyncio.get_running_loop()
-            published: asyncio.Future[Path] = loop.create_future()
-            cancelled = threading.Event()
-
-            def on_published(path, future=published):
-                loop.call_soon_threadsafe(future.set_result, path)
-
-            worker = asyncio.create_task(
-                _add_saved_file(
-                    kb_dir,
-                    saved_path,
-                    original_name,
-                    bundle=bundle,
-                    context=context,
-                    scope=scope,
-                    download_remote_assets=download_remote_assets,
-                    on_published=on_published,
-                    cancelled=cancelled.is_set,
-                )
+        with import_batch(kb_dir, context) if len(saved_uploads) > 1 else nullcontext():
+            yield _sse(
+                "start",
+                {"endpoint": "add", "kb": kb, "file_count": len(saved_uploads)},
             )
-            try:
-                pending: set[asyncio.Future[Any]] = {published, worker}
-                await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
-                if published.done():
-                    data = {"original_name": original_name, "saved_path": str(published.result())}
-                    yield _sse("uploaded", data)
-                    yield _sse("file_start", data)
-                item = await asyncio.shield(worker)
-            finally:
-                cancelled.set()
-                # An observer disconnect cannot delete a worker's private input
-                # while it is still reading it or release its whole-unit lease.
-                with anyio.CancelScope(shield=True):
-                    try:
-                        await asyncio.shield(worker)
-                    except Exception:
-                        # The normal await reports business failures. On
-                        # disconnect preserve cancellation/GeneratorExit.
-                        pass
-            results.append(item)
-            yield _sse("file_done", _model_payload(item))
-        final = _summarize_add_results(kb, results)
-        yield _sse("final", _model_payload(final))
+            for saved_path, original_name in saved_uploads:
+                loop = asyncio.get_running_loop()
+                published: asyncio.Future[Path] = loop.create_future()
+                cancelled = threading.Event()
+
+                def on_published(path, future=published):
+                    loop.call_soon_threadsafe(future.set_result, path)
+
+                worker = asyncio.create_task(
+                    _add_saved_file(
+                        kb_dir,
+                        saved_path,
+                        original_name,
+                        bundle=bundle,
+                        context=context,
+                        scope=scope,
+                        download_remote_assets=download_remote_assets,
+                        on_published=on_published,
+                        cancelled=cancelled.is_set,
+                    )
+                )
+                try:
+                    pending: set[asyncio.Future[Any]] = {published, worker}
+                    await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+                    if published.done():
+                        data = {
+                            "original_name": original_name,
+                            "saved_path": str(published.result()),
+                        }
+                        yield _sse("uploaded", data)
+                        yield _sse("file_start", data)
+                    item = await asyncio.shield(worker)
+                finally:
+                    cancelled.set()
+                    # An observer disconnect cannot delete a worker's private input
+                    # while it is still reading it or release its whole-unit lease.
+                    with anyio.CancelScope(shield=True):
+                        try:
+                            await asyncio.shield(worker)
+                        except Exception:
+                            # The normal await reports business failures. On
+                            # disconnect preserve cancellation/GeneratorExit.
+                            pass
+                results.append(item)
+                yield _sse("file_done", _model_payload(item))
+            final = _summarize_add_results(kb, results)
+            yield _sse("final", _model_payload(final))
     except HTTPException as exc:
         yield _sse("error", {"message": exc.detail})
     except Exception as exc:

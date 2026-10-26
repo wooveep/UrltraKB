@@ -101,13 +101,23 @@ def main():
         wizard = window._creation_dialog
         wait(lambda: not wizard.connection.busy)
         wizard.skip.click()
+        assert wizard.step == 3
+        wizard.skip.click()
+        assert wizard.step == 4
+        wizard.skip.click()
+        assert wizard.step == 5
         wizard.name.setText(kb.name)
         wizard.directory.setText(str(root))
         wizard.primary.click()
         wizard.primary.click()
         wait(lambda: window.kb == kb and not window.io._callbacks)
         assert not (kb / ".env").exists()
-        assert (kb / ".ultrakb/config.yaml").read_text().strip() == "{}"
+        import yaml
+
+        created_config = yaml.safe_load((kb / ".ultrakb/config.yaml").read_text())
+        assert "model" not in created_config and "api_key" not in created_config
+        assert created_config["ocr"]["mode"] == "off"
+        assert not created_config["vision"]["enabled"]
         current = panel(1)
         assert current.fields["model"].text.placeholderText() == "global-model"
         assert current.fields["model"].source.text() == "继承全局默认"

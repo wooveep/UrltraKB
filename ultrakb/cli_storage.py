@@ -175,3 +175,16 @@ def archive_observations(ctx, **options):
 def archive_diagnostics(ctx, **options):
     """Retire unused diagnostic copies, keeping exact receipts and accepted work."""
     _run(ctx, archive_compiler_diagnostics, **options)
+
+
+@storage.command("upgrade")
+@click.pass_context
+def upgrade(ctx):
+    """Explicitly upgrade the supported schema 39 predecessor; normal opening never migrates."""
+    from ultrakb.application.storage_upgrade import upgrade_knowledge_storage
+
+    try:
+        identity = upgrade_knowledge_storage(stored_kb_root(ctx))
+        click.echo(json.dumps(asdict(identity), ensure_ascii=False))
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc

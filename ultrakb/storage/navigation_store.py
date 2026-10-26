@@ -50,13 +50,17 @@ def resolve_inputs(db, unit_revisions, index_revisions):
     units = set()
     for revision_id, _ in inputs:
         row = db.connection.execute(
-            "SELECT r.unit_id FROM ukb_unit_revisions r JOIN ukb_processing_versions p "
+            "SELECT r.unit_id, p.processing_id FROM ukb_unit_revisions r "
+            "JOIN ukb_processing_versions p "
             "ON p.processing_id = r.processing_id "
             "WHERE r.unit_revision_id = ? AND p.state = 'ready'",
             (revision_id,),
         ).fetchone()
         if not row or row[0] in units:
             raise ValueError("Knowledge requires one accepted processing revision per unit")
+        from .recognition_binding import require_gate
+
+        require_gate(db, row[1])
         units.add(row[0])
     return inputs
 

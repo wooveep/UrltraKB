@@ -24,9 +24,11 @@ from ultrakb.storage.schema import SCHEMA
 
 FORMAT = "ultrakb.context-kb"
 FORMAT_VERSION = 2
-SCHEMA_VERSION = 39
-WRITER_VERSION = 1
-CAPABILITIES = frozenset({"cas-v1", "independent-commits-v1", "condb-tree-scope-v2"})
+SCHEMA_VERSION = 40
+WRITER_VERSION = 2
+CAPABILITIES = frozenset(
+    {"cas-v1", "independent-commits-v1", "condb-tree-scope-v2", "pdf-recognition-v1"}
+)
 BUSY_TIMEOUT_MS = 2_000
 
 _WRITING: ContextVar[frozenset[Path]] = ContextVar("storage_writing", default=frozenset())
@@ -92,7 +94,7 @@ def database_path(root: Path) -> Path:
     return root.resolve() / ".ultrakb/kb.sqlite"
 
 
-def _validate(connection: sqlite3.Connection, expected=None) -> DatabaseIdentity:
+def _validate(connection: sqlite3.Connection, expected=None, *, allow_predecessor=False):
     try:
         row = connection.execute(
             "SELECT format, format_version, schema_version, minimum_writer_version, "
@@ -102,23 +104,33 @@ def _validate(connection: sqlite3.Connection, expected=None) -> DatabaseIdentity
             raise ValueError("Missing format identity")
         name, version, schema, writer, encoded, kb_id, generation = row
         capabilities = json.loads(encoded)
+        predecessor = allow_predecessor and schema == 39 and writer == 1
         if (
             name != FORMAT
             or type(version) is not int
             or version != FORMAT_VERSION
             or type(schema) is not int
-            or schema != SCHEMA_VERSION
+            or (schema != SCHEMA_VERSION and not predecessor)
             or type(writer) is not int
             or not 1 <= writer <= WRITER_VERSION
             or not isinstance(capabilities, list)
             or any(not isinstance(item, str) for item in capabilities)
             or not set(capabilities) <= CAPABILITIES
+            or not predecessor
+            and (writer != WRITER_VERSION or set(capabilities) != CAPABILITIES)
             or not isinstance(kb_id, str)
             or not kb_id
             or not isinstance(generation, str)
             or not generation
         ):
             raise ValueError("Unsupported format, schema, writer or capabilities")
+        if predecessor:
+            from .upgrade import PREDECESSOR_CAPABILITIES, PREDECESSOR_SCHEMA_DIGEST, schema_digest
+
+            if set(capabilities) != PREDECESSOR_CAPABILITIES or (
+                schema_digest(connection) != PREDECESSOR_SCHEMA_DIGEST
+            ):
+                raise ValueError("Unsupported predecessor shape")
         identity = DatabaseIdentity(kb_id, generation)
         if expected is not None and identity != expected:
             raise ValueError("Knowledge-base identity or generation changed")
@@ -304,7 +316,7 @@ def open_database(
         try:
             if not sealed_archive:
                 _preserve_wal(probe)
-            identity = _validate(probe, expected)
+            identity = _validate(probe, expected, allow_predecessor=read_only)
             if not sealed_archive and probe.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
                 raise StorageFormatError(
                     "Active storage requires WAL; restore a verified backup into a new directory"
@@ -323,7 +335,7 @@ def open_database(
     try:
         if not sealed_archive:
             _preserve_wal(connection)
-        _validate(connection, identity)
+        _validate(connection, identity, allow_predecessor=read_only)
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         if not read_only:

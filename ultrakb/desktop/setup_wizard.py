@@ -22,7 +22,15 @@ from ultrakb.desktop.dialog_geometry import resize_to_screen
 from ultrakb.desktop.form_controls import FocusComboBox, scroll_form
 from ultrakb.desktop.setup_connection import ConnectionSetup, display_model, paragraph
 
-STEPS = ("选择服务商", "连接服务", "选择与测试模型", "设置知识库", "确认创建")
+STEPS = (
+    "选择服务商",
+    "连接服务",
+    "选择与测试模型",
+    "PDF 文字识别（可选）",
+    "图片理解（可选）",
+    "设置知识库",
+    "确认创建",
+)
 
 
 class SetupWizard(QDialog):
@@ -46,7 +54,7 @@ class SetupWizard(QDialog):
         self.title.setWordWrap(True)
         layout.addWidget(self.title)
         self.description = paragraph(
-            "先连接模型服务，再设置知识库。每一步都可以返回修改。"
+            "主模型、PDF 文字识别与图片理解可分别配置或跳过，再创建知识库。"
             if creating
             else f"配置知识库「{kb.name}」实际使用的连接。"
         )
@@ -67,6 +75,12 @@ class SetupWizard(QDialog):
         self.connection.loaded.connect(self.connection_loaded)
         self.connection.verified.connect(self.connection_verified)
         if creating:
+            from ultrakb.desktop.recognition_setup import RecognitionSetup
+
+            self.ocr_setup = RecognitionSetup(window.io, "ocr", self)
+            self.vision_setup = RecognitionSetup(window.io, "vision", self)
+            self.pages.addWidget(self.ocr_setup)
+            self.pages.addWidget(self.vision_setup)
             self._knowledge_base_page()
             self._review_page()
             for label in (self.kb_status, self.create_status):
@@ -164,14 +178,18 @@ class SetupWizard(QDialog):
 
     def connection_loaded(self, state):
         if self.creating and state.state == "passed":
-            self.show_knowledge_base()
+            self.show_recognition()
 
     def connection_verified(self, state):
         if self.creating:
             self._deferred = False
-            self.show_knowledge_base()
+            self.show_recognition()
         else:
             self.accept()
+
+    def show_recognition(self):
+        self.pages.setCurrentIndex(1)
+        self.update_controls()
 
     def show_knowledge_base(self):
         state = self.connection.state
@@ -180,15 +198,21 @@ class SetupWizard(QDialog):
             if self._deferred
             else f"已复用验证通过的连接：{display_model(state.model)}"
         )
-        self.pages.setCurrentIndex(1)
+        self.pages.setCurrentIndex(3)
         self.update_controls()
         self.name.setFocus()
         self.name.selectAll()
 
     def defer_connection(self):
         if not self.connection.busy:
-            self._deferred = True
-            self.show_knowledge_base()
+            if self.step < 3:
+                self._deferred = True
+                self.show_recognition()
+            elif self.step in {3, 4}:
+                page = self.ocr_setup if self.step == 3 else self.vision_setup
+                page.choice.setCurrentIndex(0)
+                self.pages.setCurrentIndex(self.pages.currentIndex() + 1)
+                self.update_controls()
 
     def choose_directory(self):
         selected = QFileDialog.getExistingDirectory(
@@ -220,7 +244,21 @@ class SetupWizard(QDialog):
                 self.connection_verified(self.connection.state)
             else:
                 self.connection.verify()
-        elif self.step == 3:
+        elif self.step in {3, 4}:
+            page = self.ocr_setup if self.step == 3 else self.vision_setup
+            if page.busy:
+                return
+            try:
+                page.draft()
+            except ValueError as error:
+                page.status.setText(str(error))
+                return
+            if self.step == 4:
+                self.show_knowledge_base()
+            else:
+                self.pages.setCurrentIndex(2)
+                self.update_controls()
+        elif self.step == 5:
             try:
                 root = self.target()
             except ValueError as error:
@@ -237,7 +275,7 @@ class SetupWizard(QDialog):
                 f"模型：{model_name}\n\n"
                 f"知识内容语言：{self.language.currentText()}"
             )
-            self.pages.setCurrentIndex(2)
+            self.pages.setCurrentIndex(4)
             self.update_controls()
         else:
             self.create_knowledge_base()
@@ -253,19 +291,20 @@ class SetupWizard(QDialog):
         if not hasattr(self, "primary"):
             return
         busy = self.connection.busy or self._creating
-        self.progress.setText(f"第 {self.step + 1} 步，共 {5 if self.creating else 3} 步")
+        self.progress.setText(f"第 {self.step + 1} 步，共 {7 if self.creating else 3} 步")
         self.title.setText(STEPS[self.step])
         self.back.setEnabled(self.step > 0 and not busy)
         self.primary.setEnabled(not busy and self.connection.view is not None)
         self.connection.status.setVisible(self.pages.currentIndex() == 0)
         if self.creating:
-            self.kb_status.setVisible(self.step == 3 and bool(self.kb_status.text()))
-            self.create_status.setVisible(self.step == 4 and bool(self.create_status.text()))
+            self.kb_status.setVisible(self.step == 5 and bool(self.kb_status.text()))
+            self.create_status.setVisible(self.step == 6 and bool(self.create_status.text()))
         if self.step == 0 and self.connection.service.currentIndex() < 0:
             self.primary.setEnabled(False)
         self.later.setEnabled(not self._creating)
-        self.skip.setVisible(self.creating and self.step < 3)
+        self.skip.setVisible(self.creating and self.step < 5)
         self.skip.setEnabled(not busy)
+        self.skip.setText("跳过此项" if self.step in {3, 4} else "稍后连接主模型，继续设置")
         self.primary.setText(
             "正在创建…"
             if self._creating
@@ -278,7 +317,9 @@ class SetupWizard(QDialog):
             )
             if self.step == 2
             else "检查并创建"
-            if self.step == 3
+            if self.step == 5
+            else "下一步"
+            if self.step in {3, 4}
             else "创建知识库"
         )
 
@@ -290,15 +331,33 @@ class SetupWizard(QDialog):
         self.create_status.setText("正在创建知识库…")
         self.update_controls()
         deferred = self._deferred
+        ocr, ocr_key = self.ocr_setup.draft()
+        vision, vision_key = self.vision_setup.draft()
 
         def create():
             if not deferred and read_connection_state().state != "passed":
                 raise ValueError("模型连接已变更。请返回模型步骤，重新测试后创建。")
-            return initialize_kb(
+            created = initialize_kb(
                 root, language=language, seed_environment=False, require_empty=True
             )
+            from ultrakb.application.settings import apply_kb_config_patch
+            from ultrakb.application.settings_data import KbConfigPatchRequest
 
-        def created(_, error):
+            try:
+                apply_kb_config_patch(
+                    root,
+                    KbConfigPatchRequest(
+                        kb=root.name,
+                        config={"ocr": ocr, "vision": vision},
+                        **({"ocr_api_key": ocr_key} if ocr_key else {}),
+                        **({"vision_api_key": vision_key} if vision_key else {}),
+                    ),
+                )
+            except Exception:
+                return created, "知识库已创建；可选识别设置未保存，请打开设置继续。"
+            return created, None
+
+        def created(result, error):
             self._creating = False
             self.pages.setEnabled(True)
             if error:
@@ -313,7 +372,9 @@ class SetupWizard(QDialog):
                 return
             self.accept()
             self.window.open_knowledge_base(root, workspace="资料")
-            self.window.statusBar().showMessage("知识库已创建。现在可以导入第一份资料。")
+            self.window.statusBar().showMessage(
+                result[1] or "知识库已创建。现在可以导入第一份资料。"
+            )
 
         self.window.io.submit(
             create,

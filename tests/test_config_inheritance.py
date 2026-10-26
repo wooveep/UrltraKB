@@ -34,7 +34,10 @@ def global_settings(tmp_path, monkeypatch):
 def test_new_kb_tracks_global_changes_without_copying_credentials(tmp_path, global_settings):
     kb = tmp_path / "new"
     initialize_kb(kb, seed_environment=False)
-    assert yaml.safe_load((kb / ".ultrakb/config.yaml").read_text()) == {}
+    assert yaml.safe_load((kb / ".ultrakb/config.yaml").read_text()) == {
+        "ocr": {"mode": "off"},
+        "vision": {"enabled": False},
+    }
     assert not (kb / ".env").exists()
     before = read_settings_view(kb)
     assert before.values.model == "global-model" and before.values.has_api_key

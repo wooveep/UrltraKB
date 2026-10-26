@@ -93,6 +93,7 @@ from ultrakb.api_models import (
 from ultrakb.api_output import output_router
 from ultrakb.api_pages_router import pages_router
 from ultrakb.api_pending import pending_router
+from ultrakb.api_recognition import recognition_router
 from ultrakb.api_recompile import iter_recompile
 from ultrakb.api_views import resolve_api_scope
 from ultrakb.application.knowledge_bases import get_kb_list, get_kb_status
@@ -175,6 +176,7 @@ def create_app() -> FastAPI:
     app.include_router(pages_router)
     app.include_router(documents_router)
     app.include_router(pending_router)
+    app.include_router(recognition_router)
     from ultrakb.api_refresh import refresh_router
 
     app.include_router(refresh_router)

@@ -2,11 +2,11 @@
   "schema_version": 2,
   "distribution": "ictree",
   "module": "ctree",
-  "version": "0.1.0+urltrakb.3",
+  "version": "0.1.0+urltrakb.4",
   "repository": "https://github.com/VectifyAI/ChatIndex",
   "commit": "7df2c9208db6f113f85a6c09295bec7f0f2114e7",
   "license": "Apache-2.0",
-  "local_version": "0.1.0+urltrakb.3",
+  "local_version": "0.1.0+urltrakb.4",
   "retrieved": "2026-10-06",
   "upstream_archive": {
     "url": "https://api.github.com/repos/VectifyAI/ChatIndex/tarball/7df2c9208db6f113f85a6c09295bec7f0f2114e7",
@@ -43,17 +43,17 @@
     "Version 0.1.0+urltrakb.1 and packaged source identity; exclude demo-only Anthropic dependency, retaining the imported ctree runtime dependency closure."
   ],
   "local_patch": {
-    "date": "2026-10-14",
-    "purpose": "Audited local SDK source and packaging baseline (#107); role-filtered injected incremental builder, stable exchange transaction and separate versioned lossless checkpoint/retrieval exports 本地 `.3` 仅更新 LiteLLM 精确依赖到 `1.87.2+urltrakb.3`；算法、检查点及检索交换格式不变。 Extract the existing stage-response parsing boundary for local malformed-data coverage; live tests use real DeepSeek and the indexing algorithm is unchanged.",
+    "date": "2026-10-26",
+    "purpose": "Audited local SDK source and packaging baseline (#107); role-filtered injected incremental builder, stable exchange transaction and separate versioned lossless checkpoint/retrieval exports 本地 `.3` 仅更新 LiteLLM 精确依赖到 `1.87.2+urltrakb.3`；算法、检查点及检索交换格式不变。 Extract the existing stage-response parsing boundary for local malformed-data coverage; live tests use real DeepSeek and the indexing algorithm is unchanged. Pin the audited image-preserving LiteLLM local .4 SDK dependency.",
     "modified": {
       "ctree/utils.py": "44afe9747856e5b46676cbe79f64710c64deacc909e85b25f41763669e336e6a",
       "ctree/ctree.py": "7f871cff571405480cc7ea98ec3f1a965727363c14217255a87d18a11f3b007a",
       "ctree/__init__.py": "3d45ecc6420b038ab0f4dfadb3463d3472b3d1c52c6d084adc8c55e903ecb926"
     },
     "added": {
-      "pyproject.toml": "f5c5495c8a467a3012d801143607fd6aa62e4064993cfc13585490df6f974cc8",
+      "pyproject.toml": "0cc0bbbb70896fe754dd8e046dc443f13e2a3563fe6c4a8bc9f3e1d6cf05ecde",
       "README.urltrakb.md": "eae58bf7dd54dc5a14c69a56ed2e93706a697022b4392b9866208885a59ad7e9",
-      "ctree/_urltrakb_source.json": "542a0172aed8652a13fb018c85fd6757adc4a5ccf1791bebd1c311bb44b51bb2",
+      "ctree/_urltrakb_source.json": "4679d861e2eb042cc313f9d559efda62d8bfbdda53a14a81268141dbcc9816f6",
       "ctree/nodes.py": "47be440ae98caefe40b3cbfad68baf9083b371875c9f0d428668e04071b5861e",
       "ctree/llm.py": "90c36aebbfdb2f1af725c8c2b4d35ded5ccb15be5f4c8108dc2abfce653a5434",
       "ctree/prompts.py": "546d7c274706acf6806bcda45c2d69dd5fdacd19e14edf5e051f8552034a38e1",

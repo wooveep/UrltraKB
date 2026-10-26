@@ -357,7 +357,18 @@ class CatalogStore:
         decision: ProcessingDecision,
         content_state: str = "content",
         reprocessing_request_id: str | None = None,
+        recognition_request_id: str | None = None,
+        recognition_owner=None,
     ) -> ProcessingVersion:
+        from .recognition_binding import MANIFEST_PATH, bind_processing
+
+        recognition = None
+        if (MANIFEST_PATH in files) != (recognition_request_id is not None):
+            raise CatalogConflict("Recognition marker and exact request are both required")
+        if recognition_request_id is not None:
+            from ultrakb.recognition.models import FrozenRecognition
+
+            recognition = FrozenRecognition.model_validate_json(files[MANIFEST_PATH].read_bytes())
         if reprocessing_request_id is not None:
             TypeAdapter(Digest).validate_python(reprocessing_request_id)
         if (
@@ -513,6 +524,15 @@ class CatalogStore:
             }:
                 raise ValueError("Sealed processing references do not match the accepted manifest")
             with db.transaction() as connection:
+                bind_processing(
+                    db,
+                    connection,
+                    processing_id,
+                    recognition_request_id,
+                    captured,
+                    recognition_owner,
+                    recognition,
+                )
                 connection.execute(
                     "UPDATE ukb_processing_versions SET state = 'ready' "
                     "WHERE processing_id = ? AND state = 'sealed'",
@@ -522,6 +542,9 @@ class CatalogStore:
 
     @staticmethod
     def _processing(db, processing_id):
+        from .recognition_binding import require_processing_visible
+
+        require_processing_visible(db, processing_id)
         row = db.connection.execute(
             "SELECT source_revision_id, fingerprint, body_path, manifest_digest, decision_json, "
             "source_path, source_kind, content_state, reprocessing_request_id "
@@ -572,6 +595,7 @@ class CatalogStore:
         label: str | None = None,
         expected_generation: int | None = None,
         expected_source_generation: int | None = None,
+        recognition_owner=None,
     ) -> UnitTarget:
         TypeAdapter(DocName).validate_python(doc_name)
         label = doc_name if label is None else label
@@ -604,6 +628,13 @@ class CatalogStore:
             ).fetchone()
             if not processing:
                 raise KeyError(processing_id)
+            from .recognition_binding import recognition_target
+
+            recognition = recognition_target(db, connection, processing_id, recognition_owner)
+            if recognition is not None:
+                if recognition[1] is not None:
+                    return self._unit_revision(db, recognition[1])
+                expected_source_generation, expected_generation = recognition[2:4]
             from .reprocessing_store import require_current_reprocessing
 
             require_current_reprocessing(connection, processing[0], processing[2])
@@ -660,6 +691,12 @@ class CatalogStore:
                 "WHERE source_id = ?",
                 (processing[1],),
             )
+            if recognition is not None:
+                connection.execute(
+                    "UPDATE ukb_recognition_requests SET unit_revision_id=? WHERE request_id=? "
+                    "AND unit_revision_id IS NULL",
+                    (revision_id, recognition[0]),
+                )
             if processing[2] is not None:
                 connection.execute(
                     "UPDATE ukb_reprocessing_requests "

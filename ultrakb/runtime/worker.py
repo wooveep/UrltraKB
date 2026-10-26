@@ -519,7 +519,30 @@ def _execute(
             unfinished=removal.unfinished,
             halt=removal.status == "blocked",
         )
+    from ultrakb.runtime.requests import ContinueRecognition
+
+    if isinstance(request, ContinueRecognition):
+        from ultrakb.application.recognition_actions import RecognitionPreview, continue_recognition
+        from ultrakb.ingest_result import describe_ingest
+
+        result = continue_recognition(
+            root,
+            RecognitionPreview.model_validate_json(request.preview),
+            context=context,
+            scope=scope,
+        )
+        return UnitResult(
+            _import_status(result.status),
+            resources=result.resources,
+            error=result.message,
+            unfinished=result.unfinished,
+            changes=describe_ingest(result),
+            import_units=result.units,
+        )
     if isinstance(request, (ImportFile, ImportUrl)):
+        context.recognition_permission = (
+            request.recognition_permission if isinstance(request, ImportFile) else "deferred"
+        )
         from ultrakb.application.documents import import_document
         from ultrakb.ingest_result import describe_ingest
 
@@ -609,6 +632,7 @@ def run_unit(
     retry_of: str | None = None,
     require_verified_connection: bool = False,
     config_location: tuple[Path, Path] | None = None,
+    recognition_owner=None,
 ) -> None:
     # Imports stay inside the spawn child. No Qt, Click initialization or SDK
     # configuration runs in the task manager's process.
@@ -636,13 +660,17 @@ def run_unit(
         on_snapshot=channel.snapshot,
         parent_usage_task_id=retry_of,
         require_verified_connection=require_verified_connection and requires_model(request),
+        recognition_owner=recognition_owner,
     )
     try:
         try:
+            from ultrakb.application.recognition_batch import batch_member
+
             with (
                 child_preparation(prepared_dir),
                 preparation_directory(prepared_dir),
                 expected_generation(Path(identity.kb_dir), identity.generation),
+                batch_member(Path(identity.kb_dir), context),
             ):
                 result = _execute(request, identity, context, prepared_dir)
         except WaitingForLease:

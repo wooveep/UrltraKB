@@ -1,0 +1,138 @@
+"""Original-only PDF analysis. OCR never changes the document's classification."""
+
+import unicodedata
+
+import pymupdf
+
+from ultrakb.import_text import assess_import_text
+
+from .models import Evidence, PhysicalPage, RecognitionGap
+from .policy import digest
+
+
+def _native_body(page, minimum):
+    """Require paragraph evidence; a title, running header or page number is insufficient."""
+    for block in page.get_text("dict")["blocks"]:
+        if block["type"] != 0:
+            continue
+        body_lines = []
+        for line in block["lines"]:
+            middle = (line["bbox"][1] + line["bbox"][3]) / 2
+            spans = [s for s in line["spans"] if s.get("alpha", 255) > 0 and s["size"] <= 24]
+            text = "".join(s["text"] for s in spans)
+            if (
+                page.rect.height * 0.10 <= middle <= page.rect.height * 0.90
+                and sum(unicodedata.category(c)[0] in {"L", "N"} for c in text) >= 4
+            ):
+                body_lines.append(text)
+        paragraph = "\n".join(body_lines)
+        if (
+            len(body_lines) >= 3
+            and sum(unicodedata.category(c)[0] in {"L", "N"} for c in paragraph) >= max(80, minimum)
+            and sum(c in ".!?。！？" for c in paragraph) >= 2
+            and block["bbox"][3] - block["bbox"][1] >= page.rect.height * 0.12
+        ):
+            return True
+    return False
+
+
+def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: None):
+    pages, evidence, gaps = [], [], []
+    native_body = False
+    if len(original) > settings.max_bytes:
+        raise ValueError("PDF exceeds the frozen input byte limit")
+    with pymupdf.open(stream=original, filetype="pdf") as pdf:
+        if not 0 < len(pdf) <= settings.max_pages or pdf.needs_pass:
+            raise ValueError("PDF page limit exceeded, empty or encrypted")
+        for ordinal, page in enumerate(pdf, 1):
+            check_stop()
+            text = page.get_text()
+            meaningful = sum(unicodedata.category(c)[0] in {"L", "N"} for c in text)
+            sentence = (
+                meaningful >= 8
+                and any(c in text for c in ".!?。！？")
+                and (len(text.split()) >= 4 or any("\u3400" <= c <= "\u9fff" for c in text))
+            )
+            traces = page.get_texttrace()
+            visible = any(span.get("type") != 3 and span.get("opacity", 1) > 0 for span in traces)
+            large_image = any(
+                pymupdf.Rect(info["bbox"]).get_area() >= page.rect.get_area() * 0.5
+                for info in page.get_image_info()
+            )
+            scale = min(1.5, (settings.max_pixels / (page.rect.width * page.rect.height)) ** 0.5)
+            pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY)
+            if pixmap.width * pixmap.height > settings.max_pixels:
+                raise ValueError("PDF page exceeds the frozen pixel limit")
+            quality = (meaningful >= settings.native_min_characters or sentence) and not (
+                assess_import_text(text)
+            )
+            has_hidden = any(span.get("type") == 3 for span in traces)
+            pixel_verified = False
+            if quality and (has_hidden or large_image):
+                from .native_layer import verified_native_pixels
+
+                pixel_verified = verified_native_pixels(page, pixmap, scale, traces)
+                visible = pixel_verified
+            body = visible and _native_body(page, settings.native_min_characters)
+            reliable = visible and quality
+            native_body = native_body or (body and reliable)
+            ink = sum(pixel < 240 for pixel in pixmap.samples) / (pixmap.width * pixmap.height)
+            blank = ink <= settings.blank_ink_fraction and not text.strip()
+            asset = store.asset(request_id, pixmap.tobytes("png"), "image/png", owner)
+            pages.append(
+                PhysicalPage(
+                    page=ordinal,
+                    width=float(page.rect.width),
+                    height=float(page.rect.height),
+                    rotation=page.rotation,
+                    image=asset,
+                    native_text=text,
+                    native_reliable=reliable,
+                    native_basis=("pixel_verified_layer" if pixel_verified else "visible_native")
+                    if reliable
+                    else None,
+                    required_body=not blank,
+                    no_body_basis="pixel_blank" if blank else None,
+                    ink_fraction=ink,
+                )
+            )
+            if reliable:
+                evidence.append(
+                    Evidence(
+                        evidence_id=digest([ordinal, "native_text", text]),
+                        page=ordinal,
+                        kind="native_text",
+                        text=text.strip(),
+                    )
+                )
+            elif blank:
+                gaps.append(
+                    RecognitionGap(
+                        page=ordinal,
+                        status="not_required",
+                        required=False,
+                        reason="Verified near-white pixels over this complete physical page",
+                        basis="pixel_blank",
+                    )
+                )
+            else:
+                gaps.append(
+                    RecognitionGap(
+                        page=ordinal,
+                        status="not_attempted",
+                        required=True,
+                        reason="Necessary body recognition has not been attempted",
+                    )
+                )
+    classification = (
+        "mixed_or_native"
+        if native_body
+        or (
+            any(p.native_reliable for p in pages)
+            and all(p.native_reliable or not p.required_body for p in pages)
+        )
+        else "unresolved"
+        if any(p.native_text.strip() for p in pages)
+        else "scan_only"
+    )
+    return tuple(pages), tuple(evidence), tuple(gaps), classification

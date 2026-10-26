@@ -125,7 +125,23 @@ class ExecutionStore:
         application_task_id: str | None = None,
         application_unit_id: str | None = None,
         parent_application_task_id: str | None = None,
+        budget_route: str | None = None,
+        operation_id: str | None = None,
+        action: str | None = None,
     ) -> Execution:
+        if budget_route not in {None, "resume_execution", "new_user_round"}:
+            raise ValueError("Unknown execution budget route")
+        if budget_route == "resume_execution" and resume is None:
+            raise ValueError("Technical recovery requires an exact execution")
+        if budget_route == "new_user_round":
+            if resume is not None or not operation_id or not action:
+                raise ValueError("A new user round requires an operation and action, not resume")
+            from uuid import NAMESPACE_URL, uuid5
+
+            application_task_id = (
+                application_task_id
+                or uuid5(NAMESPACE_URL, self.identity.kb_id + ":user-round:" + operation_id).hex
+            )
         _label(operation)
         _label(fingerprint)
         _application_identity(application_task_id, application_unit_id, parent_application_task_id)
@@ -136,12 +152,46 @@ class ExecutionStore:
         timestamp, monotonic, clock_id = now(), time.monotonic(), _clock_id()
         task_id, budget_id, execution_id = uuid4().hex, uuid4().hex, uuid4().hex
         with storage_stage(self.root, self.identity) as db, db.transaction() as connection:
+            if budget_route == "new_user_round":
+                from ultrakb.recognition.policy import digest
+
+                basis = digest([operation, fingerprint, max_calls, action])
+                row = connection.execute(
+                    "SELECT action, policy_digest, application_task_id "
+                    "FROM ukb_user_rounds WHERE operation_id=?",
+                    (operation_id,),
+                ).fetchone()
+                if row is not None and row[:2] != (action, basis):
+                    raise ValueError("The operation already fixed another action or model policy")
+                connection.execute(
+                    "INSERT INTO ukb_user_rounds VALUES (?, ?, ?, ?, ?) "
+                    "ON CONFLICT(operation_id) DO NOTHING",
+                    (operation_id, action, basis, application_task_id, parent_application_task_id),
+                )
+                fixed = _application_budget(connection, row[2]) if row is not None else None
+                current = connection.execute(
+                    "SELECT task_id, execution_id, model_budget_id,application_task_id "
+                    "FROM ukb_executions WHERE application_task_id=? "
+                    "AND state IN ('started', 'stopping') ORDER BY sequence DESC LIMIT 1",
+                    (row[2] if row is not None else application_task_id,),
+                ).fetchone()
+                if current is not None:
+                    from ultrakb.recognition.store import RecognitionBusy
+
+                    raise RecognitionBusy("The fixed user round already has an active controller")
+                if fixed is not None:
+                    resume = connection.execute(
+                        "SELECT execution_id FROM ukb_executions WHERE model_budget_id=? "
+                        "ORDER BY sequence DESC LIMIT 1",
+                        (fixed[0],),
+                    ).fetchone()[0]
+                    deadline_at = fixed[1]
             binding, share_budget = (
                 _application_continuation(
                     connection,
                     application_task_id,
                     application_unit_id,
-                    parent_application_task_id,
+                    None if budget_route == "new_user_round" else parent_application_task_id,
                     resume,
                 )
                 if operation == "model_task"
@@ -253,6 +303,11 @@ class ExecutionStore:
                     monotonic,
                 ),
             )
+            if budget_route == "new_user_round":
+                connection.execute(
+                    "INSERT INTO ukb_recognition_round_executions VALUES (?, ?)",
+                    (operation_id, execution_id),
+                )
             if pending_attempt_id is not None:
                 connection.execute(
                     "UPDATE ukb_pending_attempts SET execution_id = ? WHERE attempt_id = ?",

@@ -6,10 +6,10 @@ ConDB。自动会话记忆和检索路由仍由后续任务接入。
 
 | 目录 | 分发名 / 导入名 | 本地版本 | 上游提交 | 许可证 |
 | --- | --- | --- | --- | --- |
-| PageIndex | pageindex / pageindex | 0.3.0.dev3+urltrakb.17 | 9ad54122bbd519cec8913198e2d63cff92781c1e | MIT |
-| ChatIndex | ictree / ctree | 0.1.0+urltrakb.3 | 7df2c9208db6f113f85a6c09295bec7f0f2114e7 | Apache-2.0 |
-| ConDB | pageindex-condb / contextdb | 1.0+urltrakb.7 | 62da030426b3eee96a77b464e7007cdf8530c42e | Apache-2.0 |
-| LiteLLM | litellm / litellm | 1.87.2+urltrakb.3 | 1296275dc52d9f4e05696380735037fbb841fcc3 | MIT |
+| PageIndex | pageindex / pageindex | 0.3.0.dev3+urltrakb.19 | 9ad54122bbd519cec8913198e2d63cff92781c1e | MIT |
+| ChatIndex | ictree / ctree | 0.1.0+urltrakb.4 | 7df2c9208db6f113f85a6c09295bec7f0f2114e7 | Apache-2.0 |
+| ConDB | pageindex-condb / contextdb | 1.0+urltrakb.8 | 62da030426b3eee96a77b464e7007cdf8530c42e | Apache-2.0 |
+| LiteLLM | litellm / litellm | 1.87.2+urltrakb.4 | 1296275dc52d9f4e05696380735037fbb841fcc3 | MIT |
 
 每个目录的 `UPSTREAM.json` 记录原文件 SHA-256、选定与排除范围、实际纳入文件、
 新增/修改/删除的本地补丁。包内 `_urltrakb_source.json` 同时进入 editable 和 wheel，
@@ -194,3 +194,8 @@ UltraKB 运行时通过共享主库的存储适配器访问文档、会话和确
 `test_pending_import_preserves_current_compile_warning_after_readback` 源于另一组未提交的
 编译计划校验改动：畸形计划已标记为失败，旧断言仍预期完成；本次修复的隔离快照中该测试通过。
 该组编译器改动未纳入本次修复提交。
+
+
+LiteLLM `.4` 保留 DeepSeek Chat Completions 的 `image_url` 消息块，修复原转换器把图片消息降为文本的行为。
+OCR jobs 使用独立的固定 HTTPX 传输；识别侧不复用主模型 Key。ChatIndex `.4`、ConDB `.8`、
+PageIndex `.19` 只更新对这份本地 SDK 的精确依赖，既有导航补丁保持其原有行为。

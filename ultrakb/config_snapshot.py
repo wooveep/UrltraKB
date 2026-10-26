@@ -56,8 +56,10 @@ def read_snapshot(
             if bundle is not None:
                 credential_sources = {key: "explicit" for key in asdict(bundle)}
             from ultrakb.model_tokenizer import tokenizer_asset
+            from ultrakb.recognition_config import capture_connections
 
             asset = tokenizer_asset(effective)
+            recognition = capture_connections(kb_dir, effective, selected_bundle)
             if read_versions() != before:
                 continue
             if selected_bundle.api_key or bundle is not None:
@@ -89,6 +91,7 @@ def read_snapshot(
                         "environment": environment,
                         "model_table": model_table,
                         "tokenizer_asset": asset,
+                        "recognition_connections": recognition,
                     },
                     ensure_ascii=False,
                 ),

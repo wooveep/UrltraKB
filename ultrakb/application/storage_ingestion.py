@@ -58,6 +58,7 @@ def import_stored_document(
             raise ValueError("Import credentials differ from the active executor")
         context.credential_bundle = LlmCredentialBundle(**asdict(bundle))
     source = source.expanduser().absolute()
+    context.recognition_phase = source.suffix.lower() == ".pdf"
     validate_source_root(source, source_root)
     result = None
     try:
@@ -88,8 +89,17 @@ def import_stored_document(
                         ready, temporary_input_id=input_observation.temporary_input_id
                     ),
                 ):
-                    assessment = preflight_import_text(root, ready, check_stop=context.check_stop)
-                    validate_text_preflight(ready, assessment)
+                    if ready.source.suffix.lower() == ".pdf":
+                        from .recognition import preflight_pdf
+
+                        preflight_pdf(ready)
+                    assessment = (
+                        None
+                        if ready.source.suffix.lower() == ".pdf"
+                        else preflight_import_text(root, ready, check_stop=context.check_stop)
+                    )
+                    if assessment is not None:
+                        validate_text_preflight(ready, assessment)
             except ImportTextRejected as error:
                 result = (
                     _import_body(
@@ -308,6 +318,14 @@ def process_admitted(
         and not workbook
         and needs_reprocessing(catalog, target, reprocessing)
     )
+    if ready.source.suffix.lower() == ".pdf" and (
+        target is None or target.source_revision_id != revision.revision_id or forced
+    ):
+        from .recognition import import_recognized_pdf
+
+        return import_recognized_pdf(
+            scope, ready, context, catalog, revision, target, reprocessing=reprocessing
+        )
     if (
         text_assessment is not None
         or (not workbook and (target is None or target.source_revision_id != revision.revision_id))

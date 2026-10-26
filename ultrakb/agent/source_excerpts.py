@@ -65,6 +65,10 @@ class SourceExcerpts:
                 if ordinal % 128 == 0:
                     check_model_stop()
                 body = text[start:end]
+                from ultrakb.recognition.projection import author_range
+
+                if not author_range(source, start, end):
+                    continue
                 if not body.strip() or body in seen:
                     continue
                 seen.add(body)

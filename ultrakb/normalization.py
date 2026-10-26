@@ -126,7 +126,7 @@ def normalization_policy(
             # Keep their established content identity and paid responses.
             "index_sdk": (
                 "0.3.0.dev3+urltrakb.16"
-                if version("pageindex") == "0.3.0.dev3+urltrakb.17"
+                if version("pageindex") in {"0.3.0.dev3+urltrakb.17", "0.3.0.dev3+urltrakb.19"}
                 else "0.3.0.dev3+urltrakb.13"
                 if version("pageindex") == "0.3.0.dev3+urltrakb.14"
                 else "0.3.0.dev3+urltrakb.5"

@@ -445,7 +445,7 @@ def test_init_endpoint_inherits_global_connection_without_copying_cwd(monkeypatc
     payload = response.json()
     assert payload["env_written"] == {"api_key": False, "openai_api_base": False}
     config = yaml.safe_load((kb_dir / ".ultrakb" / "config.yaml").read_text("utf-8"))
-    assert config == {}
+    assert config == {"ocr": {"mode": "off"}, "vision": {"enabled": False}}
     view = read_settings_view(kb_dir)
     assert view.values.model == "global-model" and view.values.language == "zh"
     assert view.sources["model"] == view.sources["api_key"] == "global"

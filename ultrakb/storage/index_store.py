@@ -56,6 +56,9 @@ class IndexStore:
             catalog = CatalogStore(self.root, self.identity)
             unit = catalog.unit_revision(unit_revision_id)
             processing = catalog.processing(unit.processing_id)
+            from .recognition_binding import require_gate
+
+            require_gate(db, processing.processing_id)
             validate_index_positions(
                 catalog.read_processed(processing.processing_id, processing.source_path),
                 processing.source_kind,

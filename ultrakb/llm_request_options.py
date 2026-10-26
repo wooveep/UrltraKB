@@ -26,12 +26,19 @@ def prepare_request(bindings, policy, role: str, request) -> dict:
     from ultrakb.summary_delivery import summary_transport_kwargs
 
     policy.check()
-    bundle = bindings.credentials()
+    bundle = bindings.credentials(role)
     payload = request.payload()
     messages = payload["messages"]
     from ultrakb.llm_images import require_text_input
 
-    require_text_input(messages)
+    if role == "vision":
+        from ultrakb.llm_images import require_vision_input
+
+        require_vision_input(messages)
+        if payload["tools"] is not None:
+            raise ValueError("Vision observations cannot use wiki tools")
+    else:
+        require_text_input(messages)
     model = bindings.model(role)
     captured_options = bindings.generation_options(role)
     # Cache segments are provider hints, never application cache hits.

@@ -53,6 +53,8 @@ DEFAULT_ENTITY_TYPES: tuple[str, ...] = (
 )
 
 DEFAULT_CONFIG: dict[str, Any] = {
+    "ocr": {},
+    "vision": {},
     "extraction_budget": {},
     "download_remote_assets": False,
     "office_runtime_path": None,
@@ -490,6 +492,8 @@ def load_global_config() -> dict[str, Any]:
 # one list-valued member — the layering rule (a non-null value wins over the
 # layer below) is type-agnostic, so a KB list overrides the global list wholesale.
 GLOBAL_SCALAR_KEYS: tuple[str, ...] = (
+    "ocr",
+    "vision",
     "extraction_budget",
     "office_runtime_path",
     "office_timeout_seconds",

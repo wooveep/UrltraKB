@@ -111,7 +111,8 @@ def prepare_document_index(base, target, processing, baseline, context, bundle, 
             execution_id=execution.execution_id,
         )
     )
-    runtime.executor.budget.preserve("compile", runtime.executor.policy.compile_reserve_calls)
+    if not getattr(runtime.executor, "recognition_compile_reserve_owned", False):
+        runtime.executor.budget.preserve("compile", runtime.executor.policy.compile_reserve_calls)
     context.check_stop()
     document = build_index(parsed, model=selected_model, opt=options)
     document.update(

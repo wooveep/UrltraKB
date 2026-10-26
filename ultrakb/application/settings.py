@@ -157,8 +157,10 @@ def _read_kb_config(kb_dir: Path) -> KbConfigResponse:
     bundle = resolve_credential_bundle(kb_dir)
     global_config = load_global_config()
     from ultrakb.execution_capacity import capacity_policy
+    from ultrakb.recognition_config import public_settings
 
     return KbConfigResponse(
+        **public_settings(kb_dir, effective),
         extraction_budget=effective.get("extraction_budget") or {},
         office_runtime_path=effective["office_runtime_path"],
         office_timeout_seconds=effective["office_timeout_seconds"],
@@ -182,6 +184,8 @@ def _read_kb_config(kb_dir: Path) -> KbConfigResponse:
         has_api_key=bundle.api_key is not None,
         sources=sources,
         global_values=GlobalConfigValues(
+            ocr=global_config.get("ocr"),
+            vision=global_config.get("vision"),
             extraction_budget=global_config.get("extraction_budget"),
             office_runtime_path=global_config.get("office_runtime_path"),
             office_timeout_seconds=global_config.get("office_timeout_seconds"),
@@ -248,6 +252,12 @@ def _apply_kb_config_patch(kb_dir: Path, request: KbConfigPatchRequest) -> None:
         config = _merge_config_patch(config, dumped)
         save_config(config_path, config)
 
+    from ultrakb.recognition_config import credential_updates
+
+    recognition_updates = credential_updates(request, resolve_effective_config(kb_dir)[0])
+    if recognition_updates:
+        _merge_patch_env(kb_dir / ".env", recognition_updates)
+
     if "api_key" in fields_set or "openai_api_base" in fields_set:
         # Reject newline/CR injection in credential VALUES before touching disk:
         # a value with \n/\r would inject extra KEY=VALUE lines into .env (400,
@@ -290,8 +300,10 @@ def _read_global_config() -> GlobalConfigResponse:
     if env_path.exists():
         env_values = dict(dotenv_values(str(env_path)))
     from ultrakb.execution_capacity import capacity_policy
+    from ultrakb.recognition_config import public_settings
 
     return GlobalConfigResponse(
+        **public_settings(None, gc),
         extraction_budget=gc.get("extraction_budget") or {},
         office_runtime_path=gc.get("office_runtime_path"),
         office_timeout_seconds=gc.get("office_timeout_seconds", 120),
@@ -329,7 +341,7 @@ def apply_global_config_patch(request: GlobalConfigPatchRequest) -> None:
     never returned or logged.
     """
     fields_set = request.model_fields_set
-    write_env = "api_key" in fields_set or "openai_api_base" in fields_set
+    write_env = bool(fields_set & {"api_key", "openai_api_base", "ocr_api_key", "vision_api_key"})
     write_kb_root = "kb_root" in fields_set
 
     # Reject newline/CR injection in credential VALUES before the lock is touched
@@ -414,6 +426,9 @@ def _write_global_env(request: GlobalConfigPatchRequest, fields_set: set[str]) -
         )
     if "openai_api_base" in fields_set:
         updates["OPENAI_API_BASE"] = request.openai_api_base
+    from ultrakb.recognition_config import credential_updates
+
+    updates.update(credential_updates(request, _load_global_config_unlocked()))
     # Module object, not a by-name import: tests monkeypatch GLOBAL_CONFIG_DIR.
     _merge_patch_env(_config_module.GLOBAL_CONFIG_DIR / ".env", updates)
     logger.info(

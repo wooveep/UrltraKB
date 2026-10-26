@@ -1,0 +1,528 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-26",
+  "issue": "https://github.com/wooveep/UrltraKB/issues/165",
+  "scope": "offline development; real cloud OCR and vision explicitly deferred by user",
+  "overall_acceptance": "insufficient",
+  "parent_issue_closed": false,
+  "real_cloud_ocr_calls": 0,
+  "real_vision_calls": 0,
+  "source": {
+    "baseline_commit": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "branch": "dev-1.2.0",
+    "implementation_identity": "the git commit containing this report",
+    "baseline_tracked_patch_sha256": "d1a4323e181a5612caf520522c31644ae4a31cd3c3cf53d5928d4212fa5c6c79",
+    "supported_predecessor": {
+      "format": 2,
+      "schema": 39,
+      "writer": 1
+    },
+    "new_format": {
+      "format": 2,
+      "schema": 40,
+      "writer": 2
+    },
+    "baseline_smoke": {
+      "selected_tests_passed": 30,
+      "mypy_source_files": 571,
+      "ruff_check": "passed",
+      "full_pristine_baseline_run": false
+    },
+    "baseline_dirty_files_captured": 32,
+    "preexisting_changes_remaining_dirty": 25,
+    "overlapping_pin_metadata_files_now_clean": [
+      "pyproject.toml",
+      "scripts/local_pageindex.py",
+      "scripts/local_vendors.py",
+      "tests/test_local_pageindex.py",
+      "uv.lock",
+      "vendor/PageIndex/pageindex/_urltrakb_source.json",
+      "vendor/PageIndex/pyproject.toml"
+    ],
+    "baseline_snapshot_hashes_verified": 32,
+    "unrelated_navigation_implementation_committed": false
+  },
+  "dependencies": {
+    "httpx": "0.28.1",
+    "litellm": "1.87.2+urltrakb.4",
+    "chatindex": "0.1.0+urltrakb.4",
+    "condb": "1.0+urltrakb.8",
+    "pageindex": "0.3.0.dev3+urltrakb.19",
+    "cpu_requirements_lock_sha256": "2a32903f08d57b00d24840d2b085357a2e1cdcfe4571588668370df87af755b0"
+  },
+  "cpu_profile": {
+    "id": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+    "rapidocr": "3.4.0",
+    "onnxruntime": "1.23.2",
+    "private_python": "3.12.13",
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "model_sha256": {
+      "ch_PP-OCRv4_det_infer.onnx": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+      "ch_ppocr_mobile_v2.0_cls_infer.onnx": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c",
+      "ch_PP-OCRv4_rec_infer.onnx": "48fc40f24f6d2a207a2b1091d3437eb3cc3eb6b676dc3ef9c37384005483683b",
+      "ppocr_keys_v1.txt": "28b2362ad4ab2dc38769aa72feb535e3a9ddb3fd2a7585a05920e6393b1dc7f7"
+    },
+    "font_sha256": "e2bc8a2e7f37474b774fff8db758681ece40bb6947a90d571bce9dd60671a8e4",
+    "install_export_import": {
+      "stage": "passed",
+      "installed_files": 7330,
+      "same_artifacts": true,
+      "export": {
+        "path": "/tmp/ultrakb-issue165/cpu-linux-x86_64.zip",
+        "profile_id": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+        "sha256": "e9661701a9495769508f17ded529b7efbffbb0501da33b8e6823b6fbe1746529"
+      },
+      "self_check": {
+        "profile_id": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+        "text": "UltraKB CPU 42",
+        "elapsed_seconds": 2.0079059780109674,
+        "input_digest": "a4e0feb40d12fdcd6274dc32801fb39f699a36b5113904fd7bc9f65caab845b3",
+        "capture_digest": "d0ae6b743db9bdc698ed6ffabf563deb7790a6f44f701004b04fd709861f6d6c"
+      },
+      "seconds": 22.99046596395783,
+      "real_cloud_calls": 0
+    },
+    "smoke": {
+      "mode": "offline-installed-cpu-smoke",
+      "platform": "Linux-6.12.113+deb13-amd64-x86_64-with-glibc2.41",
+      "machine": "x86_64",
+      "python_version": "3.12.13",
+      "profile_id": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+      "profile_sha256": "d251a7a350860e8ee9c31ae2570add7f177709a8002e5b3065062db988db5772",
+      "real_cloud_ocr_calls": 0,
+      "real_vision_calls": 0,
+      "records": [
+        {
+          "split": "calibration",
+          "source_sha256": "032f5be4741d0d18845a067c85476ec175b63fe8cb3cf1459980edd71ea36ea7",
+          "elapsed_seconds": 2.9883055930258706,
+          "gate": "ready",
+          "manifest_digest": "f131635f6ba1ad54506c006873ccf8407de5f18709b850bbf7543f0cfd5a6ba5",
+          "pages": [
+            {
+              "page": 1,
+              "truth": "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+              "recognized": "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code:\nAX_17.",
+              "exact_truth_present": false,
+              "normalized_truth_equal": true,
+              "input_digest": "0edc99152a527a336f0d5837cb1c67b352498a47bb81a958b04df6112c9f48fc",
+              "initialization_seconds": 0.5064827189780772,
+              "inference_seconds": 0.30975824099732563,
+              "max_rss": 347804,
+              "max_rss_unit": "KiB"
+            },
+            {
+              "page": 2,
+              "truth": "设备编号甲十七，压力为十千帕。禁止超过二十五度。",
+              "recognized": "设备编号甲十七，压力为十千帕。禁止超过二十五度。",
+              "exact_truth_present": true,
+              "normalized_truth_equal": true,
+              "input_digest": "6573b3d3062fb2599d0d6ab113b2a14c155031c397a94c34dc1d09a4e376c248",
+              "initialization_seconds": 0.5059988260036334,
+              "inference_seconds": 0.26824651402421296,
+              "max_rss": 347748,
+              "max_rss_unit": "KiB"
+            }
+          ],
+          "frozen_limits": {
+            "schema_version": 1,
+            "ocr": "auto",
+            "route": "local_light",
+            "vision": false,
+            "max_pages": 2,
+            "max_bytes": 134217728,
+            "max_pixels": 12000000,
+            "max_output_bytes": 16777216,
+            "max_ocr_calls": 2,
+            "max_vision_calls": 16,
+            "max_seconds": 60.0,
+            "native_min_characters": 32,
+            "blank_ink_fraction": 1e-05,
+            "profile": "unconfigured",
+            "vision_profile": "unconfigured",
+            "max_cloud_requests": 2048,
+            "max_download_bytes": 134217728,
+            "poll_interval": 0.2
+          }
+        },
+        {
+          "split": "acceptance",
+          "source_sha256": "cd7f19ecebc0952d32b21fa9f8c7088700ad395c5b838ad8671898dd09010643",
+          "elapsed_seconds": 3.0359280259581283,
+          "gate": "ready",
+          "manifest_digest": "57e42fcee9c7af923b5c14c793384ac4f23840eca5e85cf204345cce048d4b2a",
+          "pages": [
+            {
+              "page": 1,
+              "truth": "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+              "recognized": "Archive policy: retain 63 records for 18 months. Deletion is\ndisabled. ID RZ_804.",
+              "exact_truth_present": false,
+              "normalized_truth_equal": true,
+              "input_digest": "9dcb638a2e651417aa56e59652832c00deead6d5fa5e4ad2c4cc6d2de13599dc",
+              "initialization_seconds": 0.5250862760003656,
+              "inference_seconds": 0.305912684998475,
+              "max_rss": 301632,
+              "max_rss_unit": "KiB"
+            },
+            {
+              "page": 2,
+              "truth": "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。",
+              "recognized": "档案保存期限十八个月，保留六十三条记录。禁止删除原始\n材料。",
+              "exact_truth_present": false,
+              "normalized_truth_equal": true,
+              "input_digest": "6309d67f40173c65e360cae208129a6ac4df405f1ae1f448a93894aa4c4c0647",
+              "initialization_seconds": 0.5055861049913801,
+              "inference_seconds": 0.303889803995844,
+              "max_rss": 343684,
+              "max_rss_unit": "KiB"
+            }
+          ],
+          "frozen_limits": {
+            "schema_version": 1,
+            "ocr": "auto",
+            "route": "local_light",
+            "vision": false,
+            "max_pages": 2,
+            "max_bytes": 134217728,
+            "max_pixels": 12000000,
+            "max_output_bytes": 16777216,
+            "max_ocr_calls": 2,
+            "max_vision_calls": 16,
+            "max_seconds": 60.0,
+            "native_min_characters": 32,
+            "blank_ink_fraction": 1e-05,
+            "profile": "unconfigured",
+            "vision_profile": "unconfigured",
+            "max_cloud_requests": 2048,
+            "max_download_bytes": 134217728,
+            "poll_interval": 0.2
+          }
+        }
+      ],
+      "quality_acceptance": "insufficient: independent quality gates not calibrated",
+      "scale_acceptance": "insufficient: two physical pages per document only"
+    },
+    "frozen_cpu_probe": {
+      "status": "passed",
+      "pyinstaller": "6.22.2",
+      "kind": "Linux minimal frozen program invoking the production LocalOCR adapter and supervised worker",
+      "result": {
+        "frozen": true,
+        "self_check": {
+          "profile_id": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "text": "UltraKB CPU 42",
+          "elapsed_seconds": 1.6642687079729512,
+          "input_digest": "a4e0feb40d12fdcd6274dc32801fb39f699a36b5113904fd7bc9f65caab845b3",
+          "capture_digest": "506b9297c59115307963e3e5f7dd032faf3f764b5e50757d91e9a8be9d61357f"
+        }
+      },
+      "full_desktop_acceptance": "insufficient"
+    },
+    "platform_matrix": {
+      "debian_amd64": {
+        "source_cpu": "passed",
+        "native_desktop": "insufficient"
+      },
+      "debian_arm64": {
+        "source_cpu": "insufficient",
+        "native_desktop": "insufficient"
+      },
+      "windows_x64": {
+        "source_cpu": "insufficient",
+        "native_desktop": "insufficient"
+      },
+      "macos_arm64": {
+        "source_cpu": "insufficient",
+        "native_desktop": "insufficient"
+      }
+    },
+    "shared_application_proof": {
+      "status": "passed",
+      "real_cpu": true,
+      "pages": 1,
+      "unit_status": "awaiting_model_configuration",
+      "content": "[Physical page 1]\n\nPressure is 17 kPa. Never reverse the leads.",
+      "original_sha256": "91905c3522e16553b1f23562c9420c0f189eeef36a6fb8401bb23a2be53de708",
+      "source_revision_id": "541cf45a4eb1475f8b7dd39fe90c4d9f",
+      "target_revision_id": "00229e9cc32444d18aff2904fea31337",
+      "actual_model_sends": 0,
+      "network_enabled": false,
+      "seconds": 2.669690846989397,
+      "source_snapshot": "da848b0135724432b84cfc8e3ed62b1e556a3736"
+    }
+  },
+  "automated_checks": {
+    "full-tests-final.log": {
+      "log_sha256": "5d6b968408f72e35ec72b64989e4531bad6a35cff0360dccd4275634e3467e76",
+      "summary": "3942 passed, 17 skipped, 561 deselected, 392 warnings in 3022.20s (0:50:22)",
+      "status": "passed",
+      "source_scope": "worktree including preserved baseline dirt; final controller/visibility delta tested separately"
+    },
+    "final-boundary-tests.log": {
+      "log_sha256": "357375c6628e837fff94e4632a213f9183292bbd0ef78ce3628685595514428f",
+      "summary": "56 passed, 3 deselected, 1 warning in 53.56s",
+      "status": "passed"
+    },
+    "counterevidence-continuation.log": {
+      "log_sha256": "36fc3cd083ded98f5956e9719820c7800b8fee5544cfc35b31be2b0b37039223",
+      "summary": "28 passed, 1 warning in 13.78s",
+      "status": "passed"
+    },
+    "restore-regressions.log": {
+      "log_sha256": "ff48b2d1b4c4992b38fcfb77e713af42c603e29d8200e2f9dc37ab805440b39f",
+      "summary": "37 passed, 1 warning in 50.90s",
+      "status": "passed"
+    },
+    "generator-regressions.log": {
+      "log_sha256": "0c2c439e20f1e063d3edbd2b30da830c5e06c92c6a7bfbf9b230d31247c53f5d",
+      "summary": "39 passed, 1 warning in 45.91s",
+      "status": "passed"
+    },
+    "config-compat-regressions.log": {
+      "log_sha256": "2622969006f14b1a205481b4d6f7913a4f9bf6ffa98794f4ad7525ca41da9b5f",
+      "summary": "6 passed in 6.40s",
+      "status": "passed"
+    },
+    "clean-snapshot-tests.log": {
+      "log_sha256": "29f79e61adc8a5b1bd70de313ca11a5ab231d0f5b6c60c8ef8c869d5eb81d570",
+      "summary": "29 passed, 1 warning in 16.89s",
+      "status": "passed"
+    },
+    "publication-recovery-tests.log": {
+      "log_sha256": "7171dbfa4b5bac2696e51add6cea072ba5491aedff4e46485d6b72a6d9a93102",
+      "summary": "4 passed, 1 warning in 4.41s",
+      "status": "passed"
+    },
+    "clean_native_desktop_environment": {
+      "initial_status": "failed",
+      "initial_reason": "generated rendering build resources absent from source archive",
+      "prepared_resource_digests_verified": 2735,
+      "retest_status": "passed",
+      "retest_summary": "1 passed in 5.64s"
+    },
+    "clean_office_environment": {
+      "initial_status": "failed",
+      "initial_affected_tests": 3,
+      "initial_reason": "ignored pinned Office runtime absent from exported source",
+      "supplied_artifact_version": "26.2.6.3",
+      "verified_artifact_files": 14029,
+      "retest_status": "passed",
+      "retest_summary": "3 passed in 24.83s"
+    },
+    "final_deadline_cache_followup": {
+      "status": "passed",
+      "summary": "16 passed in 7.54s",
+      "covers": [
+        "successful OCR frozen after optional vision expiry",
+        "private active visual content cache",
+        "private new recovery checkpoints"
+      ]
+    },
+    "final-public-visibility.log": {
+      "log_sha256": "97e32a423f22431b9d87a5b94cef9c7e0ece9754b887179fd08cbf6dc03414e5",
+      "summary": "32 passed, 1 warning in 38.67s",
+      "status": "passed"
+    },
+    "final-controller-regressions.log": {
+      "log_sha256": "fc5ae115340c6f49b39e628f8c844739236d6ec27855cad4cc9f1ac213f7929b",
+      "summary": "45 passed, 2 warnings in 40.83s",
+      "status": "passed"
+    },
+    "final-public-controller-race.log": {
+      "log_sha256": "da0a13824e08453e4325a19adf3e7b7c9446ae5e55e03a1d1a79cd8bea878581",
+      "summary": "1 passed, 11 deselected, 1 warning in 2.07s",
+      "status": "passed"
+    },
+    "final-processing-visibility.log": {
+      "log_sha256": "8add871e570520879731f43357ee2b0beb6a3a81edbfcc1a6ab2f8acde86b371",
+      "summary": "26 passed, 1 warning in 23.83s",
+      "status": "passed"
+    },
+    "final-controller-recovery.log": {
+      "log_sha256": "fa60cf2573cef31f50df7ba6d6e5bef280719e3d4036a87b84d56c242cf9708a",
+      "summary": "49 passed, 2 warnings in 49.31s",
+      "status": "passed"
+    },
+    "clean-full-tests.log": {
+      "log_sha256": "922ebe1eb0881657af4feb05672d8bca92bfe1900ffbfdf951f765e10c95a65c",
+      "summary": "4 failed, 3911 passed, 20 skipped, 561 deselected, 386 warnings in 2985.89s (0:49:45)",
+      "source_snapshot": "f085e5f49df638907d196c7c874809d0da484e1e",
+      "status": "completed_with_four_missing_build_prerequisites",
+      "all_failed_cases_retested_and_passed": true,
+      "retest_logs": [
+        "clean-native-answer-retest.log",
+        "clean-conversion-retest.log"
+      ],
+      "final_source_followup": "clean-final-delta.log"
+    },
+    "clean-native-answer-retest.log": {
+      "log_sha256": "1a88f776da2fd984b5ed3d67a6a43a9db9978457f8b332afa82b87cc77555005",
+      "summary": "1 passed in 5.64s",
+      "status": "passed"
+    },
+    "clean-conversion-retest.log": {
+      "log_sha256": "2a65b77e92a3aa7c47c739d3076233055c7d10348e682fe6ef5335bbeca605c7",
+      "summary": "3 passed, 1 warning in 24.83s",
+      "status": "passed"
+    },
+    "clean-final-delta.log": {
+      "status": "passed",
+      "summary": "130 passed, 1 skipped, 2 warnings in 183.50s (0:03:03)",
+      "source_snapshot": "da848b0135724432b84cfc8e3ed62b1e556a3736",
+      "log_sha256": "907938de1af40d8157fb4aa517c76b5a7ca59600bbb05b058ed13c7d3175d14e",
+      "native_selection": "11/11",
+      "contains_all_initial_missing_prerequisite_cases": true
+    }
+  },
+  "static_checks": {
+    "ruff_check": "passed",
+    "ruff_format_check": "passed",
+    "mypy": "passed",
+    "mypy_source_files_at_run": 622,
+    "formatted_files_at_run": 1207,
+    "git_diff_check": "passed",
+    "staged_diff_check": "passed",
+    "mypy_log_sha256": "53710bb3a8414ebab36a8a0103196ec97225c9b03859381c5c9e14b555319005",
+    "format_log_sha256": "427d5b6e75f7c402564c3908e290a7b028d4da3153d5a6c6a12e39f799269aa5"
+  },
+  "requirements": {
+    "R01": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R02": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R03": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R04": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R05": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R06": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R07": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R08": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R09": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R10": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R11": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R12": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R13": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R14": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    },
+    "R15": {
+      "offline_behavior": "passed",
+      "real_service_acceptance": "insufficient"
+    }
+  },
+  "acceptance": {
+    "A1": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A2": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A3": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A4": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A5": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A6": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A7": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A8": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A9": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A10": {
+      "status": "insufficient",
+      "offline_behavior": "passed"
+    },
+    "A11": {
+      "status": "insufficient",
+      "offline_behavior": "insufficient"
+    }
+  },
+  "review": {
+    "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "standards": "passed",
+    "spec": "passed",
+    "reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
+    "unresolved_actionable_findings": 0,
+    "final_edits_after_review": "evidence Markdown and JSON only; source and tests unchanged"
+  },
+  "limits": {
+    "development_defaults_calibrated": false,
+    "cpu_proven_physical_pages_per_document": 2,
+    "required_online_scale": [
+      8,
+      32,
+      128,
+      500
+    ],
+    "actual_online_scale_completed": [],
+    "independent_quality_acceptance": "insufficient",
+    "critical_content_policy": "any incorrect or missing required fact fails its case"
+  },
+  "open_evidence": [
+    "Target Paddle OCR and independent vision capability/quality probes are deferred.",
+    "Independent table/formula/multicolumn/screenshot/unreadable-scan quality acceptance is incomplete.",
+    "Native desktop acceptance and arm64/Windows/macOS runtime matrices are incomplete.",
+    "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
+    "Development limits have not been calibrated and frozen for quality acceptance."
+  ],
+  "offline_development": "passed; real-service and remaining platform acceptance explicitly insufficient"
+}

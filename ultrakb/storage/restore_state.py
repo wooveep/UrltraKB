@@ -2,6 +2,9 @@
 
 
 def interrupt_work(db):
+    from ultrakb.recognition.recovery import interrupt_restored
+
+    interrupt_restored(db)
     for table, condition, assignment in (
         (
             "ukb_stage_attempts",

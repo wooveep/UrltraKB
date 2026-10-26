@@ -13,6 +13,14 @@ def validate_runtime_config(config: dict[str, Any], *, allow_inherited: bool = F
     credential-bearing values from user configuration.
     """
     validate_model_policy(config)
+    from ultrakb.recognition_config import OcrConfig, VisionConfig
+
+    for key, model in (("ocr", OcrConfig), ("vision", VisionConfig)):
+        if config.get(key) is not None:
+            try:
+                model.model_validate(config[key])
+            except ValueError:
+                raise ValueError(f"Configuration field '{key}' is invalid") from None
     validate_role_generation(config.get("role_generation"))
     if config.get("index_navigation") is not None:
         navigation = config["index_navigation"]

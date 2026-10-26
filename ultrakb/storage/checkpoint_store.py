@@ -262,6 +262,9 @@ class CompileWork:
                 retain_blob(connection, "compile-step", self.work_id, "metadata:" + key, attributes)
 
     def load(self, key: str, request_digest: str):
+        from .recognition_inheritance import inherit_accepted
+
+        inherit_accepted(self, key, request_digest)
         from ultrakb.llm_execution import check_model_stop
 
         check_model_stop()
@@ -274,6 +277,9 @@ class CompileWork:
             return json.loads(read_bytes(db, row[0])) if row else None
 
     def accepted_plan(self):
+        from .recognition_inheritance import inherit_accepted
+
+        inherit_accepted(self, "plan")
         from ultrakb.llm_execution import check_model_stop
 
         check_model_stop()

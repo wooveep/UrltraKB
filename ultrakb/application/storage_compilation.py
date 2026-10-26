@@ -62,6 +62,18 @@ async def recompile_stored(scope, source_id, *, unit_id, context, version, model
     if version is not None and targets != target_fingerprint(scope):
         return RecompileResult("conflict", message="Retained inputs changed after confirmation")
     processing = CatalogStore(scope.kb_dir, base.identity).processing(target.processing_id)
+    from ultrakb.storage.coordination import storage_stage
+    from ultrakb.storage.recognition_binding import require_gate
+
+    with storage_stage(scope.kb_dir, base.identity, read_only=True) as db:
+        try:
+            require_gate(db, target.processing_id)
+        except CatalogConflict:
+            return RecompileResult(
+                "blocked",
+                target.doc_name,
+                message="Necessary PDF body is incomplete; explicitly continue recognition first",
+            )
     if processing.content_state != "content":
         return RecompileResult(
             "blocked",

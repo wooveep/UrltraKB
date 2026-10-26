@@ -91,6 +91,8 @@ def image_layout(source: dict):
 
 
 def _window(source: dict, start: int, end: int, layout=None, tables=None, images=None) -> dict:
+    from ultrakb.recognition.projection import INTERPRETATION, clip_types
+
     images = image_layout(source) if images is None else images
     coordinates = _coordinates(source, start, end)
     spans = coordinates.get("source_spans", [])
@@ -106,6 +108,9 @@ def _window(source: dict, start: int, end: int, layout=None, tables=None, images
         "coverage": "complete" if start == 0 and end == len(source["content"]) else "partial",
         "continuation": end if end < len(source["content"]) else None,
     }
+    if types := clip_types(source, start, end):
+        result["evidence_types"] = types
+        result["evidence_interpretation"] = INTERPRETATION
     if "_page_segments" in source:
         result["units"] = [
             _page_unit(unit, result["page_spans"])

@@ -190,6 +190,17 @@ class Onboarding:
             "CheckKnowledge": "检查知识",
             "RefreshKnowledge": "更新知识",
         }
+        from ultrakb.runtime.requests import ContinueRecognition, ImportFile
+
+        if units and all(
+            isinstance(unit, ContinueRecognition)
+            or isinstance(unit, ImportFile)
+            and Path(unit.source).suffix.lower() == ".pdf"
+            for unit in units
+        ):
+            if valid():
+                submit()
+            return
         self.ensure(
             root,
             description or f"{titles.get(type(units[0]).__name__, '继续操作')} · {len(units)} 项",

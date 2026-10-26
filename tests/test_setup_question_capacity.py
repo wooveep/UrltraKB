@@ -79,12 +79,23 @@ def test_fresh_kb_blocks_model_work_without_capacity(
             assert task.state == "blocked" and task.processes_reaped
             assert task.succeeded == 0 and task.results[0].turn_count == 0
             assert task.results[0].unfinished == ("connection_setup",)
-            assert task.model_usage is None
+            if operation == "import":
+                assert task.model_usage["current"]["actual_sends"] == 0
+            else:
+                assert task.model_usage is None
             from native_usage_fixtures import read_requests
 
             assert read_requests(kb) == []
             assert service.requests == []
-            assert get_kb_list(kb)["documents"] == []
+            documents = get_kb_list(kb)["documents"]
+            if operation == "import":
+                assert len(documents) == 1
+                assert (
+                    documents[0]["units"][0]["unit_id"] == task.results[0].import_units[0].unit_id
+                )
+                assert documents[0]["units"][0]["knowledge_revision_id"] is None
+            else:
+                assert documents == []
             assert list((kb / ".ultrakb/chats").glob("*.json")) == []
             assert room_document.read_bytes() == original
         finally:

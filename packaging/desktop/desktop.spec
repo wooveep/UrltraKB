@@ -23,6 +23,8 @@ datas = collect_data_files(
 datas += [(str(assets), "ultrakb/rendering/assets")]
 # Conversion provenance hashes these exact helpers in both source and frozen runs.
 datas += [(str(repo / "ultrakb/cnki" / name), "ultrakb/cnki") for name in ("engine.py", "worker.py")]
+# CPU inference runs with a separate interpreter and needs its standalone source.
+datas += [(str(repo / "ultrakb/recognition/cpu_worker.py"), "ultrakb/recognition")]
 # The manifest is the runtime whitelist; reference fonts stay in the source tree.
 fonts = json.loads((repo / "assets/fonts/manifest.json").read_text("utf-8"))
 font_files = {"manifest.json", "README.md"} | {f[k] for f in fonts for k in ("file", "license")}

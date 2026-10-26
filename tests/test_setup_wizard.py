@@ -21,7 +21,7 @@ def test_native_setup_and_chat_dispatch(tmp_path, scale):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads((output / "result.json").read_text())
-    assert report["scale"] == scale and len(report["checks"]) == 8
+    assert report["scale"] == scale and len(report["checks"]) == 9
     assert report["verification_mode"] == "retained-history"
     assert report["model_probe_requests"] == 1
     assert "HTTP 401" in report["model_probe_result"]

@@ -1,0 +1,4 @@
+# Isolated optional worker, never a dependency of the main application.
+# RapidOCR's wheel contains the fixed PP-OCRv4 Chinese/English mobile models.
+rapidocr==3.4.0
+onnxruntime==1.23.2

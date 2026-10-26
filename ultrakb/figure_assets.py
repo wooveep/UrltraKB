@@ -31,6 +31,7 @@ class FigureOccurrence(Record):
     asset_path: RelativePath
     asset_digest: Digest
     caption: str = ""
+    recognition: dict | None = Field(default=None, exclude_if=lambda value: value is None)
     reference_span: list[int] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
@@ -202,6 +203,11 @@ def freeze_figures(
                     asset_path=target,
                     asset_digest=sha,
                     caption=caption,
+                    recognition=(
+                        unit.get("images", [])[ordinal].get("recognition")
+                        if isinstance(raw, list)
+                        else None
+                    ),
                     reference_span=reference_span,
                 )
             )

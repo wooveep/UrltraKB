@@ -258,7 +258,10 @@ class NativeWatch:
                             break
                 if len(self._active) >= self.max_submitted:
                     return False
-            task_id = self.manager.submit(self.root, [ImportFile(str(path), wait_for_stable=True)])
+            task_id = self.manager.submit(
+                self.root,
+                [ImportFile(str(path), wait_for_stable=True, recognition_permission="deferred")],
+            )
             self._active[path] = task_id
             self._remember(db, path, stamp, digest)
             self._view = replace(self._view, submitted=self._view.submitted + 1)

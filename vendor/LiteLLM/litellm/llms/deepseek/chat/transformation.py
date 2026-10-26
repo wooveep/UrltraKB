@@ -125,7 +125,18 @@ class DeepSeekChatConfig(OpenAIGPTConfig):
         """
         DeepSeek does not support content in list format.
         """
-        messages = handle_messages_with_content_list_to_str_conversion(messages)
+        # UltraKB's separate vision role may use an explicitly image-verified
+        # DeepSeek deployment. Preserve typed pixels rather than silently
+        # converting a multimodal request into text. Text-only routes keep the
+        # upstream conversion; application main roles reject pixels before SDK.
+        has_images = any(
+            isinstance(message.get("content"), list)
+            and any(isinstance(part, dict) and part.get("type") == "image_url"
+                    for part in message["content"])
+            for message in messages
+        )
+        if not has_images:
+            messages = handle_messages_with_content_list_to_str_conversion(messages)
         if is_async:
             return super()._transform_messages(
                 messages=messages, model=model, is_async=True

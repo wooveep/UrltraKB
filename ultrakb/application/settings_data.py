@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, SecretStr, StrictBool, field_validator
 
 from ultrakb.pending.records import ExecutionBudget
 from ultrakb.processing_policy import ModelCapacity, PdfLimit
+from ultrakb.recognition_config import OcrConfig, VisionConfig
 
 
 class _KbConfigWritable(BaseModel):
@@ -25,6 +26,8 @@ class _KbConfigWritable(BaseModel):
     """
 
     model: str | None = None
+    ocr: OcrConfig | None = None
+    vision: VisionConfig | None = None
     extraction_budget: ExecutionBudget | None = None
     office_runtime_path: str | None = None
     office_timeout_seconds: int | None = Field(default=None, ge=1, le=3600, strict=True)
@@ -64,6 +67,8 @@ class GlobalConfigValues(BaseModel):
     """Raw global-layer values (null where global.yaml is silent)."""
 
     model: str | None = None
+    ocr: OcrConfig | None = None
+    vision: VisionConfig | None = None
     extraction_budget: ExecutionBudget | None = None
     office_runtime_path: str | None = None
     office_timeout_seconds: int | None = None
@@ -76,6 +81,10 @@ class GlobalConfigValues(BaseModel):
 
 
 class GlobalConfigResponse(BaseModel):
+    ocr: OcrConfig = Field(default_factory=OcrConfig)
+    vision: VisionConfig = Field(default_factory=VisionConfig)
+    ocr_has_key: bool = False
+    vision_has_key: bool = False
     extraction_budget: ExecutionBudget = Field(default_factory=ExecutionBudget)
     office_runtime_path: str | None = None
     office_timeout_seconds: int = 120
@@ -104,6 +113,8 @@ class GlobalConfigResponse(BaseModel):
 
 
 class GlobalConfigPatchRequest(BaseModel):
+    ocr_api_key: SecretStr | None = None
+    vision_api_key: SecretStr | None = None
     config: dict[str, Any] | None = None
     # Global-default credentials (mirrors KbConfigPatchRequest). Merge-patch
     # semantics via model_fields_set: an ABSENT field is left unchanged, an
@@ -119,6 +130,10 @@ class GlobalConfigPatchRequest(BaseModel):
 
 
 class KbConfigResponse(BaseModel):
+    ocr: OcrConfig = Field(default_factory=OcrConfig)
+    vision: VisionConfig = Field(default_factory=VisionConfig)
+    ocr_has_key: bool = False
+    vision_has_key: bool = False
     extraction_budget: ExecutionBudget = Field(default_factory=ExecutionBudget)
     office_runtime_path: str | None = None
     office_timeout_seconds: int = 120
@@ -141,6 +156,8 @@ class KbConfigResponse(BaseModel):
 
 
 class KbConfigPatchRequest(BaseModel):
+    ocr_api_key: SecretStr | None = None
+    vision_api_key: SecretStr | None = None
     kb: str
     config: dict[str, Any] | None = None
     api_key: SecretStr | None = None
