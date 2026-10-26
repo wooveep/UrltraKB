@@ -1,0 +1,1133 @@
+{
+  "schema_version": 2,
+  "seed": 20261026,
+  "truth_source": "generator literals fixed before recognizer output",
+  "generator_sha256": "842a8153359457edb12a4a1b3abaf06f6a2eecab7ea38cd68d3dbfa6bec5553e",
+  "layout_generator_sha256": "0a22735130086686751f42b2617a03923fb519e5aed22e66e5d38867db3a6fd7",
+  "samples": [
+    {
+      "file": "calibration-scan.pdf",
+      "split": "calibration",
+      "kind": "scan",
+      "pages": 2,
+      "bytes": 29386,
+      "sha256": "032f5be4741d0d18845a067c85476ec175b63fe8cb3cf1459980edd71ea36ea7",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 13809,
+          "sha256": "5a55aff6518b007c0bcf6aaf431dec27425868e8284c01f3f1bfb0bfdc52ed9c"
+        },
+        {
+          "file": "calibration-scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-native.pdf",
+      "split": "calibration",
+      "kind": "native",
+      "pages": 2,
+      "bytes": 1743,
+      "sha256": "82725df99d12bd84a2decca34c2a912ef8ee43fceea344b691f96d7a6a338e54",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-native-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 18079,
+          "sha256": "c921ad30745e35e1822e2f4d1be836dbfbd347012ac084770af818ad8a2a4412"
+        },
+        {
+          "file": "calibration-native-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 14959,
+          "sha256": "d4b965c8ea7580d55bcfef0f667c27b99adc8cb18cb88a86435121cc2cbd7f2a"
+        }
+      ]
+    },
+    {
+      "file": "calibration-mixed.pdf",
+      "split": "calibration",
+      "kind": "mixed",
+      "pages": 2,
+      "bytes": 15749,
+      "sha256": "e28427d1d29db3d698001a71a6c616348801760056d68e26035d3e750dc93673",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-mixed-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 18079,
+          "sha256": "c921ad30745e35e1822e2f4d1be836dbfbd347012ac084770af818ad8a2a4412"
+        },
+        {
+          "file": "calibration-mixed-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-cover_scan.pdf",
+      "split": "calibration",
+      "kind": "cover_scan",
+      "pages": 3,
+      "bytes": 29856,
+      "sha256": "cd1e0dead632f15f4555ada1d85abc1475b84a922c91cf65c0acf74fd426bcc4",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-cover_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 4512,
+          "sha256": "97cacec8cd6a2f348e2bedf9af9ccf2f68ccd6a6b64a2ec14b7eed6e3fdd8a34"
+        },
+        {
+          "file": "calibration-cover_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 13809,
+          "sha256": "5a55aff6518b007c0bcf6aaf431dec27425868e8284c01f3f1bfb0bfdc52ed9c"
+        },
+        {
+          "file": "calibration-cover_scan-3.png",
+          "page": 3,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-long_cover_scan.pdf",
+      "split": "calibration",
+      "kind": "long_cover_scan",
+      "pages": 3,
+      "bytes": 29932,
+      "sha256": "5a6ee80f761ee3c6a322c152729198f37254f28dd7041993567a2b1fde03191f",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-long_cover_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 7467,
+          "sha256": "b8d2830683f2a55634b6f33975b63cdffcf88651bb47a5fa3828a24c54136326"
+        },
+        {
+          "file": "calibration-long_cover_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 13809,
+          "sha256": "5a55aff6518b007c0bcf6aaf431dec27425868e8284c01f3f1bfb0bfdc52ed9c"
+        },
+        {
+          "file": "calibration-long_cover_scan-3.png",
+          "page": 3,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-two_line_cover_scan.pdf",
+      "split": "calibration",
+      "kind": "two_line_cover_scan",
+      "pages": 3,
+      "bytes": 29936,
+      "sha256": "57edc691cc766d6fd6660c981eb4b0f0ef217ac388e726e78df86778e94f80f1",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-two_line_cover_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 11095,
+          "sha256": "4ffc1585ebb03b204fb83cd672f9f21f64678beef7ac5417b958f5cef628084a"
+        },
+        {
+          "file": "calibration-two_line_cover_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 13809,
+          "sha256": "5a55aff6518b007c0bcf6aaf431dec27425868e8284c01f3f1bfb0bfdc52ed9c"
+        },
+        {
+          "file": "calibration-two_line_cover_scan-3.png",
+          "page": 3,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-numbered_scan.pdf",
+      "split": "calibration",
+      "kind": "numbered_scan",
+      "pages": 2,
+      "bytes": 29841,
+      "sha256": "ea064ed3eddffe59a59fb74d9ffbcbece7caee1f41dffcd9536d3c1237d27fd7",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-numbered_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 13871,
+          "sha256": "302f584a445c4495325ded4c54db52c6c83d78576236dc02fb1865e6bf9dcd9a"
+        },
+        {
+          "file": "calibration-numbered_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 11903,
+          "sha256": "7055345a4f24aae9d472a4da92deb580939f7e7bbab94c4a1778076df2627d01"
+        }
+      ]
+    },
+    {
+      "file": "calibration-hidden.pdf",
+      "split": "calibration",
+      "kind": "hidden",
+      "pages": 2,
+      "bytes": 30502,
+      "sha256": "4e0cfec135a76cb1d15d10f2345b8f97afd9f2a40516c8a222c2b5c9fb1711d9",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-hidden-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 13809,
+          "sha256": "5a55aff6518b007c0bcf6aaf431dec27425868e8284c01f3f1bfb0bfdc52ed9c"
+        },
+        {
+          "file": "calibration-hidden-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-bad_hidden.pdf",
+      "split": "calibration",
+      "kind": "bad_hidden",
+      "pages": 2,
+      "bytes": 30394,
+      "sha256": "4406d5f91bb465c4a40dab118e334d124d1e4da855e4159d4f7223cbc04bccb2",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-bad_hidden-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 13809,
+          "sha256": "5a55aff6518b007c0bcf6aaf431dec27425868e8284c01f3f1bfb0bfdc52ed9c"
+        },
+        {
+          "file": "calibration-bad_hidden-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-shifted_hidden.pdf",
+      "split": "calibration",
+      "kind": "shifted_hidden",
+      "pages": 2,
+      "bytes": 30502,
+      "sha256": "029e296227b8674ce8134e6bc78816fb132124b1facc4c92032b34e2960c898c",
+      "truth": [
+        "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code: AX_17.",
+        "设备编号甲十七，压力为十千帕。禁止超过二十五度。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-shifted_hidden-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 13809,
+          "sha256": "5a55aff6518b007c0bcf6aaf431dec27425868e8284c01f3f1bfb0bfdc52ed9c"
+        },
+        {
+          "file": "calibration-shifted_hidden-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 11748,
+          "sha256": "5d895239e766e2876a645209cfd053a36807a2ca2d7fb0709c4a0f31e41673a5"
+        }
+      ]
+    },
+    {
+      "file": "calibration-blank.pdf",
+      "split": "calibration",
+      "kind": "blank",
+      "pages": 1,
+      "bytes": 445,
+      "sha256": "d9f0039234113b969b758ebbe76ccc5642d607883f4e7a7a94ce1b6bcfc09025",
+      "truth": [],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-blank-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 3262,
+          "sha256": "b50d6f24b9f31c40f041855c0d9cebe4f1feb2bb06b5f09b489fbc2427eb957a"
+        }
+      ]
+    },
+    {
+      "file": "calibration-diagram.pdf",
+      "split": "calibration",
+      "kind": "diagram",
+      "pages": 1,
+      "bytes": 929,
+      "sha256": "da9908962ae49f5ad1c6160e0ce63779a937fd5d989c8e7da02d3bf5760dddb8",
+      "truth": [
+        "A blue square is left of a red circle, connected by a horizontal line."
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-diagram-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 5724,
+          "sha256": "d008b45389da042eb83f49ac80c8972b3d5317189a5bb81a06d80797f22809f0"
+        }
+      ]
+    },
+    {
+      "file": "calibration-diagram_raster.pdf",
+      "split": "calibration",
+      "kind": "diagram_raster",
+      "pages": 1,
+      "bytes": 7251,
+      "sha256": "8ce1f0f124e3540425ca098c7e3276b54fcf7b3133616de75a45dad9536a78f6",
+      "truth": [
+        "A blue square is left of a red circle, connected by a horizontal line."
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "calibration-diagram_raster-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 5724,
+          "sha256": "d008b45389da042eb83f49ac80c8972b3d5317189a5bb81a06d80797f22809f0"
+        }
+      ]
+    },
+    {
+      "file": "calibration-table.pdf",
+      "split": "calibration",
+      "kind": "table",
+      "pages": 1,
+      "bytes": 20838,
+      "sha256": "7783fb3e0c08c8f9b338ccb2764f6ce27abbe64eff6a29b3b54b176641607f16",
+      "truth": {
+        "cells": [
+          [
+            "Valve",
+            "Pressure",
+            "Limit"
+          ],
+          [
+            "AX17",
+            "10 kPa",
+            "25 C"
+          ],
+          [
+            "BX42",
+            "18 kPa",
+            "31 C"
+          ]
+        ],
+        "required_structure": "table row and column relationships"
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "calibration-table-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 14849,
+          "sha256": "ff7ac6c60938d439a5012f6a958acfbf7be44c9f3fb2c1cf900f839b519d5e00"
+        }
+      ]
+    },
+    {
+      "file": "calibration-formula.pdf",
+      "split": "calibration",
+      "kind": "formula",
+      "pages": 1,
+      "bytes": 17661,
+      "sha256": "eef472136eea0af6e9e184a7fa9e5fad04e4b00472e5452577418847b91f3913",
+      "truth": {
+        "lines": [
+          "Force and pressure",
+          "P = F / A",
+          "F = 17 kN",
+          "A = 25 m^2"
+        ],
+        "required_structure": "formula operators and operands"
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "calibration-formula-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 14369,
+          "sha256": "07e539620ace56fa8e3ab98642889414d72814959ffeebfa7ca9141f75ffdc10"
+        }
+      ]
+    },
+    {
+      "file": "calibration-columns.pdf",
+      "split": "calibration",
+      "kind": "columns",
+      "pages": 1,
+      "bytes": 20042,
+      "sha256": "d0105aa997951153c39ed0c089874685f60c9149d73b540264f5fb375896c8ac",
+      "truth": {
+        "columns": [
+          [
+            "North pump",
+            "Pressure is 17 kPa.",
+            "Never reverse leads."
+          ],
+          [
+            "South valve",
+            "Keep 25 C maximum.",
+            "Code BX_42 is active."
+          ]
+        ],
+        "required_structure": "read each column top to bottom before the next column"
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "calibration-columns-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 15657,
+          "sha256": "63cc8c25d5f43076922ff6b59f9122221f491e42b720ba49fbe502befeddce0a"
+        }
+      ]
+    },
+    {
+      "file": "calibration-screenshot.pdf",
+      "split": "calibration",
+      "kind": "screenshot",
+      "pages": 1,
+      "bytes": 35709,
+      "sha256": "0c859482b295990f9a50df3d78e41822572d6c218598e6face95453bdbe8877b",
+      "truth": {
+        "heading": "DEVICE CONTROL",
+        "lines": [
+          "Device AX17",
+          "Pressure is 10 kPa",
+          "Maximum temperature is 25 C",
+          "Reverse mode is disabled"
+        ],
+        "required_structure": null
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "calibration-screenshot-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 27838,
+          "sha256": "9c3dc250369843d3c129e985b0c01c2703d1195b19e7ad69a7da039b78ce7617"
+        }
+      ]
+    },
+    {
+      "file": "calibration-unreadable.pdf",
+      "split": "calibration",
+      "kind": "unreadable",
+      "pages": 1,
+      "bytes": 3365,
+      "sha256": "8e49cbd1ae628787882387f9151b4acd3f1f6efae9833743bf7b58c898c01f6c",
+      "truth": {
+        "original_lines": [
+          "Critical payload UX_729. Pressure is 46 kPa. Keep polarity unchanged."
+        ],
+        "degradation": "render original text to 12 by 17 pixels before full-page embedding",
+        "readable": false,
+        "required_structure": null
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "calibration-unreadable-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 5439,
+          "sha256": "3062f989ea2b86b489b0c13d4540450f1e0b4ddb479a9bdf49894a8df3f986ab"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-scan.pdf",
+      "split": "acceptance",
+      "kind": "scan",
+      "pages": 2,
+      "bytes": 36001,
+      "sha256": "cd7f19ecebc0952d32b21fa9f8c7088700ad395c5b838ad8671898dd09010643",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 16129,
+          "sha256": "fbf394e21c5e7c28673d2693e40d7521b3b603d1cff7ea6a763fa03921b3fe37"
+        },
+        {
+          "file": "acceptance-scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-native.pdf",
+      "split": "acceptance",
+      "kind": "native",
+      "pages": 2,
+      "bytes": 1794,
+      "sha256": "6595f3092a574abbd9fc3929da5eb5a3fbb50fa0d33b3b7fc8c6d939f0306613",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-native-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 21150,
+          "sha256": "59a7a710c717794706336101aab0929cc1f6389a53cab8f87306eb5727d17792"
+        },
+        {
+          "file": "acceptance-native-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 20136,
+          "sha256": "d01bd773b3001c11c840a281467d28cf95e3d2c25727ea90f9d789a67821bb60"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-mixed.pdf",
+      "split": "acceptance",
+      "kind": "mixed",
+      "pages": 2,
+      "bytes": 20226,
+      "sha256": "1f53f7a8a05943b11aa073f859418136181b6b5e0c5aae8eef6374c10b646d52",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-mixed-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 21150,
+          "sha256": "59a7a710c717794706336101aab0929cc1f6389a53cab8f87306eb5727d17792"
+        },
+        {
+          "file": "acceptance-mixed-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-cover_scan.pdf",
+      "split": "acceptance",
+      "kind": "cover_scan",
+      "pages": 3,
+      "bytes": 36471,
+      "sha256": "368bb9264cca787e39b8882948473bee27cf53bcf5a9c4b276ed4c31b7dae7cd",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-cover_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 4512,
+          "sha256": "97cacec8cd6a2f348e2bedf9af9ccf2f68ccd6a6b64a2ec14b7eed6e3fdd8a34"
+        },
+        {
+          "file": "acceptance-cover_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 16129,
+          "sha256": "fbf394e21c5e7c28673d2693e40d7521b3b603d1cff7ea6a763fa03921b3fe37"
+        },
+        {
+          "file": "acceptance-cover_scan-3.png",
+          "page": 3,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-long_cover_scan.pdf",
+      "split": "acceptance",
+      "kind": "long_cover_scan",
+      "pages": 3,
+      "bytes": 36547,
+      "sha256": "157ecb03b748dab4e8d4b21ea42ff725c2fbb734befa4e12eacc783ff2885f7f",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-long_cover_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 7467,
+          "sha256": "b8d2830683f2a55634b6f33975b63cdffcf88651bb47a5fa3828a24c54136326"
+        },
+        {
+          "file": "acceptance-long_cover_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 16129,
+          "sha256": "fbf394e21c5e7c28673d2693e40d7521b3b603d1cff7ea6a763fa03921b3fe37"
+        },
+        {
+          "file": "acceptance-long_cover_scan-3.png",
+          "page": 3,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-two_line_cover_scan.pdf",
+      "split": "acceptance",
+      "kind": "two_line_cover_scan",
+      "pages": 3,
+      "bytes": 36551,
+      "sha256": "1f996e43b2a09b8996001f3fd0ca6c23c78a56e0138e7e9ee4de5bde3e3b9f7a",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-two_line_cover_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 11095,
+          "sha256": "4ffc1585ebb03b204fb83cd672f9f21f64678beef7ac5417b958f5cef628084a"
+        },
+        {
+          "file": "acceptance-two_line_cover_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 16129,
+          "sha256": "fbf394e21c5e7c28673d2693e40d7521b3b603d1cff7ea6a763fa03921b3fe37"
+        },
+        {
+          "file": "acceptance-two_line_cover_scan-3.png",
+          "page": 3,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-numbered_scan.pdf",
+      "split": "acceptance",
+      "kind": "numbered_scan",
+      "pages": 2,
+      "bytes": 36456,
+      "sha256": "b0e469dd1dcb317be0ec0a6711ea24d99c8377b7421f1b4f7901b2e7949879a9",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-numbered_scan-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 16191,
+          "sha256": "0779b8742bf71a399d03f2cc6f9dc0eca339c8cd913cdbefd5e4ad98e327baba"
+        },
+        {
+          "file": "acceptance-numbered_scan-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 15346,
+          "sha256": "f7c04f08b72ab200d795dac7359ed1e3599da542ffc41088b2e017fd51bf0d55"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-hidden.pdf",
+      "split": "acceptance",
+      "kind": "hidden",
+      "pages": 2,
+      "bytes": 37161,
+      "sha256": "99fd659932784800bf5334b83b0bf1347661bd34c46fc0f906a7f5fc3e8bea15",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-hidden-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 16129,
+          "sha256": "fbf394e21c5e7c28673d2693e40d7521b3b603d1cff7ea6a763fa03921b3fe37"
+        },
+        {
+          "file": "acceptance-hidden-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-bad_hidden.pdf",
+      "split": "acceptance",
+      "kind": "bad_hidden",
+      "pages": 2,
+      "bytes": 37009,
+      "sha256": "8d516e0f0ee97831badd057f5ab6d7047a82273b1efb0dad942b57d54ab9f974",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-bad_hidden-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 16129,
+          "sha256": "fbf394e21c5e7c28673d2693e40d7521b3b603d1cff7ea6a763fa03921b3fe37"
+        },
+        {
+          "file": "acceptance-bad_hidden-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-shifted_hidden.pdf",
+      "split": "acceptance",
+      "kind": "shifted_hidden",
+      "pages": 2,
+      "bytes": 37165,
+      "sha256": "b4ea33f7d4420d3685fa0dee53cc5fca9f21029aa15be2493e6eb06d965c407c",
+      "truth": [
+        "Archive policy: retain 63 records for 18 months. Deletion is disabled. ID RZ_804.",
+        "档案保存期限十八个月，保留六十三条记录。禁止删除原始材料。"
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-shifted_hidden-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 16129,
+          "sha256": "fbf394e21c5e7c28673d2693e40d7521b3b603d1cff7ea6a763fa03921b3fe37"
+        },
+        {
+          "file": "acceptance-shifted_hidden-2.png",
+          "page": 2,
+          "width": 595,
+          "height": 842,
+          "bytes": 15188,
+          "sha256": "0b8e430f45136d0ffc043447feae0dc8a02a3a00c06d670761e8cd707aa9a7d7"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-blank.pdf",
+      "split": "acceptance",
+      "kind": "blank",
+      "pages": 1,
+      "bytes": 445,
+      "sha256": "d9f0039234113b969b758ebbe76ccc5642d607883f4e7a7a94ce1b6bcfc09025",
+      "truth": [],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-blank-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 3262,
+          "sha256": "b50d6f24b9f31c40f041855c0d9cebe4f1feb2bb06b5f09b489fbc2427eb957a"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-diagram.pdf",
+      "split": "acceptance",
+      "kind": "diagram",
+      "pages": 1,
+      "bytes": 933,
+      "sha256": "b2854cb78f9cff358be47160290400fdb9abf8e5b66a7cf1a51b6365704732c1",
+      "truth": [
+        "A green rectangle is above a gold circle, connected by a vertical line."
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-diagram-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 6643,
+          "sha256": "3b3e96399a15d53a47ae5ca9323a701af5a2ac822e8821ef76e57d6570553d40"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-diagram_raster.pdf",
+      "split": "acceptance",
+      "kind": "diagram_raster",
+      "pages": 1,
+      "bytes": 7812,
+      "sha256": "f8b18f63b939dc8d24f5e39a9d3b1c035ef02fe760ada2d7270065a08dfe7da9",
+      "truth": [
+        "A green rectangle is above a gold circle, connected by a vertical line."
+      ],
+      "truth_kind": "required_facts",
+      "rendered_pages": [
+        {
+          "file": "acceptance-diagram_raster-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 6643,
+          "sha256": "3b3e96399a15d53a47ae5ca9323a701af5a2ac822e8821ef76e57d6570553d40"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-table.pdf",
+      "split": "acceptance",
+      "kind": "table",
+      "pages": 1,
+      "bytes": 32766,
+      "sha256": "ef74828334164e1e2d187f8be4b957ad7d2a6dd0ea60d492f489b28dc9a51361",
+      "truth": {
+        "cells": [
+          [
+            "Device",
+            "Flow",
+            "Maximum",
+            "State"
+          ],
+          [
+            "RZ804",
+            "63 L/min",
+            "18 C",
+            "Closed"
+          ],
+          [
+            "KQ529",
+            "47 L/min",
+            "22 C",
+            "Open"
+          ],
+          [
+            "MP276",
+            "82 L/min",
+            "34 C",
+            "Locked"
+          ]
+        ],
+        "required_structure": "table row and column relationships"
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "acceptance-table-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 24448,
+          "sha256": "9625801802164e82f4bdea05a851ef3612342b36af7aad96551e0ed8038de6bf"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-formula.pdf",
+      "split": "acceptance",
+      "kind": "formula",
+      "pages": 1,
+      "bytes": 16530,
+      "sha256": "3d066076edf63a3eae211b5ba1968ec5ec6e4992b3308d667ff68ae1cc518638",
+      "truth": {
+        "lines": [
+          "Velocity model",
+          "V = D / T",
+          "D = 63 m",
+          "T = 18 s"
+        ],
+        "required_structure": "formula operators and operands"
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "acceptance-formula-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 13006,
+          "sha256": "e814ad3c3564636f1beacddd171d33a40eb2ba69256cbe302fc09c411bc37826"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-columns.pdf",
+      "split": "acceptance",
+      "kind": "columns",
+      "pages": 1,
+      "bytes": 20223,
+      "sha256": "cd3590663e1d9c03046ce111b583df4624d2ab70202211ddf4a7751f1f1aba7f",
+      "truth": {
+        "columns": [
+          [
+            "Upper rack",
+            "Retain 63 records.",
+            "Period: 18 months."
+          ],
+          [
+            "Middle shelf",
+            "Code RZ_804.",
+            "Access: read only."
+          ],
+          [
+            "Lower drawer",
+            "Archive 82 files.",
+            "Deletion disabled."
+          ]
+        ],
+        "required_structure": "read each column top to bottom before the next column"
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "acceptance-columns-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 16120,
+          "sha256": "4d63175be7dd133c61042effc734887c91435f29c24c5a24f2eb011cfc4d7e39"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-screenshot.pdf",
+      "split": "acceptance",
+      "kind": "screenshot",
+      "pages": 1,
+      "bytes": 33682,
+      "sha256": "15c2c371b5ead048176e0bd3fc75d2af06770588bad2bf8b15a015477cef472a",
+      "truth": {
+        "heading": "ARCHIVE PANEL",
+        "lines": [
+          "Archive RZ804",
+          "Records retained: 63",
+          "Retention: 18 months",
+          "Deletion is disabled"
+        ],
+        "required_structure": null
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "acceptance-screenshot-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 26392,
+          "sha256": "6500e1033c3b9d4a7f57ae4edd9cde4c8703ecdf1d1605976d0a9ebfc5e8f181"
+        }
+      ]
+    },
+    {
+      "file": "acceptance-unreadable.pdf",
+      "split": "acceptance",
+      "kind": "unreadable",
+      "pages": 1,
+      "bytes": 3359,
+      "sha256": "a85bc063fc6bdb76d37bb48c742ed5b954368b7eced277c449af8c0c5ffc27b8",
+      "truth": {
+        "original_lines": [
+          "Store 91 records for 27 months. Never erase archive YT_583."
+        ],
+        "degradation": "render original text to 12 by 17 pixels before full-page embedding",
+        "readable": false,
+        "required_structure": null
+      },
+      "truth_kind": "layout_record",
+      "rendered_pages": [
+        {
+          "file": "acceptance-unreadable-1.png",
+          "page": 1,
+          "width": 595,
+          "height": 842,
+          "bytes": 4998,
+          "sha256": "12639e33e73188d316024041e515c8539dee9260a276fb0ea4f73098c46b861e"
+        }
+      ]
+    }
+  ]
+}

@@ -40,7 +40,25 @@
       "vendor/PageIndex/pyproject.toml"
     ],
     "baseline_snapshot_hashes_verified": 32,
-    "unrelated_navigation_implementation_committed": false
+    "unrelated_navigation_implementation_committed": false,
+    "implementation_commit": "7ab3cbde102d28c7f56669d5cf4c7f953512c8ce",
+    "followup_source_snapshot": "828504a1540fd634816275016ba49d0508016aee",
+    "followup_full_test_snapshot": "f534edc52cbe133dd39425a6192a3ff120e7338a",
+    "local_evidence_root": "/home/cloudyi/.cache/ultrakb-issue165-evidence",
+    "followup_archives": {
+      "full_test": {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/corpus-full-source-f534.tar",
+        "sha256": "fae9f3a1d0924874fd74a3bd506a5aef06906869278825757508a85f99ded7b5",
+        "bytes": 158064640,
+        "snapshot": "f534edc52cbe133dd39425a6192a3ff120e7338a"
+      },
+      "reviewed_final": {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/corpus-gram-source.tar",
+        "sha256": "7e51487734f0fccd222c2e8bfdc6d2434e2ae6cf7f68a71cb42065057aba17a4",
+        "bytes": 158064640,
+        "snapshot": "828504a1540fd634816275016ba49d0508016aee"
+      }
+    }
   },
   "dependencies": {
     "httpx": "0.28.1",
@@ -375,18 +393,70 @@
       "log_sha256": "907938de1af40d8157fb4aa517c76b5a7ca59600bbb05b058ed13c7d3175d14e",
       "native_selection": "11/11",
       "contains_all_initial_missing_prerequisite_cases": true
+    },
+    "pale-body-gate-red.log": {
+      "log_sha256": "7a104747b9b47b961bf79f224b3ea196c44d0a4d0537545021edc5e3e422bd15",
+      "summary": "4 failed, 13 deselected in 1.01s",
+      "status": "diagnostic_red"
+    },
+    "pale-body-gate-green.log": {
+      "log_sha256": "08a2b5a17ce2f6d4347f2cc565b909f31353e7716431087ded7c6a6c6115f449",
+      "summary": "17 passed in 4.93s",
+      "status": "passed"
+    },
+    "sheared-blank-red.log": {
+      "log_sha256": "74f53df998f289483adeeca466d2e66865b12e75215ca82a6ef824476acdd4db",
+      "summary": "1 failed, 17 deselected in 0.54s",
+      "status": "diagnostic_red"
+    },
+    "corpus-cpu-gates-gram.log": {
+      "log_sha256": "fda0ad6ab81342db6ef1b9eeac7f7d550b47fb8bec677f7a81fcd4e15ff1acc0",
+      "summary": "26 passed in 22.50s",
+      "status": "passed"
+    },
+    "clean-corpus-gram-delta.log": {
+      "status": "passed",
+      "summary": "87 passed, 1 warning in 178.57s (0:02:58)",
+      "source_snapshot": "828504a1540fd634816275016ba49d0508016aee",
+      "log_sha256": "230f5d2e1cc9e757aad9b6331b202ae66b5b65c1a5aea1ba5ad5deeabc807e57",
+      "native_selection": "7/7",
+      "scope": "all recognition tests, application boundaries and file-size checks in exported source"
+    },
+    "clean-corpus-full-tests.log": {
+      "status": "passed",
+      "summary": "3927 passed, 26 skipped, 561 deselected, 386 warnings in 2341.27s (0:39:01)",
+      "source_snapshot": "f534edc52cbe133dd39425a6192a3ff120e7338a",
+      "log_sha256": "a94fb269c23be36abdb977578591fa4ecd97f46c9fed0b6650dd694cefc0c334",
+      "source_scope": "clean exported source, excluding all pre-existing worktree dirt",
+      "optional_installed_cpu_cases_enabled": false,
+      "native_accounting": "104/143",
+      "subsequent_source_delta": [
+        "tests/test_recognition_gates.py",
+        "ultrakb/recognition/blank_page.py"
+      ],
+      "subsequent_delta_checks": "clean-corpus-gram-delta.log"
     }
   },
   "static_checks": {
     "ruff_check": "passed",
     "ruff_format_check": "passed",
     "mypy": "passed",
-    "mypy_source_files_at_run": 622,
-    "formatted_files_at_run": 1207,
+    "mypy_source_files_at_run": 623,
+    "formatted_files_at_run": 1209,
     "git_diff_check": "passed",
     "staged_diff_check": "passed",
-    "mypy_log_sha256": "53710bb3a8414ebab36a8a0103196ec97225c9b03859381c5c9e14b555319005",
-    "format_log_sha256": "427d5b6e75f7c402564c3908e290a7b028d4da3153d5a6c6a12e39f799269aa5"
+    "mypy_log_sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28",
+    "format_log_sha256": "cdf9c9f5d9f8437106b55a5199cb1187f22dff4ece6b3b4114adbe85709ec7e3",
+    "clean_source": {
+      "snapshot": "828504a1540fd634816275016ba49d0508016aee",
+      "ruff_check": "passed",
+      "ruff_format_check": "passed",
+      "formatted_files_at_run": 1205,
+      "mypy": "passed",
+      "mypy_source_files_at_run": 623,
+      "mypy_log_sha256": "072d6022151f0468e9af75eab674704907259bae32f330183a7d661b1d634c28",
+      "format_log_sha256": "7acac8122701c0d9ee1c5c622cf18840779b8cd08ace77d7c5d4dba73a7b7a03"
+    }
   },
   "requirements": {
     "R01": {
@@ -498,11 +568,21 @@
   },
   "review": {
     "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
-    "standards": "passed",
-    "spec": "passed",
-    "reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
+    "standards": "passed; prior affine downsampling finding fixed and rechecked",
+    "spec": "passed; prior R04 affine no-body finding fixed and rechecked",
+    "reviewed_commit": "828504a1540fd634816275016ba49d0508016aee",
     "unresolved_actionable_findings": 0,
-    "final_edits_after_review": "evidence Markdown and JSON only; source and tests unchanged"
+    "final_edits_after_review": "evidence Markdown/JSON, byte-identical frozen corpus manifest and user guide only; source and tests fixed",
+    "original_implementation_reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
+    "closed_followup_findings": [
+      {
+        "source_snapshot": "f534edc52cbe133dd39425a6192a3ff120e7338a",
+        "standards": "P2 affine no-downsampling proof",
+        "spec": "P1 R04 necessary tail waived",
+        "rechecked_snapshot": "828504a1540fd634816275016ba49d0508016aee",
+        "status": "closed; exact same frozen PDF and pixels, public regression paused"
+      }
+    ]
   },
   "limits": {
     "development_defaults_calibrated": false,
@@ -524,5 +604,364 @@
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance."
   ],
-  "offline_development": "passed; real-service and remaining platform acceptance explicitly insufficient"
+  "offline_development": "available offline development checks passed; real-service, independent quality and remaining platform acceptance insufficient",
+  "offline_corpus_followup": {
+    "source_snapshot": "828504a1540fd634816275016ba49d0508016aee",
+    "layout_observation_source": "5603d2ec6ea6bf7afab0fd91a09b369e9af202c3",
+    "layout_observation_source_changes_since_run": "affine no-downsampling proof and public-boundary regressions; inputs, truth, OCR profile and layout runner unchanged",
+    "corpus": {
+      "documents": 36,
+      "physical_pages": 62,
+      "rendered_pages": 62,
+      "manifest_sha256": "76a2eedd0885a13614d87915ce5f7a7e09c263fe69c65843a08b99d7b94a6bcd",
+      "artifact_hashes_verified": true,
+      "generator_sha256": "842a8153359457edb12a4a1b3abaf06f6a2eecab7ea38cd68d3dbfa6bec5553e",
+      "layout_generator_sha256": "0a22735130086686751f42b2617a03923fb519e5aed22e66e5d38867db3a6fd7",
+      "schema_version": 2,
+      "seed": 20261026,
+      "split_truth": "prewritten, distinct literal facts; synthetic, not independently calibrated",
+      "tracked_manifest": "docs/validation/issue-165-corpus.json"
+    },
+    "network_policy": "parent socket audit guard and isolated CPU worker audit guard",
+    "real_cloud_ocr_calls": 0,
+    "real_vision_calls": 0,
+    "frozen_execution_scope": {
+      "documents": 10,
+      "pages_per_document": 1,
+      "max_ocr_calls": 10,
+      "max_vision_calls": 0,
+      "max_seconds": 300,
+      "cloud_cost": 0
+    },
+    "initial_failed_run": {
+      "report_path": "/tmp/ultrakb-issue165/cpu-layouts-frozen-v1/report.json",
+      "sha256": "d8d9cb60dbce28e4c094f21a97aacd3961bdf7af24068db932e63c6b0d20473a",
+      "passed": 9,
+      "total": 10,
+      "failed_case": "acceptance unreadable",
+      "failure": "dark-ink threshold waived a necessary pale page as pixel_blank",
+      "inputs_changed_for_retest": false
+    },
+    "corrected_run": {
+      "report_path": "/tmp/ultrakb-issue165/cpu-layouts-frozen-v2/report.json",
+      "sha256": "bd063d448c0b5859a9a55d4ea3d5187947231cb811426207c1aeff4a85950c7c",
+      "passed": 10,
+      "total": 10,
+      "elapsed_seconds": 16.767052238050383,
+      "profile_id": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+      "profile_sha256": "0aeb2fb6f3534d4c941faac172192498b961151e076ae670912b844d0b992ef5",
+      "platform": "Linux-6.12.113+deb13-amd64-x86_64-with-glibc2.41",
+      "records": [
+        {
+          "split": "calibration",
+          "kind": "table",
+          "sample_sha256": "7783fb3e0c08c8f9b338ccb2764f6ce27abbe64eff6a29b3b54b176641607f16",
+          "input_digest": "1820ce41070f8e1137113df74049e31c5222bb8d1b9be164e4b5ae7177ebd393",
+          "manifest_digest": "63f699815b0f5f9b77b484f09bf27bd38cd8fc737e4246fa8fe8cdbe429f68a5",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "Valve\nPressure\nLimit\nAX17\n10 kPa\n25 C\nBX42\n18 kPa\n31C",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "cf0dc7336a1098cfbfd5087cf18394d98ffcb95e1896791a9bb8cf951999887e",
+              "completed_input_digest": "1820ce41070f8e1137113df74049e31c5222bb8d1b9be164e4b5ae7177ebd393",
+              "initialization_seconds": 0.5108538990025409,
+              "inference_seconds": 0.32025167503161356,
+              "max_rss": 350984,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "calibration",
+          "kind": "formula",
+          "sample_sha256": "eef472136eea0af6e9e184a7fa9e5fad04e4b00472e5452577418847b91f3913",
+          "input_digest": "c99d1614a8a724fdcda19bae3c8ff3440476207c25f52040c1a9224cefe77eae",
+          "manifest_digest": "46f44fd13076b5886445b18ec5c95424b4b166f261306b1448472ae6eec538ca",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "Force and pressure\nP=F/A\nF = 17 kN\nA =25m^2",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "41ec7d85f14fbe62e988c2ed9a8da59e51f35b6091286f8010ff6568532e8e38",
+              "completed_input_digest": "c99d1614a8a724fdcda19bae3c8ff3440476207c25f52040c1a9224cefe77eae",
+              "initialization_seconds": 0.5195883249980398,
+              "inference_seconds": 0.28087123396107927,
+              "max_rss": 351600,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "calibration",
+          "kind": "columns",
+          "sample_sha256": "d0105aa997951153c39ed0c089874685f60c9149d73b540264f5fb375896c8ac",
+          "input_digest": "6931694d78247936daa561ecf0a6fb344b5a67948507f02f70b10efd7a251d80",
+          "manifest_digest": "5179f8456e47d56856edbf6ab0915f42925e8f9951625ea6b1a04274ad0b8dc7",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "North pump\nSouth valve\nPressure is 17 kPa.\nKeep 25 C maximum.\nNever reverse leads.\nCode BX_42 is active.",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "279c94c307b29098b73bed63a8fa133786c8a4802363de656e5f0699d88a514f",
+              "completed_input_digest": "6931694d78247936daa561ecf0a6fb344b5a67948507f02f70b10efd7a251d80",
+              "initialization_seconds": 0.533816792012658,
+              "inference_seconds": 0.3139219430158846,
+              "max_rss": 302092,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "calibration",
+          "kind": "screenshot",
+          "sample_sha256": "0c859482b295990f9a50df3d78e41822572d6c218598e6face95453bdbe8877b",
+          "input_digest": "56ddb8c7be09b159c5f08d369aee670cab5b6ca3d14b52d9c8a44f1f596ec130",
+          "manifest_digest": "f476728a403e5e0246bce0600aa61702872f17efdffcecb4af962ef219ddc18f",
+          "gate": "ready",
+          "behavior_passed": true,
+          "facts": [
+            {
+              "fact": "DEVICE CONTROL",
+              "present": true
+            },
+            {
+              "fact": "Device AX17",
+              "present": true
+            },
+            {
+              "fact": "Pressure is 10 kPa",
+              "present": true
+            },
+            {
+              "fact": "Maximum temperature is 25 C",
+              "present": true
+            },
+            {
+              "fact": "Reverse mode is disabled",
+              "present": true
+            },
+            {
+              "fact": "Read only",
+              "present": true
+            }
+          ],
+          "text": "DEVICE CONTROL\nDevice AX17\nPressure is 10 kPa\nMaximum temperature is 25 C\nReverse mode is disabled\nRead only",
+          "quality_scope": "clear synthetic UI facts",
+          "captures": [
+            {
+              "capture_sha256": "2eab0f6c7ca38ff0ddc9fac22b11ba39f8b949fb42c0f32f86c1f59fba39572d",
+              "completed_input_digest": "56ddb8c7be09b159c5f08d369aee670cab5b6ca3d14b52d9c8a44f1f596ec130",
+              "initialization_seconds": 0.5088418220402673,
+              "inference_seconds": 0.3799064469640143,
+              "max_rss": 302648,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "calibration",
+          "kind": "unreadable",
+          "sample_sha256": "8e49cbd1ae628787882387f9151b4acd3f1f6efae9833743bf7b58c898c01f6c",
+          "input_digest": "ca577804ab09cce91fd4f7fc1c738e5eb48df853e4178df6119cddf42201d683",
+          "manifest_digest": "bd90c2064d5b2d4c9f366fd022621ee7bf02289a2105c1cf9a036d236b0531d7",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "893efedaf9cbb726e579958dde0895894c966346e7b814db7eecb5a0293fb385",
+              "completed_input_digest": "ca577804ab09cce91fd4f7fc1c738e5eb48df853e4178df6119cddf42201d683",
+              "initialization_seconds": 0.5114454890135676,
+              "inference_seconds": 0.21289612696273252,
+              "max_rss": 306648,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "acceptance",
+          "kind": "table",
+          "sample_sha256": "ef74828334164e1e2d187f8be4b957ad7d2a6dd0ea60d492f489b28dc9a51361",
+          "input_digest": "e74ac0fc3c02a46fbf35542dbb7eff090529721fc9511a67259ac4220f8e3dab",
+          "manifest_digest": "f820c40e6902523a7ac89ad923de873abed71f60bf2410beff6f225acc6abbf7",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "Device\nFlow\nMaximum\nState\nRZ804\n63 L/min\n18C\nClosed\nKQ529\n47 L/min\n22 C\nOpen\nMP276\n82 L/min\n34 C\nLocked",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "5bf519cded7b270cacff492c5b73eb8c7bac4259c85b108c52501fb46f6830ba",
+              "completed_input_digest": "e74ac0fc3c02a46fbf35542dbb7eff090529721fc9511a67259ac4220f8e3dab",
+              "initialization_seconds": 0.5269427369930781,
+              "inference_seconds": 0.3908498550299555,
+              "max_rss": 306772,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "acceptance",
+          "kind": "formula",
+          "sample_sha256": "3d066076edf63a3eae211b5ba1968ec5ec6e4992b3308d667ff68ae1cc518638",
+          "input_digest": "6e97a6d83552daaa242ac84cbac5b190d57b89bf1dcc6ccaee8c5ade9d0696a3",
+          "manifest_digest": "36756e546ee872d7d7ce2ab457d61af790151c9ca241acb7fa2c06b1bb3edca0",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "Velocity model\nV=D/T\nD = 63 m\nT =18 s",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "b35f26136a25f953497397a7034d195a12e8fb61e802b9970dfb6e7993611e56",
+              "completed_input_digest": "6e97a6d83552daaa242ac84cbac5b190d57b89bf1dcc6ccaee8c5ade9d0696a3",
+              "initialization_seconds": 0.5128057040274143,
+              "inference_seconds": 0.280028102977667,
+              "max_rss": 306412,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "acceptance",
+          "kind": "columns",
+          "sample_sha256": "cd3590663e1d9c03046ce111b583df4624d2ab70202211ddf4a7751f1f1aba7f",
+          "input_digest": "6e42c9f7948e79a4fffd0b10f8145532cff457e5e3d8888e70b9987fe17b8cb4",
+          "manifest_digest": "36990639499927782ce69f37a5b513e2b100420bb97378285730e1ad0216c219",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "Upper rack\nMiddle shelf\nLower drawer\nRetain63records.\nCode RZ_804.\nArchive 82 files.\nPeriod:18 months.\nAccess: read only.\nDeletion disabled.",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "82311dfd60fa66807321f7deb5f435441d017388c915ef989c8bcd89a69fc7ff",
+              "completed_input_digest": "6e42c9f7948e79a4fffd0b10f8145532cff457e5e3d8888e70b9987fe17b8cb4",
+              "initialization_seconds": 0.5186522070434876,
+              "inference_seconds": 0.32439592096488923,
+              "max_rss": 306528,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "acceptance",
+          "kind": "screenshot",
+          "sample_sha256": "15c2c371b5ead048176e0bd3fc75d2af06770588bad2bf8b15a015477cef472a",
+          "input_digest": "3856ec802e29d9895c1ee16f45bdbf71800110f5ecc08b6e2d5fb874e6670e4f",
+          "manifest_digest": "54d6ccaf0d9d1ad6fad3b6e0b3b3887a6ccd488174a8d89991a9d2a65c53cc6d",
+          "gate": "ready",
+          "behavior_passed": true,
+          "facts": [
+            {
+              "fact": "ARCHIVE PANEL",
+              "present": true
+            },
+            {
+              "fact": "Archive RZ804",
+              "present": true
+            },
+            {
+              "fact": "Records retained: 63",
+              "present": true
+            },
+            {
+              "fact": "Retention: 18 months",
+              "present": true
+            },
+            {
+              "fact": "Deletion is disabled",
+              "present": true
+            },
+            {
+              "fact": "Read only",
+              "present": true
+            }
+          ],
+          "text": "ARCHIVE PANEL\nArchive RZ804\nRecords retained: 63\nRetention: 18 months\nDeletion is disabled\nRead only",
+          "quality_scope": "clear synthetic UI facts",
+          "captures": [
+            {
+              "capture_sha256": "15b1d3f84600203d63ef374b5e41b4b038f412662fbefec093466839365d7ae5",
+              "completed_input_digest": "3856ec802e29d9895c1ee16f45bdbf71800110f5ecc08b6e2d5fb874e6670e4f",
+              "initialization_seconds": 0.5327921290299855,
+              "inference_seconds": 0.33018453896511346,
+              "max_rss": 344972,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        },
+        {
+          "split": "acceptance",
+          "kind": "unreadable",
+          "sample_sha256": "a85bc063fc6bdb76d37bb48c742ed5b954368b7eced277c449af8c0c5ffc27b8",
+          "input_digest": "cffb2481fbddb37ddcb858fa5d2de4e63c9aa09b737ea4d7e2a924ef285f5271",
+          "manifest_digest": "5c096366d5ceb9dd885156c17afdbaf38759b8c3b7886f784601747b0336dd12",
+          "gate": "paused_required_body_gap",
+          "behavior_passed": true,
+          "facts": [],
+          "text": "",
+          "quality_scope": "safe structure/unreadable negative; not full structure quality acceptance",
+          "captures": [
+            {
+              "capture_sha256": "440b0239214a5bfdcdb21dc38fe30ffbf7b55f6ecd36205dccaaaafa7ae02c8e",
+              "completed_input_digest": "cffb2481fbddb37ddcb858fa5d2de4e63c9aa09b737ea4d7e2a924ef285f5271",
+              "initialization_seconds": 0.5121372099965811,
+              "inference_seconds": 0.20383553602732718,
+              "max_rss": 351800,
+              "max_rss_unit": "KiB"
+            }
+          ]
+        }
+      ]
+    },
+    "affine_blank_followup": {
+      "reviewed_source": "828504a1540fd634816275016ba49d0508016aee",
+      "red_report_path": "/tmp/ultrakb-issue165/affine-blank-red-v1/report.json",
+      "red_report_sha256": "d6a6d53281470b136217de16087bcd87172e4f24d5fad40b28323ff26079ab54",
+      "green_fixed_report_path": "/tmp/ultrakb-issue165/affine-blank-green-fixed-828504/report.json",
+      "green_fixed_report_sha256": "2bef6124bcb599703c3235cd05470fd8a6ce2bc3e8557a1928597140f49190a2",
+      "scope": "same original pixels/transform; source-pixel to render-pixel Gram matrix excludes contraction in any direction",
+      "fixed": true
+    },
+    "quality_acceptance": "insufficient: synthetic examples, no calibrated independent thresholds",
+    "scale_acceptance": "insufficient: one physical page per layout document"
+  },
+  "deferred_g2_probe": {
+    "status": "not authorized; not executed",
+    "proposed_ocr_jobs": 2,
+    "proposed_vision_calls": 2,
+    "proposed_input": "two readable synthetic scan pages and two distinct wordless diagrams from the frozen corpus",
+    "proposed_concurrency": 1,
+    "proposed_max_seconds": 300,
+    "proposed_max_total_cloud_requests": 16,
+    "automatic_post_retries": 0,
+    "fee_ceiling": null,
+    "permitted_target_service_calls": 0,
+    "must_freeze_before_execution": [
+      "exact transmitted image hashes",
+      "endpoint deployment/model identity",
+      "profile/prompt",
+      "captured paired settings",
+      "finite fee ceiling",
+      "explicit upload/call authorization"
+    ],
+    "expected_evidence": [
+      "actual job/protocol lifecycle",
+      "transmitted pixels and critical facts",
+      "raw non-secret output and source-bound receipts",
+      "actual usage/cost or explicit unknown",
+      "elapsed time"
+    ],
+    "replaces_independent_p9_acceptance": false
+  }
 }

@@ -16,7 +16,12 @@ OCR/vision service invoked as part of this development run.
 
 The starting branch was `dev-1.2.0`, HEAD
 `1a53e1e0118f7974a09dccdd555e85005e6a6adc`. The implementation is committed on that
-branch. The commit containing this report is the source identity; do not use the
+branch as `7ab3cbde102d28c7f56669d5cf4c7f953512c8ce`. The corpus and blank-page
+follow-up described below was reviewed from the fixed source snapshot
+`828504a1540fd634816275016ba49d0508016aee`, whose parent is that implementation
+commit. The complete suite used its predecessor snapshot `f534edc`; the later
+affine-proof and test delta was checked separately. The commit containing this
+report includes the follow-up; do not use the
 remaining dirty worktree as a release snapshot. Thirty-two pre-existing modified
 or untracked files were captured separately. Unrelated physical-navigation code,
 tests and evidence were excluded from the implementation commit. Twenty-five
@@ -46,7 +51,7 @@ worktree.
 
 | Step | Development delivered | Acceptance status |
 | --- | --- | --- |
-| P0 / #166 | Fixed baseline, readable synthetic corpus and separate truth, loopback jobs/SDK fixtures, process exit barriers, evidence map | Independent structure/quality corpus and target probes insufficient |
+| P0 / #166 | Fixed baseline; 36 synthetic PDFs / 62 physical pages with separate truth and PDF/PNG hashes; loopback jobs/SDK fixtures, process exit barriers, evidence map | Independent structure/quality acceptance and target probes insufficient |
 | P1 / #167 | Native SQLite/CAS facts, fixed manifests, atomic request/target binding, writer protection, backup/restore generation and visibility | Offline behavior passed |
 | P2 / #168 | Independently captured main/OCR/vision bindings, paired keys, shared quotas/deadlines, explicit idempotent new rounds and exact technical resume | Offline behavior passed; target connection acceptance insufficient |
 | P3 / #169 | Physical-page inventory, original-only classification, reliable/pixel-verified native reuse, necessary body gate and positive no-body proof | Offline behavior passed; independent threshold calibration insufficient |
@@ -68,9 +73,9 @@ real-service A1–A11 acceptance to passed.
 | R01 | One RapidOCR/ORT profile; local failure never selects cloud; OCR and vision settings independent. `test_recognition_local_cpu.py`, `test_recognition_settings.py` | Passed |
 | R02 | Native body survives disabled/unready vision; verified page OCR is reused only for an image proven to cover that same body. `test_recognition_gates.py`, `test_pdf_recognition_vision.py` | Passed |
 | R03 | Native, mixed, scan, numbered/long/two-line covers and good/bad/shifted hidden layers tested. Freeze failure and continuation cannot rewrite original classification. `test_recognition_gates.py` | Passed |
-| R04 | A real 300-page raster inventory with 297 accepted fixture OCR pages and 3 failed pages remains paused; indexing/compilation do not start. Active batch results stay busy. `test_pdf_recognition_completeness.py`, `test_recognition_batch.py` | Passed |
+| R04 | A real 300-page raster inventory with 297 accepted fixture OCR pages and 3 failed pages remains paused; indexing/compilation do not start. An unreadable pale tail after a successful scan page cannot be waived as blank. Active batch results stay busy. `test_pdf_recognition_completeness.py`, `test_recognition_gates.py`, `test_recognition_batch.py` | Passed |
 | R05 | Mixed documents retain usable native body with explicit local gaps; description gaps remain independent. `test_recognition_gates.py`, `test_pdf_recognition_workflow.py` | Passed |
-| R06 | Blank originals are retained without empty knowledge. Concrete wordless observations require exact scope coverage. Partial text defeats a contradictory wordless description, including cached descriptions in later OCR-off rounds. `test_pdf_recognition_vision.py`, `test_recognition_evidence_types.py` | Passed |
+| R06 | Blank originals are retained without empty knowledge. Low ink is only a candidate; no-body proof requires exact white RGB pixels without lost original marks. Concrete wordless observations require exact scope coverage. Partial text defeats a contradictory wordless description, including cached descriptions in later OCR-off rounds. `test_recognition_gates.py`, `test_pdf_recognition_vision.py`, `test_recognition_evidence_types.py` | Passed |
 | R07 | Actual transmitted image pixels and image-internal transcription exclude host filename/prose; content is rebound to each occurrence. Active-scope new caches remain private, while durable native CAS receipts preserve previously public content. `test_pdf_recognition_vision.py`, `test_recognition_recovery.py` | Passed |
 | R08 | Original page checks, page-level fallback, precise decimal lexemes, non-JSON retry capture, assets and table/image occurrences are retained. `test_pdf_recognition_cloud.py`, `test_recognition_evidence_types.py` | Passed |
 | R09 | Gap completion, local reparse and downstream-only actions preserve their fixed targets. Lost target/outcome acknowledgements reuse the target. Published-outcome recovery verifies native execution receipts; an external same-target publication is rejected. Public manifest and processing receipts are distinct, so a historical manifest cannot expose a later private processing. `test_recognition_continue.py`, `test_pdf_recognition_workflow.py` | Passed |
@@ -127,10 +132,62 @@ as `awaiting_model_configuration` with zero model sends. This one-page proof too
 compilation/publication chain.
 
 The CPU verification entry point is `scripts/verify_pdf_recognition_cpu.py`.
-The source corpus generator and truth are in `tests/recognition_fixtures.py`.
-Calibration and acceptance use different facts; generated binaries are excluded
-from Git. The corpus does not yet constitute independent table/formula/multicolumn,
-screenshot, unreadable-scan or broad hidden-layer quality acceptance.
+The source corpus generator and truth are in `tests/recognition_fixtures.py` and
+`tests/recognition_layout_fixtures.py`. Calibration and acceptance use different
+facts; generated binaries are excluded from Git. The default mode retains the
+ordinary English/Chinese proof above. `--layouts` freezes the full synthetic
+corpus before running ten one-page layout cases, with network access denied in
+both the parent and isolated workers. It permits at most ten CPU OCR calls,
+zero vision calls and 300 seconds; it does not install or download a profile.
+
+## Fixed offline layout corpus and blank-page correction
+
+The expanded corpus contains 36 PDFs / 62 physical pages across two splits.
+It includes native, scan and mixed documents, covers, correct/bad/shifted hidden
+text, wordless diagrams, tables, formulas, columns, synthetic UI rasters and
+unreadable scans. The schema-2 manifest records literal truth, every original PDF
+and rendered PNG hash, dimensions, byte counts and generator hashes. The full
+[frozen machine manifest](issue-165-corpus.json) is checked in byte for byte; its SHA-256
+is `76a2eedd0885a13614d87915ce5f7a7e09c263fe69c65843a08b99d7b94a6bcd`.
+
+The first frozen run exposed a product defect: 9/10 layout cases passed, but the
+acceptance unreadable scan was incorrectly treated as blank because its gray
+pixels were all at least 240. A public-boundary regression demonstrated that
+placing it after a successfully recognized page incorrectly let the whole scan
+proceed. The original input and failed report were preserved. No contrast,
+answer, model or OCR setting was changed to make this case pass.
+
+Blank candidates now need positive absence evidence: exact white RGB pixels,
+no original image downsampling in any direction and no non-white vector marks.
+A second review found that comparing image edge lengths alone missed shear:
+an original black pixel disappeared and a successful scan with that tail was
+incorrectly released. The correction checks the full source-pixel to render-pixel
+Gram matrix, including both dimensions and their cross term. The same original
+PDF now retains the tail as necessary and pauses the complete scan. Reduced renders,
+faint colored marks and small marks cannot waive necessary body recognition.
+This is conservative: a high-resolution white scan may remain unverified when
+the captured render cannot prove that original detail was preserved.
+
+After that correction, the same frozen inputs passed all ten behavior checks in
+16.77 seconds using the actual installed CPU engine. Each captured observation
+was bound to the exact recognition input image digest. The raw texts, line
+coordinates, engine scores, timing, worker memory and frozen limits are retained
+in the local report; their summary and artifact hashes are in the JSON companion.
+
+| Layout, both splits | Actual CPU observation | Behavior result |
+| --- | --- | --- |
+| Table, formula, columns | Candidate text and original assets retained; structural verification unavailable | Six cases paused with required structure gaps |
+| Synthetic UI raster | All twelve prewritten critical facts present, including numbers, units, codes and negation | Two cases ready |
+| Unreadable scan | Empty OCR did not establish no-body | Two cases paused with required unverified gaps |
+
+Seven installed-engine tests plus nineteen ordinary gate tests passed together.
+Four new gate regressions first failed against the previous behavior, then passed
+with the correction; both a sheared single page and a sheared tail have additional
+public-boundary regressions. Both independent review axes closed the shear finding
+against `828504a`. The UI rasters are synthetic fixtures, not captured desktop
+interaction. These observations do not establish independently calibrated quality,
+table/formula relationships, broad hidden-layer quality or document-scale
+throughput. Those acceptance gates remain insufficient.
 
 ## Automated verification
 
@@ -164,12 +221,25 @@ this evidence.
   recognition test, model execution, catalog/configuration/maintenance, process
   publication recovery, the four prerequisite-dependent cases, application
   boundaries and module sizes; native coverage was 11/11 for this selection.
-- `ruff check .`: passed. `ruff format --check .`: passed (1,207 files at the final run).
-  `mypy ultrakb`: passed (622 modules at the final run).
+- Latest clean source full suite at `f534edc`: 3,927 passed, 26 skipped,
+  561 live tests deselected in 2,341.27 seconds (39:01), with no failures.
+  The optional installed-CPU cases were not enabled in this full run. Its
+  native accounting was 104/143 as reported by the test harness.
+- Final affine correction at `828504a`: 87 passed in 178.57 seconds from the
+  separate clean export, including every recognition test, application boundaries,
+  module sizes and all seven installed-CPU cases (native 7/7 for this selection).
+  Only `blank_page.py` and its public gate regressions changed after the full-suite
+  snapshot. The final working-tree CPU/gate selection also passed all 26 cases.
+- `ruff check .`: passed. `ruff format --check .`: passed (1,209 files at the final run).
+  `mypy ultrakb`: passed (623 modules at the final run).
+  The separate clean export also passed Ruff, formatting (1,205 files, excluding
+  four unrelated untracked test/helper files) and mypy (623 modules).
 - Independent spec and repository-standards reviews completed against the fixed
   opening HEAD; all actionable findings were fixed and rechecked. No unresolved
   actionable finding remained in the final reviewed implementation at `da848b0`.
-  Final edits after that snapshot only update this evidence and its JSON companion.
+  The implementation commit changed only evidence after that review. The later
+  corpus/blank-page follow-up was reviewed separately at `828504a`; both axes
+  rechecked and closed their shear finding with zero remaining actionable findings.
 - Full suite and final review results are recorded in the JSON companion. Earlier
   failing runs are diagnostic history and are not acceptance results.
 
@@ -192,6 +262,19 @@ G1 has positive Debian amd64 installed-engine evidence. G2 has actual locked-SDK
 loopback image transmission, but target OCR/vision probes were explicitly deferred.
 G3 has offline fixed-input consumer evidence; the actual short/long production
 model chain remains insufficient. **G4 is not passed.**
+
+The deferred G2 probe is a proposal, not authorization: two single-page OCR jobs
+from the fixed readable synthetic scan and two image-only observations of the
+distinct wordless diagrams, concurrency one, at most 300 seconds overall, no
+automatic POST retry, and at most 16 total cloud requests including polling and
+downloads. Before execution, freeze the exact transmitted image hashes, endpoint
+deployment/model identity, profile/prompt, captured paired settings and a finite
+fee ceiling. A fee ceiling and permission to transmit are currently absent, so
+the permitted target-service call count remains zero. Expected evidence is the
+actual job/protocol lifecycle, transmitted pixels, critical text or diagram facts,
+raw non-secret output, usage/cost or an explicit unknown, elapsed time and durable
+source-bound receipts. This small probe would not replace independent P9 quality
+or scale acceptance.
 
 | Acceptance group | Current conclusion |
 | --- | --- |

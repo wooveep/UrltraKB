@@ -55,9 +55,10 @@ def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: 
             )
             traces = page.get_texttrace()
             visible = any(span.get("type") != 3 and span.get("opacity", 1) > 0 for span in traces)
+            images = page.get_image_info()
             large_image = any(
                 pymupdf.Rect(info["bbox"]).get_area() >= page.rect.get_area() * 0.5
-                for info in page.get_image_info()
+                for info in images
             )
             scale = min(1.5, (settings.max_pixels / (page.rect.width * page.rect.height)) ** 0.5)
             pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY)
@@ -77,7 +78,13 @@ def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: 
             reliable = visible and quality
             native_body = native_body or (body and reliable)
             ink = sum(pixel < 240 for pixel in pixmap.samples) / (pixmap.width * pixmap.height)
-            blank = ink <= settings.blank_ink_fraction and not text.strip()
+            from .blank_page import verified_blank
+
+            blank = (
+                ink <= settings.blank_ink_fraction
+                and not text.strip()
+                and verified_blank(page, scale, images)
+            )
             asset = store.asset(request_id, pixmap.tobytes("png"), "image/png", owner)
             pages.append(
                 PhysicalPage(
@@ -111,7 +118,9 @@ def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: 
                         page=ordinal,
                         status="not_required",
                         required=False,
-                        reason="Verified near-white pixels over this complete physical page",
+                        reason=(
+                            "Verified white pixels without lost original marks over the whole page"
+                        ),
                         basis="pixel_blank",
                     )
                 )

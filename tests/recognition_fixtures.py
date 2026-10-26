@@ -48,11 +48,20 @@ def make_pdf(path, kind="scan", *, split="calibration", pages=None):
         texts = pages if pages is not None else (english, chinese)
         if kind == "blank":
             _page(pdf)
+        elif kind in {"table", "formula", "columns", "screenshot", "unreadable"}:
+            from recognition_layout_fixtures import append_raster_layout
+
+            append_raster_layout(pdf, kind, split)
         elif kind in {"diagram", "diagram_raster"}:
             page = _page(pdf)
-            page.draw_rect((80, 100, 180, 200), color=(0, 0, 1), fill=(0, 0, 1))
-            page.draw_circle((360, 150), 50, color=(1, 0, 0), fill=(1, 0, 0))
-            page.draw_line((180, 150), (310, 150), color=(0, 0, 0), width=3)
+            if split == "calibration":
+                page.draw_rect((80, 100, 180, 200), color=(0, 0, 1), fill=(0, 0, 1))
+                page.draw_circle((360, 150), 50, color=(1, 0, 0), fill=(1, 0, 0))
+                page.draw_line((180, 150), (310, 150), color=(0, 0, 0), width=3)
+            else:
+                page.draw_rect((240, 80, 340, 170), color=(0, 0.6, 0), fill=(0, 0.6, 0))
+                page.draw_circle((290, 420), 50, color=(0.9, 0.6, 0), fill=(0.9, 0.6, 0))
+                page.draw_line((290, 170), (290, 370), color=(0, 0, 0), width=3)
             if kind == "diagram_raster":
                 pixels = page.get_pixmap().tobytes("png")
                 pdf.delete_page(0)
@@ -96,6 +105,8 @@ def make_pdf(path, kind="scan", *, split="calibration", pages=None):
 
 
 def write_corpus(directory):
+    from recognition_layout_fixtures import LAYOUT_TRUTH
+
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     entries = []
@@ -105,17 +116,45 @@ def write_corpus(directory):
             "native",
             "mixed",
             "cover_scan",
+            "long_cover_scan",
+            "two_line_cover_scan",
             "numbered_scan",
             "hidden",
             "bad_hidden",
+            "shifted_hidden",
             "blank",
             "diagram",
+            "diagram_raster",
+            *LAYOUT_TRUTH[split],
         ):
             path = make_pdf(directory / f"{split}-{kind}.pdf", kind, split=split)
+            rendered = []
             with pymupdf.open(path) as pdf:
                 count = len(pdf)
                 for number, page in enumerate(pdf, 1):
-                    page.get_pixmap().save(directory / f"{path.stem}-{number}.png")
+                    target = directory / f"{path.stem}-{number}.png"
+                    pixels = page.get_pixmap()
+                    pixels.save(target)
+                    rendered.append(
+                        {
+                            "file": target.name,
+                            "page": number,
+                            "width": pixels.width,
+                            "height": pixels.height,
+                            "bytes": target.stat().st_size,
+                            "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+                        }
+                    )
+            if kind in LAYOUT_TRUTH[split]:
+                truth = LAYOUT_TRUTH[split][kind]
+            elif kind in {"diagram", "diagram_raster"}:
+                truth = [
+                    "A blue square is left of a red circle, connected by a horizontal line."
+                    if split == "calibration"
+                    else "A green rectangle is above a gold circle, connected by a vertical line."
+                ]
+            else:
+                truth = [] if kind == "blank" else list(ANSWERS[split])
             entries.append(
                 {
                     "file": path.name,
@@ -124,9 +163,22 @@ def write_corpus(directory):
                     "pages": count,
                     "bytes": path.stat().st_size,
                     "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                    "truth": list(ANSWERS[split]) if kind not in {"blank", "diagram"} else [],
+                    "truth": truth,
+                    "truth_kind": "layout_record"
+                    if kind in LAYOUT_TRUTH[split]
+                    else "required_facts",
+                    "rendered_pages": rendered,
                 }
             )
-    manifest = {"seed": CORPUS_SEED, "truth_source": "generator literals", "samples": entries}
+    manifest = {
+        "schema_version": 2,
+        "seed": CORPUS_SEED,
+        "truth_source": "generator literals fixed before recognizer output",
+        "generator_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "layout_generator_sha256": hashlib.sha256(
+            (Path(__file__).parent / "recognition_layout_fixtures.py").read_bytes()
+        ).hexdigest(),
+        "samples": entries,
+    }
     (directory / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
     return manifest

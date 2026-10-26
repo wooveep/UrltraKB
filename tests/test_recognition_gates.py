@@ -105,3 +105,135 @@ def test_recovering_an_unfrozen_cover_does_not_replace_original_classification(
     frozen = read_result(root, identity, result.request_id)
     assert frozen.classification == "unresolved"
     assert frozen.gate == "paused_required_body_gap"
+
+
+@pytest.mark.parametrize("tail_kind", ["unreadable", "sheared"])
+def test_a_frozen_unreadable_tail_keeps_the_whole_scan_paused(tmp_path, tail_kind):
+    import pymupdf
+    from recognition_fixtures import make_pdf
+
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.database import create_database
+
+    clear = make_pdf(
+        tmp_path / "clear.pdf", pages=["Verified pressure is 17 kPa. Never reverse leads."]
+    )
+    tail = (
+        make_pdf(tmp_path / "unreadable.pdf", "unreadable", split="acceptance")
+        if tail_kind == "unreadable"
+        else _sheared_image_pdf(tmp_path / "sheared.pdf", "400 400 400 405 -100 0")
+    )
+    combined = tmp_path / "combined.pdf"
+    with pymupdf.open(clear) as document, pymupdf.open(tail) as last:
+        document.insert_pdf(last)
+        document.save(combined)
+    root = tmp_path / "kb"
+    identity = create_database(root)
+    revision = CatalogStore(root, identity).admit(combined, source_key="scan")
+    calls = []
+
+    def ocr(image, attempt):
+        calls.append(attempt.page)
+        return OcrOutput(
+            text="Verified pressure is 17 kPa. Never reverse leads." if attempt.page == 1 else "",
+            raw=b'{"offline":true}',
+            profile=GenerationProfile(
+                backend="local_light", engine="fixture", artifacts={"m": "a" * 64}
+            ),
+        )
+
+    result = prepare_pdf(
+        root,
+        identity,
+        revision.revision_id,
+        operation_id="unreadable-tail",
+        settings=RecognitionSettings(ocr="auto"),
+        ocr=ocr,
+    )
+    frozen = read_result(root, identity, result.request_id)
+    assert frozen.classification == "scan_only"
+    assert frozen.gate == "paused_required_body_gap"
+    assert calls == [1, 2]
+    assert frozen.pages[1].required_body and frozen.pages[1].no_body_basis is None
+    assert any(g.page == 2 and g.required and g.status == "unverified" for g in frozen.gaps)
+
+
+@pytest.mark.parametrize("color", [(240 / 255,) * 3, (1, 1, 254 / 255), (0, 0, 0)])
+def test_faint_or_small_original_marks_are_not_a_complete_blank_proof(tmp_path, color):
+    import pymupdf
+
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.database import create_database
+
+    path = tmp_path / "marked.pdf"
+    with pymupdf.open() as document:
+        page = document.new_page(width=595, height=842)
+        page.draw_rect((70, 80, 75, 85), fill=color, color=None)
+        document.save(path)
+    root = tmp_path / "kb"
+    identity = create_database(root)
+    revision = CatalogStore(root, identity).admit(path, source_key="marked")
+    result = prepare_pdf(
+        root,
+        identity,
+        revision.revision_id,
+        operation_id="marked",
+        settings=RecognitionSettings(blank_ink_fraction=0.001),
+    )
+    frozen = read_result(root, identity, result.request_id)
+    assert frozen.gate == "paused_required_body_gap"
+    assert frozen.pages[0].required_body and frozen.pages[0].no_body_basis is None
+
+
+def _sheared_image_pdf(path, transform):
+    import pymupdf
+
+    source = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 32, 32), False)
+    source.clear_with(255)
+    source.set_pixel(16, 16, (0, 0, 0))
+    with pymupdf.open() as document:
+        page = document.new_page(width=595, height=842)
+        page.insert_image((100, 100, 200, 200), stream=source.tobytes("png"))
+        document.update_stream(
+            page.get_contents()[0], f"q {transform} cm /fzImg0 Do Q".encode("ascii")
+        )
+        # Both transformed edge lengths exceed the source resolution, but their
+        # nearly parallel directions still collapse the original black pixel.
+        assert min(page.get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5)).samples) == 255
+        assert min(page.get_pixmap(matrix=pymupdf.Matrix(3, 3)).samples) == 0
+        document.save(path)
+    return path
+
+
+def test_sheared_image_cannot_hide_original_marks_in_a_blank_proof(tmp_path):
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.database import create_database
+
+    path = _sheared_image_pdf(tmp_path / "sheared.pdf", "100 0 100 10 100 500")
+    root = tmp_path / "kb"
+    identity = create_database(root)
+    revision = CatalogStore(root, identity).admit(path, source_key="sheared")
+    calls = []
+
+    def ocr(image, attempt):
+        calls.append(attempt.page)
+        return OcrOutput(
+            text="",
+            raw=b'{"offline":true}',
+            profile=GenerationProfile(
+                backend="local_light", engine="fixture", artifacts={"m": "a" * 64}
+            ),
+        )
+
+    result = prepare_pdf(
+        root,
+        identity,
+        revision.revision_id,
+        operation_id="sheared",
+        settings=RecognitionSettings(ocr="auto"),
+        ocr=ocr,
+    )
+    frozen = read_result(root, identity, result.request_id)
+    assert 1 in calls
+    assert frozen.pages[0].required_body and frozen.pages[0].no_body_basis is None
+    assert frozen.gate == "paused_required_body_gap"
