@@ -251,6 +251,28 @@ WER calculation, unchanged inputs and stopped state without additional inference
 This follow-up changes evidence only; the software tests recorded below apply to
 the unchanged product source and were not rerun solely for the report update.
 
+A later, separately frozen diagnostic used only the already-failed first image
+and allowed two local CPU invocations within 120 seconds. Both requested upstream
+word boxes; the first reproduced the original production text exactly, and the
+second changed only the recognition batch parameter from the pinned default 6 to
+1. Both failed the unchanged 3% WER assertion with the same **5/27** result. Their
+last-line word groups were respectively `thelockedbarrier.Reference | N | W61.`
+and `thelocked | barrier.Reference | N | W61.`. These groups retain fused words
+and split the code, so inserting spaces at every group boundary would not
+establish a correct transcription. The candidate's last-line confidence increased to
+0.98894 while its word-boundary errors remained.
+
+The diagnostic is archived in the same machine bundle with its frozen plan,
+exact worker/driver sources, raw word boxes, output hashes and two completed
+attempts. It used a standalone diagnostic worker derived from the production worker at
+`56fde619`, whose product code is unchanged from `e6cfe682`; neither the product
+nor the installed profile was modified. It used zero cloud/vision/main-model
+calls and never ran OCR on the independent set.
+These two observations rule out the tested proposals as a sufficient correction
+for this image; they do not establish the general root cause or rule out other
+configurations. The failed calibration, original calibration criteria, unopened independent
+set and unexpanded scale remain unchanged.
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model

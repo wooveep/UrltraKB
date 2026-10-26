@@ -971,7 +971,7 @@
   },
   "offline_text_calibration_followup": {
     "evidence_file": "issue-165-text-cpu.json",
-    "evidence_sha256": "b7d1e222dc419245fd7f0cdbd6d24f248dcb315862b35036dc69e99f5eeca1df",
+    "evidence_sha256": "7e5f9061f2e90d42b0391bd13f31a06aef4647d8c1c2d88560a3c14897d386f7",
     "source_commit": "e6cfe682308206fdda663ff5311d1d18d55cc723",
     "input_manifest_sha256": "177e664e6029d5d1739f263706dd85d925c7d3e73bb222d8db5e3242a33f6376",
     "runner_sha256": "f30b6db7921997b426470e39ad2991b9c214ca279b59a88fde0c24cec17b825a",
@@ -1005,5 +1005,43 @@
     "temporary_disk_peak": "insufficient; original private staging root not recorded",
     "quality_acceptance": "insufficient; failed calibration retained, no heldout inference",
     "scale_acceptance": "insufficient; eight-page execution observed, no passed eight-page quality stage or later expansion"
+  },
+  "offline_text_word_boundary_diagnostic": {
+    "evidence_file": "issue-165-text-cpu.json",
+    "evidence_sha256": "7e5f9061f2e90d42b0391bd13f31a06aef4647d8c1c2d88560a3c14897d386f7",
+    "source_commit": "56fde619c9d3fc5a91a463cf562194476afa6bbd",
+    "plan_sha256": "c7f66eef6f83e952611065259bd2a12a73b412adc47e17ac350c7642ff482b54",
+    "diagnostic_input_sha256": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+    "scope": "Stopped two-call calibration-only diagnosis; no product correction or independent acceptance",
+    "actual_cpu_calls": 2,
+    "independent_acceptance_calls": 0,
+    "baseline_batch_default": 6,
+    "candidate_batch_parameter": 1,
+    "both_request_word_boxes": true,
+    "both_raw_texts_match_previous_capture": true,
+    "baseline_english_wer": 0.18518518518518517,
+    "candidate_english_wer": 0.18518518518518517,
+    "last_line_groups": {
+      "baseline": [
+        "thelockedbarrier.Reference",
+        "N",
+        "W61."
+      ],
+      "batch-one": [
+        "thelocked",
+        "barrier.Reference",
+        "N",
+        "W61."
+      ]
+    },
+    "conclusion": "Neither tested batch parameter nor literal insertion at returned word-group boundaries supports a verified correction; keep the failed calibration and do not alter product defaults.",
+    "product_changed": false,
+    "model_or_provider_changed": false,
+    "thresholds_changed": false,
+    "real_cloud_ocr_calls": 0,
+    "vision_calls": 0,
+    "main_model_calls": 0,
+    "quality_acceptance": "insufficient",
+    "overall_p9_acceptance": "insufficient"
   }
 }

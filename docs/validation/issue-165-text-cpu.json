@@ -3335,5 +3335,1549 @@
     "No model, input, threshold, font, render or provider was changed after the recorded output. This run stopped on calibration failure; no thresholds file or heldout recognition database was created.",
     "The independent set has frozen literal truth and pixel hashes but no recognized output. Neither a ready runtime gate nor zero whitespace-normalized CER establishes quality acceptance.",
     "The temporary-directory diagnostic was a fresh import after directory creation. It does not identify the private staging root cached at original startup, so no temporary peak is established."
-  ]
+  ],
+  "word_boundary_diagnostic_followup": {
+    "scope": "Stopped two-call calibration-only diagnosis; no product correction or independent acceptance",
+    "primary_evidence_bundle_commit": "56fde619c9d3fc5a91a463cf562194476afa6bbd",
+    "primary_evidence_bundle_sha256": "b7d1e222dc419245fd7f0cdbd6d24f248dcb315862b35036dc69e99f5eeca1df",
+    "plan": {
+      "file": "plan.json",
+      "sha256": "c7f66eef6f83e952611065259bd2a12a73b412adc47e17ac350c7642ff482b54",
+      "contents": {
+        "source_commit": "56fde619c9d3fc5a91a463cf562194476afa6bbd",
+        "original_worker_sha256": "2848c411fa4bf9296b36507e6954ed826c81140b9cc0e0468faa44244a1f2b2f",
+        "diagnostic_worker_sha256": "f0c257bd9d2ed0e640048b7c8e1379ba67b4ccaced0978f3caefc3781236adf2",
+        "profile_manifest_sha256": "0aeb2fb6f3534d4c941faac172192498b961151e076ae670912b844d0b992ef5",
+        "input_sha256": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+        "original_pdf_sha256": "e8042979df34b1fe98269c14560f1ca503945adff4cb778f540da0db7725da3d",
+        "original_physical_page": 1,
+        "truth": "The station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.",
+        "baseline_previous_raw_text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthelockedbarrier.ReferenceNW61.",
+        "one_variable_comparison": {
+          "baseline_rec_batch_num": 6,
+          "candidate_rec_batch_num": 1
+        },
+        "both_cases_return_word_box": true,
+        "worker_modification_scope": "Return upstream word-group geometry only; no string rewriting. Baseline text must reproduce the saved production capture before candidate execution.",
+        "limits": {
+          "max_local_cpu_calls": 2,
+          "max_total_seconds": 120,
+          "max_seconds_per_worker": 55,
+          "max_pages": 1,
+          "max_input_bytes": 8388608,
+          "max_input_pixels": 1200000,
+          "max_output_bytes": 16777216,
+          "concurrency": 1,
+          "cloud_ocr_calls": 0,
+          "vision_calls": 0,
+          "main_model_calls": 0,
+          "fee": 0
+        },
+        "success_rule": "Exact NFKC/whitespace-normalized characters, unchanged numbers/negation/code characters, and per-page English WER <= 0.03. Inspect word groups as raw evidence only; no inferred spaces are scored.",
+        "failure_policy": "Keep failed captures. Do not change input, truth, criteria, model, provider, product defaults or heldout execution. No scale expansion.",
+        "quality_scope": "calibration-only diagnosis; not independent acceptance or proof that any product change is safe",
+        "driver_sha256": "d9fe14f71d936d112250e5556d925ceb97fe5b4ed2109393ed3ed7cab84206c9",
+        "request_template_sha256": "a6af2b518bc25ee935bc69510158e98e46f81a6634045a987631555235fdb205"
+      }
+    },
+    "execution_journal": {
+      "file": "execution-journal.json",
+      "sha256": "8c1ce443b7262cc1148710a594acdb32c6e9a1ac05508cbdd5704a0465b02b79",
+      "contents": {
+        "started_monotonic": 389073.076509192,
+        "attempts": [
+          {
+            "case": "baseline",
+            "attempt_token": "aae478ad83b34989b700d6a4d7b5177c",
+            "request_sha256": "a78215657beae23a8b3f06c90cc95be6113d468218c2b7b24722f948af327958",
+            "state": "completed",
+            "observation_sha256": "866878d76a4a9e0d8cfd5c609a3dddb343a02bd167b4a58b9be7cf809f66beed"
+          },
+          {
+            "case": "batch-one",
+            "attempt_token": "b366a02a4dd24c4f8ce340271ccd0ded",
+            "request_sha256": "c86d6b11d7226eacd1c8804279726fced845737aae8c7126ea9374a08be6525a",
+            "state": "completed",
+            "observation_sha256": "c382ba882de5aaf447556dc7c1c5df36de4be3be6e6865eedb603be4cf772c37"
+          }
+        ]
+      }
+    },
+    "interpretation": {
+      "file": "interpretation.json",
+      "sha256": "09cf3603dd18cfb43b71ba198edb1a4a56425281bee15d52904cc7e04e9c6a7c",
+      "contents": {
+        "status": "Both frozen diagnostic cases failed the unchanged word-boundary quality check",
+        "scope": "One already-seen calibration image; no independent-set OCR, compilation/publication or scale acceptance",
+        "actual_cpu_calls": 2,
+        "distinct_worker_pids": 2,
+        "real_cloud_ocr_calls": 0,
+        "vision_calls": 0,
+        "main_model_calls": 0,
+        "baseline_english_wer": 0.18518518518518517,
+        "candidate_english_wer": 0.18518518518518517,
+        "word_error_limit": 0.03,
+        "raw_text_identical_to_previous_capture_for_both_cases": true,
+        "only_inference_parameter_difference": {
+          "Rec.rec_batch_num": {
+            "baseline_upstream_default": 6,
+            "candidate_explicit": 1
+          }
+        },
+        "both_cases_requested_word_boxes": true,
+        "last_line_word_groups": {
+          "baseline": [
+            "thelockedbarrier.Reference",
+            "N",
+            "W61."
+          ],
+          "batch-one": [
+            "thelocked",
+            "barrier.Reference",
+            "N",
+            "W61."
+          ]
+        },
+        "last_line_confidence": {
+          "baseline": 0.98712,
+          "batch-one": 0.98894
+        },
+        "unsupported_correction": "Neither setting restores missing spaces in raw text. Returned groups retain fused words and split NW61 into N and W61.; inserting a space at every group boundary cannot establish correct transcription.",
+        "root_cause_limit": "This rules out these two tested parameter/word-group proposals as a sufficient correction for this image; it does not prove all model/decoding/render choices fail or establish a general engine root cause.",
+        "product_source_or_defaults_changed": false,
+        "profile_or_model_artifacts_changed": false,
+        "independent_set_executed": false,
+        "thresholds_changed": false,
+        "scale_expanded": false,
+        "worker_peak_rss_kib": {
+          "baseline": 353348,
+          "batch-one": 351780
+        },
+        "sum_observed_worker_invocation_seconds": 2.522661013994366,
+        "resource_scope": "Diagnostic worker RSS and individual invocation elapsed times only; no complete temporary/persistent disk or end-to-end throughput claim",
+        "frozen_plan_sha256": "c7f66eef6f83e952611065259bd2a12a73b412adc47e17ac350c7642ff482b54",
+        "journal_sha256": "8c1ce443b7262cc1148710a594acdb32c6e9a1ac05508cbdd5704a0465b02b79",
+        "checks": {
+          "plan_worker_driver_and_input_sha256_verified": true,
+          "worker_each_verified_all_profile_artifacts_before_inference": true,
+          "source_matches_product_commit": true,
+          "two_started_attempts_two_completed_outputs": true
+        }
+      }
+    },
+    "input_sha256": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+    "request_template": {
+      "file": "request-template.json",
+      "sha256": "a6af2b518bc25ee935bc69510158e98e46f81a6634045a987631555235fdb205",
+      "omitted_field": "artifacts: the unchanged 7,330-entry installed profile inventory is referenced by its manifest digest",
+      "non_inventory_contents": {
+        "root": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu",
+        "input": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-word-boundaries-v1/input.png",
+        "timeout": 55.0,
+        "max_output_bytes": 16777216,
+        "parameters": {
+          "Det.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_PP-OCRv4_det_infer.onnx",
+          "Cls.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+          "Rec.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_PP-OCRv4_rec_infer.onnx",
+          "Rec.rec_keys_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ppocr_keys_v1.txt",
+          "Global.font_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/font.otf",
+          "Global.log_level": "warning",
+          "EngineConfig.onnxruntime.intra_op_num_threads": 1,
+          "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+          "EngineConfig.onnxruntime.use_cuda": false,
+          "EngineConfig.onnxruntime.use_dml": false,
+          "EngineConfig.onnxruntime.use_cann": false
+        },
+        "device_slot": "/home/cloudyi/.config/ultrakb/recognition/device-locks/cpu.lock",
+        "artifacts_inventory_source": "artifacts member of the exact profile.json identified in the plan; complete request retained outside Git"
+      }
+    },
+    "worker": {
+      "sha256": "f0c257bd9d2ed0e640048b7c8e1379ba67b4ccaced0978f3caefc3781236adf2",
+      "utf8": "\"\"\"Standalone optional CPU worker: no UltraKB, network, downloads or child processes.\n\nExecuted with the isolated interpreter. The process itself owns the device slot\nuntil it exits, including after an application crash. A supervisor owns its tree.\n\"\"\"\n\nimport hashlib\nimport json\nimport os\nimport sys\nimport time\nfrom contextlib import contextmanager\nfrom pathlib import Path\n\n\ndef deny_external_work(event, args):\n    if event in {\n        \"socket.connect\",\n        \"socket.getaddrinfo\",\n        \"subprocess.Popen\",\n        \"os.fork\",\n        \"os.posix_spawn\",\n    }:\n        raise PermissionError(\"The CPU OCR worker cannot use network or spawn processes\")\n\n\n@contextmanager\ndef device_slot(path, timeout):\n    with Path(path).open(\"a+b\") as slot:\n        if os.name == \"nt\":\n            import msvcrt\n\n            slot.write(b\"0\")\n            slot.flush()\n\n            def acquire():\n                slot.seek(0)\n                msvcrt.locking(slot.fileno(), msvcrt.LK_NBLCK, 1)\n        else:\n            import fcntl\n\n            def acquire():\n                fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)\n\n        until = time.monotonic() + timeout\n        while True:\n            try:\n                acquire()\n                break\n            except OSError:\n                if time.monotonic() >= until:\n                    raise TimeoutError(\"awaiting_worker_cleanup\")\n                time.sleep(0.05)\n        yield\n        # The OS releases this exact open-file ownership after process termination.\n\n\ndef main():\n    request = json.loads(Path(sys.argv[1]).read_text(\"utf-8\"))\n    sys.addaudithook(deny_external_work)\n    with device_slot(request[\"device_slot\"], request[\"timeout\"]):\n        for name, expected in request[\"artifacts\"].items():\n            path = Path(request[\"root\"]) / name\n            if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:\n                raise ValueError(\"Installed OCR artifact changed\")\n        started = time.monotonic()\n        import importlib.metadata\n\n        if importlib.metadata.version(\"rapidocr\") != \"3.4.0\" or (\n            importlib.metadata.version(\"onnxruntime\") != \"1.23.2\"\n        ):\n            raise ValueError(\"CPU OCR runtime version changed\")\n        from rapidocr import RapidOCR\n\n        engine = RapidOCR(params=request[\"parameters\"])\n        initialized = time.monotonic()\n        result = engine(Path(request[\"input\"]), return_word_box=True)\n        lines = []\n        if result.txts is not None:\n            for index, text in enumerate(result.txts):\n                line = {\"text\": text}\n                if result.scores is not None:\n                    line[\"score\"] = float(result.scores[index])\n                    line[\"score_semantics\"] = \"RapidOCR recognition confidence\"\n                if result.boxes is not None:\n                    line[\"polygon\"] = result.boxes[index].tolist()\n                    line[\"coordinate_space\"] = \"input_pixels\"\n                lines.append(line)\n        response = {\n            \"attempt_token\": request[\"attempt_token\"],\n            \"worker_pid\": os.getpid(),\n            \"transport\": \"local_worker\",\n            \"engine\": \"rapidocr\",\n            \"version\": \"3.4.0\",\n            \"text\": \"\\n\".join(line[\"text\"] for line in lines),\n            \"lines\": lines,\n            \"initialization_seconds\": initialized - started,\n            \"inference_seconds\": time.monotonic() - initialized,\n            \"completed_input_digest\": hashlib.sha256(\n                Path(request[\"input\"]).read_bytes()\n            ).hexdigest(),\n        }\n        if os.name != \"nt\":\n            import resource\n\n            response[\"max_rss\"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss\n            response[\"max_rss_unit\"] = \"bytes\" if sys.platform == \"darwin\" else \"KiB\"\n        def serializable(value):\n            if hasattr(value, \"tolist\"):\n                return serializable(value.tolist())\n            if isinstance(value, (list, tuple)):\n                return [serializable(item) for item in value]\n            if isinstance(value, dict):\n                return {key: serializable(item) for key, item in value.items()}\n            return value\n\n        response[\"word_results\"] = serializable(result.word_results)\n        encoded = json.dumps(response, ensure_ascii=False).encode()\n        if len(encoded) > request[\"max_output_bytes\"]:\n            raise ValueError(\"CPU OCR response exceeds output limit\")\n        Path(request[\"output\"]).write_bytes(encoded)\n    return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+    },
+    "driver": {
+      "sha256": "d9fe14f71d936d112250e5556d925ceb97fe5b4ed2109393ed3ed7cab84206c9",
+      "utf8": "\"\"\"Two frozen, isolated CPU observations of one failed calibration image.\"\"\"\n\nimport hashlib\nimport json\nimport os\nimport re\nimport struct\nimport subprocess\nimport sys\nimport time\nimport unicodedata\nimport uuid\nfrom pathlib import Path\n\nROOT = Path(__file__).resolve().parent\n\n\ndef sha(path):\n    return hashlib.sha256(path.read_bytes()).hexdigest()\n\n\ndef write(path, value):\n    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + \"\\n\")\n\n\ndef normalized(text):\n    return \"\".join(unicodedata.normalize(\"NFKC\", text).split())\n\n\ndef words(text):\n    return re.findall(r\"[a-z0-9]+(?:_[a-z0-9]+)*\", text.casefold())\n\n\ndef edits(left, right):\n    previous = list(range(len(right) + 1))\n    for i, token in enumerate(left, 1):\n        current = [i]\n        for j, other in enumerate(right, 1):\n            current.append(min(previous[j] + 1, current[-1] + 1, previous[j - 1] + (token != other)))\n        previous = current\n    return previous[-1]\n\n\ndef main():\n    case = sys.argv[1]\n    if case not in {\"baseline\", \"batch-one\"}:\n        raise ValueError(\"Unknown frozen case\")\n    plan = json.loads((ROOT / \"plan.json\").read_text())\n    assert sha(Path(__file__)) == plan[\"driver_sha256\"]\n    assert sha(ROOT / \"worker.py\") == plan[\"diagnostic_worker_sha256\"]\n    assert sha(ROOT / \"request-template.json\") == plan[\"request_template_sha256\"]\n    assert sha(ROOT / \"input.png\") == plan[\"input_sha256\"]\n    data = (ROOT / \"input.png\").read_bytes()\n    width, height = struct.unpack(\">II\", data[16:24])\n    assert data[:8] == b\"\\x89PNG\\r\\n\\x1a\\n\"\n    assert width * height <= plan[\"limits\"][\"max_input_pixels\"]\n    assert len(data) <= plan[\"limits\"][\"max_input_bytes\"]\n    request = json.loads((ROOT / \"request-template.json\").read_text())\n    profile = Path(request[\"root\"])\n    manifest_path = profile / \"profile.json\"\n    assert sha(manifest_path) == plan[\"profile_manifest_sha256\"]\n    manifest = json.loads(manifest_path.read_text())\n    assert request[\"artifacts\"] == manifest[\"artifacts\"]\n    output = ROOT / (case + \"-output.json\")\n    observation = ROOT / (case + \"-observation.json\")\n    assert not output.exists() and not observation.exists()\n    journal_path = ROOT / \"execution-journal.json\"\n    if journal_path.exists():\n        journal = json.loads(journal_path.read_text())\n    else:\n        assert case == \"baseline\"\n        journal = {\"started_monotonic\": time.monotonic(), \"attempts\": []}\n    assert len(journal[\"attempts\"]) < plan[\"limits\"][\"max_local_cpu_calls\"]\n    assert all(item[\"case\"] != case for item in journal[\"attempts\"])\n    if case == \"batch-one\":\n        baseline = json.loads((ROOT / \"baseline-observation.json\").read_text())\n        assert baseline[\"reproduced_previous_production_text\"]\n        assert not baseline[\"quality_passed\"]\n    remaining = plan[\"limits\"][\"max_total_seconds\"] - (\n        time.monotonic() - journal[\"started_monotonic\"]\n    )\n    assert remaining > 0\n    if case == \"batch-one\":\n        request[\"parameters\"][\"Rec.rec_batch_num\"] = 1\n    request[\"attempt_token\"] = uuid.uuid4().hex\n    request[\"output\"] = str(output)\n    request[\"timeout\"] = min(request[\"timeout\"], remaining)\n    request_path = ROOT / (case + \"-request.json\")\n    write(request_path, request)\n    journal[\"attempts\"].append({\"case\": case, \"attempt_token\": request[\"attempt_token\"],\n                                \"request_sha256\": sha(request_path), \"state\": \"started\"})\n    write(journal_path, journal)\n    blocked = []\n\n    def no_network(event, args):\n        if event in {\"socket.connect\", \"socket.getaddrinfo\"}:\n            blocked.append(event)\n            raise PermissionError(\"No network in the frozen CPU diagnostic\")\n\n    sys.addaudithook(no_network)\n    environment = {key: os.environ[key] for key in (\"PATH\", \"SYSTEMROOT\", \"WINDIR\", \"LANG\") if key in os.environ}\n    temporary = ROOT / (case + \"-tmp\")\n    temporary.mkdir()\n    environment.update(PYTHONNOUSERSITE=\"1\", PYTHONDONTWRITEBYTECODE=\"1\", OMP_NUM_THREADS=\"1\", TMPDIR=str(temporary))\n    Path(request[\"device_slot\"]).parent.mkdir(parents=True, exist_ok=True)\n    started = time.monotonic()\n    completed = subprocess.run(\n        [str(profile / manifest[\"python\"]), \"-B\", str(ROOT / \"worker.py\"), str(request_path)],\n        env=environment, capture_output=True,\n        timeout=min(plan[\"limits\"][\"max_seconds_per_worker\"], remaining), check=False,\n    )\n    (ROOT / (case + \".stdout\")).write_bytes(completed.stdout)\n    (ROOT / (case + \".stderr\")).write_bytes(completed.stderr)\n    assert completed.returncode == 0, completed.stderr.decode(errors=\"replace\")\n    assert output.stat().st_size <= plan[\"limits\"][\"max_output_bytes\"]\n    value = json.loads(output.read_text())\n    assert value[\"attempt_token\"] == request[\"attempt_token\"]\n    assert value[\"completed_input_digest\"] == plan[\"input_sha256\"]\n    assert sha(ROOT / \"input.png\") == plan[\"input_sha256\"]\n    assert sha(manifest_path) == plan[\"profile_manifest_sha256\"]\n    assert value[\"text\"] == \"\\n\".join(line[\"text\"] for line in value[\"lines\"])\n    truth, recognized = plan[\"truth\"], value[\"text\"]\n    count = edits(words(truth), words(recognized))\n    denominator = len(words(truth))\n    passed = normalized(truth) == normalized(recognized) and count / denominator <= 0.03\n    result = {\n        \"case\": case, \"input_sha256\": plan[\"input_sha256\"], \"worker_pid\": value[\"worker_pid\"],\n        \"raw_output_sha256\": sha(output), \"plan_sha256\": sha(ROOT / \"plan.json\"),\n        \"recognized\": recognized, \"truth\": truth,\n        \"word_edits\": count, \"truth_word_count\": denominator, \"english_wer\": count / denominator,\n        \"normalized_characters_identical\": normalized(truth) == normalized(recognized),\n        \"reproduced_previous_production_text\": recognized == plan[\"baseline_previous_raw_text\"],\n        \"quality_passed\": passed, \"elapsed_seconds\": time.monotonic() - started,\n        \"network_attempts\": len(blocked), \"real_service_calls\": 0,\n        \"scope\": \"One-image calibration diagnosis only; not independent acceptance or a product change\",\n    }\n    write(observation, result)\n    journal[\"attempts\"][-1][\"state\"] = \"completed\"\n    journal[\"attempts\"][-1][\"observation_sha256\"] = sha(observation)\n    write(journal_path, journal)\n    print(json.dumps(result, ensure_ascii=False))\n    raise SystemExit(0 if passed else 1)\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    "cases": {
+      "baseline": {
+        "raw_output": {
+          "file": "baseline-output.json",
+          "sha256": "903012f7bda66a660e5cbf210a9802a36b801cecb25ee14fc67b9a1dd1dd2b08",
+          "contents": {
+            "attempt_token": "aae478ad83b34989b700d6a4d7b5177c",
+            "worker_pid": 629966,
+            "transport": "local_worker",
+            "engine": "rapidocr",
+            "version": "3.4.0",
+            "text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthelockedbarrier.ReferenceNW61.",
+            "lines": [
+              {
+                "text": "The station ticket office opens at 07:45. Platform 6 serves",
+                "score": 0.98441,
+                "score_semantics": "RapidOCR recognition confidence",
+                "polygon": [
+                  [
+                    62.0,
+                    126.0
+                  ],
+                  [
+                    790.0,
+                    129.0
+                  ],
+                  [
+                    790.0,
+                    159.0
+                  ],
+                  [
+                    62.0,
+                    157.0
+                  ]
+                ],
+                "coordinate_space": "input_pixels"
+              },
+              {
+                "text": "the morning train. Keep the yellow lane clear. Do not cross",
+                "score": 0.9849,
+                "score_semantics": "RapidOCR recognition confidence",
+                "polygon": [
+                  [
+                    62.0,
+                    171.0
+                  ],
+                  [
+                    802.0,
+                    171.0
+                  ],
+                  [
+                    802.0,
+                    201.0
+                  ],
+                  [
+                    62.0,
+                    201.0
+                  ]
+                ],
+                "coordinate_space": "input_pixels"
+              },
+              {
+                "text": "thelockedbarrier.ReferenceNW61.",
+                "score": 0.98712,
+                "score_semantics": "RapidOCR recognition confidence",
+                "polygon": [
+                  [
+                    63.0,
+                    214.0
+                  ],
+                  [
+                    527.0,
+                    214.0
+                  ],
+                  [
+                    527.0,
+                    240.0
+                  ],
+                  [
+                    63.0,
+                    240.0
+                  ]
+                ],
+                "coordinate_space": "input_pixels"
+              }
+            ],
+            "initialization_seconds": 0.5149324599769898,
+            "inference_seconds": 0.3903479150030762,
+            "completed_input_digest": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+            "max_rss": 353348,
+            "max_rss_unit": "KiB",
+            "word_results": [
+              [
+                [
+                  "The",
+                  0.99918,
+                  [
+                    [
+                      63,
+                      126
+                    ],
+                    [
+                      108,
+                      126
+                    ],
+                    [
+                      108,
+                      157
+                    ],
+                    [
+                      63,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "station",
+                  0.99979,
+                  [
+                    [
+                      121,
+                      126
+                    ],
+                    [
+                      198,
+                      126
+                    ],
+                    [
+                      198,
+                      157
+                    ],
+                    [
+                      121,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "ticket",
+                  0.99969,
+                  [
+                    [
+                      205,
+                      126
+                    ],
+                    [
+                      276,
+                      126
+                    ],
+                    [
+                      276,
+                      157
+                    ],
+                    [
+                      205,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "office",
+                  0.96818,
+                  [
+                    [
+                      285,
+                      126
+                    ],
+                    [
+                      349,
+                      127
+                    ],
+                    [
+                      349,
+                      157
+                    ],
+                    [
+                      285,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "opens",
+                  0.99803,
+                  [
+                    [
+                      362,
+                      127
+                    ],
+                    [
+                      437,
+                      127
+                    ],
+                    [
+                      437,
+                      158
+                    ],
+                    [
+                      362,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "at",
+                  0.99995,
+                  [
+                    [
+                      445,
+                      127
+                    ],
+                    [
+                      473,
+                      127
+                    ],
+                    [
+                      473,
+                      158
+                    ],
+                    [
+                      445,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "07:45.",
+                  0.99986,
+                  [
+                    [
+                      481,
+                      127
+                    ],
+                    [
+                      561,
+                      128
+                    ],
+                    [
+                      561,
+                      158
+                    ],
+                    [
+                      481,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "Platform",
+                  0.99991,
+                  [
+                    [
+                      569,
+                      128
+                    ],
+                    [
+                      663,
+                      128
+                    ],
+                    [
+                      663,
+                      158
+                    ],
+                    [
+                      569,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "6",
+                  0.99994,
+                  [
+                    [
+                      681,
+                      128
+                    ],
+                    [
+                      693,
+                      128
+                    ],
+                    [
+                      693,
+                      158
+                    ],
+                    [
+                      681,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "serves",
+                  0.9998,
+                  [
+                    [
+                      705,
+                      128
+                    ],
+                    [
+                      789,
+                      128
+                    ],
+                    [
+                      789,
+                      158
+                    ],
+                    [
+                      705,
+                      158
+                    ]
+                  ]
+                ]
+              ],
+              [
+                [
+                  "the",
+                  0.99963,
+                  [
+                    [
+                      62,
+                      171
+                    ],
+                    [
+                      101,
+                      171
+                    ],
+                    [
+                      101,
+                      201
+                    ],
+                    [
+                      62,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "morning",
+                  0.9998,
+                  [
+                    [
+                      112,
+                      171
+                    ],
+                    [
+                      211,
+                      171
+                    ],
+                    [
+                      211,
+                      201
+                    ],
+                    [
+                      112,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "train.",
+                  0.99979,
+                  [
+                    [
+                      217,
+                      171
+                    ],
+                    [
+                      286,
+                      171
+                    ],
+                    [
+                      286,
+                      201
+                    ],
+                    [
+                      217,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "Keep",
+                  0.98682,
+                  [
+                    [
+                      292,
+                      171
+                    ],
+                    [
+                      356,
+                      171
+                    ],
+                    [
+                      356,
+                      201
+                    ],
+                    [
+                      292,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "the",
+                  0.99952,
+                  [
+                    [
+                      362,
+                      171
+                    ],
+                    [
+                      406,
+                      171
+                    ],
+                    [
+                      406,
+                      201
+                    ],
+                    [
+                      362,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "yellow",
+                  0.99974,
+                  [
+                    [
+                      412,
+                      171
+                    ],
+                    [
+                      491,
+                      171
+                    ],
+                    [
+                      491,
+                      201
+                    ],
+                    [
+                      412,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "lane",
+                  0.99951,
+                  [
+                    [
+                      497,
+                      171
+                    ],
+                    [
+                      551,
+                      171
+                    ],
+                    [
+                      551,
+                      201
+                    ],
+                    [
+                      497,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "clear.",
+                  0.99934,
+                  [
+                    [
+                      562,
+                      171
+                    ],
+                    [
+                      636,
+                      171
+                    ],
+                    [
+                      636,
+                      201
+                    ],
+                    [
+                      562,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "Do",
+                  0.99993,
+                  [
+                    [
+                      642,
+                      171
+                    ],
+                    [
+                      676,
+                      171
+                    ],
+                    [
+                      676,
+                      201
+                    ],
+                    [
+                      642,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "not",
+                  0.99985,
+                  [
+                    [
+                      687,
+                      171
+                    ],
+                    [
+                      726,
+                      171
+                    ],
+                    [
+                      726,
+                      201
+                    ],
+                    [
+                      687,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "cross",
+                  0.99984,
+                  [
+                    [
+                      732,
+                      171
+                    ],
+                    [
+                      801,
+                      171
+                    ],
+                    [
+                      801,
+                      201
+                    ],
+                    [
+                      732,
+                      201
+                    ]
+                  ]
+                ]
+              ],
+              [
+                [
+                  "thelockedbarrier.Reference",
+                  0.99275,
+                  [
+                    [
+                      63,
+                      214
+                    ],
+                    [
+                      428,
+                      214
+                    ],
+                    [
+                      428,
+                      240
+                    ],
+                    [
+                      63,
+                      240
+                    ]
+                  ]
+                ],
+                [
+                  "N",
+                  0.9992,
+                  [
+                    [
+                      438,
+                      214
+                    ],
+                    [
+                      454,
+                      214
+                    ],
+                    [
+                      454,
+                      240
+                    ],
+                    [
+                      438,
+                      240
+                    ]
+                  ]
+                ],
+                [
+                  "W61.",
+                  0.99844,
+                  [
+                    [
+                      464,
+                      214
+                    ],
+                    [
+                      527,
+                      214
+                    ],
+                    [
+                      527,
+                      240
+                    ],
+                    [
+                      464,
+                      240
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        "observation": {
+          "file": "baseline-observation.json",
+          "sha256": "866878d76a4a9e0d8cfd5c609a3dddb343a02bd167b4a58b9be7cf809f66beed",
+          "contents": {
+            "case": "baseline",
+            "input_sha256": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+            "worker_pid": 629966,
+            "raw_output_sha256": "903012f7bda66a660e5cbf210a9802a36b801cecb25ee14fc67b9a1dd1dd2b08",
+            "plan_sha256": "c7f66eef6f83e952611065259bd2a12a73b412adc47e17ac350c7642ff482b54",
+            "recognized": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthelockedbarrier.ReferenceNW61.",
+            "truth": "The station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.",
+            "word_edits": 5,
+            "truth_word_count": 27,
+            "english_wer": 0.18518518518518517,
+            "normalized_characters_identical": true,
+            "reproduced_previous_production_text": true,
+            "quality_passed": false,
+            "elapsed_seconds": 1.2958880530204624,
+            "network_attempts": 0,
+            "real_service_calls": 0,
+            "scope": "One-image calibration diagnosis only; not independent acceptance or a product change"
+          }
+        },
+        "request_sha256": "a78215657beae23a8b3f06c90cc95be6113d468218c2b7b24722f948af327958",
+        "request_parameters": {
+          "Det.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_PP-OCRv4_det_infer.onnx",
+          "Cls.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+          "Rec.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_PP-OCRv4_rec_infer.onnx",
+          "Rec.rec_keys_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ppocr_keys_v1.txt",
+          "Global.font_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/font.otf",
+          "Global.log_level": "warning",
+          "EngineConfig.onnxruntime.intra_op_num_threads": 1,
+          "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+          "EngineConfig.onnxruntime.use_cuda": false,
+          "EngineConfig.onnxruntime.use_dml": false,
+          "EngineConfig.onnxruntime.use_cann": false
+        },
+        "attempt_token": "aae478ad83b34989b700d6a4d7b5177c",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "batch-one": {
+        "raw_output": {
+          "file": "batch-one-output.json",
+          "sha256": "9ff383cb100b0c24281152f13aca4c9afb8aee6b9ce75f0f53b8326715cfdf3c",
+          "contents": {
+            "attempt_token": "b366a02a4dd24c4f8ce340271ccd0ded",
+            "worker_pid": 630288,
+            "transport": "local_worker",
+            "engine": "rapidocr",
+            "version": "3.4.0",
+            "text": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthelockedbarrier.ReferenceNW61.",
+            "lines": [
+              {
+                "text": "The station ticket office opens at 07:45. Platform 6 serves",
+                "score": 0.9822,
+                "score_semantics": "RapidOCR recognition confidence",
+                "polygon": [
+                  [
+                    62.0,
+                    126.0
+                  ],
+                  [
+                    790.0,
+                    129.0
+                  ],
+                  [
+                    790.0,
+                    159.0
+                  ],
+                  [
+                    62.0,
+                    157.0
+                  ]
+                ],
+                "coordinate_space": "input_pixels"
+              },
+              {
+                "text": "the morning train. Keep the yellow lane clear. Do not cross",
+                "score": 0.9849,
+                "score_semantics": "RapidOCR recognition confidence",
+                "polygon": [
+                  [
+                    62.0,
+                    171.0
+                  ],
+                  [
+                    802.0,
+                    171.0
+                  ],
+                  [
+                    802.0,
+                    201.0
+                  ],
+                  [
+                    62.0,
+                    201.0
+                  ]
+                ],
+                "coordinate_space": "input_pixels"
+              },
+              {
+                "text": "thelockedbarrier.ReferenceNW61.",
+                "score": 0.98894,
+                "score_semantics": "RapidOCR recognition confidence",
+                "polygon": [
+                  [
+                    63.0,
+                    214.0
+                  ],
+                  [
+                    527.0,
+                    214.0
+                  ],
+                  [
+                    527.0,
+                    240.0
+                  ],
+                  [
+                    63.0,
+                    240.0
+                  ]
+                ],
+                "coordinate_space": "input_pixels"
+              }
+            ],
+            "initialization_seconds": 0.504636001016479,
+            "inference_seconds": 0.3311546809854917,
+            "completed_input_digest": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+            "max_rss": 351780,
+            "max_rss_unit": "KiB",
+            "word_results": [
+              [
+                [
+                  "The",
+                  0.99906,
+                  [
+                    [
+                      63,
+                      126
+                    ],
+                    [
+                      108,
+                      126
+                    ],
+                    [
+                      108,
+                      157
+                    ],
+                    [
+                      63,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "station",
+                  0.99979,
+                  [
+                    [
+                      120,
+                      126
+                    ],
+                    [
+                      198,
+                      126
+                    ],
+                    [
+                      198,
+                      157
+                    ],
+                    [
+                      120,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "ticket",
+                  0.99972,
+                  [
+                    [
+                      205,
+                      126
+                    ],
+                    [
+                      276,
+                      126
+                    ],
+                    [
+                      276,
+                      157
+                    ],
+                    [
+                      205,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "office",
+                  0.98212,
+                  [
+                    [
+                      285,
+                      126
+                    ],
+                    [
+                      349,
+                      127
+                    ],
+                    [
+                      349,
+                      157
+                    ],
+                    [
+                      285,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "opens",
+                  0.99766,
+                  [
+                    [
+                      362,
+                      127
+                    ],
+                    [
+                      437,
+                      127
+                    ],
+                    [
+                      437,
+                      158
+                    ],
+                    [
+                      362,
+                      157
+                    ]
+                  ]
+                ],
+                [
+                  "at",
+                  0.99995,
+                  [
+                    [
+                      445,
+                      127
+                    ],
+                    [
+                      473,
+                      127
+                    ],
+                    [
+                      473,
+                      158
+                    ],
+                    [
+                      445,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "07:45.",
+                  0.99986,
+                  [
+                    [
+                      476,
+                      127
+                    ],
+                    [
+                      561,
+                      128
+                    ],
+                    [
+                      561,
+                      158
+                    ],
+                    [
+                      476,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "Platform",
+                  0.99991,
+                  [
+                    [
+                      569,
+                      128
+                    ],
+                    [
+                      662,
+                      128
+                    ],
+                    [
+                      662,
+                      158
+                    ],
+                    [
+                      569,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "6",
+                  0.99994,
+                  [
+                    [
+                      680,
+                      128
+                    ],
+                    [
+                      692,
+                      128
+                    ],
+                    [
+                      692,
+                      158
+                    ],
+                    [
+                      680,
+                      158
+                    ]
+                  ]
+                ],
+                [
+                  "serves",
+                  0.9998,
+                  [
+                    [
+                      705,
+                      128
+                    ],
+                    [
+                      783,
+                      128
+                    ],
+                    [
+                      783,
+                      158
+                    ],
+                    [
+                      705,
+                      158
+                    ]
+                  ]
+                ]
+              ],
+              [
+                [
+                  "the",
+                  0.99963,
+                  [
+                    [
+                      62,
+                      171
+                    ],
+                    [
+                      101,
+                      171
+                    ],
+                    [
+                      101,
+                      201
+                    ],
+                    [
+                      62,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "morning",
+                  0.9998,
+                  [
+                    [
+                      112,
+                      171
+                    ],
+                    [
+                      211,
+                      171
+                    ],
+                    [
+                      211,
+                      201
+                    ],
+                    [
+                      112,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "train.",
+                  0.99979,
+                  [
+                    [
+                      217,
+                      171
+                    ],
+                    [
+                      286,
+                      171
+                    ],
+                    [
+                      286,
+                      201
+                    ],
+                    [
+                      217,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "Keep",
+                  0.98682,
+                  [
+                    [
+                      292,
+                      171
+                    ],
+                    [
+                      356,
+                      171
+                    ],
+                    [
+                      356,
+                      201
+                    ],
+                    [
+                      292,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "the",
+                  0.99952,
+                  [
+                    [
+                      362,
+                      171
+                    ],
+                    [
+                      406,
+                      171
+                    ],
+                    [
+                      406,
+                      201
+                    ],
+                    [
+                      362,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "yellow",
+                  0.99974,
+                  [
+                    [
+                      412,
+                      171
+                    ],
+                    [
+                      491,
+                      171
+                    ],
+                    [
+                      491,
+                      201
+                    ],
+                    [
+                      412,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "lane",
+                  0.99951,
+                  [
+                    [
+                      497,
+                      171
+                    ],
+                    [
+                      551,
+                      171
+                    ],
+                    [
+                      551,
+                      201
+                    ],
+                    [
+                      497,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "clear.",
+                  0.99934,
+                  [
+                    [
+                      562,
+                      171
+                    ],
+                    [
+                      636,
+                      171
+                    ],
+                    [
+                      636,
+                      201
+                    ],
+                    [
+                      562,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "Do",
+                  0.99993,
+                  [
+                    [
+                      642,
+                      171
+                    ],
+                    [
+                      676,
+                      171
+                    ],
+                    [
+                      676,
+                      201
+                    ],
+                    [
+                      642,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "not",
+                  0.99985,
+                  [
+                    [
+                      687,
+                      171
+                    ],
+                    [
+                      726,
+                      171
+                    ],
+                    [
+                      726,
+                      201
+                    ],
+                    [
+                      687,
+                      201
+                    ]
+                  ]
+                ],
+                [
+                  "cross",
+                  0.99984,
+                  [
+                    [
+                      732,
+                      171
+                    ],
+                    [
+                      801,
+                      171
+                    ],
+                    [
+                      801,
+                      201
+                    ],
+                    [
+                      732,
+                      201
+                    ]
+                  ]
+                ]
+              ],
+              [
+                [
+                  "thelocked",
+                  0.99569,
+                  [
+                    [
+                      63,
+                      214
+                    ],
+                    [
+                      189,
+                      214
+                    ],
+                    [
+                      189,
+                      240
+                    ],
+                    [
+                      63,
+                      240
+                    ]
+                  ]
+                ],
+                [
+                  "barrier.Reference",
+                  0.99933,
+                  [
+                    [
+                      200,
+                      214
+                    ],
+                    [
+                      428,
+                      214
+                    ],
+                    [
+                      428,
+                      240
+                    ],
+                    [
+                      200,
+                      240
+                    ]
+                  ]
+                ],
+                [
+                  "N",
+                  0.99898,
+                  [
+                    [
+                      439,
+                      214
+                    ],
+                    [
+                      454,
+                      214
+                    ],
+                    [
+                      454,
+                      240
+                    ],
+                    [
+                      439,
+                      240
+                    ]
+                  ]
+                ],
+                [
+                  "W61.",
+                  0.95597,
+                  [
+                    [
+                      465,
+                      214
+                    ],
+                    [
+                      527,
+                      214
+                    ],
+                    [
+                      527,
+                      240
+                    ],
+                    [
+                      465,
+                      240
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        "observation": {
+          "file": "batch-one-observation.json",
+          "sha256": "c382ba882de5aaf447556dc7c1c5df36de4be3be6e6865eedb603be4cf772c37",
+          "contents": {
+            "case": "batch-one",
+            "input_sha256": "195c323066cab4a2f96b4c7ba7e4004efb034b3ab8abad62adb94a945fc286bf",
+            "worker_pid": 630288,
+            "raw_output_sha256": "9ff383cb100b0c24281152f13aca4c9afb8aee6b9ce75f0f53b8326715cfdf3c",
+            "plan_sha256": "c7f66eef6f83e952611065259bd2a12a73b412adc47e17ac350c7642ff482b54",
+            "recognized": "The station ticket office opens at 07:45. Platform 6 serves\nthe morning train. Keep the yellow lane clear. Do not cross\nthelockedbarrier.ReferenceNW61.",
+            "truth": "The station ticket office opens at 07:45. Platform 6 serves the morning train. Keep the yellow lane clear. Do not cross the locked barrier. Reference NW61.",
+            "word_edits": 5,
+            "truth_word_count": 27,
+            "english_wer": 0.18518518518518517,
+            "normalized_characters_identical": true,
+            "reproduced_previous_production_text": true,
+            "quality_passed": false,
+            "elapsed_seconds": 1.2267729609739035,
+            "network_attempts": 0,
+            "real_service_calls": 0,
+            "scope": "One-image calibration diagnosis only; not independent acceptance or a product change"
+          }
+        },
+        "request_sha256": "c86d6b11d7226eacd1c8804279726fced845737aae8c7126ea9374a08be6525a",
+        "request_parameters": {
+          "Det.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_PP-OCRv4_det_infer.onnx",
+          "Cls.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+          "Rec.model_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ch_PP-OCRv4_rec_infer.onnx",
+          "Rec.rec_keys_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/models/ppocr_keys_v1.txt",
+          "Global.font_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/font.otf",
+          "Global.log_level": "warning",
+          "EngineConfig.onnxruntime.intra_op_num_threads": 1,
+          "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+          "EngineConfig.onnxruntime.use_cuda": false,
+          "EngineConfig.onnxruntime.use_dml": false,
+          "EngineConfig.onnxruntime.use_cann": false,
+          "Rec.rec_batch_num": 1
+        },
+        "attempt_token": "b366a02a4dd24c4f8ce340271ccd0ded",
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "diagnostic_loop": {
+      "baseline_command": ".venv/bin/python /tmp/ultrakb-issue165/p9-word-boundaries-v1/run.py baseline",
+      "baseline_exit_code": 1,
+      "candidate_command": ".venv/bin/python /tmp/ultrakb-issue165/p9-word-boundaries-v1/run.py batch-one",
+      "candidate_exit_code": 1,
+      "reexecution_policy": "Evidence directory is stopped at 2/2 calls; any future experiment needs a fresh bounded freeze, not a rerun here."
+    },
+    "spec_revalidation": {
+      "parent_issue": "https://github.com/wooveep/UrltraKB/issues/165",
+      "parent_updated_at": "2026-10-26T07:31:59Z",
+      "p9_issue": "https://github.com/wooveep/UrltraKB/issues/176",
+      "p9_updated_at": "2026-10-26T07:31:19Z",
+      "p9_body_unchanged": true
+    },
+    "limits": "Only one already-seen image and the two tested batch settings; no general claim about all OCR configurations or root cause. Raw word groups are evidence, not a verified replacement transcription.",
+    "cleanup": "No diagnostic code installed in the product or CPU profile. Frozen harness retained outside the repository; this bundle archives it as data."
+  }
 }
