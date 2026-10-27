@@ -1,0 +1,17 @@
+{
+  "scope": "Known decimal calibration page 2, copied unchanged as one physical page; not independent acceptance.",
+  "origin_pdf_sha256": "df5ce3c2c886af0372f66fb1adc0cc6f4cf49d83ead7ec028d8275b0e38b5b41",
+  "origin_page": 2,
+  "pdf_sha256": "a4110086d94ceada9db332cb87520905b5e3d5aea55c41cee94c223744d038b2",
+  "bytes": 17741,
+  "truth": "The limit is 3.75 V at 07:45. Do not change 0.05 A or 12.50 kPa. Reference LK92.",
+  "strict_literals": [
+    "3.75",
+    "07:45",
+    "0.05",
+    "12.50",
+    "LK92"
+  ],
+  "baseline_model_text": "Thelimit is3.75 Vat07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+  "baseline_input_digest": "f0f93c68320f908a42d6822b5c74a9e7c12e94571a50b5cbd8c2fe20408c6924"
+}

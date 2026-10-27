@@ -34,7 +34,14 @@ def _line_count(path: Path) -> int:
 
 
 def _py_files(pkg: Path) -> list[Path]:
-    return [p for p in sorted(pkg.rglob("*.py")) if "__pycache__" not in p.parts]
+    # The prepared Office sidecar contains upstream Python's standard library,
+    # not application modules governed by this repository's line limit.
+    sidecar = pkg / "office/assets/runtime"
+    return [
+        p
+        for p in sorted(pkg.rglob("*.py"))
+        if "__pycache__" not in p.parts and not p.is_relative_to(sidecar)
+    ]
 
 
 def _files_over_limit(

@@ -714,6 +714,104 @@ The report separates this bounded recovery from the remaining failed challenges.
 P9, independent quality, online scale, the full production compiler chain and the
 parent issue remain **insufficient**.
 
+## Offline decimal separators and complete Office sidecar
+
+The [decimal follow-up](issue-165-cpu-decimal.json) retains the earlier d78
+whitespace evidence unchanged. The same known decimal page now reads
+`The limit is 3.75 V at 07:45.` while preserving the original model output
+`Thelimit is3.75 Vat07:45.`. The public prepare/project/read regression first
+failed on that symptom, then passed with the original PDF and exact numerical
+boundaries intact. The enabled CPU selection passed **9 cases**, observing ten
+workers. These are known calibration inputs, not independent acceptance.
+
+![Original decimal-line pixels used by the bounded diagnosis](issue-165-cpu-decimal/decimal-line-crop.png)
+
+The v2 policy adds a relative-gap path after the existing pixel/CTC correspondence
+guards. It requires at least two existing strong-CTC space anchors and eight
+low-CTC within-word boundaries. Across all three original grayscale masks, the
+smallest strong-space gap must exceed the largest within-word gap by at least two
+pixels. It inserts spaces only; it preserves non-whitespace characters, existing
+whitespace, original `model_text` and confidence semantics. The complete policy
+and exact helper bytes remain part of generation/cache identity. On this page,
+four separators are retained with witnesses; three use the new relative path.
+The 23 old crop observations and seven refusal controls remain unchanged.
+
+All eight reused calibration cases still pass their original truth, strict facts
+and word-boundary checks, with zero normalized CER and English WER. The same four
+fixed challenges improve from the historical **1/4 to 2/4**: ordinary codes and
+the decimal/time page pass; the tracked identifier already contains `N W 6 1`
+and the duplicated paragraphs already contain `Nw61` in raw model text. Their
+strict literal/case failures remain failures, including where CER or case-folded
+WER hides the error. Derived CER `.005` and English WER `.02` apply only to the
+original known calibration and remain unfrozen as production defaults.
+
+Those model executions occurred at source `81da6067`. Final source `b553dd48`
+changes only packaging, two artifact/size tests and generated build identity:
+4,371 other exported files are byte-identical, including the entire OCR path,
+parameters and fixtures. The original execution source IDs are retained; the
+final package build, native checks and complete offline suite ran separately
+from the final 4,375-file export. Its retained source archive was checked member
+by member, together with all four local SDK origins and provenance.
+
+The first actual frozen bundle omitted **1,551 Office manifest files** because
+generic data collection skipped prepared Python/shared-library payloads. Its
+CPU/CLI/HTTP checks passed, but the whole distribution failed completeness. The
+spec now explicitly collects the complete prepared Office directory. The final
+ordinary directory stays in its intended location throughout build and tests;
+all **14,029 manifest files** and manifest bytes match the delivered payload.
+The application line limit remains 800 and excludes only generated upstream
+Office runtime data, matching the existing lint/type-check scope. A Standards P2
+in the first artifact test was closed by using shared inventory/link semantics;
+the four legal/wrong-target/escaping probes prove only that checker contract.
+
+All four actual Linux entrypoints share SHA-256
+`fd1cda19f8762896fc8b30c42214d728be353f9cfde4c522b48bc5f5ee259505`.
+The initial incomplete and final complete bundles have the same executable
+bytes; the full **20,317-file / 7,766-module inventory**, Office manifest and
+build-info identity distinguish the complete distribution. Executable hash
+alone does not prove bundle completeness. The inventory maps primary build
+inputs; nested license/source redistribution, clean installation and the
+remaining platform matrices are still open.
+
+The final frozen CLI ran one explicit self-check and one known-page import.
+Eighteen CAS files and the original PDF match their content hashes; one document
+attempt/result/checkpoint and one closed scope are retained. CLI and authenticated
+loopback HTTP return identical fixed results, including the original fused model
+text, v2 policy and three relative-gap witnesses. There are zero cloud, vision,
+main-model, indexing or compilation records. This adds no new GUI, full compiler,
+clean-OS or other-platform acceptance.
+
+The complete final clean-source run finished with **2 failed, 3940 passed, 27 skipped, 561 deselected, 386 warnings in 2808.11s (0:46:48)**.
+Its only failures were the two concurrent desktop-launch cases: the private
+harness TMPDIR made Qt's local-server address 120 bytes and `listen()` reported
+`Name error`. A 74-byte alias to the same backing temporary directory passed the
+direct production-instance probe. Both the instance implementation and startup
+test file are byte-identical to the original approved baseline `1a53e1e`.
+With all source bytes unchanged, the entire
+desktop-startup file then passed **5 cases in 9.55 seconds**, including both
+failed nodes. The original full exit 1 and failure log remain unchanged; this is
+a completed full run plus a bounded successful retest, not a clean full pass.
+The first retest launcher attempt rejected its new name before spawning; that
+preflight failure is retained separately and made zero model/service calls.
+The focused selection passed **26 cases**, with ten optional cases skipped;
+the separate enabled CPU selection above covers nine CPU cases. Ruff, formatting
+and mypy passed (624 modules). All 4,375 exported files, 20,317 actual frozen files
+and four local SDK origins/provenance remained exact after full. Native
+selected/collected counts are test selection accounting, not a claim that every
+selected native node executed. Original 25 dirty files, 32 baseline snapshots
+and the main index remain preserved.
+
+This bounded follow-up totals **29 local CPU calls**; earlier committed calls
+remain separate. Real cloud OCR, vision and main services and static downloads
+remain zero. Sampling is best effort: concurrent ancestor replacement can redirect
+path traversal, shared RSS is counted per process, and samples exclude the
+observer. The numbers are not global/instantaneous peaks or strict disk admission
+bounds. Initial replay/preparation failures, the incomplete Office bundle and
+the closed link-contract finding are archived. No browser workaround or new
+visual verification was attempted. P9, independent quality, scale expansion,
+the full production compiler chain and the parent issue remain **insufficient**.
+
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model
@@ -836,7 +934,7 @@ or scale acceptance.
 | A2 body/structure; A3 isolated observations; A4 page/assets | Protocol/evidence behavior passed; actual target output quality insufficient |
 | A7 jobs recovery; A8 paired settings; A9 budget/stop/batch | Offline behavior passed; production deployment acceptance insufficient |
 | A10 three-entry / native desktop | Shared entrypoints and offscreen Qt passed; Debian source/frozen X11 all-off flows, frozen CLI/TCP HTTP fixed reads, and bounded frozen offline CPU import/single-page continuation passed; remaining flows, release and platform matrix insufficient |
-| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; the reused eight-page calibration now passes with conservative whitespace recovery, but four strict challenges pass only 1/4 and independent/scale acceptance remains unexecuted |
+| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; the reused eight-page calibration passes, but the same four fixed challenges pass only 2/4 after decimal separator recovery, and independent/scale acceptance remains unexecuted |
 
 Development defaults in [default-limits.md](../default-limits.md) are conservative
 bounds, **not calibrated acceptance parameters**. Before target acceptance, fix

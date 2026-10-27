@@ -206,3 +206,48 @@ def test_installed_cpu_recovers_word_spaces_without_reusing_old_spacing_result(t
     assert read_result(root, identity, previous.request_id) == historical
     assert project_result(historical).pages[0] == previous_text
     assert catalog.read_original(revision.revision_id) == original
+
+
+def test_installed_cpu_preserves_number_and_unit_boundaries_from_a_clear_scan(tmp_path):
+    supplied = os.environ.get("ULTRAKB_TEST_CPU_PROFILE")
+    if not supplied:
+        pytest.skip("Explicit installed CPU profile required; this test never downloads it")
+    fixture = Path(__file__).parent / "fixtures/pdf-spacing-decimals.pdf"
+    truth = json.loads(fixture.with_suffix(".json").read_text())
+    original = fixture.read_bytes()
+    root = tmp_path / "kb"
+    identity = create_database(root)
+    catalog = CatalogStore(root, identity)
+    revision = catalog.admit(fixture, source_key="decimal-boundaries")
+    result = prepare_pdf(
+        root,
+        identity,
+        revision.revision_id,
+        operation_id="decimal-boundaries",
+        ocr=LocalOCR(Path(supplied)),
+        settings=RecognitionSettings(
+            ocr="auto",
+            max_pages=1,
+            max_bytes=len(original),
+            max_pixels=1_500_000,
+            max_ocr_calls=1,
+            max_vision_calls=0,
+            max_cloud_requests=0,
+            max_download_bytes=0,
+            max_seconds=30.0,
+        ),
+    )
+    frozen = read_result(root, identity, result.request_id)
+    assert frozen.gate == "ready", frozen.gaps
+    text = project_result(frozen).pages[0]
+    assert " ".join(text.split()) == truth["truth"]
+    store = RecognitionStore(root, identity)
+    outputs = [
+        json.loads(store.read_asset(result.request_id, asset.digest))
+        for asset in frozen.assets
+        if asset.media_type == "application/octet-stream"
+    ]
+    actual = next(value for value in outputs if value.get("transport") == "local_worker")
+    assert actual["model_text"] == truth["baseline_model_text"]
+    assert actual["text"] == text
+    assert catalog.read_original(revision.revision_id) == original

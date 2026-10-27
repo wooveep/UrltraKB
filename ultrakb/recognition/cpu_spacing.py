@@ -11,12 +11,19 @@ from statistics import median
 from typing import Any
 
 SPACING_POLICY: dict[str, Any] = {
-    "id": "pixel-ctc-whitespace-v1",
+    "id": "pixel-ctc-whitespace-v2",
     "grayscale_thresholds": [64, 128, 192],
     "minimum_gap_median_ratio": 2.5,
     "minimum_ctc_space_probability": 0.02,
     "maximum_peak_distance_crop_heights": 0.5,
     "minimum_nonwhitespace_characters": 8,
+    "line_gap_cluster": {
+        "minimum_ctc_space_probability": 0.2,
+        "maximum_ctc_intra_word_probability": 0.02,
+        "minimum_existing_space_anchors": 2,
+        "minimum_intra_word_boundaries": 8,
+        "minimum_gap_separation_pixels": 2,
+    },
 }
 
 
@@ -62,6 +69,50 @@ def _valid_geometry(row: dict[str, Any], count: int) -> bool:
         return False
 
 
+def _relative_gap_cluster(
+    row: dict[str, Any], chars: list[tuple[int, str]]
+) -> dict[str, Any] | None:
+    """Require two observed spaces and disjoint pixel gaps across all three masks."""
+    policy = SPACING_POLICY["line_gap_cluster"]
+    pairs = list(zip(chars, chars[1:]))
+    strong = [
+        j
+        for j, probability in enumerate(row["ctc_space_probabilities"])
+        if probability >= policy["minimum_ctc_space_probability"]
+    ]
+    anchors = [j for j in strong if pairs[j][1][0] != pairs[j][0][0] + 1]
+    within_words = [
+        j
+        for j, probability in enumerate(row["ctc_space_probabilities"])
+        if probability <= policy["maximum_ctc_intra_word_probability"]
+        and pairs[j][1][0] == pairs[j][0][0] + 1
+    ]
+    if (
+        len(anchors) < policy["minimum_existing_space_anchors"]
+        or len(within_words) < policy["minimum_intra_word_boundaries"]
+    ):
+        return None
+    measurements = []
+    for mask in row["measurements"]:
+        largest_within_word_gap = max(mask["gaps"][j] for j in within_words)
+        smallest_space_gap = min(mask["gaps"][j] for j in strong)
+        if smallest_space_gap < largest_within_word_gap + policy["minimum_gap_separation_pixels"]:
+            return None
+        measurements.append(
+            {
+                "threshold": mask["threshold"],
+                "maximum_intra_word_gap": largest_within_word_gap,
+                "minimum_space_gap": smallest_space_gap,
+            }
+        )
+    return {
+        "boundary_indices": strong,
+        "existing_space_anchor_indices": anchors,
+        "intra_word_boundary_count": len(within_words),
+        "measurements": measurements,
+    }
+
+
 def _propose(row: dict[str, Any]) -> dict[str, Any]:
     text = row["original"]
     chars = [(i, value) for i, value in enumerate(text) if not value.isspace()]
@@ -73,6 +124,7 @@ def _propose(row: dict[str, Any]) -> dict[str, Any]:
         return {**result, "reason": "unsupported character set or length"}
     if row.get("ctc_literal") != text or not _valid_geometry(row, len(chars)):
         return {**result, "reason": "pixel/CTC character correspondence not established"}
+    relative = _relative_gap_cluster(row, chars)
     insertions: list[dict[str, Any]] = []
     for j, ((left_index, left), (right_index, right)) in enumerate(zip(chars, chars[1:])):
         if right_index != left_index + 1:
@@ -83,10 +135,11 @@ def _propose(row: dict[str, Any]) -> dict[str, Any]:
             continue
         if row["ctc_space_probabilities"][j] < SPACING_POLICY["minimum_ctc_space_probability"]:
             continue
-        if not all(
+        median_gap_matches = all(
             m["gaps"][j] >= SPACING_POLICY["minimum_gap_median_ratio"] * median(m["gaps"])
             for m in row["measurements"]
-        ):
+        )
+        if not median_gap_matches and (relative is None or j not in relative["boundary_indices"]):
             continue
         insertions.append(
             {
@@ -102,6 +155,7 @@ def _propose(row: dict[str, Any]) -> dict[str, Any]:
                     }
                     for m in row["measurements"]
                 ],
+                **({"relative_gap_cluster": relative} if not median_gap_matches else {}),
             }
         )
     positions = {item["after_character"] for item in insertions}

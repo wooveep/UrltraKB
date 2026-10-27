@@ -17,10 +17,15 @@ if not (assets / "manifest.json").is_file():
 datas = collect_data_files(
     "ultrakb",
     excludes=[
-        "**/web/**", "**/rendering/assets/**", "**/desktop/assets/fonts/**", "**/rust-helper/**",
+        "**/web/**", "**/rendering/assets/**", "**/office/assets/runtime/**",
+        "**/desktop/assets/fonts/**", "**/rust-helper/**",
     ],
 )
 datas += [(str(assets), "ultrakb/rendering/assets")]
+# The prepared sidecar needs its Python files and shared libraries as well as data.
+office = repo / "ultrakb/office/assets/runtime"
+if office.is_dir():
+    datas += [(str(office), "ultrakb/office/assets/runtime")]
 # Conversion provenance hashes these exact helpers in both source and frozen runs.
 datas += [(str(repo / "ultrakb/cnki" / name), "ultrakb/cnki") for name in ("engine.py", "worker.py")]
 # CPU inference runs with a separate interpreter and needs its standalone source.
