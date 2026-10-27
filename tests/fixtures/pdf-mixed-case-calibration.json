@@ -1,0 +1,9 @@
+{
+  "truth": "The shop serves a warm meal at 18:30.\nUse batch AMw82 and record the result.\nDo not warm the sealed sample above 24 C.",
+  "baseline_model_text": "The shop serves a warm meal at 18:30.\nUse batch AMw82 and record the result.\nDo not warm the sealed sample above 24 C.",
+  "split": "known-calibration-regression",
+  "source": "Mixed-size lowercase calibration; an actual completed CPU37ccfecf run kept warm in model_text but promoted Warm in readable text.",
+  "input_sha256": "6f7fca7bc948bb1e6727ed6354b875d2a2767b5121e9b468632c88f2494e4ca0",
+  "material_manifest_sha256": "6963cba56b231e063b6fbbf6335546ef0b90660011306dfa64b9550be2fec287",
+  "raw_capture_sha256": "5060f6c334e941fa5be70e0dbe694cdbcc82e5ff5ef054d074f78f4cc92c8ae0"
+}

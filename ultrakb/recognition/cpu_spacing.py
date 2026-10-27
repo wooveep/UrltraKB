@@ -173,10 +173,11 @@ def _propose(row: dict[str, Any]) -> dict[str, Any]:
 class CpuWordSpacing:
     """Own the pinned upstream hooks and bind witnesses to physical line ordinals."""
 
-    def __init__(self, engine: Any, policy: dict[str, Any]) -> None:
+    def __init__(self, engine: Any, policy: dict[str, Any], *, letter_case: Any = None) -> None:
         if policy != SPACING_POLICY:
             raise ValueError("CPU whitespace policy differs from this implementation")
         self.engine = engine
+        self.letter_case = letter_case
         self._recognize = engine.get_rec_res
         self._finalize = engine.get_final_res
         self._normalize = engine.text_rec.resize_norm_img
@@ -215,6 +216,10 @@ class CpuWordSpacing:
                 if ordinal is None:
                     continue
                 row = self._measure(image, shape, prediction, decoded[0][index][0])
+                if self.letter_case is not None:
+                    row["letter_case"] = self.letter_case.measure(
+                        image, prediction, row, self._decode
+                    )
                 row["proposal"] = _propose(row)
                 row["recognition_index"] = ordinal
                 self._rows[ordinal] = row
@@ -317,3 +322,19 @@ class CpuWordSpacing:
             "crop_width": row["crop_width"],
             "crop_height": row["crop_height"],
         }
+
+    def case_line(self, index: int, original: str, readable: str) -> tuple[str, dict]:
+        """Use the same finalized physical-row binding for optional letter-case evidence."""
+        if (
+            self.letter_case is None
+            or index >= len(self._final_rows)
+            or self._final_rows[index]["original"] != original
+        ):
+            return readable, {
+                "status": "unchanged",
+                "changes": [],
+                "reason": "case row not established",
+            }
+        return self.letter_case.apply(
+            readable, original, self._final_rows[index].get("letter_case")
+        )

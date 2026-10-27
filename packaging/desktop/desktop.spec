@@ -31,7 +31,7 @@ datas += [(str(repo / "ultrakb/cnki" / name), "ultrakb/cnki") for name in ("engi
 # CPU inference runs with a separate interpreter and needs its standalone source.
 datas += [
     (str(repo / "ultrakb/recognition" / name), "ultrakb/recognition")
-    for name in ("cpu_worker.py", "cpu_spacing.py")
+    for name in ("cpu_worker.py", "cpu_spacing.py", "cpu_case.py")
 ]
 # The manifest is the runtime whitelist; reference fonts stay in the source tree.
 fonts = json.loads((repo / "assets/fonts/manifest.json").read_text("utf-8"))

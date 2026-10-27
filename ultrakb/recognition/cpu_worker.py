@@ -64,7 +64,7 @@ def main():
             if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError("Installed OCR artifact changed")
         application_artifacts, application_sources = {}, {}
-        for name in ("cpu_worker.py", "cpu_spacing.py"):
+        for name in ("cpu_worker.py", "cpu_spacing.py", "cpu_case.py"):
             path = Path(__file__).with_name(name)
             payload = path.read_bytes()
             actual = hashlib.sha256(payload).hexdigest()
@@ -83,9 +83,21 @@ def main():
         )
         SPACING_POLICY = spacing_namespace["SPACING_POLICY"]
         CpuWordSpacing = spacing_namespace["CpuWordSpacing"]
+        case_namespace = {
+            "__name__": "_ultrakb_cpu_case",
+            "__file__": str(Path(__file__).with_name("cpu_case.py")),
+        }
+        exec(
+            compile(application_sources["cpu_case.py"], case_namespace["__file__"], "exec"),
+            case_namespace,
+        )
+        LETTER_CASE_POLICY = case_namespace["LETTER_CASE_POLICY"]
+        CpuLetterCase = case_namespace["CpuLetterCase"]
 
         if request["whitespace_policy"] != SPACING_POLICY:
             raise ValueError("CPU whitespace policy changed")
+        if request["letter_case_policy"] != LETTER_CASE_POLICY:
+            raise ValueError("CPU letter-case policy changed")
         started = time.monotonic()
         import importlib.metadata
 
@@ -96,19 +108,27 @@ def main():
         from rapidocr import RapidOCR
 
         engine = RapidOCR(params=request["parameters"])
-        spacing = CpuWordSpacing(engine, request["whitespace_policy"])
+        spacing = CpuWordSpacing(
+            engine, request["whitespace_policy"], letter_case=CpuLetterCase(LETTER_CASE_POLICY)
+        )
         initialized = time.monotonic()
         result = engine(Path(request["input"]))
         lines = []
         if result.txts is not None:
             for index, text in enumerate(result.txts):
                 readable, witness = spacing.line(index, text)
-                line = {"text": readable, "model_text": text, "whitespace": witness}
+                readable, case_witness = spacing.case_line(index, text, readable)
+                line = {
+                    "text": readable,
+                    "model_text": text,
+                    "whitespace": witness,
+                    "character_case": case_witness,
+                }
                 if result.scores is not None:
                     line["score"] = float(result.scores[index])
                     line["score_semantics"] = (
                         "RapidOCR original recognition confidence; "
-                        "inserted whitespace has separate pixel/CTC witnesses"
+                        "whitespace and letter-case changes have separate pixel/CTC witnesses"
                     )
                 if result.boxes is not None:
                     line["polygon"] = result.boxes[index].tolist()
@@ -125,6 +145,7 @@ def main():
             "lines": lines,
             "application_artifacts": application_artifacts,
             "whitespace_policy": SPACING_POLICY,
+            "letter_case_policy": LETTER_CASE_POLICY,
             "initialization_seconds": initialized - started,
             "inference_seconds": time.monotonic() - initialized,
             "completed_input_digest": hashlib.sha256(

@@ -63,12 +63,13 @@ def installed_profile(root=None):
 
 class LocalOCR:
     def __init__(self, root=None):
+        from .cpu_case import LETTER_CASE_POLICY
         from .cpu_spacing import SPACING_POLICY
 
         self.root, self.manifest = installed_profile(root)
         self.application_artifacts = {
             name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-            for name in ("cpu_worker.py", "cpu_spacing.py")
+            for name in ("cpu_worker.py", "cpu_spacing.py", "cpu_case.py")
         }
         self.profile = GenerationProfile(
             backend="local_light",
@@ -89,6 +90,7 @@ class LocalOCR:
                 "threads": 1,
                 "runtime": RUNTIME_VERSION,
                 "whitespace_policy": deepcopy(SPACING_POLICY),
+                "letter_case_policy": deepcopy(LETTER_CASE_POLICY),
             },
         )
 
@@ -117,6 +119,7 @@ class LocalOCR:
                 "attempt_token": attempt.attempt_id,
                 "application_artifacts": self.application_artifacts,
                 "whitespace_policy": self.profile.parameters["whitespace_policy"],
+                "letter_case_policy": self.profile.parameters["letter_case_policy"],
             }
             worker_request = directory / "ocr-request.json"
             atomic_write_json(worker_request, request)
@@ -158,8 +161,12 @@ class LocalOCR:
                 value["completed_input_digest"] != image.digest
             ):
                 raise ValueError("CPU OCR response belongs to another attempt or input")
-            if value.get("application_artifacts") != self.application_artifacts or (
-                value.get("whitespace_policy") != self.profile.parameters["whitespace_policy"]
+            if (
+                value.get("application_artifacts") != self.application_artifacts
+                or (value.get("whitespace_policy") != self.profile.parameters["whitespace_policy"])
+                or (
+                    value.get("letter_case_policy") != self.profile.parameters["letter_case_policy"]
+                )
             ):
                 raise ValueError("CPU OCR response did not execute its captured application policy")
             from .local_structure import structural_gaps
