@@ -1812,7 +1812,8 @@
       "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
       "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance",
       "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance.",
-      "frozen_global_skip_followup": "Passed only bounded Debian native choice inspection/back/skip/review/create with enabled but unverified synthetic global OCR/vision; actual frozen settings reads confirm explicit off overrides and exact global preservation. Other flows, quality, services and platforms remain insufficient."
+      "frozen_global_skip_followup": "Passed only bounded Debian native choice inspection/back/skip/review/create with enabled but unverified synthetic global OCR/vision; actual frozen settings reads confirm explicit off overrides and exact global preservation. Other flows, quality, services and platforms remain insufficient.",
+      "partial_save_failure_followup": "Bounded Debian frozen native one-shot config EIO retained a usable safe-off KB and a visible partial-save notice after asynchronous opening. Acknowledgement made no settings retry or recognition work. No whole-platform or real-service acceptance promoted."
     },
     "A11": {
       "status": "insufficient",
@@ -2244,7 +2245,7 @@
     "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4.",
     "Final b553 native local-CPU Save/one-page continuation/retained-text and frozen CLI old/new reads passed using the known decimal fixture. This adds one product CPU worker; separate earlier29 calibration/build calls and3 identifier diagnostics stay unchanged. No independent/scale/service/new-install acceptance."
   ],
-  "offline_development": "Final d9 complete offline suite passed: 3955 passed, 27 skipped, 561 deselected, 386 warnings in 2502.30s (0:41:42). Original b553/d283 complete failures, b017 interrupted candidate and bounded retests remain separately archived. Real-service, independent quality, scale, full production compiler and remaining platform acceptance remain insufficient.",
+  "offline_development": "Final 3c complete offline suite passed: 3957 passed, 27 skipped, 561 deselected, 386 warnings in 2673.37s (0:44:33). Previous d9 pass and earlier failures/interrupted runs remain separately archived. Real services, independent quality, scale, full production compiler and remaining platform acceptance remain insufficient.",
   "offline_corpus_followup": {
     "source_snapshot": "828504a1540fd634816275016ba49d0508016aee",
     "layout_observation_source": "5603d2ec6ea6bf7afab0fd91a09b369e9af202c3",
@@ -2924,6 +2925,14 @@
     "cpu_worker_starts": 0,
     "real_service_calls": 0,
     "native_natural_exit": 0,
+    "parent_acceptance": "insufficient"
+  },
+  "offline_partial_setup_save_followup": {
+    "report": "docs/validation/issue-165-partial-setup-save.json",
+    "sha256": "31b590859be3e49b77440f75cfa50d3505c41df7c39078a8b35220f868fc659c",
+    "source_commit": "3c537a743cb67a0ddffbdf188e31576c975b447c",
+    "status": "passed within the declared offline failure/recovery scope",
+    "full_summary": "3957 passed, 27 skipped, 561 deselected, 386 warnings in 2673.37s (0:44:33)",
     "parent_acceptance": "insufficient"
   }
 }

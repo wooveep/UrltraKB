@@ -941,6 +941,22 @@ The GUI exited normally through its menu with code 0 after 208.49 seconds, inclu
 
 All 15 screenshots, plans, observer sources, settings reads, native SQLite/CAS snapshot and resource records are retained in the raw archive. This evidence-only follow-up does not repeat or replace the preceding **3955 passed, 27 skipped, 561 deselected** full suite. Partial-save failure, real services, independent quality, scale, production compiler and other platforms remain unverified. Known challenge quality stays **2/4**; **P9 and #165 remain incomplete**.
 
+## Partial optional settings save: retained warning
+
+[issue-165-partial-setup-save.json](issue-165-partial-setup-save.json) records a real frozen-desktop failure and its correction at source `3c537a743cb67a0ddffbdf188e31576c975b447c`. A one-shot external libc filesystem fixture returned EIO only for the first replacement of the final new KB configuration, after private initialization. Rollback preserved the readable KB and initial OCR/vision off overrides. The original `d9` desktop nevertheless lost its status-only “识别设置未保存” message when asynchronous opening updated the status bar. That failed native observation remains separate.
+
+The correction keeps the partial-save message in an asynchronous plain-text notification owned by the main window. It survives closing the wizard and ordinary status changes; successful saving retains its previous behavior. The public Qt boundary test used the real creation/settings path and external filesystem error: **1 failed, 1 passed** before the fix, then the identical test files produced **2 passed**. Both source review axes reported zero actionable findings.
+
+The final 4,380-file source export passed Ruff, formatting and mypy over 625 source files. Its relevant selection passed **56 tests, native 12/12**. Its complete offline suite finished **3957 passed, 27 skipped, 561 deselected, 386 warnings in 2673.37s (0:44:33)**; all exported source bytes stayed exact, and its owned namespace ended without forced cleanup, remaining children or CPU-worker starts. The preceding d9 complete pass and all older failures/interrupted runs remain unchanged.
+
+The new four-entry Linux bundle maps 20,317 files and 7,767 embedded modules. Repeating the exact EIO scope in one native X11 launch showed the message after KB opening; two captures 33.37 seconds apart retained identical notice pixels. A single OK dismissed it without another config write or inference. Two actual frozen CLI settings reads confirmed safe off overrides and unchanged global roles/fixture credentials; all 96 native tables remained exact across those reads. The empty KB's one template publication and six verified CAS files are initialization, not model output.
+
+![Partial settings warning remains after the new KB opens](issue-165-partial-setup-save/after-fix.png)
+
+The corrected GUI exited normally with code 0 in 192.68 seconds, including operator inspection. Its original post-auditor failed an incorrect whole-black screenshot assertion. Reopening original screenshot07 individually and checking RGB pixels confirmed the normal main window; black pixels are only outside its 1320×900 area. The failed auditor is retained, and read-only postprocessing corrected the interpretation with no new GUI or CLI executions. This was an observer interpretation error, not an established product rendering failure.
+
+The raw archive retains both native observations, all screenshots, actual EIO/rollback records, same-test RED/GREEN, source checks, complete-suite results and the audit correction. New real CPU/cloud OCR/vision/main-model calls, profile installs, downloads, independent quality and scale calls were zero. Known challenge quality stays **2/4**. **P9 and parent #165 remain incomplete.**
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model
