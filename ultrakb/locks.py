@@ -496,7 +496,9 @@ class PrivateMaterialization:
     """
 
     def __init__(self):
-        self._temporary = tempfile.TemporaryDirectory(prefix="ultrakb-compile-")
+        self._temporary = tempfile.TemporaryDirectory(
+            prefix="ultrakb-compile-", dir=Path(tempfile.gettempdir()).resolve()
+        )
         self._owner = _owner()
         self._active = True
         self.bytes_copied = 0

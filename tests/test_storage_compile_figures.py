@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import tempfile
 
 import pytest
 from figure_fixtures import png_bytes, record_markdown
@@ -100,13 +101,31 @@ async def test_recompile_preserves_every_supported_referenced_image_format(tmp_p
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("html", [False, True], ids=["markdown", "html"])
-@pytest.mark.parametrize("factual_basis", [True, False], ids=["source-page", "manual-page"])
+@pytest.mark.parametrize(
+    ("html", "factual_basis", "aliased_tmp"),
+    [
+        pytest.param(False, True, False, id="source-page-markdown"),
+        pytest.param(True, True, False, id="source-page-html"),
+        pytest.param(False, False, False, id="manual-page-markdown"),
+        pytest.param(True, False, False, id="manual-page-html"),
+        pytest.param(False, True, True, id="aliased-tmp-source-page-markdown"),
+    ],
+)
 async def test_an_unchanged_inline_picture_keeps_its_old_bytes_when_the_source_advances(
-    tmp_path, html, factual_basis
+    tmp_path, monkeypatch, html, factual_basis, aliased_tmp
 ):
     from ultrakb.application.reading_assets import capture_reading_assets
 
+    if aliased_tmp:
+        physical = tmp_path / "physical-tmp"
+        physical.mkdir()
+        alias = tmp_path / "temporary-link"
+        try:
+            alias.symlink_to(physical, target_is_directory=True)
+        except OSError:
+            pytest.skip("Directory symlinks are unavailable on this platform")
+        monkeypatch.setenv("TMPDIR", str(alias))
+        monkeypatch.setattr(tempfile, "tempdir", None)
     root, identity, _ = question_knowledge(tmp_path)
     old = retained_picture(root, identity, tmp_path / "old", 17, "red")
     knowledge = KnowledgeStore(root, identity)
