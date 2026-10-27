@@ -1053,6 +1053,58 @@ Three Office conversion tests likewise needed the existing ignored private Offic
 runtime. The pinned 26.2.6.3 distribution's 14,029 file digests were validated before
 supplying it to the clean test environment; their rerun is recorded in JSON.
 
+
+
+<!-- ISSUE165_TYPED_CONSUMERS -->
+## Typed PDF consumers and historical work compatibility — 2026-10-27
+
+The [typed-consumer companion](issue-165-typed-consumers.json) binds the final source to
+`631944d0637010d16172a7e6e3f17b2ff0f58241` and the official source archive to
+SHA-256 `942dd9e4c73ede72ef2de3e8073c9a301d79f8deb879bf306a68a509de63fddf`. All 4,387 selected source files
+remained byte-identical. The original25 dirty files and32 baseline snapshots
+were preserved; unrelated navigation work stays outside this snapshot.
+
+Short compilation and Markdown query aliases now retain native/OCR/visual kinds,
+image uncertainty and exact physical-page provenance. Structured author references
+exclude generated Reader labels, separators and visual observations, including
+observations that repeat an author's words. Legacy request3 bytes remain fixed;
+new work records request4. Delivery checks independently verify the actual original
+character domain. Complete page coverage is required before using normalized
+coordinates. Historical v1/v2 diagnostic metadata keeps accepted-response protection;
+unknown versions block maintenance without rewriting accepted records.
+
+Final static checks passed. The focused selection reported **355 passed, 15 deselected, 90 warnings in 220.72s (0:03:40)**.
+The single final complete run reported **3978 passed, 27 skipped, 561 deselected, 402 warnings in 2865.64s (0:47:45)**.
+Two source review axes reported zero actionable findings before these checks.
+The four-entry Linux package and its20,317-file inventory were built from this
+source; all changed runtime module input hashes match, including the new request
+contract module. This follow-up makes no fresh native-UI/platform acceptance claim.
+
+The actual final11-page native-text import/index/structured-summary/Reader/question
+chain used20 scripted loopback requests. An intentional generated-label reference
+was rejected before a corrected author-copy response published. A separate
+immutable3c→631944 public continuation retained its original work, budget, accepted
+summary and request record, sending only the missing plan: two total requests,
+one before cancellation and one after continuation. These final probes used no
+actual CPU OCR, vision or real model service. The early known-calibration short
+chain used one installed CPU worker; it retains its older3c source identity.
+
+Original failed observations and corrections remain in compressed raw evidence:
+the early zero-send recompile assumption was wrong, two tuple/list comparisons
+were harness errors, and the first resume receipt query used an invalid column.
+The genuine old-work request mismatch and each valid test RED remain separate
+from those harness errors. The final compatibility RED had3 failures/26 passes;
+the same test bytes then passed all29 cases. Intermediate v1–v3 focused runs
+were separate and had no new full run. The v4 complete suite recorded one stale
+new-work version assertion failure with3,977passes; that test was corrected to
+check the current version and its retention before the final v5 full run. No failed receipt was replaced by a pass.
+
+The fixed challenge quality remains **2/4**; CPU profiles/models and independent
+outputs were not retuned. Usage values are synthetic. Real services remain deferred;
+independent quality, gradual actual scale and remaining native/platform acceptance
+are insufficient. **P9 and the parent issue remain incomplete.**
+<!-- /ISSUE165_TYPED_CONSUMERS -->
+
 ## Open gates and controlled next acceptance
 
 G1 has positive Debian amd64 installed-engine evidence. G2 has actual locked-SDK

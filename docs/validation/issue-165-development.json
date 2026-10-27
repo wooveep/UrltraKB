@@ -152,6 +152,19 @@
       "archive_members": 4378,
       "all_members_roundtrip_verified": true,
       "scope": "Official committed-source export files plus manifest; no environment, models, build or runtime test fixtures."
+    },
+    "typed_consumers_source_snapshot": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+    "typed_consumers_source_archive": {
+      "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+      "archive": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source-export.tar.gz",
+      "bytes": 78527540,
+      "sha256": "942dd9e4c73ede72ef2de3e8073c9a301d79f8deb879bf306a68a509de63fddf",
+      "source_manifest_sha256": "547dd5ed297057a75e39dd003e38fdf54619c1ded4aa635f91637c9814f0e7e4",
+      "source_files": 4387,
+      "archive_members": 4388,
+      "all_members_roundtrip_verified": true,
+      "no_generated_runtime_resources_included": true,
+      "elapsed_seconds": 4.0609329620492645
     }
   },
   "dependencies": {
@@ -1394,6 +1407,62 @@
       "failure_summary_lines": [],
       "native_selected": 114,
       "native_collected": 153
+    },
+    "typed_consumers_final_full": {
+      "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "--test-layer",
+        "offline",
+        "--test-layer-report",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/checks-full-layers.json",
+        "--basetemp",
+        "/tmp/u165-p6-types-v5/checks-full-pytest"
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 2872.228890352999,
+      "log_sha256": "67bb0c0c109fde66c363587ab20d7e7d777c3eb92da1efc020be8c573c20a988",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev345+g631944d06370",
+          "commit": "631944d0637010d16172a7e6e3f17b2ff0f58241"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev345+g631944d06370",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "547dd5ed297057a75e39dd003e38fdf54619c1ded4aa635f91637c9814f0e7e4",
+      "summary": "3978 passed, 27 skipped, 561 deselected, 402 warnings in 2865.64s (0:47:45)",
+      "network_namespace": "net:[4026534382]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
     }
   },
   "static_checks": {
@@ -2211,6 +2280,71 @@
       "diagnosis_sha256": "8ed6b45920ac49f8076375dcce286e567d97563a558b6d68202a2c8b7c26e206",
       "verification_known_at_review": "V5 later static/focused/full/build results not presumed passed by reviewers.",
       "parent_acceptance": "insufficient; independent quality, scale, full production compiler, real services and other platforms remain incomplete."
+    },
+    "typed_consumers_source_review": {
+      "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+      "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "incremental_parent": "7589f96a7ade86312f6696a9b05927a473cea8de",
+      "standards": {
+        "hard": 0,
+        "heuristic": 0,
+        "actionable": 0
+      },
+      "spec": {
+        "actionable": 0
+      },
+      "scope": "Source and test-only delta reviewed before final full. Both axes verified21 paths, original25, unchanged HEAD and stage entries; neither ran tests/services. Final completed evidence needs separate review.",
+      "preparation_scripts": {
+        "adopt_validated_sha256": "2007204fd5d8a67614969465cb8ff343df02f5c4be47eff085df4fb4283038d9",
+        "producer_sha256": "9683293be577b796ab7f8a77469e32fc2d40c6001a1f78a7e91bfc2689fdb07b",
+        "actionable": 0
+      }
+    },
+    "typed_consumers_final_review": {
+      "schema_version": 1,
+      "reviewed_at": "2026-10-27T11:27:46.317687+00:00",
+      "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+      "scope": "Completed source, static/focused/full results, actual offline probes, frozen build and first evidence package; final file bytes are independently sealed after this receipt is embedded.",
+      "standards": {
+        "reviewer": "/root/standards_review",
+        "hard": 0,
+        "heuristic": 0,
+        "actionable": 0,
+        "status": "completed; actual final results reviewed"
+      },
+      "spec": {
+        "reviewer": "/root/spec_review",
+        "actionable": 0,
+        "status": "completed; actual final results reviewed"
+      },
+      "reviewed_first_companion_sha256": "e879dd7fadc3903dc51074261884af00691f152a4bc83ad9693f113777253b5e",
+      "reviewed_raw_entries": 825,
+      "full": {
+        "exit_code": 0,
+        "passed": 3978,
+        "skipped": 27,
+        "deselected": 561
+      },
+      "focused": {
+        "exit_code": 0,
+        "passed": 355,
+        "deselected": 15
+      },
+      "prior_v4_full_failure_retained": true,
+      "preservation": {
+        "original25": true,
+        "baseline32": true,
+        "root_baseline_matches": 19,
+        "cpu_companions": true
+      },
+      "acceptance_limits": [
+        "Fixed known/calibration challenges remain 2/4; no independent set was executed.",
+        "No real OCR cloud, vision or main-model calls were authorized or made.",
+        "Final validation used no CPU worker; the early known-calibration chain used one installed CPU invocation.",
+        "Real services, independent quality, gradual actual scale and remaining platform/native acceptance remain insufficient; P9 and the parent remain incomplete."
+      ],
+      "final_byte_gate": "Seal exactly the five final evidence files after embedding this receipt, then obtain both reviewers’ confirmation of that seal before adoption."
     }
   },
   "limits": {
@@ -2245,7 +2379,7 @@
     "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4.",
     "Final b553 native local-CPU Save/one-page continuation/retained-text and frozen CLI old/new reads passed using the known decimal fixture. This adds one product CPU worker; separate earlier29 calibration/build calls and3 identifier diagnostics stay unchanged. No independent/scale/service/new-install acceptance."
   ],
-  "offline_development": "Final 3c complete offline suite passed: 3957 passed, 27 skipped, 561 deselected, 386 warnings in 2673.37s (0:44:33). Previous d9 pass and earlier failures/interrupted runs remain separately archived. Real services, independent quality, scale, full production compiler and remaining platform acceptance remain insufficient.",
+  "offline_development": "Final631944 clean exported-source offline suite passed: 3978 passed, 27 skipped, 561 deselected, 402 warnings in 2865.64s (0:47:45). Typed short/long/query consumers and actual original-budget legacy continuation passed with scripted providers. Real services, independent quality, scale and remaining platforms remain insufficient.",
   "offline_corpus_followup": {
     "source_snapshot": "828504a1540fd634816275016ba49d0508016aee",
     "layout_observation_source": "5603d2ec6ea6bf7afab0fd91a09b369e9af202c3",
@@ -2934,5 +3068,15 @@
     "status": "passed within the declared offline failure/recovery scope",
     "full_summary": "3957 passed, 27 skipped, 561 deselected, 386 warnings in 2673.37s (0:44:33)",
     "parent_acceptance": "insufficient"
+  },
+  "offline_typed_consumers_followup": {
+    "report": "docs/validation/issue-165-typed-consumers.json",
+    "sha256": "150d037f367298c9dd430beb14c5c6b35fcbbd06f5f874e08d5c6ced3808915b",
+    "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+    "status": "passed within declared offline engineering scope",
+    "full_summary": "3978 passed, 27 skipped, 561 deselected, 402 warnings in 2865.64s (0:47:45)",
+    "focused_summary": "355 passed, 15 deselected, 90 warnings in 220.72s (0:03:40)",
+    "parent_acceptance": "insufficient",
+    "previous_offline_summary": "Final 3c complete offline suite passed: 3957 passed, 27 skipped, 561 deselected, 386 warnings in 2673.37s (0:44:33). Previous d9 pass and earlier failures/interrupted runs remain separately archived. Real services, independent quality, scale, full production compiler and remaining platform acceptance remain insufficient."
   }
 }
