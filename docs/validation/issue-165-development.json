@@ -1832,7 +1832,8 @@
     },
     "A2": {
       "status": "insufficient",
-      "offline_behavior": "passed"
+      "offline_behavior": "passed",
+      "heldout_local_pilot_followup": "New held-out synthetic local pilot completed8 actual CPU calls: positive4/5, safe negatives3/3. Both VW93 occurrences became Vw93 in raw output, so the declared pilot failed. Old known challenges2/4 remain; no model/parameter changes, real services or scale expansion."
     },
     "A3": {
       "status": "insufficient",
@@ -2345,6 +2346,41 @@
         "Real services, independent quality, gradual actual scale and remaining platform/native acceptance remain insufficient; P9 and the parent remain incomplete."
       ],
       "final_byte_gate": "Seal exactly the five final evidence files after embedding this receipt, then obtain both reviewers’ confirmation of that seal before adoption."
+    },
+    "heldout_local_pilot_final": {
+      "schema_version": 1,
+      "reviewed_at": "2026-10-27T12:06:16.359517+00:00",
+      "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+      "reviewed_companion_sha256": "b6dd7325a8bdc6f50b5bc8ad9d03c1c61c2ed907403ee1ffadd1f8ac4902de33",
+      "reviewed_raw_records": 96,
+      "scope": "Actual completed one-shot held-out local pilot, exact input/frozen/raw chains, source/profile preservation, failed quality verdict, five evidence documents and evidence-only adoption helper. Final bytes are separately sealed after this receipt is embedded.",
+      "standards": {
+        "reviewer": "/root/standards_review",
+        "hard": 0,
+        "heuristic": 0,
+        "actionable": 0
+      },
+      "spec": {
+        "reviewer": "/root/spec_review",
+        "actionable": 0
+      },
+      "actual_result": {
+        "measurement": "completed",
+        "positive_quality": "failed4/5",
+        "safe_negative_behavior": "passed3/3",
+        "actual_cpu_workers": 8,
+        "real_service_calls": 0,
+        "scale_expansion": false,
+        "critical_failure": "Both VW93 codes are Vw93 in raw and retained output; CER2/190 and WER0 do not permit a pass."
+      },
+      "closed_pre_execution_findings": "Missing completion receipts, post-profile verification, absolute shared deadline and complete original/frozen/input byte provenance were corrected before product/CPU pilot execution.",
+      "closed_report_finding": "v1 product/CPU pilot runner was never used; archived v1 scorer did execute only zero-inference measurement selfchecks. Original receipt preserved with adjacent report scope clarification.",
+      "adoption_helper_sha256": "d5c8afc90f63b14254776f2685d836926c397edd155393e47f85295da3a4e3a5",
+      "adoption_scope": "Five sealed evidence paths only, parenta886; zero product source paths and preserved original25/staging.",
+      "overall_p9_acceptance": "insufficient",
+      "overall_parent_acceptance": "insufficient",
+      "final_gate": "Seal the final five files after embedding this receipt; obtain both reviewers exact-seal confirmation before adoption. No later report regeneration."
     }
   },
   "limits": {
@@ -2367,7 +2403,11 @@
     "cpu_spacing_challenge_quality_passed": false,
     "cpu_decimal_challenge_quality_passed": false,
     "cpu_fixed_challenge_pages_passed": 2,
-    "cpu_fixed_challenge_pages": 4
+    "cpu_fixed_challenge_pages": 4,
+    "cpu_heldout_pilot_documents_executed": 8,
+    "cpu_heldout_pilot_physical_pages_per_document": 1,
+    "cpu_heldout_pilot_positive_quality_passed": false,
+    "cpu_independent_quality_acceptance": "insufficient"
   },
   "open_evidence": [
     "Target Paddle OCR and independent vision capability/quality probes are deferred.",
@@ -2375,9 +2415,10 @@
     "Source/frozen Debian all-off flows, frozen CLI/TCP HTTP reads and bounded frozen offline CPU package import/single-page continuation passed; remaining native flows, clean-OS release/installation and arm64/Windows/macOS matrices remain incomplete.",
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance.",
-    "The original eight-page English word-boundary failure and historical d78 1/4 challenges remain unchanged. V2 decimal recovery retains the known eight-page pass and improves the same four fixed challenges to 2/4; tracked-identifier spacing and duplicated-code case errors still fail. Independent local quality and 32-page expansion remain unexecuted.",
+    "The original eight-page English word-boundary failure and historical d78 1/4 challenges remain unchanged. V2 decimal recovery retains the known eight-page pass and improves the same four fixed challenges to 2/4; tracked-identifier spacing and duplicated-code case errors still fail. Broader independent local acceptance remains insufficient; actual 32-page expansion is unexecuted. See the separate held-out pilot for the new bounded data.",
     "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4.",
-    "Final b553 native local-CPU Save/one-page continuation/retained-text and frozen CLI old/new reads passed using the known decimal fixture. This adds one product CPU worker; separate earlier29 calibration/build calls and3 identifier diagnostics stay unchanged. No independent/scale/service/new-install acceptance."
+    "Final b553 native local-CPU Save/one-page continuation/retained-text and frozen CLI old/new reads passed using the known decimal fixture. This adds one product CPU worker; separate earlier29 calibration/build calls and3 identifier diagnostics stay unchanged. No independent/scale/service/new-install acceptance.",
+    "New held-out synthetic local pilot completed8 actual CPU calls: positive4/5, safe negatives3/3. Both VW93 occurrences became Vw93 in raw output, so the declared pilot failed. Old known challenges2/4 remain; no model/parameter changes, real services or scale expansion."
   ],
   "offline_development": "Final631944 clean exported-source offline suite passed: 3978 passed, 27 skipped, 561 deselected, 402 warnings in 2865.64s (0:47:45). Typed short/long/query consumers and actual original-budget legacy continuation passed with scripted providers. Real services, independent quality, scale and remaining platforms remain insufficient.",
   "offline_corpus_followup": {
@@ -3078,5 +3119,17 @@
     "focused_summary": "355 passed, 15 deselected, 90 warnings in 220.72s (0:03:40)",
     "parent_acceptance": "insufficient",
     "previous_offline_summary": "Final 3c complete offline suite passed: 3957 passed, 27 skipped, 561 deselected, 386 warnings in 2673.37s (0:44:33). Previous d9 pass and earlier failures/interrupted runs remain separately archived. Real services, independent quality, scale, full production compiler and remaining platform acceptance remain insufficient."
+  },
+  "offline_local_independent_pilot_followup": {
+    "report": "docs/validation/issue-165-cpu-independent.json",
+    "human_report": "docs/validation/issue-165-cpu-independent.md",
+    "sha256": "7e3980b76b85fbcf7181a54e84a7fb2f0deca2e7d01e0dfe982df06a23720ea1",
+    "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+    "measurement": "completed",
+    "positive_quality": "failed4/5",
+    "safe_negative_behavior": "passed3/3",
+    "actual_cpu_workers": 8,
+    "real_service_calls": 0,
+    "overall_acceptance": "insufficient"
   }
 }

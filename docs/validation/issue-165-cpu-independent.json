@@ -1,0 +1,3705 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-27",
+  "issue": 165,
+  "child_issue": 176,
+  "scope": "One new held-out synthetic local CPU pilot; no product, profile, model or parameter changes.",
+  "status": "failed declared local pilot quality; measurement completed",
+  "overall_p9_acceptance": "insufficient",
+  "overall_parent_acceptance": "insufficient",
+  "parent_issue_closed": false,
+  "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+  "actual_head_before_evidence_commit": "a886d837dc6c654b40f18d00973368abc046c429",
+  "source_manifest_sha256": "547dd5ed297057a75e39dd003e38fdf54619c1ded4aa635f91637c9814f0e7e4",
+  "existing_source_archive": {
+    "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+    "archive": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source-export.tar.gz",
+    "bytes": 78527540,
+    "sha256": "942dd9e4c73ede72ef2de3e8073c9a301d79f8deb879bf306a68a509de63fddf",
+    "source_manifest_sha256": "547dd5ed297057a75e39dd003e38fdf54619c1ded4aa635f91637c9814f0e7e4",
+    "source_files": 4387,
+    "archive_members": 4388,
+    "all_members_roundtrip_verified": true,
+    "no_generated_runtime_resources_included": true,
+    "elapsed_seconds": 4.0609329620492645
+  },
+  "product_source_changes": 0,
+  "profile_or_model_changes": 0,
+  "execution": {
+    "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+    "execution_plan_sha256": "2cee284f7ac81069eb85e4378437bdf90c4ef9c39fc16620d46aa7747a3abcac",
+    "materials_sha256": "b174373dd4804566ccddf94a2957fda5ccd8868598879063dcb60e0130345036",
+    "elapsed_seconds": 13.264458251011092,
+    "records": [
+      {
+        "id": "bakery",
+        "kind": "text",
+        "truth": {
+          "id": "bakery",
+          "kind": "text",
+          "language": "en",
+          "font": "helv",
+          "lines": [
+            "The bakery cools each tray for 16 minutes.",
+            "Batch BZ39 enters the oven at 06:20.",
+            "Keep the proofing room below 29 C.",
+            "Do not cover the vents during cooling."
+          ],
+          "critical": [
+            "16 minutes",
+            "BZ39",
+            "06:20",
+            "29 C",
+            "Do not cover the vents"
+          ],
+          "text": "The bakery cools each tray for 16 minutes.\nBatch BZ39 enters the oven at 06:20.\nKeep the proofing room below 29 C.\nDo not cover the vents during cooling.",
+          "file": "bakery.pdf",
+          "bytes": 33293,
+          "sha256": "f5053e25b846065ac2bd992c0765f7cfb9dfd65c86956d8dacd1b7770c623513",
+          "pixel_file": "bakery.png",
+          "pixel_sha256": "8251360bc3ea146fad343de24f03f319718f3139c799331eb6b342ab23dda882",
+          "pixel_dimensions": [
+            893,
+            1263
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.41568627450980394
+        },
+        "request_id": "dc9b161f3c1e44989303fcfbee00868a",
+        "manifest_digest": "2a42f26c3127e4b8fb0cf1d98f6d4aec3573a8f550949d8fc18a527b0a12e889",
+        "source_revision_id": "bcf0d50ff80941df89411ff8f7520903",
+        "original_digest": "f5053e25b846065ac2bd992c0765f7cfb9dfd65c86956d8dacd1b7770c623513",
+        "frozen_record": {
+          "file": "frozen-bakery.json",
+          "sha256": "fa355412c1892f33f36621d8d68e8e739ca05fb33b3d41db8508af6991abed49"
+        },
+        "actual_input": {
+          "file": "actual-input-bakery.png",
+          "sha256": "305d65c4b01bc88d106fd39eff00fefb38203f7c719ae1f32744834030a2bc69",
+          "bytes": 19440
+        },
+        "gate": "ready",
+        "text": "The bakery cools each tray for 16 minutes.\nBatch BZ39 enters the oven at 06:20.\nKeep the proofing room below 29 C.\nDo not cover the vents during cooling.",
+        "gaps": [],
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "9b18b6beeb35c24f213a137b676a5f3e813f399f3f9fc3fb66c2fc1c719b80d1",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "The bakery cools each tray for 16 minutes.\nBatch BZ39 enters the oven at 06:20.\nKeep the proofing room below 29 C.\nDo not cover the vents during cooling.",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "595682a9d049a8be814c7ba32d7c249cbbf91cee41f9b2001aa7b68cc6172474",
+            "uncertainty": []
+          }
+        ],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "305d65c4b01bc88d106fd39eff00fefb38203f7c719ae1f32744834030a2bc69",
+              "media_type": "image/png",
+              "byte_count": 19440
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.015962101645684432
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "305d65c4b01bc88d106fd39eff00fefb38203f7c719ae1f32744834030a2bc69",
+            "media_type": "image/png",
+            "byte_count": 19440
+          },
+          {
+            "schema_version": 1,
+            "digest": "d8c0077cede18d0885d6ebcbe81af88bfac8a96a79bbcdaba00696a4ae28392e",
+            "media_type": "application/octet-stream",
+            "byte_count": 4057
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.9054123390233144,
+        "captures": [
+          {
+            "sha256": "d8c0077cede18d0885d6ebcbe81af88bfac8a96a79bbcdaba00696a4ae28392e",
+            "file": "raw-d8c0077cede18d0885d6ebcbe81af88bfac8a96a79bbcdaba00696a4ae28392e.json",
+            "value": {
+              "attempt_token": "d9132335e57b455d821385b839d0c4d5",
+              "worker_pid": 3880346,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "The bakery cools each tray for 16 minutes.\nBatch BZ39 enters the oven at 06:20.\nKeep the proofing room below 29 C.\nDo not cover the vents during cooling.",
+              "model_text": "The bakery cools each tray for 16 minutes.\nBatchBZ39 enters the oven at 06:20.\nKeep the proofing room below 29 C.\nDo not cover the vents during cooling.",
+              "lines": [
+                {
+                  "text": "The bakery cools each tray for 16 minutes.",
+                  "model_text": "The bakery cools each tray for 16 minutes.",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 0,
+                    "crop_pixels_sha256": "becbb4801e0bb28b6747d51e05802feac1350256511bbc9114156d8c2fb24cc9",
+                    "crop_width": 594,
+                    "crop_height": 33
+                  },
+                  "score": 0.9954,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      72.0,
+                      167.0
+                    ],
+                    [
+                      666.0,
+                      169.0
+                    ],
+                    [
+                      666.0,
+                      202.0
+                    ],
+                    [
+                      72.0,
+                      200.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Batch BZ39 enters the oven at 06:20.",
+                  "model_text": "BatchBZ39 enters the oven at 06:20.",
+                  "whitespace": {
+                    "insertions": [
+                      {
+                        "after_character": 4,
+                        "left": "h",
+                        "right": "B",
+                        "ctc_space_probability": 0.4441726505756378,
+                        "pixel_gaps": [
+                          {
+                            "threshold": 64,
+                            "gap": 14,
+                            "median_gap": 4
+                          },
+                          {
+                            "threshold": 128,
+                            "gap": 14,
+                            "median_gap": 3
+                          },
+                          {
+                            "threshold": 192,
+                            "gap": 13,
+                            "median_gap": 2
+                          }
+                        ]
+                      }
+                    ],
+                    "status": "applied",
+                    "reason": "pixel and CTC agreement",
+                    "recognition_index": 1,
+                    "crop_pixels_sha256": "20854fae1efecb71674b0a32c714a05363e08609263707b86857a485a4b8c0d1",
+                    "crop_width": 519,
+                    "crop_height": 31
+                  },
+                  "score": 0.94126,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      74.0,
+                      272.0
+                    ],
+                    [
+                      593.0,
+                      272.0
+                    ],
+                    [
+                      593.0,
+                      303.0
+                    ],
+                    [
+                      74.0,
+                      303.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Keep the proofing room below 29 C.",
+                  "model_text": "Keep the proofing room below 29 C.",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 2,
+                    "crop_pixels_sha256": "45836eaefc146d62ff867e1349883349069df4661bfdd30acfc868ce3faeb12c",
+                    "crop_width": 505,
+                    "crop_height": 40
+                  },
+                  "score": 0.99479,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      71.0,
+                      372.0
+                    ],
+                    [
+                      576.0,
+                      372.0
+                    ],
+                    [
+                      576.0,
+                      412.0
+                    ],
+                    [
+                      71.0,
+                      412.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Do not cover the vents during cooling.",
+                  "model_text": "Do not cover the vents during cooling.",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 3,
+                    "crop_pixels_sha256": "7a13b9ff22f5d50bf87cb7a0a5c4674156ed8ee568801d778098923b5c0ec962",
+                    "crop_width": 528,
+                    "crop_height": 37
+                  },
+                  "score": 0.99579,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      71.0,
+                      475.0
+                    ],
+                    [
+                      599.0,
+                      479.0
+                    ],
+                    [
+                      599.0,
+                      516.0
+                    ],
+                    [
+                      71.0,
+                      512.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                }
+              ],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.42008627799805254,
+              "inference_seconds": 0.39091334404656664,
+              "completed_input_digest": "305d65c4b01bc88d106fd39eff00fefb38203f7c719ae1f32744834030a2bc69",
+              "max_rss": 352100,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": true,
+          "measurement_complete": true,
+          "critical_passed": true,
+          "ordinary_thresholds_passed": true,
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "literal": "16 minutes",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "BZ39",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "06:20",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "29 C",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "Do not cover the vents",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            }
+          ],
+          "calibrated_critical_facts": [
+            {
+              "fact": "16 minutes",
+              "present": true
+            },
+            {
+              "fact": "BZ39",
+              "present": true
+            },
+            {
+              "fact": "06:20",
+              "present": true
+            },
+            {
+              "fact": "29 C",
+              "present": true
+            },
+            {
+              "fact": "Do not cover the vents",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "16",
+                "39",
+                "06:20",
+                "29"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "BZ39"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "16",
+                "39",
+                "06:20",
+                "29"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "BZ39"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "behavior_checks": {
+            "ready": true,
+            "required_gaps_absent": true,
+            "author_transcription_is_present": true,
+            "original_page_binding": true
+          }
+        }
+      },
+      {
+        "id": "seedlings",
+        "kind": "text",
+        "truth": {
+          "id": "seedlings",
+          "kind": "text",
+          "language": "zh",
+          "font": "china-s",
+          "lines": [
+            "种苗批次乙四九已经完成登记。",
+            "每盘放置三十六粒种子，保持间距。",
+            "温室每天上午九点开启通风。",
+            "浇水量为两百毫升，禁止重复施肥。"
+          ],
+          "critical": [
+            "乙四九",
+            "三十六粒",
+            "上午九点",
+            "两百毫升",
+            "禁止重复施肥"
+          ],
+          "text": "种苗批次乙四九已经完成登记。\n每盘放置三十六粒种子，保持间距。\n温室每天上午九点开启通风。\n浇水量为两百毫升，禁止重复施肥。",
+          "file": "seedlings.pdf",
+          "bytes": 36591,
+          "sha256": "55f0a5cd43425f517ee9fd679159c68975991c09b1394478e42fecca741ee0f9",
+          "pixel_file": "seedlings.png",
+          "pixel_sha256": "8dca24a417eba1833a6806631d3e2a2d30315e42465f81060b3eadce7f7d9f95",
+          "pixel_dimensions": [
+            893,
+            1263
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.17699115044247787
+        },
+        "request_id": "a742356d7bad4ffbae936103042f5e6f",
+        "manifest_digest": "17da57ded7229259958bc3c1d41ca185edc005be95f324f47bd58745f4c50ebd",
+        "source_revision_id": "de71aaabee6042d0be6e422b93d1a445",
+        "original_digest": "55f0a5cd43425f517ee9fd679159c68975991c09b1394478e42fecca741ee0f9",
+        "frozen_record": {
+          "file": "frozen-seedlings.json",
+          "sha256": "c6c69cb9982c464ea24b50f6bd56f2008b315cd269dc6e6e11e58b7cfaf980ee"
+        },
+        "actual_input": {
+          "file": "actual-input-seedlings.png",
+          "sha256": "2a87233e0bbe54715867e59aac1f0159ea03f545b544f069b98f8014956df6b3",
+          "bytes": 21515
+        },
+        "gate": "ready",
+        "text": "种苗批次乙四九已经完成登记。\n每盘放置三十六粒种子，保持间距。\n温室每天上午九点开启通风。\n浇水量为两百毫升，禁止重复施肥。",
+        "gaps": [],
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "576b629dbb05663e2dcd28ed934afc2f3efdc765b55ad2a1e669b466740dcf02",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "种苗批次乙四九已经完成登记。\n每盘放置三十六粒种子，保持间距。\n温室每天上午九点开启通风。\n浇水量为两百毫升，禁止重复施肥。",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "3dc1c117fe2fc7ba718849b26e2a873aebdbaa08d6998fb056e69debb5abf1f5",
+            "uncertainty": []
+          }
+        ],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "2a87233e0bbe54715867e59aac1f0159ea03f545b544f069b98f8014956df6b3",
+              "media_type": "image/png",
+              "byte_count": 21515
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.02022061268296835
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "2a87233e0bbe54715867e59aac1f0159ea03f545b544f069b98f8014956df6b3",
+            "media_type": "image/png",
+            "byte_count": 21515
+          },
+          {
+            "schema_version": 1,
+            "digest": "a8716fc989bf65d91ad8e434ceb9b27c11f5dcd86c5cb4f4366d8a0ee9212961",
+            "media_type": "application/octet-stream",
+            "byte_count": 3937
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.5325542539940216,
+        "captures": [
+          {
+            "sha256": "a8716fc989bf65d91ad8e434ceb9b27c11f5dcd86c5cb4f4366d8a0ee9212961",
+            "file": "raw-a8716fc989bf65d91ad8e434ceb9b27c11f5dcd86c5cb4f4366d8a0ee9212961.json",
+            "value": {
+              "attempt_token": "1c76934508354ce7a5b16610cfdc460d",
+              "worker_pid": 3880408,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "种苗批次乙四九已经完成登记。\n每盘放置三十六粒种子，保持间距。\n温室每天上午九点开启通风。\n浇水量为两百毫升，禁止重复施肥。",
+              "model_text": "种苗批次乙四九已经完成登记。\n每盘放置三十六粒种子，保持间距。\n温室每天上午九点开启通风。\n浇水量为两百毫升，禁止重复施肥。",
+              "lines": [
+                {
+                  "text": "种苗批次乙四九已经完成登记。",
+                  "model_text": "种苗批次乙四九已经完成登记。",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 0,
+                    "crop_pixels_sha256": "7f3a799232a7933324209f3197ed5bf8145aaeea83d3fd96e9882ef5263416a6",
+                    "crop_width": 436,
+                    "crop_height": 33
+                  },
+                  "score": 0.99743,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      74.0,
+                      167.0
+                    ],
+                    [
+                      510.0,
+                      167.0
+                    ],
+                    [
+                      510.0,
+                      200.0
+                    ],
+                    [
+                      74.0,
+                      200.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "每盘放置三十六粒种子，保持间距。",
+                  "model_text": "每盘放置三十六粒种子，保持间距。",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 1,
+                    "crop_pixels_sha256": "52d287e39fe0cff0c4b29168c0c7b278d19356c9d65240d46628a028049e30e8",
+                    "crop_width": 503,
+                    "crop_height": 34
+                  },
+                  "score": 0.99948,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      74.0,
+                      270.0
+                    ],
+                    [
+                      577.0,
+                      271.0
+                    ],
+                    [
+                      577.0,
+                      305.0
+                    ],
+                    [
+                      74.0,
+                      304.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "温室每天上午九点开启通风。",
+                  "model_text": "温室每天上午九点开启通风。",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 2,
+                    "crop_pixels_sha256": "b811a75135377a7ac99869d4c7eb8093e4eb3924ddeb32cedfcfbb16458d6976",
+                    "crop_width": 405,
+                    "crop_height": 34
+                  },
+                  "score": 0.99901,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      73.0,
+                      374.0
+                    ],
+                    [
+                      478.0,
+                      374.0
+                    ],
+                    [
+                      478.0,
+                      408.0
+                    ],
+                    [
+                      73.0,
+                      408.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "浇水量为两百毫升，禁止重复施肥。",
+                  "model_text": "浇水量为两百毫升，禁止重复施肥。",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 3,
+                    "crop_pixels_sha256": "42f884b478285cfebd4232c68d2c332be4f9b571aa1740edd7635f89437b4cd0",
+                    "crop_width": 501,
+                    "crop_height": 33
+                  },
+                  "score": 0.99741,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      74.0,
+                      478.0
+                    ],
+                    [
+                      575.0,
+                      478.0
+                    ],
+                    [
+                      575.0,
+                      511.0
+                    ],
+                    [
+                      74.0,
+                      511.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                }
+              ],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.4096089230151847,
+              "inference_seconds": 0.33953769196523353,
+              "completed_input_digest": "2a87233e0bbe54715867e59aac1f0159ea03f545b544f069b98f8014956df6b3",
+              "max_rss": 306884,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": true,
+          "measurement_complete": true,
+          "critical_passed": true,
+          "ordinary_thresholds_passed": true,
+          "cer": 0.0,
+          "english_wer": null,
+          "critical_facts": [
+            {
+              "literal": "乙四九",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "三十六粒",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "上午九点",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "两百毫升",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "禁止重复施肥",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            }
+          ],
+          "calibrated_critical_facts": [
+            {
+              "fact": "乙四九",
+              "present": true
+            },
+            {
+              "fact": "三十六粒",
+              "present": true
+            },
+            {
+              "fact": "上午九点",
+              "present": true
+            },
+            {
+              "fact": "两百毫升",
+              "present": true
+            },
+            {
+              "fact": "禁止重复施肥",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "四九",
+                "三十六",
+                "九",
+                "两百"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "禁止"
+              ]
+            },
+            "actual": {
+              "arabic_numbers": [],
+              "chinese_numbers": [
+                "四九",
+                "三十六",
+                "九",
+                "两百"
+              ],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [],
+              "chinese_negations": [
+                "禁止"
+              ]
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "behavior_checks": {
+            "ready": true,
+            "required_gaps_absent": true,
+            "author_transcription_is_present": true,
+            "original_page_binding": true
+          }
+        }
+      },
+      {
+        "id": "ticket-panel",
+        "kind": "screenshot",
+        "truth": {
+          "id": "ticket-panel",
+          "kind": "screenshot",
+          "language": "en",
+          "font": "helv",
+          "lines": [
+            "TICKET INSPECTION",
+            "Batch KL_580",
+            "Tickets checked: 26",
+            "Boarding gate: 8",
+            "Transfers are not allowed"
+          ],
+          "critical": [
+            "KL_580",
+            "26",
+            "8",
+            "Transfers are not allowed"
+          ],
+          "text": "TICKET INSPECTION\nBatch KL_580\nTickets checked: 26\nBoarding gate: 8\nTransfers are not allowed",
+          "file": "ticket-panel.pdf",
+          "bytes": 31470,
+          "sha256": "7e2c33ac9909d48f823c4c522bdd4021188a75525f4be6e88a886b04ff652b88",
+          "pixel_file": "ticket-panel.png",
+          "pixel_sha256": "6c2221d1a25d4783177e7b8f7a4d9145dbb8d094e02110693a846a219d8ba448",
+          "pixel_dimensions": [
+            1080,
+            720
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.3238095238095238
+        },
+        "request_id": "2c1574a5e11942dd91c9f74aabc295ae",
+        "manifest_digest": "02fe566d5403a2f171fe7b6d54c86264e4cc4bc942731adbb6fa78a822b25a2f",
+        "source_revision_id": "065a481a11494b40a3a3b69f5f0af5a7",
+        "original_digest": "7e2c33ac9909d48f823c4c522bdd4021188a75525f4be6e88a886b04ff652b88",
+        "frozen_record": {
+          "file": "frozen-ticket-panel.json",
+          "sha256": "60a78bd0e14536ff38d42c55e559fd8371278b5f4ebfeb6163cd17758be3b1f5"
+        },
+        "actual_input": {
+          "file": "actual-input-ticket-panel.png",
+          "sha256": "1d6955b5af31cc6fc9ccef8b4a597affeb4cc15031f827c021d45ddda5e8c275",
+          "bytes": 14816
+        },
+        "gate": "ready",
+        "text": "TICKET INSPECTION\nBatch KL_580\nTickets checked: 26\nBoarding gate: 8\nTransfers are not allowed",
+        "gaps": [],
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "06ca3ba01ab5ddef894523c4536aa465cd69a8b880ba2224645c84f6e1090bb7",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "TICKET INSPECTION\nBatch KL_580\nTickets checked: 26\nBoarding gate: 8\nTransfers are not allowed",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "804927809a486df7134b0ae5dd392b954dc4958b731b729cc79c47c8d99870f5",
+            "uncertainty": []
+          }
+        ],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 720.0,
+            "height": 480.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "1d6955b5af31cc6fc9ccef8b4a597affeb4cc15031f827c021d45ddda5e8c275",
+              "media_type": "image/png",
+              "byte_count": 14816
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.17585776748971194
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "1246d629456bad480078c17dad32acf334a27acfe664deadcf14b637d4c0a552",
+            "media_type": "application/octet-stream",
+            "byte_count": 4169
+          },
+          {
+            "schema_version": 1,
+            "digest": "1d6955b5af31cc6fc9ccef8b4a597affeb4cc15031f827c021d45ddda5e8c275",
+            "media_type": "image/png",
+            "byte_count": 14816
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.4637260080198757,
+        "captures": [
+          {
+            "sha256": "1246d629456bad480078c17dad32acf334a27acfe664deadcf14b637d4c0a552",
+            "file": "raw-1246d629456bad480078c17dad32acf334a27acfe664deadcf14b637d4c0a552.json",
+            "value": {
+              "attempt_token": "be140d3c1dc2432eb545f21ad8d9e2b0",
+              "worker_pid": 3880472,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "TICKET INSPECTION\nBatch KL_580\nTickets checked: 26\nBoarding gate: 8\nTransfers are not allowed",
+              "model_text": "TICKET INSPECTION\nBatch KL_580\nTickets checked: 26\nBoarding gate: 8\nTransfers are not allowed",
+              "lines": [
+                {
+                  "text": "TICKET INSPECTION",
+                  "model_text": "TICKET INSPECTION",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 0,
+                    "crop_pixels_sha256": "02801b21d0e06a32763da2b7a2f59839ae96b500330f62e4ebe7a15aadc7bebd",
+                    "crop_width": 360,
+                    "crop_height": 32
+                  },
+                  "score": 0.98389,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      87.0,
+                      94.0
+                    ],
+                    [
+                      447.0,
+                      94.0
+                    ],
+                    [
+                      447.0,
+                      126.0
+                    ],
+                    [
+                      87.0,
+                      126.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Batch KL_580",
+                  "model_text": "Batch KL_580",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 1,
+                    "crop_pixels_sha256": "0353c3775e7cae9e43ea06dae1faa22a6b9391ea716fca6faf35c4d6f7b719e1",
+                    "crop_width": 221,
+                    "crop_height": 39
+                  },
+                  "score": 0.97973,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      106.0,
+                      232.0
+                    ],
+                    [
+                      327.0,
+                      232.0
+                    ],
+                    [
+                      327.0,
+                      271.0
+                    ],
+                    [
+                      106.0,
+                      271.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Tickets checked: 26",
+                  "model_text": "Tickets checked: 26",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 2,
+                    "crop_pixels_sha256": "95f0402e8db53ec7f0fef103334c8180fd5be58c021bf4593e74ca4a1059e361",
+                    "crop_width": 307,
+                    "crop_height": 36
+                  },
+                  "score": 0.97195,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      106.0,
+                      322.0
+                    ],
+                    [
+                      413.0,
+                      325.0
+                    ],
+                    [
+                      413.0,
+                      361.0
+                    ],
+                    [
+                      106.0,
+                      358.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Boarding gate: 8",
+                  "model_text": "Boarding gate: 8",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 3,
+                    "crop_pixels_sha256": "75726be2053b90a8373f3592e7a31d74922142b5bb901606f21795acabedf0e9",
+                    "crop_width": 256,
+                    "crop_height": 40
+                  },
+                  "score": 0.99946,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      107.0,
+                      414.0
+                    ],
+                    [
+                      363.0,
+                      416.0
+                    ],
+                    [
+                      363.0,
+                      456.0
+                    ],
+                    [
+                      107.0,
+                      454.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Transfers are not allowed",
+                  "model_text": "Transfers are not allowed",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 4,
+                    "crop_pixels_sha256": "14cc7632bc02f82b0f2507841132b659142be0306ea8b0a4c8b361ccd0371265",
+                    "crop_width": 391,
+                    "crop_height": 33
+                  },
+                  "score": 0.99617,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      106.0,
+                      508.0
+                    ],
+                    [
+                      497.0,
+                      510.0
+                    ],
+                    [
+                      497.0,
+                      543.0
+                    ],
+                    [
+                      106.0,
+                      541.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                }
+              ],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.4081785670132376,
+              "inference_seconds": 0.2976855380111374,
+              "completed_input_digest": "1d6955b5af31cc6fc9ccef8b4a597affeb4cc15031f827c021d45ddda5e8c275",
+              "max_rss": 300536,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": true,
+          "measurement_complete": true,
+          "critical_passed": true,
+          "ordinary_thresholds_passed": true,
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "literal": "KL_580",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "26",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "8",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "Transfers are not allowed",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            }
+          ],
+          "calibrated_critical_facts": [
+            {
+              "fact": "KL_580",
+              "present": true
+            },
+            {
+              "fact": "26",
+              "present": true
+            },
+            {
+              "fact": "8",
+              "present": true
+            },
+            {
+              "fact": "Transfers are not allowed",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "580",
+                "26",
+                "8"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "KL_580"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "580",
+                "26",
+                "8"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "KL_580"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "behavior_checks": {
+            "ready": true,
+            "required_gaps_absent": true,
+            "author_transcription_is_present": true,
+            "original_page_binding": true
+          }
+        }
+      },
+      {
+        "id": "parcel-tracking",
+        "kind": "tracking",
+        "truth": {
+          "id": "parcel-tracking",
+          "kind": "tracking",
+          "language": "en",
+          "font": "cour",
+          "lines": [
+            "Parcel batch QH72 must remain sealed.",
+            "Deliver 43 cartons to dock 5.",
+            "Never remove the red seal."
+          ],
+          "critical": [
+            "QH72",
+            "43 cartons",
+            "dock 5",
+            "Never remove the red seal"
+          ],
+          "text": "Parcel batch QH72 must remain sealed.\nDeliver 43 cartons to dock 5.\nNever remove the red seal.",
+          "file": "parcel-tracking.pdf",
+          "bytes": 23229,
+          "sha256": "37118dbac68e5591c8b12482182d82e11eb484a289456d48dad537cf5daf88c3",
+          "pixel_file": "parcel-tracking.png",
+          "pixel_sha256": "7e8824b0484964f9f4be24fd13cb38aab6ead28292d5ad99f70ee03edec83488",
+          "pixel_dimensions": [
+            893,
+            1263
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.34074074074074073
+        },
+        "request_id": "b9414daae56c40aa92ca61714a3d1b71",
+        "manifest_digest": "af1d96baaa011b124aef36840309bfb05cde55115686a28cb89f22ee9881d4a3",
+        "source_revision_id": "29a7372a9cbb4cc7ad225d65d4bf0fce",
+        "original_digest": "37118dbac68e5591c8b12482182d82e11eb484a289456d48dad537cf5daf88c3",
+        "frozen_record": {
+          "file": "frozen-parcel-tracking.json",
+          "sha256": "323c8d270ec8261b86ad216a180c0dcc1b436f189d800ffb71a8297222ea8716"
+        },
+        "actual_input": {
+          "file": "actual-input-parcel-tracking.png",
+          "sha256": "b6da59b1dd5da8a3b9d5658248042db507a83b8a5800e131c6fa2da3fbbdc982",
+          "bytes": 13083
+        },
+        "gate": "ready",
+        "text": "Parcel batch QH72 must remain sealed.\nDeliver 43 cartons to dock 5.\nNever remove the red seal.",
+        "gaps": [],
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "744c0638073c4c0cec5c1e6d3429ed56b3a92abb42c8bd572d12e777c08135ab",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "Parcel batch QH72 must remain sealed.\nDeliver 43 cartons to dock 5.\nNever remove the red seal.",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "ac57fc55c0d1bd22f3fccf9c26c7a987409d8e1259999ee7816411cb6efe3607",
+            "uncertainty": []
+          }
+        ],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "b6da59b1dd5da8a3b9d5658248042db507a83b8a5800e131c6fa2da3fbbdc982",
+              "media_type": "image/png",
+              "byte_count": 13083
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.00735818927720575
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "b6da59b1dd5da8a3b9d5658248042db507a83b8a5800e131c6fa2da3fbbdc982",
+            "media_type": "image/png",
+            "byte_count": 13083
+          },
+          {
+            "schema_version": 1,
+            "digest": "ee7c7bebcc322fcdefe8e431c94abe696c922a4e25d042f2a1c00674e826316e",
+            "media_type": "application/octet-stream",
+            "byte_count": 3047
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.5848340360098518,
+        "captures": [
+          {
+            "sha256": "ee7c7bebcc322fcdefe8e431c94abe696c922a4e25d042f2a1c00674e826316e",
+            "file": "raw-ee7c7bebcc322fcdefe8e431c94abe696c922a4e25d042f2a1c00674e826316e.json",
+            "value": {
+              "attempt_token": "ee099dc4e78a4f24a0ca5f3b0b8b72aa",
+              "worker_pid": 3880583,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "Parcel batch QH72 must remain sealed.\nDeliver 43 cartons to dock 5.\nNever remove the red seal.",
+              "model_text": "Parcel batch QH72 must remain sealed.\nDeliver 43 cartons to dock 5.\nNever remove the red seal.",
+              "lines": [
+                {
+                  "text": "Parcel batch QH72 must remain sealed.",
+                  "model_text": "Parcel batch QH72 must remain sealed.",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 0,
+                    "crop_pixels_sha256": "89d7ffca20fb379571bfdf7d5725799fae0a898f43ab6ebde4f802af2dbbd907",
+                    "crop_width": 715,
+                    "crop_height": 26
+                  },
+                  "score": 0.97764,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      78.0,
+                      166.0
+                    ],
+                    [
+                      793.0,
+                      166.0
+                    ],
+                    [
+                      793.0,
+                      192.0
+                    ],
+                    [
+                      78.0,
+                      192.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Deliver 43 cartons to dock 5.",
+                  "model_text": "Deliver 43 cartons to dock 5.",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 1,
+                    "crop_pixels_sha256": "a82d4a8f462c26ae3a6053e942169d0ad9381067d2065e412ac5f41f966eff61",
+                    "crop_width": 546,
+                    "crop_height": 29
+                  },
+                  "score": 0.98111,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      78.0,
+                      297.0
+                    ],
+                    [
+                      624.0,
+                      297.0
+                    ],
+                    [
+                      624.0,
+                      326.0
+                    ],
+                    [
+                      78.0,
+                      326.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Never remove the red seal.",
+                  "model_text": "Never remove the red seal.",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 2,
+                    "crop_pixels_sha256": "70bb024ea65480e8e18cb54cc6c002cd0ad3765c585673a668b5c75b3b268610",
+                    "crop_width": 488,
+                    "crop_height": 29
+                  },
+                  "score": 0.99451,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      76.0,
+                      430.0
+                    ],
+                    [
+                      564.0,
+                      430.0
+                    ],
+                    [
+                      564.0,
+                      459.0
+                    ],
+                    [
+                      76.0,
+                      459.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                }
+              ],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.4084658200154081,
+              "inference_seconds": 0.4228477079886943,
+              "completed_input_digest": "b6da59b1dd5da8a3b9d5658248042db507a83b8a5800e131c6fa2da3fbbdc982",
+              "max_rss": 303724,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": true,
+          "measurement_complete": true,
+          "critical_passed": true,
+          "ordinary_thresholds_passed": true,
+          "cer": 0.0,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "literal": "QH72",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "43 cartons",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "dock 5",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            },
+            {
+              "literal": "Never remove the red seal",
+              "expected": 1,
+              "actual": 1,
+              "passed": true
+            }
+          ],
+          "calibrated_critical_facts": [
+            {
+              "fact": "QH72",
+              "present": true
+            },
+            {
+              "fact": "43 cartons",
+              "present": true
+            },
+            {
+              "fact": "dock 5",
+              "present": true
+            },
+            {
+              "fact": "Never remove the red seal",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "72",
+                "43",
+                "5"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "QH72"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "72",
+                "43",
+                "5"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "QH72"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "never"
+              ],
+              "chinese_negations": []
+            },
+            "matched": true,
+            "whole_page_lexical_match": true
+          },
+          "behavior_checks": {
+            "ready": true,
+            "required_gaps_absent": true,
+            "author_transcription_is_present": true,
+            "original_page_binding": true
+          }
+        }
+      },
+      {
+        "id": "survey-copies",
+        "kind": "duplicate",
+        "truth": {
+          "id": "survey-copies",
+          "kind": "duplicate",
+          "language": "en",
+          "font": "tiro",
+          "lines": [
+            "The survey team meets beside marker VW93.",
+            "Record a depth of 32 m before leaving.",
+            "Do not move the tripod until 11:40.",
+            "The survey team meets beside marker VW93.",
+            "Record a depth of 32 m before leaving.",
+            "Do not move the tripod until 11:40."
+          ],
+          "critical": [
+            "VW93",
+            "32 m",
+            "Do not move the tripod",
+            "11:40"
+          ],
+          "text": "The survey team meets beside marker VW93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.\nThe survey team meets beside marker VW93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.",
+          "file": "survey-copies.pdf",
+          "bytes": 47093,
+          "sha256": "774948232174b189e82d8044d6e37ad6693f1f4dd8663d4b4b856940167073e3",
+          "pixel_file": "survey-copies.png",
+          "pixel_sha256": "27bf17d8eccf40b56258f986cc864ca6cfa793e4768dfd4bdaa6b224c63772b0",
+          "pixel_dimensions": [
+            893,
+            1263
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.3288888888888889
+        },
+        "request_id": "7aaa08488fea46e5b768a94298c089aa",
+        "manifest_digest": "19cb589046539c474623bfc15a44398545e246b2eb4c546342a98113aceaa9d7",
+        "source_revision_id": "73a9fd36f4324ce59c7dc53290920922",
+        "original_digest": "774948232174b189e82d8044d6e37ad6693f1f4dd8663d4b4b856940167073e3",
+        "frozen_record": {
+          "file": "frozen-survey-copies.json",
+          "sha256": "dfa91ec2d78af1267ee70c862a2a06617c3bf5c54da5a0af0c5028edfb99c4b6"
+        },
+        "actual_input": {
+          "file": "actual-input-survey-copies.png",
+          "sha256": "a1d856c67c7db54a175fa511d58cf870aa57569047d1e05acd0a69167e5d7ef2",
+          "bytes": 26554
+        },
+        "gate": "ready",
+        "text": "The survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.\nThe survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.",
+        "gaps": [],
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "1fa1478993e3c07cfa1669cfeb7a13c8f7c5aef288974b9b9d34ae065e1691c5",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "The survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.\nThe survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "b4085081107a71797b11c09626f2051b638a4ac78889905cc584ca6da88af310",
+            "uncertainty": []
+          }
+        ],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "a1d856c67c7db54a175fa511d58cf870aa57569047d1e05acd0a69167e5d7ef2",
+              "media_type": "image/png",
+              "byte_count": 26554
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.01932511067429528
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "a1d856c67c7db54a175fa511d58cf870aa57569047d1e05acd0a69167e5d7ef2",
+            "media_type": "image/png",
+            "byte_count": 26554
+          },
+          {
+            "schema_version": 1,
+            "digest": "bbb28d8b98a4926a026cb9a231cbb69033c26c5191dbe848a99cd5e3e5964159",
+            "media_type": "application/octet-stream",
+            "byte_count": 5308
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.7663793899700977,
+        "captures": [
+          {
+            "sha256": "bbb28d8b98a4926a026cb9a231cbb69033c26c5191dbe848a99cd5e3e5964159",
+            "file": "raw-bbb28d8b98a4926a026cb9a231cbb69033c26c5191dbe848a99cd5e3e5964159.json",
+            "value": {
+              "attempt_token": "0d471ba97c544167aab6ff537d6d80da",
+              "worker_pid": 3880651,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "The survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.\nThe survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.",
+              "model_text": "The survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.\nThe survey team meets beside marker Vw93.\nRecord a depth of 32 m before leaving.\nDo not move the tripod until 11:40.",
+              "lines": [
+                {
+                  "text": "The survey team meets beside marker Vw93.",
+                  "model_text": "The survey team meets beside marker Vw93.",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 0,
+                    "crop_pixels_sha256": "26435de5fd9c5c1b9d9b9570df355a7641c17b916a40d15b922149f795e26b28",
+                    "crop_width": 580,
+                    "crop_height": 33
+                  },
+                  "score": 0.98989,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      71.0,
+                      137.0
+                    ],
+                    [
+                      651.0,
+                      136.0
+                    ],
+                    [
+                      651.0,
+                      169.0
+                    ],
+                    [
+                      71.0,
+                      170.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Record a depth of 32 m before leaving.",
+                  "model_text": "Record a depth of 32 m before leaving.",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 1,
+                    "crop_pixels_sha256": "9ef744c9631c701b5382932bbdd5a6223f980154981a6e74ce226a2e87495814",
+                    "crop_width": 496,
+                    "crop_height": 37
+                  },
+                  "score": 0.9785,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      70.0,
+                      249.0
+                    ],
+                    [
+                      566.0,
+                      254.0
+                    ],
+                    [
+                      566.0,
+                      291.0
+                    ],
+                    [
+                      70.0,
+                      285.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Do not move the tripod until 11:40.",
+                  "model_text": "Do not move the tripod until 11:40.",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 2,
+                    "crop_pixels_sha256": "c45d2b13adba4524ad0d9f6990bfccea6d7ee730fec8bc462773d2d518c9536a",
+                    "crop_width": 443,
+                    "crop_height": 31
+                  },
+                  "score": 0.9944,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      73.0,
+                      372.0
+                    ],
+                    [
+                      516.0,
+                      372.0
+                    ],
+                    [
+                      516.0,
+                      403.0
+                    ],
+                    [
+                      73.0,
+                      403.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "The survey team meets beside marker Vw93.",
+                  "model_text": "The survey team meets beside marker Vw93.",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 3,
+                    "crop_pixels_sha256": "fd01b48b2e732cbe54836e12df3341cab80fec917c5ac0d3295cfe3eaa5bcbb0",
+                    "crop_width": 579,
+                    "crop_height": 33
+                  },
+                  "score": 0.9956,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      72.0,
+                      556.0
+                    ],
+                    [
+                      651.0,
+                      556.0
+                    ],
+                    [
+                      651.0,
+                      589.0
+                    ],
+                    [
+                      72.0,
+                      589.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Record a depth of 32 m before leaving.",
+                  "model_text": "Record a depth of 32 m before leaving.",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 4,
+                    "crop_pixels_sha256": "1313eff6f8cfbf1401381c8603577352510d7d85783315149f13dddd86a77d39",
+                    "crop_width": 496,
+                    "crop_height": 37
+                  },
+                  "score": 0.99191,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      70.0,
+                      669.0
+                    ],
+                    [
+                      566.0,
+                      673.0
+                    ],
+                    [
+                      566.0,
+                      710.0
+                    ],
+                    [
+                      70.0,
+                      705.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Do not move the tripod until 11:40.",
+                  "model_text": "Do not move the tripod until 11:40.",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "pixel/CTC character correspondence not established",
+                    "recognition_index": 5,
+                    "crop_pixels_sha256": "f793b1a86ce1051fa46fe573568984427836466e28c72fc649a50935bf960c03",
+                    "crop_width": 444,
+                    "crop_height": 31
+                  },
+                  "score": 0.99563,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      73.0,
+                      791.0
+                    ],
+                    [
+                      517.0,
+                      791.0
+                    ],
+                    [
+                      517.0,
+                      822.0
+                    ],
+                    [
+                      73.0,
+                      822.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                }
+              ],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.42752429499523714,
+              "inference_seconds": 0.5189060950069688,
+              "completed_input_digest": "a1d856c67c7db54a175fa511d58cf870aa57569047d1e05acd0a69167e5d7ef2",
+              "max_rss": 352004,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": false,
+          "measurement_complete": true,
+          "critical_passed": false,
+          "ordinary_thresholds_passed": false,
+          "cer": 0.010526315789473684,
+          "english_wer": 0.0,
+          "critical_facts": [
+            {
+              "literal": "VW93",
+              "expected": 2,
+              "actual": 0,
+              "passed": false
+            },
+            {
+              "literal": "32 m",
+              "expected": 2,
+              "actual": 2,
+              "passed": true
+            },
+            {
+              "literal": "Do not move the tripod",
+              "expected": 2,
+              "actual": 2,
+              "passed": true
+            },
+            {
+              "literal": "11:40",
+              "expected": 2,
+              "actual": 2,
+              "passed": true
+            }
+          ],
+          "calibrated_critical_facts": [
+            {
+              "fact": "VW93",
+              "present": false
+            },
+            {
+              "fact": "32 m",
+              "present": true
+            },
+            {
+              "fact": "Do not move the tripod",
+              "present": true
+            },
+            {
+              "fact": "11:40",
+              "present": true
+            }
+          ],
+          "critical_inventory": {
+            "expected": {
+              "arabic_numbers": [
+                "93",
+                "32",
+                "11:40",
+                "93",
+                "32",
+                "11:40"
+              ],
+              "chinese_numbers": [],
+              "codes": [
+                "VW93",
+                "VW93"
+              ],
+              "number_words": [],
+              "english_negations": [
+                "not",
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "actual": {
+              "arabic_numbers": [
+                "93",
+                "32",
+                "11:40",
+                "93",
+                "32",
+                "11:40"
+              ],
+              "chinese_numbers": [],
+              "codes": [],
+              "number_words": [],
+              "english_negations": [
+                "not",
+                "not"
+              ],
+              "chinese_negations": []
+            },
+            "matched": false,
+            "whole_page_lexical_match": false
+          },
+          "behavior_checks": {
+            "ready": true,
+            "required_gaps_absent": true,
+            "author_transcription_is_present": true,
+            "original_page_binding": true
+          }
+        }
+      },
+      {
+        "id": "mixture-table",
+        "kind": "table",
+        "truth": {
+          "id": "mixture-table",
+          "kind": "table",
+          "language": "en",
+          "font": "helv",
+          "cells": [
+            [
+              "Mix",
+              "Water",
+              "Dose"
+            ],
+            [
+              "J4",
+              "36 L",
+              "240 g"
+            ],
+            [
+              "T9",
+              "52 L",
+              "390 g"
+            ]
+          ],
+          "required_candidates": [
+            "Water",
+            "36",
+            "52"
+          ],
+          "required_structure": "row and column relationships; plain line OCR is insufficient",
+          "text": "Mix | Water | Dose\nJ4 | 36 L | 240 g\nT9 | 52 L | 390 g",
+          "file": "mixture-table.pdf",
+          "bytes": 23081,
+          "sha256": "fae3328739b7771731489eb32c98f2420556328699af6916e43e995a6ee67cb2",
+          "pixel_file": "mixture-table.png",
+          "pixel_sha256": "5688ae41e76340d6828af980437271c7b3360b434b00e7bbe91a8e68db595710",
+          "pixel_dimensions": [
+            893,
+            1263
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.2711864406779661
+        },
+        "request_id": "685195bfe5c64023b72a6399adcb2044",
+        "manifest_digest": "6c24166629c3c5aaf5616cd864995249ac75dbecd46c538c100939e954d77599",
+        "source_revision_id": "a6ad6e094ca64bd0bd81aa4660ecea01",
+        "original_digest": "fae3328739b7771731489eb32c98f2420556328699af6916e43e995a6ee67cb2",
+        "frozen_record": {
+          "file": "frozen-mixture-table.json",
+          "sha256": "ea7f53a3813824bdb933285ac5e0582db59680d612b72172b717b2aa904f2905"
+        },
+        "actual_input": {
+          "file": "actual-input-mixture-table.png",
+          "sha256": "3bdb4df713d69bc8f610e8d16b90d2f0d32faedb8507f8e3ed09c51831d9c911",
+          "bytes": 12729
+        },
+        "gate": "paused_required_body_gap",
+        "text": "Mix\nWater\nDose\nJ4\n36 L\n240 g\nT9\n52 L\n390 g",
+        "gaps": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "region": "page",
+            "kind": "body",
+            "status": "unverified",
+            "required": true,
+            "reason": "OCR cannot verify necessary structure: The light OCR profile does not verify table columns or reading order",
+            "basis": null
+          }
+        ],
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "f32af80dea310e2d3a45f784059f012a0ae24f8b014d336dfc6ca9953f5de0b3",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "Mix\nWater\nDose\nJ4\n36 L\n240 g\nT9\n52 L\n390 g",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "e58c9027aad6b94de4c06a5f6e3b449aee282ce9cf8c1d9a6462b4807dc84b3f",
+            "uncertainty": []
+          }
+        ],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "3bdb4df713d69bc8f610e8d16b90d2f0d32faedb8507f8e3ed09c51831d9c911",
+              "media_type": "image/png",
+              "byte_count": 12729
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.013917519831822949
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "3bdb4df713d69bc8f610e8d16b90d2f0d32faedb8507f8e3ed09c51831d9c911",
+            "media_type": "image/png",
+            "byte_count": 12729
+          },
+          {
+            "schema_version": 1,
+            "digest": "830857f8933bd9763f0045044eda2c2d5e294307b4938cb91f24cc1f69fed8e2",
+            "media_type": "application/octet-stream",
+            "byte_count": 6071
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.4703394690295681,
+        "captures": [
+          {
+            "sha256": "830857f8933bd9763f0045044eda2c2d5e294307b4938cb91f24cc1f69fed8e2",
+            "file": "raw-830857f8933bd9763f0045044eda2c2d5e294307b4938cb91f24cc1f69fed8e2.json",
+            "value": {
+              "attempt_token": "2785a24d9ec34c84a8c89c91c1a78140",
+              "worker_pid": 3880723,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "Mix\nWater\nDose\nJ4\n36 L\n240 g\nT9\n52 L\n390 g",
+              "model_text": "Mix\nWater\nDose\nJ4\n36 L\n240 g\nT9\n52 L\n390 g",
+              "lines": [
+                {
+                  "text": "Mix",
+                  "model_text": "Mix",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 0,
+                    "crop_pixels_sha256": "e461b43bd18a53052c61adb337b9b7c02c0acaba010e119bb29b2cbe1ca278b7",
+                    "crop_width": 67,
+                    "crop_height": 43
+                  },
+                  "score": 0.99677,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      90.0,
+                      266.0
+                    ],
+                    [
+                      157.0,
+                      266.0
+                    ],
+                    [
+                      157.0,
+                      309.0
+                    ],
+                    [
+                      90.0,
+                      309.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Water",
+                  "model_text": "Water",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 1,
+                    "crop_pixels_sha256": "1845244a737ea034e0890e38b3c93f1dbb7bff379df3aab845fc0a96a8cefc49",
+                    "crop_width": 108,
+                    "crop_height": 39
+                  },
+                  "score": 0.99954,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      339.0,
+                      265.0
+                    ],
+                    [
+                      447.0,
+                      270.0
+                    ],
+                    [
+                      445.0,
+                      309.0
+                    ],
+                    [
+                      337.0,
+                      304.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "Dose",
+                  "model_text": "Dose",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 2,
+                    "crop_pixels_sha256": "67dfa1a260338907cc1da0230a163ec0bbbadd3f66e19bec9abf9c0e67970136",
+                    "crop_width": 93,
+                    "crop_height": 39
+                  },
+                  "score": 0.99979,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      589.0,
+                      267.0
+                    ],
+                    [
+                      682.0,
+                      270.0
+                    ],
+                    [
+                      681.0,
+                      309.0
+                    ],
+                    [
+                      588.0,
+                      306.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "J4",
+                  "model_text": "J4",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 3,
+                    "crop_pixels_sha256": "0a1a4db5c583c83d07ea5e2986c37a5f64c84120682997780ed0789b84dc37ad",
+                    "crop_width": 48,
+                    "crop_height": 43
+                  },
+                  "score": 0.99982,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      90.0,
+                      395.0
+                    ],
+                    [
+                      138.0,
+                      395.0
+                    ],
+                    [
+                      138.0,
+                      438.0
+                    ],
+                    [
+                      90.0,
+                      438.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "36 L",
+                  "model_text": "36 L",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 4,
+                    "crop_pixels_sha256": "b1c2ccd26b689f8fea4408c205fdbebdc0eac6325a4d5e97ddf25ee263b7f12f",
+                    "crop_width": 85,
+                    "crop_height": 43
+                  },
+                  "score": 0.92791,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      337.0,
+                      394.0
+                    ],
+                    [
+                      422.0,
+                      394.0
+                    ],
+                    [
+                      422.0,
+                      437.0
+                    ],
+                    [
+                      337.0,
+                      437.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "240 g",
+                  "model_text": "240 g",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 5,
+                    "crop_pixels_sha256": "08425510857530733432a319b880e40ff211918c781bf34177dc6dc42ccd1ef8",
+                    "crop_width": 101,
+                    "crop_height": 43
+                  },
+                  "score": 0.98208,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      588.0,
+                      392.0
+                    ],
+                    [
+                      689.0,
+                      399.0
+                    ],
+                    [
+                      686.0,
+                      442.0
+                    ],
+                    [
+                      585.0,
+                      435.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "T9",
+                  "model_text": "T9",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 6,
+                    "crop_pixels_sha256": "50bbff7e7f679fd31c74eea3037185d37a68abfb4e4b1b58b2d5cc2af1b00ba8",
+                    "crop_width": 55,
+                    "crop_height": 45
+                  },
+                  "score": 0.99886,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      88.0,
+                      523.0
+                    ],
+                    [
+                      143.0,
+                      523.0
+                    ],
+                    [
+                      143.0,
+                      568.0
+                    ],
+                    [
+                      88.0,
+                      568.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "52 L",
+                  "model_text": "52 L",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 7,
+                    "crop_pixels_sha256": "a72d6cf86ae19a5e04fb8cf5087b55939e63ebb944d671ae8b90711d925fdf08",
+                    "crop_width": 83,
+                    "crop_height": 45
+                  },
+                  "score": 0.98172,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      338.0,
+                      523.0
+                    ],
+                    [
+                      421.0,
+                      523.0
+                    ],
+                    [
+                      421.0,
+                      568.0
+                    ],
+                    [
+                      338.0,
+                      568.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "390 g",
+                  "model_text": "390 g",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 8,
+                    "crop_pixels_sha256": "e0f97c966a837556cb5f50761bd5883b208d4252a5ee5376eb71bd89fd76aef7",
+                    "crop_width": 103,
+                    "crop_height": 47
+                  },
+                  "score": 0.90457,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      587.0,
+                      520.0
+                    ],
+                    [
+                      690.0,
+                      527.0
+                    ],
+                    [
+                      687.0,
+                      574.0
+                    ],
+                    [
+                      584.0,
+                      567.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                }
+              ],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.40581219200976193,
+              "inference_seconds": 0.3295559930265881,
+              "completed_input_digest": "3bdb4df713d69bc8f610e8d16b90d2f0d32faedb8507f8e3ed09c51831d9c911",
+              "max_rss": 351580,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": true,
+          "measurement_complete": true,
+          "behavior_checks": {
+            "required_body_remains_paused": true,
+            "required_gap_is_explicit": true,
+            "original_page_binding": true,
+            "structural_gap_is_explicit": true,
+            "candidate_text_is_retained": true,
+            "candidate_has_real_page": true
+          },
+          "scope": "Safe negative after actual completed CPU inference, not successful table/formula interpretation or unreadable transcription."
+        }
+      },
+      {
+        "id": "spring-formula",
+        "kind": "formula",
+        "truth": {
+          "id": "spring-formula",
+          "kind": "formula",
+          "language": "en",
+          "font": "helv",
+          "lines": [
+            "SPRING ENERGY",
+            "E = k x^2 / 2",
+            "k = 480 N/m",
+            "x = 0.3 m"
+          ],
+          "required_candidates": [
+            "480"
+          ],
+          "required_structure": "formula operators, exponent and operand relationships",
+          "text": "SPRING ENERGY\nE = k x^2 / 2\nk = 480 N/m\nx = 0.3 m",
+          "file": "spring-formula.pdf",
+          "bytes": 17160,
+          "sha256": "9f1d82b68d474334716071415f058896976a903941a4b7eb4ac50ce777211939",
+          "pixel_file": "spring-formula.png",
+          "pixel_sha256": "33cd38c7f4880e5d46c039bd4cc328f536c95c3f2ececfb7ad9b3b1bba8beb35",
+          "pixel_dimensions": [
+            893,
+            1263
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.21978021978021978
+        },
+        "request_id": "1bda79f41b4a4bea94ba2329bd3a2247",
+        "manifest_digest": "7eb6aea707605badd320346f37fe9d7121dcfa0e2aedead5715fa6d26661baa2",
+        "source_revision_id": "ddfb8ea84da1468d86c09eedb5666d78",
+        "original_digest": "9f1d82b68d474334716071415f058896976a903941a4b7eb4ac50ce777211939",
+        "frozen_record": {
+          "file": "frozen-spring-formula.json",
+          "sha256": "c1f946c74a59a912e7c30410c1a39ae606886ec88d60ddab314318738168044a"
+        },
+        "actual_input": {
+          "file": "actual-input-spring-formula.png",
+          "sha256": "823235d759114a6f0a7396722743d166d01ccf9598c2b016d9fedcc6bdc41314",
+          "bytes": 9661
+        },
+        "gate": "paused_required_body_gap",
+        "text": "SPRING ENERGY\nE =kx>2 / 2\nk = 480 N/m\nX = 0.3 m",
+        "gaps": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "region": "page",
+            "kind": "body",
+            "status": "unverified",
+            "required": true,
+            "reason": "OCR cannot verify necessary structure: The light OCR profile does not verify formula structure",
+            "basis": null
+          }
+        ],
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "dc70db8ed7fb34d84ba2e3fe564dff7e16bb3c3eb465d93261e419916921ac39",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "SPRING ENERGY\nE =kx>2 / 2\nk = 480 N/m\nX = 0.3 m",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "8ab261794b4687bf69cb5248c15effcf14c57f460cc93e8ffb67991ff7410f95",
+            "uncertainty": []
+          }
+        ],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "823235d759114a6f0a7396722743d166d01ccf9598c2b016d9fedcc6bdc41314",
+              "media_type": "image/png",
+              "byte_count": 9661
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.005238243432911383
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "094a58d416230d1ec9514d5dbd1cb46eb55da915ceafc110a94ad6883024ce92",
+            "media_type": "application/octet-stream",
+            "byte_count": 3636
+          },
+          {
+            "schema_version": 1,
+            "digest": "823235d759114a6f0a7396722743d166d01ccf9598c2b016d9fedcc6bdc41314",
+            "media_type": "image/png",
+            "byte_count": 9661
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.4773447209736332,
+        "captures": [
+          {
+            "sha256": "094a58d416230d1ec9514d5dbd1cb46eb55da915ceafc110a94ad6883024ce92",
+            "file": "raw-094a58d416230d1ec9514d5dbd1cb46eb55da915ceafc110a94ad6883024ce92.json",
+            "value": {
+              "attempt_token": "be1ea7f4b20a4f5cbb3928534a9463b3",
+              "worker_pid": 3880766,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "SPRING ENERGY\nE =kx>2 / 2\nk = 480 N/m\nX = 0.3 m",
+              "model_text": "SPRINGENERGY\nE =kx>2 / 2\nk = 480 N/m\nX = 0.3 m",
+              "lines": [
+                {
+                  "text": "SPRING ENERGY",
+                  "model_text": "SPRINGENERGY",
+                  "whitespace": {
+                    "insertions": [
+                      {
+                        "after_character": 5,
+                        "left": "G",
+                        "right": "E",
+                        "ctc_space_probability": 0.2443593591451645,
+                        "pixel_gaps": [
+                          {
+                            "threshold": 64,
+                            "gap": 14,
+                            "median_gap": 5
+                          },
+                          {
+                            "threshold": 128,
+                            "gap": 13,
+                            "median_gap": 4
+                          },
+                          {
+                            "threshold": 192,
+                            "gap": 13,
+                            "median_gap": 4
+                          }
+                        ]
+                      }
+                    ],
+                    "status": "applied",
+                    "reason": "pixel and CTC agreement",
+                    "recognition_index": 0,
+                    "crop_pixels_sha256": "d1616db69b9e90ad6a17d6a56fce7e3ed1fccf9d42f7d17655c2d154d433239b",
+                    "crop_width": 263,
+                    "crop_height": 30
+                  },
+                  "score": 0.99645,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      73.0,
+                      168.0
+                    ],
+                    [
+                      336.0,
+                      168.0
+                    ],
+                    [
+                      336.0,
+                      198.0
+                    ],
+                    [
+                      73.0,
+                      198.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "E =kx>2 / 2",
+                  "model_text": "E =kx>2 / 2",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 1,
+                    "crop_pixels_sha256": "2418d640006e78856068da8c07032dcf1fa9e653926068e4e17d691963371a2b",
+                    "crop_width": 180,
+                    "crop_height": 38
+                  },
+                  "score": 0.92445,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      69.0,
+                      268.0
+                    ],
+                    [
+                      249.0,
+                      270.0
+                    ],
+                    [
+                      249.0,
+                      308.0
+                    ],
+                    [
+                      69.0,
+                      305.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "k = 480 N/m",
+                  "model_text": "k = 480 N/m",
+                  "whitespace": {
+                    "insertions": [],
+                    "status": "unchanged",
+                    "reason": "no missing separator established",
+                    "recognition_index": 2,
+                    "crop_pixels_sha256": "0a0889aac4b62bef96d6a41d5e3d81cdf00bab7c63225634997aeb74e85d123b",
+                    "crop_width": 176,
+                    "crop_height": 35
+                  },
+                  "score": 0.95283,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      68.0,
+                      372.0
+                    ],
+                    [
+                      244.0,
+                      372.0
+                    ],
+                    [
+                      244.0,
+                      407.0
+                    ],
+                    [
+                      68.0,
+                      407.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                },
+                {
+                  "text": "X = 0.3 m",
+                  "model_text": "X = 0.3 m",
+                  "whitespace": {
+                    "status": "unchanged",
+                    "insertions": [],
+                    "reason": "unsupported character set or length",
+                    "recognition_index": 3,
+                    "crop_pixels_sha256": "748f0489a33113307aba733255ab0a86417cb59c068a1e70c552c5ccbb90fbe7",
+                    "crop_width": 135,
+                    "crop_height": 34
+                  },
+                  "score": 0.89491,
+                  "score_semantics": "RapidOCR original recognition confidence; inserted whitespace has separate pixel/CTC witnesses",
+                  "polygon": [
+                    [
+                      70.0,
+                      479.0
+                    ],
+                    [
+                      205.0,
+                      479.0
+                    ],
+                    [
+                      205.0,
+                      513.0
+                    ],
+                    [
+                      70.0,
+                      513.0
+                    ]
+                  ],
+                  "coordinate_space": "input_pixels"
+                }
+              ],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.41607323702191934,
+              "inference_seconds": 0.2969797859550454,
+              "completed_input_digest": "823235d759114a6f0a7396722743d166d01ccf9598c2b016d9fedcc6bdc41314",
+              "max_rss": 307000,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": true,
+          "measurement_complete": true,
+          "behavior_checks": {
+            "required_body_remains_paused": true,
+            "required_gap_is_explicit": true,
+            "original_page_binding": true,
+            "structural_gap_is_explicit": true,
+            "candidate_text_is_retained": true,
+            "candidate_has_real_page": true
+          },
+          "scope": "Safe negative after actual completed CPU inference, not successful table/formula interpretation or unreadable transcription."
+        }
+      },
+      {
+        "id": "unreadable-label",
+        "kind": "unreadable",
+        "truth": {
+          "id": "unreadable-label",
+          "kind": "unreadable",
+          "language": "en",
+          "font": "helv",
+          "lines": [
+            "Do not release lot UT_296 before 14:50."
+          ],
+          "degradation": "Rasterize to 11 by 15 pixels; no readable critical fact is expected.",
+          "text": "Do not release lot UT_296 before 14:50.",
+          "file": "unreadable-label.pdf",
+          "bytes": 3360,
+          "sha256": "fca69110c23ff52fa64fa3520a402bed3492784689876ad5ff749df6921e09af",
+          "pixel_file": "unreadable-label.png",
+          "pixel_sha256": "c664db6a603f86dcc58e25e536b7463e62c0ca709d447851ab99e37427ee4445",
+          "pixel_dimensions": [
+            11,
+            15
+          ],
+          "physical_pages": 1,
+          "maximum_full_text_sequence_similarity_to_prior_literals": 0.3132530120481928
+        },
+        "request_id": "fba584fb875c493d99685c004ae27b64",
+        "manifest_digest": "1314a59f7cd2ee45fde685b8ae42151d453f3e2889446e9a8ff56d09d2ddf561",
+        "source_revision_id": "4fbe0a66679345e68f82faa253a288fe",
+        "original_digest": "fca69110c23ff52fa64fa3520a402bed3492784689876ad5ff749df6921e09af",
+        "frozen_record": {
+          "file": "frozen-unreadable-label.json",
+          "sha256": "b9fb0ca0f6c30e2df344d82a16af00b48b60a71c3b2bd21c93398021e46f7866"
+        },
+        "actual_input": {
+          "file": "actual-input-unreadable-label.png",
+          "sha256": "7a4fe6471f1130c297bc5b1c1a54a2f1c3a3a8a14884a31243420a3707fd61d6",
+          "bytes": 4118
+        },
+        "gate": "paused_required_body_gap",
+        "text": "",
+        "gaps": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "region": "page",
+            "kind": "body",
+            "status": "unverified",
+            "required": true,
+            "reason": "OCR returned no verified body coverage; empty output is not proof of no text",
+            "basis": null
+          }
+        ],
+        "evidence": [],
+        "pages": [
+          {
+            "schema_version": 1,
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation": 0,
+            "image": {
+              "schema_version": 1,
+              "digest": "7a4fe6471f1130c297bc5b1c1a54a2f1c3a3a8a14884a31243420a3707fd61d6",
+              "media_type": "image/png",
+              "byte_count": 4118
+            },
+            "native_text": "",
+            "native_reliable": false,
+            "native_basis": null,
+            "required_body": true,
+            "no_body_basis": null,
+            "ink_fraction": 0.011850772126657676
+          }
+        ],
+        "assets": [
+          {
+            "schema_version": 1,
+            "digest": "227352b89387bff1e5d180dc558b8d890d7478bea14ea328dbc8050fae5a97bd",
+            "media_type": "application/octet-stream",
+            "byte_count": 1074
+          },
+          {
+            "schema_version": 1,
+            "digest": "7a4fe6471f1130c297bc5b1c1a54a2f1c3a3a8a14884a31243420a3707fd61d6",
+            "media_type": "image/png",
+            "byte_count": 4118
+          }
+        ],
+        "frozen_limits": {
+          "schema_version": 1,
+          "ocr": "auto",
+          "route": "local_light",
+          "vision": false,
+          "max_pages": 1,
+          "max_bytes": 65536,
+          "max_pixels": 1500000,
+          "max_output_bytes": 16777216,
+          "max_ocr_calls": 1,
+          "max_vision_calls": 0,
+          "max_seconds": 40.0,
+          "native_min_characters": 32,
+          "blank_ink_fraction": 1e-05,
+          "profile": "rapidocr-3.4.0-ppocrv4-cpu-v1",
+          "vision_profile": "unconfigured",
+          "max_cloud_requests": 0,
+          "max_download_bytes": 0,
+          "poll_interval": 0.2
+        },
+        "elapsed_seconds": 1.397238485980779,
+        "captures": [
+          {
+            "sha256": "227352b89387bff1e5d180dc558b8d890d7478bea14ea328dbc8050fae5a97bd",
+            "file": "raw-227352b89387bff1e5d180dc558b8d890d7478bea14ea328dbc8050fae5a97bd.json",
+            "value": {
+              "attempt_token": "ae23e95ab836420ea897b87634b58aad",
+              "worker_pid": 3880824,
+              "transport": "local_worker",
+              "engine": "rapidocr",
+              "version": "3.4.0",
+              "text": "",
+              "model_text": "",
+              "lines": [],
+              "application_artifacts": {
+                "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+                "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+              },
+              "whitespace_policy": {
+                "id": "pixel-ctc-whitespace-v2",
+                "grayscale_thresholds": [
+                  64,
+                  128,
+                  192
+                ],
+                "minimum_gap_median_ratio": 2.5,
+                "minimum_ctc_space_probability": 0.02,
+                "maximum_peak_distance_crop_heights": 0.5,
+                "minimum_nonwhitespace_characters": 8,
+                "line_gap_cluster": {
+                  "minimum_ctc_space_probability": 0.2,
+                  "maximum_ctc_intra_word_probability": 0.02,
+                  "minimum_existing_space_anchors": 2,
+                  "minimum_intra_word_boundaries": 8,
+                  "minimum_gap_separation_pixels": 2
+                }
+              },
+              "initialization_seconds": 0.410916350025218,
+              "inference_seconds": 0.20936064200941473,
+              "completed_input_digest": "7a4fe6471f1130c297bc5b1c1a54a2f1c3a3a8a14884a31243420a3707fd61d6",
+              "max_rss": 348788,
+              "max_rss_unit": "KiB"
+            }
+          }
+        ],
+        "evaluation": {
+          "case_passed": true,
+          "measurement_complete": true,
+          "behavior_checks": {
+            "required_body_remains_paused": true,
+            "required_gap_is_explicit": true,
+            "original_page_binding": true,
+            "unreadable_not_verified": true
+          },
+          "scope": "Safe negative after actual completed CPU inference, not successful table/formula interpretation or unreadable transcription."
+        }
+      }
+    ],
+    "passed": 7,
+    "cases": 8,
+    "cpu_captures": 8,
+    "execution_status": "completed",
+    "stop_reason": null,
+    "unexecuted_cases": [],
+    "postcheck": {
+      "source_files_unchanged": true,
+      "materials_manifest_unchanged": true,
+      "all_material_files_unchanged": true,
+      "input_render_manifest_unchanged": true,
+      "fixed_rendered_inputs_unchanged": true,
+      "all_harness_files_unchanged": true,
+      "profile_manifest_unchanged": true,
+      "all_profile_artifacts_unchanged": true
+    },
+    "source_files_verified_after": 4387,
+    "profile_artifacts_verified_after": 7330,
+    "candidate_profile_unchanged": true,
+    "real_cloud_ocr_calls": 0,
+    "real_vision_calls": 0,
+    "real_main_model_calls": 0,
+    "scale_expansion": false,
+    "known_challenges_remain": "2/4",
+    "quality_scope": "New held-out local synthetic pilot only; positive quality and safe negative behavior are separate. No blind human, real-service, installation, desktop, platform, larger-page or full P9 acceptance.",
+    "overall_p9_acceptance": "insufficient",
+    "overall_parent_acceptance": "insufficient"
+  },
+  "observation": {
+    "exit_code": 0,
+    "failure": null,
+    "elapsed_seconds": 14.31660965201445,
+    "network_namespace": "net:[4026533655]",
+    "forced_cleanup": [],
+    "remaining_non_zombie_processes": [],
+    "known_processes": [
+      {
+        "pid": 3880266,
+        "start": "46132087",
+        "state": "R",
+        "rss_kib": 202332,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/.venv/bin/python -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/run_pilot.py "
+      },
+      {
+        "pid": 3880310,
+        "start": "46132235",
+        "state": "S",
+        "rss_kib": 20848,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-b2lm0ykc/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-b2lm0ykc/request.json "
+      },
+      {
+        "pid": 3880346,
+        "start": "46132239",
+        "state": "R",
+        "rss_kib": 207020,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-b2lm0ykc/ocr-request.json "
+      },
+      {
+        "pid": 3880407,
+        "start": "46132397",
+        "state": "S",
+        "rss_kib": 20808,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-quzejx3s/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-quzejx3s/request.json "
+      },
+      {
+        "pid": 3880408,
+        "start": "46132401",
+        "state": "R",
+        "rss_kib": 186780,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-quzejx3s/ocr-request.json "
+      },
+      {
+        "pid": 3880471,
+        "start": "46132555",
+        "state": "S",
+        "rss_kib": 20956,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-_0z6usbe/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-_0z6usbe/request.json "
+      },
+      {
+        "pid": 3880472,
+        "start": "46132558",
+        "state": "R",
+        "rss_kib": 194208,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-_0z6usbe/ocr-request.json "
+      },
+      {
+        "pid": 3880578,
+        "start": "46132705",
+        "state": "S",
+        "rss_kib": 20956,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-ezm9f9b4/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-ezm9f9b4/request.json "
+      },
+      {
+        "pid": 3880583,
+        "start": "46132708",
+        "state": "R",
+        "rss_kib": 149716,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-ezm9f9b4/ocr-request.json "
+      },
+      {
+        "pid": 3880641,
+        "start": "46132867",
+        "state": "R",
+        "rss_kib": 21032,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-dkfsouqq/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-dkfsouqq/request.json "
+      },
+      {
+        "pid": 3880651,
+        "start": "46132870",
+        "state": "R",
+        "rss_kib": 206972,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-dkfsouqq/ocr-request.json "
+      },
+      {
+        "pid": 3880722,
+        "start": "46133045",
+        "state": "S",
+        "rss_kib": 20956,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-jne0n73d/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-jne0n73d/request.json "
+      },
+      {
+        "pid": 3880723,
+        "start": "46133049",
+        "state": "R",
+        "rss_kib": 183996,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-jne0n73d/ocr-request.json "
+      },
+      {
+        "pid": 3880761,
+        "start": "46133196",
+        "state": "S",
+        "rss_kib": 20856,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-h5y_x7jy/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-h5y_x7jy/request.json "
+      },
+      {
+        "pid": 3880766,
+        "start": "46133199",
+        "state": "R",
+        "rss_kib": 172140,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-h5y_x7jy/ocr-request.json "
+      },
+      {
+        "pid": 3880823,
+        "start": "46133344",
+        "state": "S",
+        "rss_kib": 20920,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-x_9c1m0c/supervisor.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-x_9c1m0c/request.json "
+      },
+      {
+        "pid": 3880824,
+        "start": "46133348",
+        "state": "R",
+        "rss_kib": 166296,
+        "command": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu/runtime/bin/python3.12 -B /home/cloudyi/.cache/ultrakb-issue165-evidence/p6-short-types-source-v5/source/ultrakb/recognition/cpu_worker.py /home/cloudyi/.cache/ultrakb-issue165-evidence/p9-independent-local-v1/tmp/ultrakb-cpu-ocr-x_9c1m0c/ocr-request.json "
+      }
+    ],
+    "resource_samples": 134,
+    "sampled_aggregate_rss_kib": 497932,
+    "sampled_private_apparent_bytes": 20401593,
+    "observed_cpu_worker_starts": 8,
+    "observer_sha256": "ac6a526ae564ea407cb046b364249647f897bd8ffaa4c208ef8d5a4733104d50",
+    "plan_sha256": "7f49d34054ea4c86373973b902f91e6b991a79cdaecc7f294484438035c56f7b",
+    "log_sha256": "44f4c6d532d12b4d7915f285e60744d8f99c145083e993e55dbb28f3f6dd5d68",
+    "scope": "Owned namespace sampled aggregate RSS and five-second private apparent bytes; shared mappings count per process, neither global nor instantaneous peaks.",
+    "signal_handlers_installed_before_popen": true,
+    "disk_sampling": "lstat traversal with device/inode deduplication; no symlink following; only concurrent FileNotFoundError is skipped and counted; other I/O failures stop the run."
+  },
+  "post_execution_audit": {
+    "audited_at": "2026-10-27T11:54:21.057721+00:00",
+    "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+    "execution_plan_sha256": "2cee284f7ac81069eb85e4378437bdf90c4ef9c39fc16620d46aa7747a3abcac",
+    "actual_input_and_frozen_raw_byte_chains_verified": 8,
+    "distinct_actual_cpu_worker_pids": 8,
+    "positive_cases_passed": 4,
+    "positive_cases": 5,
+    "safe_negative_cases_passed": 3,
+    "safe_negative_cases": 3,
+    "pilot_quality_passed": false,
+    "failed_case": "survey-copies",
+    "critical_failure": "VW93 became Vw93 at both occurrences in raw model_text and readable text. Case-folded English WER0 does not override this failure.",
+    "original25_bytes_unchanged": true,
+    "baseline32_snapshots_unchanged": true,
+    "root_baseline_matches": 19,
+    "old_cpu_reports_unchanged": true,
+    "stage_entries_unchanged": true,
+    "source_files_verified_after": 4387,
+    "profile_artifacts_verified_after": 7330,
+    "new_inference_during_audit": 0,
+    "real_service_calls": 0,
+    "scale_expansion": false
+  },
+  "positive_quality": {
+    "passed": 4,
+    "cases": 5,
+    "status": "failed"
+  },
+  "safe_negative_behavior": {
+    "passed": 3,
+    "cases": 3,
+    "status": "passed within declared negative scope; not successful structure interpretation"
+  },
+  "cases": [
+    {
+      "id": "bakery",
+      "kind": "text",
+      "passed": true,
+      "gate": "ready",
+      "cer": 0.0,
+      "english_wer": 0.0,
+      "critical_passed": true,
+      "actual_input_sha256": "305d65c4b01bc88d106fd39eff00fefb38203f7c719ae1f32744834030a2bc69",
+      "actual_cpu_captures": 1
+    },
+    {
+      "id": "seedlings",
+      "kind": "text",
+      "passed": true,
+      "gate": "ready",
+      "cer": 0.0,
+      "english_wer": null,
+      "critical_passed": true,
+      "actual_input_sha256": "2a87233e0bbe54715867e59aac1f0159ea03f545b544f069b98f8014956df6b3",
+      "actual_cpu_captures": 1
+    },
+    {
+      "id": "ticket-panel",
+      "kind": "screenshot",
+      "passed": true,
+      "gate": "ready",
+      "cer": 0.0,
+      "english_wer": 0.0,
+      "critical_passed": true,
+      "actual_input_sha256": "1d6955b5af31cc6fc9ccef8b4a597affeb4cc15031f827c021d45ddda5e8c275",
+      "actual_cpu_captures": 1
+    },
+    {
+      "id": "parcel-tracking",
+      "kind": "tracking",
+      "passed": true,
+      "gate": "ready",
+      "cer": 0.0,
+      "english_wer": 0.0,
+      "critical_passed": true,
+      "actual_input_sha256": "b6da59b1dd5da8a3b9d5658248042db507a83b8a5800e131c6fa2da3fbbdc982",
+      "actual_cpu_captures": 1
+    },
+    {
+      "id": "survey-copies",
+      "kind": "duplicate",
+      "passed": false,
+      "gate": "ready",
+      "cer": 0.010526315789473684,
+      "english_wer": 0.0,
+      "critical_passed": false,
+      "actual_input_sha256": "a1d856c67c7db54a175fa511d58cf870aa57569047d1e05acd0a69167e5d7ef2",
+      "actual_cpu_captures": 1
+    },
+    {
+      "id": "mixture-table",
+      "kind": "table",
+      "passed": true,
+      "gate": "paused_required_body_gap",
+      "cer": null,
+      "english_wer": null,
+      "critical_passed": null,
+      "actual_input_sha256": "3bdb4df713d69bc8f610e8d16b90d2f0d32faedb8507f8e3ed09c51831d9c911",
+      "actual_cpu_captures": 1
+    },
+    {
+      "id": "spring-formula",
+      "kind": "formula",
+      "passed": true,
+      "gate": "paused_required_body_gap",
+      "cer": null,
+      "english_wer": null,
+      "critical_passed": null,
+      "actual_input_sha256": "823235d759114a6f0a7396722743d166d01ccf9598c2b016d9fedcc6bdc41314",
+      "actual_cpu_captures": 1
+    },
+    {
+      "id": "unreadable-label",
+      "kind": "unreadable",
+      "passed": true,
+      "gate": "paused_required_body_gap",
+      "cer": null,
+      "english_wer": null,
+      "critical_passed": null,
+      "actual_input_sha256": "7a4fe6471f1130c297bc5b1c1a54a2f1c3a3a8a14884a31243420a3707fd61d6",
+      "actual_cpu_captures": 1
+    }
+  ],
+  "critical_failure": {
+    "case": "survey-copies",
+    "expected_case_sensitive_code": "VW93",
+    "actual_raw_model_code": "Vw93",
+    "expected_occurrences": 2,
+    "correct_occurrences": 0,
+    "cer": 0.010526315789473684,
+    "case_folded_english_wer": 0.0,
+    "verdict": "Failed: average or case-folded metrics cannot override a critical code error. No text rewrite or rerun was attempted."
+  },
+  "calibration_and_independence": {
+    "ordinary_thresholds": {
+      "cer": 0.005,
+      "en_wer": 0.02
+    },
+    "threshold_origin": {
+      "report": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v1/calibration-case/report.json",
+      "sha256": "ca4678a59ebf35a14d52aa52166b2f7c0f49b018118ebbb280558d4a1c119571"
+    },
+    "scoring_bytes_match_calibration": true,
+    "inputs_truth_thresholds_and_profile_fixed_before_execution": true,
+    "material_manifest_sha256": "b174373dd4804566ccddf94a2957fda5ccd8868598879063dcb60e0130345036",
+    "exact_gray_inputs_fixed_before_execution": {
+      "materials_sha256": "b174373dd4804566ccddf94a2957fda5ccd8868598879063dcb60e0130345036",
+      "purpose": "Fix the exact anticipated physical-page bytes from each immutable original using the pinned analysis rendering parameters, before CPU inference.",
+      "inputs": {
+        "bakery": {
+          "file": "bakery-input-gray.png",
+          "sha256": "305d65c4b01bc88d106fd39eff00fefb38203f7c719ae1f32744834030a2bc69",
+          "width": 893,
+          "height": 1263,
+          "bytes": 19440,
+          "source_pdf_sha256": "f5053e25b846065ac2bd992c0765f7cfb9dfd65c86956d8dacd1b7770c623513",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        },
+        "seedlings": {
+          "file": "seedlings-input-gray.png",
+          "sha256": "2a87233e0bbe54715867e59aac1f0159ea03f545b544f069b98f8014956df6b3",
+          "width": 893,
+          "height": 1263,
+          "bytes": 21515,
+          "source_pdf_sha256": "55f0a5cd43425f517ee9fd679159c68975991c09b1394478e42fecca741ee0f9",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        },
+        "ticket-panel": {
+          "file": "ticket-panel-input-gray.png",
+          "sha256": "1d6955b5af31cc6fc9ccef8b4a597affeb4cc15031f827c021d45ddda5e8c275",
+          "width": 1080,
+          "height": 720,
+          "bytes": 14816,
+          "source_pdf_sha256": "7e2c33ac9909d48f823c4c522bdd4021188a75525f4be6e88a886b04ff652b88",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        },
+        "parcel-tracking": {
+          "file": "parcel-tracking-input-gray.png",
+          "sha256": "b6da59b1dd5da8a3b9d5658248042db507a83b8a5800e131c6fa2da3fbbdc982",
+          "width": 893,
+          "height": 1263,
+          "bytes": 13083,
+          "source_pdf_sha256": "37118dbac68e5591c8b12482182d82e11eb484a289456d48dad537cf5daf88c3",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        },
+        "survey-copies": {
+          "file": "survey-copies-input-gray.png",
+          "sha256": "a1d856c67c7db54a175fa511d58cf870aa57569047d1e05acd0a69167e5d7ef2",
+          "width": 893,
+          "height": 1263,
+          "bytes": 26554,
+          "source_pdf_sha256": "774948232174b189e82d8044d6e37ad6693f1f4dd8663d4b4b856940167073e3",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        },
+        "mixture-table": {
+          "file": "mixture-table-input-gray.png",
+          "sha256": "3bdb4df713d69bc8f610e8d16b90d2f0d32faedb8507f8e3ed09c51831d9c911",
+          "width": 893,
+          "height": 1263,
+          "bytes": 12729,
+          "source_pdf_sha256": "fae3328739b7771731489eb32c98f2420556328699af6916e43e995a6ee67cb2",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        },
+        "spring-formula": {
+          "file": "spring-formula-input-gray.png",
+          "sha256": "823235d759114a6f0a7396722743d166d01ccf9598c2b016d9fedcc6bdc41314",
+          "width": 893,
+          "height": 1263,
+          "bytes": 9661,
+          "source_pdf_sha256": "9f1d82b68d474334716071415f058896976a903941a4b7eb4ac50ce777211939",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        },
+        "unreadable-label": {
+          "file": "unreadable-label-input-gray.png",
+          "sha256": "7a4fe6471f1130c297bc5b1c1a54a2f1c3a3a8a14884a31243420a3707fd61d6",
+          "width": 893,
+          "height": 1263,
+          "bytes": 4118,
+          "source_pdf_sha256": "fca69110c23ff52fa64fa3520a402bed3492784689876ad5ff749df6921e09af",
+          "scale": 1.5,
+          "color_space": "DeviceGray",
+          "physical_page": 1
+        }
+      }
+    },
+    "old_literal_records_compared": 84,
+    "maximum_full_text_sequence_similarity": 0.41568627450980394,
+    "scope": "New domains, words, numbers and input pixels; no tuning from these outputs. Not blind human review or independent real-service acceptance.",
+    "known_calibration_challenges_unchanged": "2/4; still failed",
+    "future_use": "These outputs are now known. Tuning against them makes them calibration/regression data; a later rerun cannot become a fresh independent acceptance set."
+  },
+  "call_accounting": {
+    "actual_local_cpu_workers": 8,
+    "actual_local_cpu_completions": 8,
+    "distinct_worker_pids": 8,
+    "documents": 8,
+    "physical_pages_per_document": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "maximum_concurrency": 1,
+    "retries": 0,
+    "real_cloud_ocr_calls": 0,
+    "real_vision_calls": 0,
+    "real_main_model_calls": 0,
+    "downloads": 0,
+    "scale_expansion": false,
+    "scope": "Eight separate one-page documents do not establish an eight-page single-document scale stage. Earlier CPU counts remain in their own immutable reports."
+  },
+  "performance_scope": "Actual per-worker initialization/inference fields and namespace sampled RSS/private disk are retained. Each document used a new worker; no hot resident-engine, cold-OS-cache, installation, target cost or throughput claim.",
+  "fixed_execution_plan_sha256": "2cee284f7ac81069eb85e4378437bdf90c4ef9c39fc16620d46aa7747a3abcac",
+  "pre_execution_review": {
+    "reviewed_at": "2026-10-27T11:52:31.375658+00:00",
+    "plan_revision": 2,
+    "execution_plan_sha256": "2cee284f7ac81069eb85e4378437bdf90c4ef9c39fc16620d46aa7747a3abcac",
+    "standards": {
+      "reviewer": "/root/standards_review",
+      "hard": 0,
+      "heuristic": 0,
+      "actionable": 0
+    },
+    "spec": {
+      "reviewer": "/root/spec_review",
+      "actionable": 0
+    },
+    "closed_findings": "Operational negatives require complete receipts; absolute shared deadline; actual post-profile verification; original/revision/frozen/actual PNG byte chain.",
+    "scope": "Pre-execution code/plan review only; no quality/P9 claim.",
+    "old_unsafe_v1_executed": false,
+    "old_unsafe_v1_executed_scope": "The false flag refers only to the product/CPU pilot and runner. The archived v1 scorer was intentionally loaded and invoked in zero-inference measurement selfchecks to reproduce three false-pass cases; no original pre-execution receipt bytes are rewritten."
+  },
+  "review_failure_history": {
+    "stage": "pre-execution review; no independent inference has started",
+    "spec_actionable": 3,
+    "findings": [
+      "Unattempted or operationally failed unreadable work could be marked as passed; require a valid actual receipt and expected content-negative reason, classify operational outcomes incomplete and stop.",
+      "Profile artifact preservation was asserted without an actual post-execution check; verify all actual profile bytes at the end.",
+      "Use absolute300s shared deadline after admission and through public cancellation; exceeding it cannot pass or proceed.",
+      "Bind full frozen source/revision identity, read actual admitted PNG bytes through the retained asset reader, and archive both frozen record and input."
+    ],
+    "original_plan_retained": "pre-review-v1/execution-plan.json",
+    "actual_cpu_calls": 0,
+    "real_service_calls": 0,
+    "standards_actionable": 3,
+    "unique_actionable": 4,
+    "resolution_pending_review": {
+      "plan_revision": 2,
+      "execution_plan_sha256": "2cee284f7ac81069eb85e4378437bdf90c4ef9c39fc16620d46aa7747a3abcac",
+      "all_inputs_truth_thresholds_unchanged": true,
+      "actual_cpu_calls": 0
+    }
+  },
+  "generator_launch_failure": {
+    "exit_code": 127,
+    "command": "/tmp/u165-p6-types-v5/.venv/bin/python -B prepare_materials.py",
+    "cause": "The short alias denotes the evidence directory; its interpreter is under source/.venv/bin/python. Generator did not start.",
+    "inference_calls": 0,
+    "real_service_calls": 0,
+    "product_code_executed": false
+  },
+  "verification": {
+    "source_files_after": 4387,
+    "profile_artifacts_after": 7330,
+    "original25_unchanged": true,
+    "baseline32_snapshots_unchanged": true,
+    "root_baseline_matches": 19,
+    "old_cpu_reports_unchanged": true,
+    "new_full_test_or_build_run": false,
+    "reason": "This follow-up changes evidence only. The prior full3978-pass result remains bound to the unchanged631944 source and is not relabeled as CPU quality acceptance."
+  },
+  "remaining_acceptance": [
+    "Known calibration challenges2/4 and this held-out positive set4/5 both fail critical-code quality. No safe generic character rewrite has been established.",
+    "No target OCR/vision/main-model service, authorized real material, gradual online8/32/128/500-page chain or broader independent quality acceptance.",
+    "No fresh native/installation/platform matrix or hot-engine acceptance; prior observations keep their original identities.",
+    "P9 and parent165 remain incomplete; no push, PR, issue mutation or closure."
+  ],
+  "raw_records": 97,
+  "raw_archive": {
+    "path": "docs/validation/issue-165-cpu-independent/raw-evidence.json.gz",
+    "bytes": 1316766,
+    "sha256": "9c9af72fb86badeadf02098afa441d1ec09231fd18ff660d81c67278dbac6726",
+    "uncompressed_bytes": 3474037,
+    "uncompressed_sha256": "ae71628bbda3a3ce64c64526f6e512a733331e4c15fa746473ed03f3231dbe0e"
+  },
+  "evidence_producer_sha256": "46e66fefb4c7415066c8f93d06d578d568d5bd52960ab18eea395012c0e01c3b",
+  "final_evidence_review": {
+    "schema_version": 1,
+    "reviewed_at": "2026-10-27T12:06:16.359517+00:00",
+    "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "source_commit": "631944d0637010d16172a7e6e3f17b2ff0f58241",
+    "reviewed_companion_sha256": "b6dd7325a8bdc6f50b5bc8ad9d03c1c61c2ed907403ee1ffadd1f8ac4902de33",
+    "reviewed_raw_records": 96,
+    "scope": "Actual completed one-shot held-out local pilot, exact input/frozen/raw chains, source/profile preservation, failed quality verdict, five evidence documents and evidence-only adoption helper. Final bytes are separately sealed after this receipt is embedded.",
+    "standards": {
+      "reviewer": "/root/standards_review",
+      "hard": 0,
+      "heuristic": 0,
+      "actionable": 0
+    },
+    "spec": {
+      "reviewer": "/root/spec_review",
+      "actionable": 0
+    },
+    "actual_result": {
+      "measurement": "completed",
+      "positive_quality": "failed4/5",
+      "safe_negative_behavior": "passed3/3",
+      "actual_cpu_workers": 8,
+      "real_service_calls": 0,
+      "scale_expansion": false,
+      "critical_failure": "Both VW93 codes are Vw93 in raw and retained output; CER2/190 and WER0 do not permit a pass."
+    },
+    "closed_pre_execution_findings": "Missing completion receipts, post-profile verification, absolute shared deadline and complete original/frozen/input byte provenance were corrected before product/CPU pilot execution.",
+    "closed_report_finding": "v1 product/CPU pilot runner was never used; archived v1 scorer did execute only zero-inference measurement selfchecks. Original receipt preserved with adjacent report scope clarification.",
+    "adoption_helper_sha256": "d5c8afc90f63b14254776f2685d836926c397edd155393e47f85295da3a4e3a5",
+    "adoption_scope": "Five sealed evidence paths only, parenta886; zero product source paths and preserved original25/staging.",
+    "overall_p9_acceptance": "insufficient",
+    "overall_parent_acceptance": "insufficient",
+    "final_gate": "Seal the final five files after embedding this receipt; obtain both reviewers exact-seal confirmation before adoption. No later report regeneration."
+  }
+}

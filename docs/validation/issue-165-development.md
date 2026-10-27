@@ -1105,6 +1105,25 @@ independent quality, gradual actual scale and remaining native/platform acceptan
 are insufficient. **P9 and the parent issue remain incomplete.**
 <!-- /ISSUE165_TYPED_CONSUMERS -->
 
+
+
+
+
+
+
+<!-- ISSUE165_LOCAL_HELDOUT -->
+## Held-out local CPU pilot — 2026-10-27
+
+The [new local pilot](issue-165-cpu-independent.md) ran8 actual CPU calls on8 separately
+frozen one-page inputs at source`631944d0637010d16172a7e6e3f17b2ff0f58241`. Positive quality
+passed4/5; safe table/formula/unreadable negative behavior passed3/3. The declared
+pilot **failed**: both `VW93` codes became `Vw93` in raw model output. Existing
+calibration thresholds and critical checks were preserved. Inputs, source and all
+7,330 CPU artifacts stayed exact; no retries, tuning, real services or larger-page
+stage followed. This adds bounded held-out local evidence, not broad independent,
+native/platform or P9 acceptance. Previous known challenges remain2/4.
+<!-- /ISSUE165_LOCAL_HELDOUT -->
+
 ## Open gates and controlled next acceptance
 
 G1 has positive Debian amd64 installed-engine evidence. G2 has actual locked-SDK
@@ -1131,7 +1150,7 @@ or scale acceptance.
 | A2 body/structure; A3 isolated observations; A4 page/assets | Protocol/evidence behavior passed; actual target output quality insufficient |
 | A7 jobs recovery; A8 paired settings; A9 budget/stop/batch | Offline behavior passed; production deployment acceptance insufficient |
 | A10 three-entry / native desktop | Shared entrypoints and offscreen Qt passed; Debian source/frozen X11 all-off flows, frozen CLI/TCP HTTP fixed reads, and bounded frozen offline CPU import/single-page continuation passed; remaining flows, release and platform matrix insufficient |
-| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; the reused eight-page calibration passes, but the same four fixed challenges pass only 2/4 after decimal separator recovery, and independent/scale acceptance remains unexecuted |
+| A11 scale and full chain | Insufficient: no actual online 8→32→128→500-page run; the reused eight-page calibration passes, but the same four fixed challenges pass only 2/4 after decimal separator recovery, and broader independent/scale acceptance remains insufficient; the separate bounded held-out local pilot is reported above |
 
 Development defaults in [default-limits.md](../default-limits.md) are conservative
 bounds, **not calibrated acceptance parameters**. Before target acceptance, fix
