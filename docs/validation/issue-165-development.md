@@ -927,6 +927,20 @@ External X11 input opened the final executable's diagnostic tab and refreshed it
 
 Known quality remains 8/8 calibration and 2/4 fixed challenges. Independent quality, scale, real services, the full production compiler chain and other platforms remain insufficient; **P9 and parent #165 remain incomplete**.
 
+## Frozen setup: enabled global roles remain skipped
+
+[issue-165-frozen-setup-global.json](issue-165-frozen-setup-global.json) records one additional native X11 run of the same final `d9e402c8` Linux bundle. Its 20,317 files and 7,767 embedded modules remained exact before and after. The current committed product at `844ec003` differs from that source only in evidence. No production source, test, model, dependency or parameter changed.
+
+The isolated fixture had globally enabled cloud OCR and dedicated vision with explicitly synthetic `.invalid` endpoints and keys. Vision remained unverified; the main model had no key. The actual wizard still offered independent optional pages, defaulting to off. External input inspected local/cloud OCR and dedicated/reused vision without installing, importing or testing. Returning from vision retained the cloud draft. Explicitly skipping both roles, then returning through their pages, visibly kept both off. The first confirmation review created nothing; returning to change the name and confirming once created only `SkipInheritedKB`.
+
+Two actual frozen CLI settings reads confirmed global OCR/vision still enabled and the new KB explicitly off. The global role configuration and synthetic credential file stayed exact; only the expected one-KB registry entries changed. No local credential file was created. All 96 native tables stayed exact across those reads, with recognition, execution, model-budget, source and processing tables empty. The one initial template publication and six verified CAS files are normal empty-KB initialization, not model or compilation output.
+
+![Native back-navigation keeps OCR skipped](issue-165-frozen-setup-global/back-ocr-off.png)
+
+The GUI exited normally through its menu with code 0 after 208.49 seconds, including operator inspection. The process observer saw no CPU workers, cleanup or remaining children; no profile directory or temporary files remained. Sampled aggregate GUI/descendant RSS peaked at 374,368 KiB and sampled private UI/temporary apparent bytes at 3,811,829; these retain the observer's sampling limits and are not throughput measurements. The private network namespace had no external routes, and all connections were synthetic. This proves no real-service traffic, without claiming a packet capture of every attempted network syscall. Ctrl+Q had no visible effect; normal exit used the actual menu.
+
+All 15 screenshots, plans, observer sources, settings reads, native SQLite/CAS snapshot and resource records are retained in the raw archive. This evidence-only follow-up does not repeat or replace the preceding **3955 passed, 27 skipped, 561 deselected** full suite. Partial-save failure, real services, independent quality, scale, production compiler and other platforms remain unverified. Known challenge quality stays **2/4**; **P9 and #165 remain incomplete**.
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model

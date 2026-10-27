@@ -1811,7 +1811,8 @@
       "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
       "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
       "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance",
-      "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance."
+      "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance.",
+      "frozen_global_skip_followup": "Passed only bounded Debian native choice inspection/back/skip/review/create with enabled but unverified synthetic global OCR/vision; actual frozen settings reads confirm explicit off overrides and exact global preservation. Other flows, quality, services and platforms remain insufficient."
     },
     "A11": {
       "status": "insufficient",
@@ -2911,5 +2912,18 @@
     "frozen_embedded_modules": 7767,
     "native_view_and_refresh_passed": true,
     "overall_p9_acceptance": "insufficient"
+  },
+  "offline_frozen_setup_global_followup": {
+    "report": "docs/validation/issue-165-frozen-setup-global.json",
+    "sha256": "e365f2a9fc9d9e638f4d2d30d854458d085f80ac28ae509f441f1c2e7c649359",
+    "source_commit": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+    "status": "passed within the declared bounded offline flow",
+    "global_enabled_roles_explicitly_skipped": true,
+    "back_and_confirm": "passed",
+    "created_kbs": 1,
+    "cpu_worker_starts": 0,
+    "real_service_calls": 0,
+    "native_natural_exit": 0,
+    "parent_acceptance": "insufficient"
   }
 }
