@@ -1162,3 +1162,11 @@ page/image provenance individually. A missing positive fact or any critical erro
 fails the relevant case. Increase actual document size only after each preceding
 stage passes. A loopback fixture or cache hit never substitutes for target
 throughput. None of these remaining steps is implied to be authorized by this run.
+
+<!-- ISSUE165_CPU_CASE -->
+### CPU字形大小写恢复及最终离线验证
+
+[e4d44aecb872固定源码记录](issue-165-cpu-case.md)：3978 passed, 30 skipped, 561 deselected, 402 warnings in 2569.55s (0:42:49)；实际CPU回归12测试/13推理通过，Linux四入口及冻结CLI自检通过。
+
+新独立集正文3/5、安全负例3/3，质量失败。已知挑战从2/4改善为3/4；旧独立集已转校准，8/8不能当作新验收。首次通用评分16/23和按原协议重评21/23均保留。`Sw_730`、`Wood`和带字距字码仍未解决，真实服务、规模及其余平台证据仍不足，P9与父任务保持未完成。
+<!-- /ISSUE165_CPU_CASE -->

@@ -165,6 +165,21 @@
       "all_members_roundtrip_verified": true,
       "no_generated_runtime_resources_included": true,
       "elapsed_seconds": 4.0609329620492645
+    },
+    "cpu_case_source_snapshot": "e4d44aecb8728623f759a9e7a3527adc5a1a42d7",
+    "cpu_case_source_archive": {
+      "source_commit": "e4d44aecb8728623f759a9e7a3527adc5a1a42d7",
+      "archive": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source-export.tar.gz",
+      "bytes": 78224411,
+      "sha256": "6c10344c53bf38ff5a9e41a8c6b77ed4a42bb3912caaef20b1cce545aabe95c9",
+      "source_manifest_sha256": "c460b2e05a4513ecf0dcc40ccd2f348c2aba7911a3ca99bd9afb7f3ad6dc1d56",
+      "source_files": 4393,
+      "archive_members": 4394,
+      "all_members_roundtrip_verified": true,
+      "no_generated_runtime_resources_included": true,
+      "elapsed_seconds": 6.2347031709505245,
+      "inference_calls": 0,
+      "real_service_calls": 0
     }
   },
   "dependencies": {
@@ -1463,6 +1478,62 @@
         ]
       ],
       "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
+    },
+    "cpu_case_final_full": {
+      "source_commit": "e4d44aecb8728623f759a9e7a3527adc5a1a42d7",
+      "command": [
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "--test-layer",
+        "offline",
+        "--test-layer-report",
+        "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/checks-full-layers.json",
+        "--basetemp",
+        "/tmp/u165-p9-case-v3/checks-full-pytest"
+      ],
+      "exit_code": 0,
+      "stop_reason": null,
+      "elapsed_seconds": 2576.2120356329833,
+      "log_sha256": "8fb9555eab5af9d5ebfd4ba5f3dec54858ee8662c38f667df47c00a90e85698d",
+      "runtime": {
+        "identity": {
+          "version": "0.1.dev348+ge4d44aecb872",
+          "commit": "e4d44aecb8728623f759a9e7a3527adc5a1a42d7"
+        },
+        "origins": {
+          "ultrakb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/ultrakb/__init__.py",
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/PageIndex/pageindex/__init__.py",
+          "ctree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/ChatIndex/ctree/__init__.py",
+          "contextdb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/ConDB/contextdb/__init__.py",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/LiteLLM/litellm/__init__.py"
+        },
+        "versions": {
+          "ultrakb": "0.1.dev348+ge4d44aecb872",
+          "pageindex": "0.3.0.dev3+urltrakb.19",
+          "ictree": "0.1.0+urltrakb.4",
+          "pageindex-condb": "1.0+urltrakb.8",
+          "litellm": "1.87.2+urltrakb.4"
+        },
+        "vendors": {
+          "pageindex": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/PageIndex/pageindex",
+          "ictree": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/ChatIndex/ctree",
+          "pageindex-condb": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/ConDB/contextdb",
+          "litellm": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-case-source-v3/source/vendor/LiteLLM/litellm"
+        }
+      },
+      "source_manifest_sha256": "c460b2e05a4513ecf0dcc40ccd2f348c2aba7911a3ca99bd9afb7f3ad6dc1d56",
+      "summary": "3978 passed, 30 skipped, 561 deselected, 402 warnings in 2569.55s (0:42:49)",
+      "network_namespace": "net:[4026533655]",
+      "interfaces": [
+        [
+          1,
+          "lo"
+        ]
+      ],
+      "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
     }
   },
   "static_checks": {
@@ -1833,7 +1904,8 @@
     "A2": {
       "status": "insufficient",
       "offline_behavior": "passed",
-      "heldout_local_pilot_followup": "New held-out synthetic local pilot completed8 actual CPU calls: positive4/5, safe negatives3/3. Both VW93 occurrences became Vw93 in raw output, so the declared pilot failed. Old known challenges2/4 remain; no model/parameter changes, real services or scale expansion."
+      "heldout_local_pilot_followup": "New held-out synthetic local pilot completed8 actual CPU calls: positive4/5, safe negatives3/3. Both VW93 occurrences became Vw93 in raw output, so the declared pilot failed. Old known challenges2/4 remain; no model/parameter changes, real services or scale expansion.",
+      "cpu_case_followup": "Finale4d44aec known calibration8/8; known challenges3/4; old held-out pilot now known calibration8/8. New held-out positive3/5and safe-negative3/3; Sw_730/Wood critical errors remain. Quality failed and no scale/real-service acceptance."
     },
     "A3": {
       "status": "insufficient",
@@ -2381,6 +2453,56 @@
       "overall_p9_acceptance": "insufficient",
       "overall_parent_acceptance": "insufficient",
       "final_gate": "Seal the final five files after embedding this receipt; obtain both reviewers exact-seal confirmation before adoption. No later report regeneration."
+    },
+    "cpu_case_source_review": {
+      "source_commit": "e4d44aecb8728623f759a9e7a3527adc5a1a42d7",
+      "approved_baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "followup_parent": "1365c0dff37d5db1e2e6a7985e2523609b99e8d4",
+      "recorded_at": "2026-10-27T13:28:20.431507+00:00",
+      "phase": "Ten owned source paths reviewed before finalfull/build; original25 excluded. Prior branch reviews remain in their own immutable reports.",
+      "standards": {
+        "hard": 0,
+        "heuristic": 0,
+        "actionable": 0,
+        "scope": "Exact source/policy/artifact identity, public mixed-size RED, all-anchor geometry guards and preservation. No general mixed-font safety claim."
+      },
+      "spec": {
+        "actionable": 0,
+        "scope": "R08/R09/R11, real pixel/CTC row correspondence, raw model/score retention, cache/history and final helper packaging."
+      },
+      "full_and_build_acceptance_at_this_phase": "pending"
+    },
+    "cpu_case_final_evidence_review": {
+      "recorded_at": "2026-10-27T14:00:03.417597+00:00",
+      "phase": "Final source, terminal engineering evidence and generated draft reviewed by both read-only axes; receipt inclusion and exact six-file seal follow separately",
+      "approved_baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "source_commit": "e4d44aecb8728623f759a9e7a3527adc5a1a42d7",
+      "followup_parent": "1365c0dff37d5db1e2e6a7985e2523609b99e8d4",
+      "reviewed_draft_report_sha256": "6426f2d0f3c117e9310b4b8bcf507311ef549e5d3f76e138ef2b694746e5a369",
+      "reviewed_draft_inputs_sha256": "f241c79112a8e14287fea89fd4fd9a26e6087c2b761264ca546fb590fcef266a",
+      "evidence_producer_sha256": "8faf70596c144eef03bc53790734d698c602d3825e2fd7d515a84361eb5c6e2b",
+      "adoption_helper_sha256": "e21e79a1017b7bd9951d6def7e43fbb43e9c1f07354d38b9c6c883431550659d",
+      "package_audit_script_sha256": "080241426fa1b8b1f7dba34029859e65556d2d645379ed3d45b1f26603f47d61",
+      "standards": {
+        "agent": "/root/standards_review",
+        "hard": 0,
+        "heuristic": 0,
+        "actionable": 0,
+        "verified": "Terminal full/4393 source bytes;777 raw entries/38 cases/144 assets/31 capture receipts;20318 files/7769 embedded modules;FIFO regular-file fix and both failed harness attempts retained;original25/32 snapshots/19 root matches and stage;quality remains failed"
+      },
+      "spec": {
+        "agent": "/root/spec_review",
+        "actionable": 0,
+        "verified": "Exact source/full/raw bindings and master historical/current labels;62 local CPU calls=58 workers+4 diagnostic engine calls;frozen readiness not quality acceptance;new independent3/5 positive and3/3 safe-negative remain quality failed;P9/parent insufficient"
+      },
+      "terminal_full_summary": "3978 passed, 30 skipped, 561 deselected, 402 warnings in 2569.55s (0:42:49)",
+      "terminal_full_observation_sha256": "6724f406099e105b040d00a29554935c6767e89edc0defdcdac6d56655076b50",
+      "raw_entries_reviewed_before_receipt_inclusion": 777,
+      "remaining_findings": [],
+      "overall_p9_acceptance": "insufficient",
+      "overall_parent_acceptance": "insufficient",
+      "remote_actions": 0,
+      "inference_calls_in_review": 0
     }
   },
   "limits": {
@@ -2415,12 +2537,12 @@
     "Source/frozen Debian all-off flows, frozen CLI/TCP HTTP reads and bounded frozen offline CPU package import/single-page continuation passed; remaining native flows, clean-OS release/installation and arm64/Windows/macOS matrices remain incomplete.",
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance.",
-    "The original eight-page English word-boundary failure and historical d78 1/4 challenges remain unchanged. V2 decimal recovery retains the known eight-page pass and improves the same four fixed challenges to 2/4; tracked-identifier spacing and duplicated-code case errors still fail. Broader independent local acceptance remains insufficient; actual 32-page expansion is unexecuted. See the separate held-out pilot for the new bounded data.",
-    "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4.",
+    "Historical decimal recovery: the prior fixed eight-page calibration passed and its four known challenges improved to2/4 at that source. Those original reports remain fixed. Currente4d44aec case recovery improves the same known challenge inputs to3/4; tracked-identifier spaces still fail, new independent positive quality is3/5, and actual scale/service acceptance is unexecuted.",
+    "Current CPU case follow-up: sourcee4d44aec adopts only the pixel/CTC W/w rule with consistent glyph anchors. Known challenges3/4 and new independent positive3/5 still fail; tracked codes, model case errors and mixed-font limits remain open. The earlier three-call identifier diagnostic and its no-correction/2of4 conclusion remain historical observations in their immutable report.",
     "Final b553 native local-CPU Save/one-page continuation/retained-text and frozen CLI old/new reads passed using the known decimal fixture. This adds one product CPU worker; separate earlier29 calibration/build calls and3 identifier diagnostics stay unchanged. No independent/scale/service/new-install acceptance.",
-    "New held-out synthetic local pilot completed8 actual CPU calls: positive4/5, safe negatives3/3. Both VW93 occurrences became Vw93 in raw output, so the declared pilot failed. Old known challenges2/4 remain; no model/parameter changes, real services or scale expansion."
+    "Historical first held-out pilot: source631944 completed8actual CPU calls, positive4/5and safe-negative3/3; bothVW93codes becameVw93 and that pilot failed. Its original record is immutable. The set is now calibration, passes8/8with sourcee4d44aec, and cannot be called fresh acceptance. The new final-source held-out positive3/5and safe-negative3/3still fail quality; all target-service/scale limits remain."
   ],
-  "offline_development": "Final631944 clean exported-source offline suite passed: 3978 passed, 27 skipped, 561 deselected, 402 warnings in 2865.64s (0:47:45). Typed short/long/query consumers and actual original-budget legacy continuation passed with scripted providers. Real services, independent quality, scale and remaining platforms remain insufficient.",
+  "offline_development": "Finale4d44aec clean exported-source offline engineering passed: 3978 passed, 30 skipped, 561 deselected, 402 warnings in 2569.55s (0:42:49). Native12tests/13CPUcalls passed. New independent positive3/5and safe-negative3/3failed quality; real services, scale and remaining platform acceptance stay insufficient.",
   "offline_corpus_followup": {
     "source_snapshot": "828504a1540fd634816275016ba49d0508016aee",
     "layout_observation_source": "5603d2ec6ea6bf7afab0fd91a09b369e9af202c3",
@@ -3131,5 +3253,26 @@
     "actual_cpu_workers": 8,
     "real_service_calls": 0,
     "overall_acceptance": "insufficient"
+  },
+  "offline_cpu_case_followup": {
+    "report": "docs/validation/issue-165-cpu-case.json",
+    "sha256": "6ffcaa8e6d5569c8a33739adae022b65b6a5f5f636a566c2b3dd2e0ddaaca1bd",
+    "source_commit": "e4d44aecb8728623f759a9e7a3527adc5a1a42d7",
+    "status": "offline engineering passed; independent local quality failed",
+    "full_summary": "3978 passed, 30 skipped, 561 deselected, 402 warnings in 2569.55s (0:42:49)",
+    "native_summary": "12 passed in 25.53s",
+    "independent_quality": {
+      "positive": {
+        "passed": 3,
+        "cases": 5
+      },
+      "safe_negative": {
+        "passed": 3,
+        "cases": 3
+      }
+    },
+    "known_challenges": "3/4; still failed",
+    "parent_acceptance": "insufficient",
+    "previous_offline_summary": "Final631944 clean exported-source offline suite passed: 3978 passed, 27 skipped, 561 deselected, 402 warnings in 2865.64s (0:47:45). Typed short/long/query consumers and actual original-budget legacy continuation passed with scripted providers. Real services, independent quality, scale and remaining platforms remain insufficient."
   }
 }
