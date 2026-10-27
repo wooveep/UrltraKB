@@ -209,6 +209,7 @@ def test_schema_overhead_is_reserved_and_legacy_json_admission_is_unchanged():
 
 
 def test_native_checkpoint_retains_its_summary_contract(kb_dir, compile_work):
+    from ultrakb.agent.compile_contract import REQUEST_VERSION
     from ultrakb.agent.compiler import _summary_format
     from ultrakb.compile_checkpoints import digest
 
@@ -216,6 +217,8 @@ def test_native_checkpoint_retains_its_summary_contract(kb_dir, compile_work):
     signature = digest("original-request")
     payload = {"description": "Accepted", "sections": []}
     work.save("summary:1", signature, payload)
+    original_version = work.request_version
+    assert original_version == REQUEST_VERSION
     assert work.legacy_summary_format is False and work.structured_summary is True
     assert (
         _summary_format("summary-parts-json", ("section-1",), "gpt-4o-mini", None, work)["type"]
@@ -224,7 +227,7 @@ def test_native_checkpoint_retains_its_summary_contract(kb_dir, compile_work):
     restored = compile_work({"document": "guide"}, {"protocol": "unchanged"})
     assert restored.work_id == work.work_id
     assert restored.load("summary:1", signature) == payload
-    assert restored.request_version == 3
+    assert restored.request_version == original_version
 
 
 @pytest.mark.asyncio
