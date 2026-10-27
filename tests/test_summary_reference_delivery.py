@@ -15,13 +15,13 @@ def test_native_work_keeps_the_current_structured_protocol_on_reopen(compile_wor
     from ultrakb.compile_checkpoints import digest
 
     checkpoint = compile_work({"document": "guide"}, {})
-    assert checkpoint.structured_summary and checkpoint.request_version == 3
+    assert checkpoint.structured_summary and checkpoint.request_version == 4
     assert checkpoint.prepare_summary_delivery() is False
     signature = digest("original-request")
     checkpoint.save("summary:1", signature, {"description": "Kept", "sections": []})
     reopened = compile_work({"document": "guide"}, {})
     assert reopened.work_id == checkpoint.work_id
-    assert reopened.structured_summary and reopened.request_version == 3
+    assert reopened.structured_summary and reopened.request_version == 4
     assert reopened.load("summary:1", signature)["description"] == "Kept"
 
 

@@ -1,0 +1,66 @@
+{
+  "source_commit": "0a2269f20669160f489aeda65caf33b4ada30d2e",
+  "source": {
+    "content": "Keep valve closed.\n\nKeep valve closed.\n\n[Visual observation; generated, not original text]\nKeep valve closed.",
+    "path": "sources/guide.json",
+    "page_spans": [
+      {
+        "page": 1,
+        "start": 0,
+        "end": 18
+      },
+      {
+        "page": 2,
+        "start": 0,
+        "end": 18
+      },
+      {
+        "page": 3,
+        "start": 0,
+        "end": 18
+      }
+    ],
+    "evidence_types": [
+      {
+        "kind": "native_text",
+        "span": [
+          0,
+          18
+        ],
+        "page": 1
+      },
+      {
+        "kind": "native_text",
+        "span": [
+          20,
+          38
+        ],
+        "page": 2
+      },
+      {
+        "kind": "visual_description",
+        "span": [
+          40,
+          109
+        ],
+        "page": 3
+      }
+    ]
+  },
+  "unsafe_generated_reference": "r720d44c3d310085ad109",
+  "actual_reference_spans": {
+    "x1.1": [
+      0,
+      18
+    ],
+    "rb78d391b796a7d12d7cd": [
+      20,
+      38
+    ],
+    "r720d44c3d310085ad109": [
+      91,
+      109
+    ]
+  },
+  "second_author_start": 20
+}

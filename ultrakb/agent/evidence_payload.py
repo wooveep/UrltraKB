@@ -91,6 +91,7 @@ def image_layout(source: dict):
 
 
 def _window(source: dict, start: int, end: int, layout=None, tables=None, images=None) -> dict:
+    from ultrakb.agent.compile_contract import request_version
     from ultrakb.recognition.projection import INTERPRETATION, clip_types
 
     images = image_layout(source) if images is None else images
@@ -108,7 +109,10 @@ def _window(source: dict, start: int, end: int, layout=None, tables=None, images
         "coverage": "complete" if start == 0 and end == len(source["content"]) else "partial",
         "continuation": end if end < len(source["content"]) else None,
     }
-    if types := clip_types(source, start, end):
+    types = clip_types(source, start, end)
+    if types or (
+        request_version() >= 4 and any("recognition" in unit for unit in source.get("units", []))
+    ):
         result["evidence_types"] = types
         result["evidence_interpretation"] = INTERPRETATION
     if "_page_segments" in source:

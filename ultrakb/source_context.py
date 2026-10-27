@@ -150,6 +150,7 @@ def reading_metadata(view: QueryView, path: str, data: bytes | None = None) -> d
     }.get(directory, "navigation" if path == "index.md" else "generated_content")
     return {
         "content_kind": kind,
+        **_recognition_metadata(view, path, data),
         "original_sources": [
             source_reference(view, name) for name in original_paths(view, path, data)
         ],
@@ -159,4 +160,29 @@ def reading_metadata(view: QueryView, path: str, data: bytes | None = None) -> d
             else "Original text and native locators; OCR and generated image explanations keep "
             "their recorded nature. Reading a subset does not establish absence elsewhere."
         ),
+    }
+
+
+def _recognition_metadata(view: QueryView, path: str, data: bytes | None) -> dict:
+    """Use the same pinned page evidence to qualify a normalized Markdown alias."""
+    if not path.endswith(".md") or path not in view.native_inputs:
+        return {}
+    unit, _ = view.native_inputs[path]
+    body, native = view.source_paths_by_unit[unit]
+    if path != body or not native.endswith(".json") or native.endswith(".content.json"):
+        return {}
+    import json
+
+    from ultrakb.application.query_views import read_selected_file
+    from ultrakb.recognition.projection import INTERPRETATION, normalized_selection
+
+    raw = json.loads(read_selected_file(view, native))
+    normalized = (data if data is not None else read_selected_file(view, path)).decode("utf-8")
+    selected = normalized_selection(raw, normalized)
+    if selected is None:
+        return {}
+    return {
+        "evidence_types": selected["_evidence_types"],
+        "evidence_interpretation": INTERPRETATION,
+        "native_content_digest": view.files[native],
     }

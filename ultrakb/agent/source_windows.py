@@ -167,6 +167,17 @@ class CompileSourceWindows:
             raise PageResponseError(
                 "page_evidence_changed", "Current original differs from frozen text"
             )
+        if (
+            isinstance(normalized, str)
+            and path.endswith(".json")
+            and not path.endswith(".content.json")
+        ):
+            from ultrakb.agent.compile_contract import request_version
+            from ultrakb.recognition.projection import normalized_selection
+
+            if request_version() >= 4:
+                if normalization := normalized_selection(self._source(path), normalized):
+                    selected = normalization
         projected = render_original_window(
             project_evidence(selected, fits=lambda payload: True), selected
         )

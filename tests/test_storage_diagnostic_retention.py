@@ -18,6 +18,35 @@ from ultrakb.storage.receipt_store import ReceiptStore
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 
+def acceptance_metadata_fixture(root, identity, version):
+    """Represent an already stored metadata format without changing accepted bodies."""
+    from ultrakb.storage.blobs import put_blob, read_bytes, retain_blob
+
+    with storage_stage(root, identity) as db:
+        replacements = []
+        for work, key, encoded in db.connection.execute(
+            "SELECT work_id, step_key, metadata_json FROM ukb_compile_steps"
+        ).fetchall():
+            original = json.loads(read_bytes(db, json.loads(encoded)["metadata_digest"]))
+            original["acceptance_version"] = version
+            blob = put_blob(db, json.dumps(original).encode())
+            replacements.append((work, key, blob))
+        with db.transaction() as connection:
+            for work, key, blob in replacements:
+                # Build a historical on-disk fixture, including its matching CAS ref.
+                # Product code never replaces an accepted metadata slot.
+                connection.execute(
+                    "DELETE FROM ukb_blob_refs WHERE owner_kind='compile-step' "
+                    "AND owner_id=? AND slot=?",
+                    (work, "metadata:" + key),
+                )
+                connection.execute(
+                    "UPDATE ukb_compile_steps SET metadata_json=? WHERE work_id=? AND step_key=?",
+                    (json.dumps({"metadata_digest": blob.digest}), work, key),
+                )
+                retain_blob(connection, "compile-step", work, "metadata:" + key, blob)
+
+
 @asynccontextmanager
 async def compiler_case(tmp_path, *, retain_summary=False):
     root, identity, target = compile_input(tmp_path)
@@ -125,13 +154,49 @@ async def test_payload_target_never_forces_protected_or_unfinished_results(
     assert retention.archive().archived_count == 0
 
 
-async def test_accepted_response_links_protect_a_replaced_diagnostic(tmp_path):
+@pytest.mark.parametrize("acceptance", ["explicit-delivery-v1", "unrecognized-future-version"])
+async def test_historical_accepted_metadata_retention_keeps_known_versions(
+    repaired_compile, acceptance
+):
+    from ultrakb.storage.diagnostic_retention import DiagnosticRetention, DiagnosticRetentionPolicy
+
+    root, identity, _, _, service = repaired_compile
+    acceptance_metadata_fixture(root, identity, acceptance)
+    with storage_stage(root, identity, read_only=True) as db:
+        accepted = db.connection.execute(
+            "SELECT * FROM ukb_compile_steps ORDER BY work_id,step_key"
+        ).fetchall()
+    retention = DiagnosticRetention(
+        root, identity, policy=DiagnosticRetentionPolicy(payload_target_bytes=1)
+    )
+    preview = retention.preview()
+    archived = retention.archive()
+    if acceptance == "explicit-delivery-v1":
+        assert preview.blocked_reason is None
+        assert preview.candidate_count > 0
+        assert archived.status == "completed" and archived.archived_count > 0
+    else:
+        assert preview.blocked_reason == "accepted_metadata_unavailable"
+        assert archived.status == "blocked" and archived.archived_count == 0
+    with storage_stage(root, identity, read_only=True) as db:
+        assert (
+            db.connection.execute(
+                "SELECT * FROM ukb_compile_steps ORDER BY work_id,step_key"
+            ).fetchall()
+            == accepted
+        )
+    assert len(service.requests) == 3
+
+
+@pytest.mark.parametrize("acceptance", ["explicit-delivery-v1", "explicit-delivery-v2"])
+async def test_accepted_response_links_protect_a_replaced_diagnostic(tmp_path, acceptance):
     from ultrakb.storage.blobs import read_bytes
     from ultrakb.storage.checkpoint_store import CompileWork
     from ultrakb.storage.diagnostic_retention import DiagnosticRetention
 
     async with compiler_case(tmp_path, retain_summary=True) as case:
         root, identity, target, context, service = case
+        acceptance_metadata_fixture(root, identity, acceptance)
         with storage_stage(root, identity, read_only=True) as db:
             row = db.connection.execute(
                 "SELECT w.work_id, w.model_budget_id, w.object_digest, r.response_id, "

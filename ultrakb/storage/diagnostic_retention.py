@@ -15,6 +15,8 @@ from .blobs import read_bytes
 from .coordination import storage_stage
 from .maintenance import _limits
 
+# Both versions use this metadata schema; future formats require an explicit reader.
+_ACCEPTANCE_VERSIONS = frozenset({"explicit-delivery-v1", "explicit-delivery-v2"})
 _FROM = (
     "FROM ukb_compile_responses r JOIN ukb_compile_work w ON w.work_id = r.work_id "
     "JOIN ukb_executions e ON e.execution_id = r.execution_id "
@@ -100,8 +102,6 @@ def _check_cancelled(cancelled):
 
 
 def _accepted_links(db, cancelled):
-    from ultrakb.agent.compile_contract import ACCEPTANCE_VERSION
-
     identifiers, digests = set(), set()
     cursor = db.connection.execute("SELECT metadata_json FROM ukb_compile_steps")
     try:
@@ -117,7 +117,7 @@ def _accepted_links(db, cancelled):
             if size is None or size[0] > 64 * 1024:
                 raise ValueError("Accepted metadata cannot be bounded for retention")
             metadata = _AcceptedMetadata.model_validate_json(read_bytes(db, digest))
-            if metadata.acceptance_version != ACCEPTANCE_VERSION:
+            if metadata.acceptance_version not in _ACCEPTANCE_VERSIONS:
                 raise ValueError("Unsupported accepted metadata")
             reused = metadata.reused_response
             if reused is None:

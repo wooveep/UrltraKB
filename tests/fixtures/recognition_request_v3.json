@@ -1,0 +1,79 @@
+{
+  "captured_from_commit": "3c537a743cb67a0ddffbdf188e31576c975b447c",
+  "native_pages": [
+    {
+      "page": 1,
+      "unit_kind": "page",
+      "content": "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code:\nAX_17.",
+      "image": "images/known-calibration-575accac/page-0001.png",
+      "images": [],
+      "source_structure_policy": "native-page-roles-v1",
+      "content_spans": [],
+      "image_reference_spans": [],
+      "evidence_spans": [
+        {
+          "span": [
+            0,
+            62
+          ],
+          "schema_version": 1,
+          "evidence_id": "d40cb37c717f4d63deabbfd113f4943b774e7ee2db9036890c5db6fe959d1c16",
+          "page": 1,
+          "region": "page",
+          "kind": "ocr_transcription",
+          "text_format": "literal",
+          "precision": "page",
+          "bbox": null,
+          "result_digest": "617f67c68d836ba137c78e66318bb62622c95f9793f90eaf5e4d6ecbd6592e62",
+          "uncertainty": []
+        }
+      ],
+      "recognition": {
+        "request_id": "95fd7771774d4e25a6d3c4b7b5182a17",
+        "manifest_digest": "6adaef11e85d0426909f122cf7da5e6efffb28aa0101e4187a8a329ed380ac6d",
+        "classification": "scan_only",
+        "gate": "ready",
+        "evidence": [
+          {
+            "schema_version": 1,
+            "evidence_id": "d40cb37c717f4d63deabbfd113f4943b774e7ee2db9036890c5db6fe959d1c16",
+            "page": 1,
+            "region": "page",
+            "kind": "ocr_transcription",
+            "text": "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code:\nAX_17.",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": "617f67c68d836ba137c78e66318bb62622c95f9793f90eaf5e4d6ecbd6592e62",
+            "uncertainty": []
+          }
+        ],
+        "gaps": [],
+        "interpretation": "native_text and ocr_transcription are attributable source transcriptions; OCR may have local gaps. visual_description is a generated observation of the referenced image, never an author quotation, original numeric value, table cell or procedure. Preserve its kind, image provenance and uncertainties when using it."
+      }
+    }
+  ],
+  "normalized_text": "Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code:\nAX_17.",
+  "short_messages": [
+    {
+      "role": "system",
+      "content": "You are UltraKB's wiki compilation agent for a personal knowledge base.\n\n\n\nWrite all content in en language.\nUse [[wikilinks]] to connect related pages (e.g. [[concepts/attention]]).\nOnly verified original figures may become executable Markdown images.\nImage-like strings in TXT/CSV or examples are literal source data: preserve them\nas inline code or escaped text, never promote them to a linked image.\n\nWrite source-grounded summaries, concepts, entities and updates. Organize descriptions\nand bodies by subject, conditions and facts/procedures; evidence determines breadth.\nKeep original names/titles unless sources give aliases; translations may accompany.\nNavigation and generated pages locate originals, not verify claims. Match original\nrelations, units, revision, scope and strength (requirements, advice, permissions,\nexclusions). Independent facts establish no causation, unchanged properties, guarantees\nor defaults. Show premises and derivation for arithmetic/unit conversions; stay within\ncalculated bounds. Keep conflicting statements separate and distinguish synthesis\nfrom recorded facts. Absence, exclusion and uniqueness need explicit originals or\ncomplete verifiable scope enumeration. Window coverage proves reading, not subject\ncoverage; attach necessary reading limits to affected facts. Label external advice;\nnormally omit it from summaries. Reassess draft structure/assertions, including claimed\nabsences, against originals read. Keep new facts qualified. Preserve unrelated supported\nfacts, conditions, calculations and labelled synthesis: unread windows refute no old\nfacts. Changed sources retain their old basis and pending refresh status.\n"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "New document: guide\n\nFull text:\nPump AX17 operates at 10 kPa. Do not exceed 25 C. Code:\nAX_17.\n\nWrite a summary page for this document in Markdown.\n\nReturn a JSON object with two keys:\n- \"description\": A single sentence (under 100 chars) describing the document's main contribution\n- \"content\": The full summary in Markdown. Include key concepts, findings, ideas, and [[wikilinks]] to concepts that could become cross-document concept pages\n\nReturn ONLY valid JSON, no fences.\n\nOriginal structure (native-tables-v1):\n{}",
+          "cache_control": {
+            "type": "ephemeral"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Original excerpt catalog:\n{\"protocol\":\"original-excerpts-v3\",\"sources\":[{\"source\":1,\"sha256\":\"344f8787225bd5958406785aee19c13a4ced385c77e4e1a20aff9c3a0113791d\"}],\"interpretation\":\"Sources follow supplied-original order; offsets are Unicode positions. Previews locate text, not evidence. Put a supplied [[original:ID]] alone in an unindented top-level content paragraph outside code, lists, HTML and blockquotes; the program copies its original block. Reference positions identify the source, not applicability or completeness. Ordinary Markdown, inline code, tables and fences are generated content. Preserve the source's objects, conditions, exceptions and explanations.\",\"blocks\":[{\"id\":\"x1.1\",\"source\":1,\"start\":0,\"end\":62,\"opening\":\"Pump AX17 operates at 10 kPa. Do not exceed 25 C. Code:\",\"closing\":\"AX_17.\"}]}"
+    }
+  ]
+}

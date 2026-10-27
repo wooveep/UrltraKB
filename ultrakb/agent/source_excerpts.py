@@ -22,16 +22,39 @@ _PREFIX = "[[original:"
 
 class SourceExcerpts:
     def __init__(self, sources: Iterable[str | dict], *, request_format: int | None = None):
+        self.request_version = request_version() if request_format is None else request_format
+        self._input_sources = list(sources)
+        self.resolutions: list[dict] = []
+
+    @property
+    def request_version(self):
+        return self._request_version
+
+    @request_version.setter
+    def request_version(self, version):
+        self._request_version = version
+        # Existing generation paths set the frozen version after construction.
+        for name in ("_catalogue", "index", "references"):
+            self.__dict__.pop(name, None)
+
+    @property
+    def blocks(self):
+        return self._catalogue[0]
+
+    @property
+    def catalog(self):
+        return self._catalogue[1]
+
+    @property
+    def sources(self):
+        return self._catalogue[2]
+
+    @cached_property
+    def _catalogue(self):
         from ultrakb.llm_execution import check_model_stop
 
-        self.request_version = request_version() if request_format is None else request_format
-        sources = list(sources)
-        self._input_sources = sources
-        self.resolutions: list[dict] = []
-        self.blocks: dict[str, str] = {}
-        self.catalog: list[dict] = []
-        self.sources: list[dict] = []
-        for number, source in enumerate(sources, 1):
+        blocks, catalog, metadata_sources = {}, [], []
+        for number, source in enumerate(self._input_sources, 1):
             check_model_stop()
             text = source if isinstance(source, str) else source["content"]
             tokens, offsets = markdown_layout(text)
@@ -58,8 +81,24 @@ class SourceExcerpts:
                 if cursor == len(protected) or end <= protected[cursor][0]:
                     cuts.append(end)
             cuts.append(len(text))
+            if self.request_version >= 4 and isinstance(source, dict):
+                cuts = sorted(
+                    {*cuts, *(n for item in source.get("evidence_types", []) for n in item["span"])}
+                )
             digest = hashlib.sha256(text.encode()).hexdigest()
-            self.sources.append({"source": number, "sha256": digest})
+            metadata = {"source": number, "sha256": digest}
+            if (
+                self.request_version >= 4
+                and isinstance(source, dict)
+                and source.get("evidence_types")
+            ):
+                from ultrakb.recognition.projection import INTERPRETATION
+
+                metadata.update(
+                    evidence_types=source["evidence_types"],
+                    evidence_interpretation=INTERPRETATION,
+                )
+            metadata_sources.append(metadata)
             seen: set[str] = set()
             for ordinal, (start, end) in enumerate(zip(cuts, cuts[1:]), 1):
                 if ordinal % 128 == 0:
@@ -67,15 +106,15 @@ class SourceExcerpts:
                 body = text[start:end]
                 from ultrakb.recognition.projection import author_range
 
-                if not author_range(source, start, end):
+                if not author_range(source, start, end, typed=self.request_version >= 4):
                     continue
                 if not body.strip() or body in seen:
                     continue
                 seen.add(body)
                 identity = f"x{number}.{ordinal}"
-                self.blocks[identity] = body
+                blocks[identity] = body
                 lines = body.strip("\r\n").splitlines()
-                self.catalog.append(
+                catalog.append(
                     {
                         "id": identity,
                         "source": number,
@@ -85,10 +124,11 @@ class SourceExcerpts:
                         **({"closing": lines[-1][:120]} if len(lines) > 1 else {}),
                     }
                 )
+        return blocks, catalog, metadata_sources
 
     @cached_property
     def index(self):
-        return ExcerptIndex(self._input_sources, self.catalog)
+        return ExcerptIndex(self._input_sources, self.catalog, request_format=self.request_version)
 
     @cached_property
     def references(self):
@@ -173,6 +213,7 @@ class SourceExcerpts:
                 reference_id=identity,
                 **where,
             )
+        self.index.require_author(match, delivery=True)
         return match
 
     @staticmethod
@@ -293,7 +334,7 @@ class SourceExcerpts:
             else:
                 originals = [self.index.body(ref) for ref in refs]
                 locations = [
-                    {"id": identity, **self.index.locator(ref)}
+                    {"id": identity, **self.index.locator(ref, delivery=True)}
                     for identity, ref in zip(part["refs"], refs)
                 ]
                 self.resolutions.append(

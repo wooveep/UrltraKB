@@ -61,7 +61,7 @@ class CompileCheckpointStore:
                 "SELECT model_budget_id FROM ukb_executions WHERE execution_id = ?", (execution_id,)
             ).fetchone() != (model_budget_id,):
                 raise ValueError("Compile work belongs to another model budget")
-            connection.execute(
+            created = connection.execute(
                 "INSERT INTO ukb_compile_work(work_id, model_budget_id, object_digest, "
                 "conditions_digest, object_json, conditions_json) VALUES (?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(model_budget_id, object_digest, conditions_digest) DO NOTHING",
@@ -73,7 +73,7 @@ class CompileCheckpointStore:
                     object_json,
                     conditions_json,
                 ),
-            )
+            ).rowcount
             row = connection.execute(
                 "SELECT work_id, object_json, conditions_json FROM ukb_compile_work "
                 "WHERE model_budget_id = ? AND object_digest = ? AND conditions_digest = ?",
@@ -81,6 +81,10 @@ class CompileCheckpointStore:
             ).fetchone()
             if row[1:] != (object_json, conditions_json):
                 raise ValueError("Compile work metadata failed its content identity")
+            if created:
+                from .compile_request_contract import create_contract
+
+                create_contract(connection, row[0])
         return CompileWork(
             self.root, self.identity, row[0], model_budget_id, object_digest, execution_id
         )
@@ -115,15 +119,17 @@ class CompileCheckpointStore:
 
 
 class CompileWork:
-    request_version = 3
     structured_summary = True
     legacy_summary_format = False
     canonical_drafts = True
 
     def __init__(self, root, identity, work_id, model_budget_id, object_digest, execution_id):
+        from .compile_request_contract import read_contract
+
         self.root, self.identity, self.work_id = root, identity, work_id
         self.model_budget_id, self.object_digest = model_budget_id, object_digest
         self.execution_id = execution_id
+        self.request_version = read_contract(root, identity, work_id)
 
     def _active(self, connection):
         require_active_execution(connection, self.identity, self.execution_id)

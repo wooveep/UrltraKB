@@ -1,0 +1,219 @@
+{
+  "source_commit": "3c537a743cb67a0ddffbdf188e31576c975b447c",
+  "source": {
+    "path": "sources/guide.json",
+    "sha256": "f6773119da567c30a5490c5e3d8b00fa6078b40759459c077bfe6899eed974dd",
+    "native_location": {
+      "pages": "1,2"
+    },
+    "content": "Native pressure is 10 kPa.\n\n[Visual observation; generated, not original text]\nNative pressure is 10 kPa.\n\nThe observed gauge suggests 99 kPa.\n\nNative pressure is 10 kPa.\n\n",
+    "page_spans": [
+      {
+        "page": 1,
+        "start": 0,
+        "end": 142
+      },
+      {
+        "page": 2,
+        "start": 0,
+        "end": 28
+      }
+    ],
+    "unit_kind": "page",
+    "coverage": "complete",
+    "continuation": null,
+    "evidence_types": [
+      {
+        "span": [
+          19,
+          45
+        ],
+        "schema_version": 1,
+        "evidence_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "page": 1,
+        "region": "page",
+        "kind": "native_text",
+        "text_format": "literal",
+        "precision": "page",
+        "bbox": null,
+        "result_digest": null,
+        "uncertainty": [],
+        "coverage": "complete"
+      },
+      {
+        "span": [
+          47,
+          161
+        ],
+        "schema_version": 1,
+        "evidence_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "page": 1,
+        "region": "page",
+        "kind": "visual_description",
+        "text_format": "literal",
+        "precision": "page",
+        "bbox": null,
+        "result_digest": null,
+        "uncertainty": [
+          "The dial is uncertain."
+        ],
+        "coverage": "complete"
+      },
+      {
+        "span": [
+          187,
+          215
+        ],
+        "schema_version": 1,
+        "evidence_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "page": 2,
+        "region": "page",
+        "kind": "native_text",
+        "text_format": "literal",
+        "precision": "page",
+        "bbox": null,
+        "result_digest": null,
+        "uncertainty": [],
+        "coverage": "complete"
+      }
+    ],
+    "evidence_interpretation": "native_text and ocr_transcription are attributable source transcriptions; OCR may have local gaps. visual_description is a generated observation of the referenced image, never an author quotation, original numeric value, table cell or procedure. Preserve its kind, image provenance and uncertainties when using it.",
+    "units": [
+      {
+        "page": 1,
+        "unit_kind": "page",
+        "source_structure_policy": "native-page-roles-v1",
+        "evidence_spans": [
+          {
+            "span": [
+              0,
+              26
+            ],
+            "schema_version": 1,
+            "evidence_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "page": 1,
+            "region": "page",
+            "kind": "native_text",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": null,
+            "uncertainty": []
+          },
+          {
+            "span": [
+              28,
+              142
+            ],
+            "schema_version": 1,
+            "evidence_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "page": 1,
+            "region": "page",
+            "kind": "visual_description",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": null,
+            "uncertainty": [
+              "The dial is uncertain."
+            ]
+          }
+        ],
+        "recognition": {
+          "request_id": "dddddddddddddddddddddddddddddddd",
+          "manifest_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "evidence": [
+            {
+              "schema_version": 1,
+              "evidence_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "page": 1,
+              "region": "page",
+              "kind": "native_text",
+              "text": "Native pressure is 10 kPa.",
+              "text_format": "literal",
+              "precision": "page",
+              "bbox": null,
+              "result_digest": null,
+              "uncertainty": []
+            },
+            {
+              "schema_version": 1,
+              "evidence_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "page": 1,
+              "region": "page",
+              "kind": "visual_description",
+              "text": "Native pressure is 10 kPa.\n\nThe observed gauge suggests 99 kPa.",
+              "text_format": "literal",
+              "precision": "page",
+              "bbox": null,
+              "result_digest": null,
+              "uncertainty": [
+                "The dial is uncertain."
+              ]
+            }
+          ]
+        },
+        "text_coverage": "complete",
+        "structure_coverage": "recorded",
+        "images": [],
+        "image_ordinals": [],
+        "omitted_page_images": 0,
+        "image_position_coverage": "recorded"
+      },
+      {
+        "page": 2,
+        "unit_kind": "page",
+        "source_structure_policy": "native-page-roles-v1",
+        "evidence_spans": [
+          {
+            "span": [
+              0,
+              28
+            ],
+            "schema_version": 1,
+            "evidence_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "page": 2,
+            "region": "page",
+            "kind": "native_text",
+            "text_format": "literal",
+            "precision": "page",
+            "bbox": null,
+            "result_digest": null,
+            "uncertainty": []
+          }
+        ],
+        "recognition": {
+          "request_id": "dddddddddddddddddddddddddddddddd",
+          "manifest_digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "evidence": [
+            {
+              "schema_version": 1,
+              "evidence_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "page": 2,
+              "region": "page",
+              "kind": "native_text",
+              "text": "Native pressure is 10 kPa.\n\n",
+              "text_format": "literal",
+              "precision": "page",
+              "bbox": null,
+              "result_digest": null,
+              "uncertainty": []
+            }
+          ]
+        },
+        "text_coverage": "complete",
+        "structure_coverage": "recorded",
+        "images": [],
+        "image_ordinals": [],
+        "omitted_page_images": 0,
+        "image_position_coverage": "recorded"
+      }
+    ]
+  },
+  "second_author_reference": "r2259599fffe9646093ed",
+  "unsafe_generated_reference": "rbd8ca3973ea880ff7e9b",
+  "frozen_reference_message": {
+    "role": "user",
+    "content": "Structured original reference catalog:\n{\"protocol\":\"original-references-v1\",\"interpretation\":\"Select supplied reference IDs in excerpt parts; the program copies the original bytes and records source positions. References establish transcription, not applicability or a complete procedure. Prose parts allow normal Markdown including examples. Legacy derived_template parts are labelled synthesis with resolvable source references.\",\"references\":[{\"id\":\"x1.1\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"b1b75efd4c59963aea68cd5964f3763a434b799bc918e6f8feff218e9f7d6070\",\"window_span\":[0,28],\"selection_offset\":null,\"physical_pages\":[1,2],\"source_sha256\":\"f6773119da567c30a5490c5e3d8b00fa6078b40759459c077bfe6899eed974dd\",\"source_revision_id\":null,\"context_spans\":[[0,28]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Native pressure is 10 kPa.\"},{\"id\":\"rb029d44b0ee2095fc0c1\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"b1b75efd4c59963aea68cd5964f3763a434b799bc918e6f8feff218e9f7d6070\",\"window_span\":[0,27],\"selection_offset\":null,\"physical_pages\":[1,2],\"source_sha256\":\"f6773119da567c30a5490c5e3d8b00fa6078b40759459c077bfe6899eed974dd\",\"source_revision_id\":null,\"context_spans\":[[0,28]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Native pressure is 10 kPa.\"},{\"id\":\"rbd8ca3973ea880ff7e9b\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"b1b75efd4c59963aea68cd5964f3763a434b799bc918e6f8feff218e9f7d6070\",\"window_span\":[79,107],\"selection_offset\":null,\"physical_pages\":[1,2],\"source_sha256\":\"f6773119da567c30a5490c5e3d8b00fa6078b40759459c077bfe6899eed974dd\",\"source_revision_id\":null,\"context_spans\":[[79,107]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Native pressure is 10 kPa.\"},{\"id\":\"rbace43476471099017d4\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"b1b75efd4c59963aea68cd5964f3763a434b799bc918e6f8feff218e9f7d6070\",\"window_span\":[79,106],\"selection_offset\":null,\"physical_pages\":[1,2],\"source_sha256\":\"f6773119da567c30a5490c5e3d8b00fa6078b40759459c077bfe6899eed974dd\",\"source_revision_id\":null,\"context_spans\":[[79,107]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Native pressure is 10 kPa.\"},{\"id\":\"r2259599fffe9646093ed\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"b1b75efd4c59963aea68cd5964f3763a434b799bc918e6f8feff218e9f7d6070\",\"window_span\":[144,172],\"selection_offset\":null,\"physical_pages\":[1,2],\"source_sha256\":\"f6773119da567c30a5490c5e3d8b00fa6078b40759459c077bfe6899eed974dd\",\"source_revision_id\":null,\"context_spans\":[[144,172]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Native pressure is 10 kPa.\"},{\"id\":\"r909b7fb6b534b7bccca9\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"b1b75efd4c59963aea68cd5964f3763a434b799bc918e6f8feff218e9f7d6070\",\"window_span\":[144,171],\"selection_offset\":null,\"physical_pages\":[1,2],\"source_sha256\":\"f6773119da567c30a5490c5e3d8b00fa6078b40759459c077bfe6899eed974dd\",\"source_revision_id\":null,\"context_spans\":[[144,172]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Native pressure is 10 kPa.\"}]}"
+  }
+}

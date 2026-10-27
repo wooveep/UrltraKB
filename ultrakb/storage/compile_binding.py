@@ -57,3 +57,9 @@ def model_work_key(root, identity, execution_id, stage):
 def bound_inputs():
     binding = _COMPILATION.get()
     return binding[3] if binding else None
+
+
+def bound_request_version():
+    """Allow pure request assembly to follow the already frozen compilation work."""
+    binding = _COMPILATION.get()
+    return binding[0].request_version if binding else None

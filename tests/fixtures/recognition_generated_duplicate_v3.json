@@ -1,0 +1,55 @@
+{
+  "source_commit": "3c537a743cb67a0ddffbdf188e31576c975b447c",
+  "source": {
+    "content": "Keep valve closed.\n\nKeep valve closed.\n\n[Visual observation; generated, not original text]\nKeep valve closed.\n\n",
+    "path": "sources/guide.json",
+    "page_spans": [
+      {
+        "page": 1,
+        "start": 0,
+        "end": 18
+      },
+      {
+        "page": 2,
+        "start": 0,
+        "end": 18
+      },
+      {
+        "page": 3,
+        "start": 0,
+        "end": 18
+      }
+    ],
+    "evidence_types": [
+      {
+        "kind": "native_text",
+        "span": [
+          0,
+          18
+        ],
+        "page": 1
+      },
+      {
+        "kind": "native_text",
+        "span": [
+          20,
+          38
+        ],
+        "page": 2
+      },
+      {
+        "kind": "visual_description",
+        "span": [
+          40,
+          111
+        ],
+        "page": 3
+      }
+    ]
+  },
+  "unsafe_generated_reference": "r5f69ac6b2e1e56ee56ba",
+  "frozen_reference_message": {
+    "role": "user",
+    "content": "Structured original reference catalog:\n{\"protocol\":\"original-references-v1\",\"interpretation\":\"Select supplied reference IDs in excerpt parts; the program copies the original bytes and records source positions. References establish transcription, not applicability or a complete procedure. Prose parts allow normal Markdown including examples. Legacy derived_template parts are labelled synthesis with resolvable source references.\",\"references\":[{\"id\":\"x1.1\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"da69082b3c3d01d972aea19b8c2f678cad3b3758afd96271fc1b49e77147ead8\",\"window_span\":[0,20],\"selection_offset\":null,\"physical_pages\":[1,2,3],\"source_sha256\":null,\"source_revision_id\":null,\"context_spans\":[[0,20]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Keep valve closed.\"},{\"id\":\"r2b508e34ccd1b89120a3\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"da69082b3c3d01d972aea19b8c2f678cad3b3758afd96271fc1b49e77147ead8\",\"window_span\":[0,19],\"selection_offset\":null,\"physical_pages\":[1,2,3],\"source_sha256\":null,\"source_revision_id\":null,\"context_spans\":[[0,20]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Keep valve closed.\"},{\"id\":\"rf9eb895e4bbe08ca883f\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"da69082b3c3d01d972aea19b8c2f678cad3b3758afd96271fc1b49e77147ead8\",\"window_span\":[20,40],\"selection_offset\":null,\"physical_pages\":[1,2,3],\"source_sha256\":null,\"source_revision_id\":null,\"context_spans\":[[20,40]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Keep valve closed.\"},{\"id\":\"r7302c9c339d745a5c8df\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"da69082b3c3d01d972aea19b8c2f678cad3b3758afd96271fc1b49e77147ead8\",\"window_span\":[20,39],\"selection_offset\":null,\"physical_pages\":[1,2,3],\"source_sha256\":null,\"source_revision_id\":null,\"context_spans\":[[20,40]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Keep valve closed.\"},{\"id\":\"r5f69ac6b2e1e56ee56ba\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"da69082b3c3d01d972aea19b8c2f678cad3b3758afd96271fc1b49e77147ead8\",\"window_span\":[91,111],\"selection_offset\":null,\"physical_pages\":[1,2,3],\"source_sha256\":null,\"source_revision_id\":null,\"context_spans\":[[91,111]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Keep valve closed.\"},{\"id\":\"r323b3e70b1c51f2362cc\",\"source_number\":1,\"path\":\"sources/guide.json\",\"window_sha256\":\"da69082b3c3d01d972aea19b8c2f678cad3b3758afd96271fc1b49e77147ead8\",\"window_span\":[91,110],\"selection_offset\":null,\"physical_pages\":[1,2,3],\"source_sha256\":null,\"source_revision_id\":null,\"context_spans\":[[91,111]],\"printed_pages\":[],\"copyright\":[],\"opening\":\"Keep valve closed.\"}]}"
+  }
+}

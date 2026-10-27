@@ -4,14 +4,16 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-REQUEST_VERSION = 3
-ACCEPTANCE_VERSION = "explicit-delivery-v1"
+REQUEST_VERSION = 4
+ACCEPTANCE_VERSION = "explicit-delivery-v2"
 
 
 def request_version(checkpoints=None) -> int:
     if checkpoints is not None:
         return getattr(checkpoints, "request_version", REQUEST_VERSION)
-    return REQUEST_VERSION
+    from ultrakb.storage.compile_binding import bound_request_version
+
+    return bound_request_version() or REQUEST_VERSION
 
 
 @lru_cache(maxsize=1)

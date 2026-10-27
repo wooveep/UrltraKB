@@ -48,38 +48,88 @@ class ExcerptMatch:
 class ExcerptIndex:
     """One frozen window set owns matching, range checks and provenance."""
 
-    def __init__(self, sources: list[str | dict], catalog: list[dict]):
+    def __init__(self, sources: list[str | dict], catalog: list[dict], *, request_format=None):
+        from ultrakb.agent.compile_contract import request_version
+
         self.sources = sources
         self.texts = [s if isinstance(s, str) else s["content"] for s in sources]
         self.catalog = catalog
+        self.request_version = request_version() if request_format is None else request_format
+        self._acceptance_sources: dict = {}
         # The retained v3 prompt deduplicates repeated paragraphs. Keep its bytes
         # unchanged, but give the reference protocol every actual occurrence.
-        ranges = {(b["source"], b["start"], b["end"]): b for b in catalog}
+        ranges = {
+            (b["source"], b["start"], b["end"]): b
+            for b in catalog
+            if self._author_range(b["source"], b["start"], b["end"])
+        }
         for block in catalog:
             text = self.texts[block["source"] - 1]
             body = text[block["start"] : block["end"]]
             start = text.find(body)
             while start >= 0:
                 end = start + len(body)
-                ranges.setdefault(
-                    (block["source"], start, end), {**block, "start": start, "end": end}
-                )
+                if self._author_range(block["source"], start, end):
+                    ranges.setdefault(
+                        (block["source"], start, end), {**block, "start": start, "end": end}
+                    )
                 start = text.find(body, end)
         self.ranges = list(ranges.values())
 
+    def _author_range(self, source, start, end):
+        from ultrakb.recognition.projection import author_range
+
+        return self.request_version < 4 or author_range(
+            self.sources[source - 1], start, end, typed=True
+        )
+
+    def require_author(self, match: ExcerptMatch, *, delivery=False):
+        from ultrakb.recognition.projection import author_range
+
+        allowed = self._author_range(match.source, match.start, match.end)
+        if delivery:
+            source = self._delivery_source(match.source)
+            start, end = match.start, match.end
+            if self.request_version < 4 and isinstance(source, dict):
+                # Old paragraph IDs include surrounding display whitespace.
+                fragment = source["content"][start:end]
+                start += len(fragment) - len(fragment.lstrip())
+                end -= len(fragment) - len(fragment.rstrip())
+            allowed = source is not None and author_range(source, start, end, typed=True)
+        if not allowed:
+            raise problem("excerpt_non_author", "Reference selects generated or unrecorded content")
+
+    def _delivery_source(self, number):
+        from ultrakb.recognition.projection import acceptance_source
+
+        if number not in self._acceptance_sources:
+            self._acceptance_sources[number] = acceptance_source(self.sources[number - 1])
+        return self._acceptance_sources[number]
+
     def body(self, match: ExcerptMatch) -> str:
+        self.require_author(match)
         return self.texts[match.source - 1][match.start : match.end].strip("\r\n")
 
-    def locator(self, match: ExcerptMatch) -> dict:
-        raw = self.sources[match.source - 1]
+    def locator(self, match: ExcerptMatch, *, delivery=False) -> dict:
+        self.require_author(match, delivery=delivery)
+        raw = self._delivery_source(match.source) if delivery else self.sources[match.source - 1]
         text = self.texts[match.source - 1]
         pages = []
         if isinstance(raw, dict):
-            before = list(re.finditer(r"\[Physical page (\d+)\]", text[: match.start]))
-            within = re.findall(r"\[Physical page (\d+)\]", text[match.start : match.end])
-            pages = ([int(before[-1][1])] if before else []) + list(map(int, within))
-            if not pages:
-                pages = [p["page"] for p in raw.get("page_spans", [])]
+            if (delivery or self.request_version >= 4) and "evidence_types" in raw:
+                pages = [
+                    item["page"]
+                    for item in raw["evidence_types"]
+                    if item["kind"] in {"native_text", "ocr_transcription"}
+                    and item["span"][0] < match.end
+                    and item["span"][1] > match.start
+                ]
+            else:
+                before = list(re.finditer(r"\[Physical page (\d+)\]", text[: match.start]))
+                within = re.findall(r"\[Physical page (\d+)\]", text[match.start : match.end])
+                pages = ([int(before[-1][1])] if before else []) + list(map(int, within))
+                if not pages:
+                    pages = [p["page"] for p in raw.get("page_spans", [])]
         contexts = [
             [block["start"], block["end"]]
             for block in self.ranges
@@ -123,7 +173,7 @@ class ExcerptIndex:
     def record(self, match: ExcerptMatch, candidate: str, **where) -> dict:
         return {
             "mode": match.mode,
-            "source": self.locator(match),
+            "source": self.locator(match, delivery=True),
             "source_sha256": hashlib.sha256(self.body(match).encode()).hexdigest(),
             **where,
         }
@@ -136,6 +186,7 @@ class ExcerptIndex:
         refs = {
             item["id"]: ExcerptMatch(item["source"], item["start"], item["end"], "reference")
             for item in self.catalog
+            if self._author_range(item["source"], item["start"], item["end"])
         }
         covered = {(match.source, match.start, match.end) for match in refs.values()}
         for item in self.ranges:
@@ -155,7 +206,11 @@ class ExcerptIndex:
                 a += len(lines.pop(0))
             while lines and (not lines[-1].strip() or _FURNITURE.fullmatch(lines[-1].strip())):
                 b -= len(lines.pop())
-            if a < b and (a, b) != (match.start, match.end):
+            if (
+                a < b
+                and (a, b) != (match.start, match.end)
+                and self._author_range(match.source, a, b)
+            ):
                 key = hashlib.sha256(f"{match.source}:{a}:{b}:{text}".encode()).hexdigest()[:20]
                 refs["r" + key] = ExcerptMatch(match.source, a, b, "reference")
         return refs
