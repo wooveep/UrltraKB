@@ -26,6 +26,56 @@ ACTIONS = (
 )
 
 
+def _diagnostic_text(value):
+    if value is None:
+        return "尚无识别请求；接纳原件后可查看本地保存的诊断。"
+    points = {
+        "request_retained": "已保存识别请求",
+        "dispatch_intent": "已保存派发意图，完成范围请看 attempt 状态",
+        "verified_checkpoint": "已保存成功检查点，尚未冻结",
+        "frozen": "已保存冻结结果",
+        "target_bound": "目标已绑定",
+    }
+    lines = [
+        f"识别请求：{value['request_id']}",
+        f"操作：{value['operation_id']}",
+        f"最后保存：{points.get(value['last_persisted_point'], value['last_persisted_point'])}",
+        f"识别门槛：{value['gate'] or '尚未冻结'}",
+        f"目标版本：{value['unit_revision_id'] or '尚未绑定'}",
+        "识别放行与知识发布分别记录；知识发布请查看任务和发布回执。",
+        "",
+    ]
+    for run in value["runs"]:
+        lines.append(f"run：{run['run_id']} · execution：{run['execution_id']} · {run['state']}")
+        for label, field in (("共同模型额度", "model_budget"), ("OCR 额度", "ocr_budget")):
+            budget = run[field]
+            if budget is None:
+                lines.append(f"{label}：未记录")
+                continue
+            maximum = budget["max_calls"] if budget["max_calls"] is not None else "不设次数上限"
+            lines.append(
+                f"{label}：已用 {budget['used']} / {maximum} · {budget['model_budget_id']}"
+            )
+    lines.append("")
+    for attempt in value["attempts"]:
+        lines.append(
+            f"物理页 {attempt['page']} · {attempt['backend']} · {attempt['state']}"
+            f" · attempt：{attempt['attempt_id']} · run：{attempt['run_id']}"
+        )
+        if attempt["cloud_state"]:
+            job = "已保存 job" if attempt["job_known"] else "未保存 job"
+            lines.append(f"云任务最后持久状态：{attempt['cloud_state']} · {job}")
+    counts = value["counts"]
+    lines.append(
+        f"显示最近记录：run {len(value['runs'])}/{counts['runs']}；"
+        f"attempt {len(value['attempts'])}/{counts['attempts']}；检查点 {counts['checkpoints']}。"
+    )
+    labels = {action: label for label, action in ACTIONS}
+    suggestions = "、".join(labels[action] for action in value["next_step"]["suggested_actions"])
+    lines.extend(["", f"下一步：先刷新并核对继续预览，再明确选择：{suggestions}。"])
+    return "\n".join(lines)
+
+
 class RecognitionDialog(QDialog):
     def __init__(self, window, kb, source_id, *, scope=None):
         super().__init__(window)
@@ -56,6 +106,11 @@ class RecognitionDialog(QDialog):
         self.vision.setEnabled(False)
         self.tabs.addTab(self.ocr, "配置 OCR")
         self.tabs.addTab(self.vision, "配置图片理解")
+        self.diagnostics = QPlainTextEdit()
+        self.diagnostics.setObjectName("recognitionDiagnostics")
+        self.diagnostics.setReadOnly(True)
+        self.diagnostics.setPlainText("正在读取本地保存的诊断…")
+        self.tabs.addTab(self.diagnostics, "诊断与恢复")
         layout.addWidget(self.tabs)
         actions = QHBoxLayout()
         self.save = QPushButton("保存此知识库的识别设置并预览")
@@ -104,14 +159,20 @@ class RecognitionDialog(QDialog):
 
         def operation():
             preview = preview_recognition(self.kb, self.source_id, scope=self.scope, action=action)
-            from ultrakb.application.recognition_reading import recognition_status
+            from ultrakb.application.recognition_diagnostics import recognition_diagnostics
+            from ultrakb.application.recognition_reading import recognition_snapshot
 
             state = (
-                recognition_status(self.kb, preview.request_id, scope=self.scope)
+                recognition_snapshot(self.kb, preview.request_id, scope=self.scope)
                 if preview.request_id
                 else {}
             )
-            return preview, state
+            diagnosis = (
+                recognition_diagnostics(self.kb, preview.request_id, scope=self.scope)
+                if preview.request_id
+                else None
+            )
+            return preview, state, diagnosis
 
         def loaded(value, error):
             self._busy = False
@@ -123,7 +184,7 @@ class RecognitionDialog(QDialog):
             if error:
                 self.status.setText("记录繁忙或已变更，请刷新预览。")
                 return
-            self._preview, state = value
+            self._preview, state, diagnosis = value
             frozen = state.get("frozen") or {}
             lines = [
                 self.action.currentText(),
@@ -138,6 +199,7 @@ class RecognitionDialog(QDialog):
             for item in state.get("checkpoints", []):
                 lines.append(f"第 {item['page']} 页已保存：{item['content']['text'][:200]}")
             self.details.setPlainText("\n\n".join(lines))
+            self.diagnostics.setPlainText(_diagnostic_text(diagnosis))
             self.execute_button.setEnabled(True)
 
         self.window.io.submit(operation, loaded, kb=self.kb, obsolete=lambda: self._closed)

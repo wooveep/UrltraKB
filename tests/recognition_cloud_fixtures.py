@@ -14,6 +14,7 @@ class PaddleJobs:
         broken_download_once=False,
         pause_after_downloads=None,
         poll_errors=(),
+        markdown_text="The pressure is 10 kPa. Do not exceed 25 C.",
     ):
         self.requests, self.inputs = [], {}
         self.started, self.release = Event(), Event()
@@ -77,7 +78,7 @@ class PaddleJobs:
                     page = {
                         "prunedResult": {"page_index": 0, "input_path": owner.inputs[job]},
                         "markdown": {
-                            "text": "The pressure is 10 kPa. Do not exceed 25 C.",
+                            "text": markdown_text,
                             "images": {},
                         },
                     }

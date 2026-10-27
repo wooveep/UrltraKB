@@ -4,6 +4,7 @@ import json
 
 from ultrakb.knowledge_scope import resolve_scope
 from ultrakb.recognition.claims import require_visible
+from ultrakb.recognition.models import FrozenRecognition
 from ultrakb.recognition.recovery import reconcile
 from ultrakb.recognition.store import RecognitionStore
 from ultrakb.storage.blobs import read_bytes
@@ -43,10 +44,19 @@ def processing_summary(catalog, processing):
 
 
 def recognition_status(kb_dir, request_id, *, scope=None):
+    """Preserve the legacy explicit read's abandoned-round reconciliation."""
     scope = resolve_scope(kb_dir, scope)
     store = RecognitionStore(kb_dir, scope.knowledge.identity)
     reconcile(store)
-    with storage_stage(kb_dir, store.identity, read_only=True) as db:
+    return recognition_snapshot(kb_dir, request_id, scope=scope)
+
+
+def recognition_snapshot(kb_dir, request_id, *, scope=None):
+    """Read saved evidence without reconciling this or any other user round."""
+    scope = resolve_scope(kb_dir, scope)
+    identity = scope.knowledge.identity
+    with storage_stage(kb_dir, identity, read_only=True) as db:
+        db.connection.execute("BEGIN")
         row = db.connection.execute(
             "SELECT r.source_revision_id,r.manifest_digest,r.unit_revision_id,s.state "
             "FROM ukb_recognition_requests r JOIN ukb_recognition_scopes s ON "
@@ -56,7 +66,7 @@ def recognition_status(kb_dir, request_id, *, scope=None):
         ).fetchone()
         if row is None:
             raise KeyError(request_id)
-        require_visible(db.connection, store.identity, request_id)
+        require_visible(db.connection, identity, request_id)
         checkpoints = [
             {
                 "page": page,
@@ -70,14 +80,16 @@ def recognition_status(kb_dir, request_id, *, scope=None):
                 (request_id,),
             )
         ]
-    frozen = store.read(request_id).model_dump(mode="json") if row[1] else None
+        frozen = FrozenRecognition.model_validate_json(read_bytes(db, row[1])) if row[1] else None
+        if frozen and (frozen.request_id != request_id or frozen.source_revision_id != row[0]):
+            raise ValueError("Recognition manifest does not match the selected request")
     return {
         "request_id": request_id,
         "source_revision_id": row[0],
         "manifest_digest": row[1],
         "unit_revision_id": row[2],
         "state": row[3],
-        "frozen": frozen,
+        "frozen": frozen.model_dump(mode="json") if frozen else None,
         "checkpoints": checkpoints,
         "automatic_work": False,
     }

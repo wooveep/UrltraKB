@@ -46,31 +46,40 @@ def update_submission(attempt, submission_id, *, state, job_id=None, capture=Non
 
 def previous_submission(store, request_id, input_digest):
     with storage_stage(store.root, store.identity, read_only=True) as db:
-        seen, original = set(), None
-        while request_id is not None:
-            if request_id in seen or len(seen) >= 1024:
-                raise ValueError("Cannot safely resolve the previous cloud submission chain")
-            seen.add(request_id)
-            request = db.connection.execute(
-                "SELECT source_revision_id,payload_digest FROM ukb_recognition_requests "
-                "WHERE request_id=?",
-                (request_id,),
-            ).fetchone()
-            if request is None or original is not None and request[0] != original:
-                raise ValueError("Cloud recovery requires the same fixed original revision")
-            original = request[0]
-            row = db.connection.execute(
-                "SELECT s.submission_id,s.endpoint,s.model,s.state,s.job_id "
-                "FROM ukb_recognition_attempts a "
-                "LEFT JOIN ukb_recognition_cloud_continuations c ON c.attempt_id=a.attempt_id "
-                "JOIN ukb_recognition_cloud_submissions s "
-                "ON s.submission_id=coalesce(c.submission_id,a.attempt_id) "
-                "WHERE a.request_id=? AND s.input_digest=? ORDER BY a.rowid DESC LIMIT 1",
-                (request_id, input_digest),
-            ).fetchone()
-            if row is not None:
-                return row
-            request_id = json.loads(read_bytes(db, request[1])).get("previous_request_id")
+        return read_previous_submission(db, request_id, input_digest)
+
+
+def read_previous_submission(db, request_id, input_digest, *, public_only=False):
+    """Resolve the exact original/pixels using an existing read-only storage stage."""
+    from .claims import require_visible
+
+    seen, original = set(), None
+    while request_id is not None:
+        if request_id in seen or len(seen) >= 1024:
+            raise ValueError("Cannot safely resolve the previous cloud submission chain")
+        seen.add(request_id)
+        request = db.connection.execute(
+            "SELECT source_revision_id,payload_digest FROM ukb_recognition_requests "
+            "WHERE request_id=?",
+            (request_id,),
+        ).fetchone()
+        if request is None or original is not None and request[0] != original:
+            raise ValueError("Cloud recovery requires the same fixed original revision")
+        if public_only:
+            require_visible(db.connection, db.identity, request_id, include_recovery=True)
+        original = request[0]
+        row = db.connection.execute(
+            "SELECT s.submission_id,s.endpoint,s.model,s.state,s.job_id "
+            "FROM ukb_recognition_attempts a "
+            "LEFT JOIN ukb_recognition_cloud_continuations c ON c.attempt_id=a.attempt_id "
+            "JOIN ukb_recognition_cloud_submissions s "
+            "ON s.submission_id=coalesce(c.submission_id,a.attempt_id) "
+            "WHERE a.request_id=? AND s.input_digest=? ORDER BY a.rowid DESC LIMIT 1",
+            (request_id, input_digest),
+        ).fetchone()
+        if row is not None:
+            return row
+        request_id = json.loads(read_bytes(db, request[1])).get("previous_request_id")
     return None
 
 

@@ -77,9 +77,16 @@ async def proceed(request: ContinueRequest):
 
 
 @recognition_router.get("/api/v1/recognition/{request_id}")
-async def read(request_id: RecordId, kb: str = "default", view_id: str | None = None):
+async def read(
+    request_id: RecordId,
+    kb: str = "default",
+    view_id: str | None = None,
+    diagnostics: bool = False,
+):
+    from ultrakb.application.recognition_diagnostics import recognition_diagnostics
     from ultrakb.application.recognition_reading import recognition_status
 
+    operation = recognition_diagnostics if diagnostics else recognition_status
     return await _invoke(
-        kb, view_id, lambda root, scope, context: recognition_status(root, request_id, scope=scope)
+        kb, view_id, lambda root, scope, context: operation(root, request_id, scope=scope)
     )

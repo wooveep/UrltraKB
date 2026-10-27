@@ -60,16 +60,20 @@ def proceed(ctx, preview_json):
 
 @recognition.command("read")
 @click.argument("request_id")
+@click.option("--diagnostics", is_flag=True, help="Inspect bounded saved work and budget facts.")
 @click.pass_context
-def read(ctx, request_id):
+def read(ctx, request_id, diagnostics):
+    from ultrakb.application.recognition_diagnostics import recognition_diagnostics
     from ultrakb.application.recognition_reading import recognition_status
+    from ultrakb.recognition.store import RecognitionBusy
 
     try:
+        operation = recognition_diagnostics if diagnostics else recognition_status
         click.echo(
-            json.dumps(
-                recognition_status(stored_kb_root(ctx), request_id), ensure_ascii=False, indent=2
-            )
+            json.dumps(operation(stored_kb_root(ctx), request_id), ensure_ascii=False, indent=2)
         )
+    except RecognitionBusy as exc:
+        raise click.ClickException("Recognition is busy; refresh its local status later") from exc
     except (OSError, ValueError, KeyError) as exc:
         raise click.ClickException(str(exc)) from exc
 

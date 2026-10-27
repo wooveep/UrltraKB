@@ -52,6 +52,13 @@ HTTP 为 `POST /api/v1/recognition/preview`、`POST /api/v1/recognition/continue
 重复执行同一预览返回同一结果。发现附件和目录监视默认推迟付费识别，须明确继续。
 已知云 job 使用原始端点查询，unknown 保留已花额度且不会自动重交。
 
+查看持久诊断可运行 `ultrakb --kb-dir /path/to/kb recognition read REQUEST_ID --diagnostics`，
+或使用带认证的 `GET /api/v1/recognition/{request_id}?kb=ALIAS&diagnostics=true`。
+桌面预览窗口的“诊断与恢复”页显示相同记录：操作、执行轮次、尝试、模型／OCR 额度、固定目标和最后保存切点。
+详细轮次与尝试各显示最近 20 条，并给出总数和截断标记；旧的 unknown 不会因列表截断而消失。
+诊断和桌面预览只读本地记录，不整理遗留轮次、不取云结果或启动模型。活动恢复轮的详情暂时显示忙碌，
+已公开的历史识别正文仍可正常阅读。建议操作须重新核对固定预览后明确确认；查看本身不会继续任务。
+
 支持的原生存储前驱只有 schema 39／writer 1，可读取历史内容；写入前需明确运行 `ultrakb storage upgrade`。
 升级只改变 schema 和能力声明，事务提交保持原件及历史标识不变。普通打开不升级，不支持 v1／JSON catalog 自动迁移。
 恢复备份会改变 generation，使旧预览和旧执行权限失效；恢复过程不会查询云任务或启动 OCR。

@@ -52,11 +52,12 @@ def claim_existing(store, request_id, owner):
         )
 
 
-def require_visible(connection, identity, request_id, owner=None):
+def require_visible(connection, identity, request_id, owner=None, *, include_recovery=False):
+    """Historical content may be public while a recovery round's new facts are private."""
     from .store import RecognitionBusy, require_owner
     from .visibility import public_manifest
 
-    if public_manifest(connection, request_id):
+    if not include_recovery and public_manifest(connection, request_id):
         return
 
     scopes = connection.execute(
@@ -64,8 +65,8 @@ def require_visible(connection, identity, request_id, owner=None):
         "ON s.scope_id=q.scope_id WHERE q.request_id=? AND s.state='active' UNION "
         "SELECT s.scope_id FROM ukb_recognition_request_claims c JOIN ukb_recognition_scopes s "
         "ON s.scope_id=c.scope_id WHERE c.request_id=? AND s.state='active' "
-        "AND c.baseline_manifest_digest IS NULL",
-        (request_id, request_id),
+        "AND (c.baseline_manifest_digest IS NULL OR ?)",
+        (request_id, request_id, include_recovery),
     ).fetchall()
     for (scope_id,) in scopes:
         if owner is None or owner.scope_id != scope_id:
