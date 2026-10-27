@@ -140,7 +140,19 @@
       "members": 4376,
       "all_member_bytes_verified": true
     },
-    "cpu_decimal_full_exported_files_verified_unchanged": 4375
+    "cpu_decimal_full_exported_files_verified_unchanged": 4375,
+    "recognition_diagnostics_source_snapshot": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+    "recognition_diagnostics_source_archive": {
+      "source_commit": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+      "source_manifest_sha256": "ab208afe96d5ad87d674a2da9ff5f2b7ca106953579b148a8732fe236161dfae",
+      "source_exported_files": 4377,
+      "archive_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p7-diagnostics-source-v5/source-export.tar.gz",
+      "archive_sha256": "a7d7459174e73fcf4ed941a0185ea395d0354cd9be3b335c8fa8c9504c425479",
+      "archive_bytes": 78135189,
+      "archive_members": 4378,
+      "all_members_roundtrip_verified": true,
+      "scope": "Official committed-source export files plus manifest; no environment, models, build or runtime test fixtures."
+    }
   },
   "dependencies": {
     "httpx": "0.28.1",
@@ -1373,6 +1385,15 @@
       "declared_office_files": 14029,
       "new_inference_calls": 0,
       "real_service_calls": 0
+    },
+    "recognition_diagnostics_final_full": {
+      "source_commit": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+      "summary": "3955 passed, 27 skipped, 561 deselected, 386 warnings in 2502.30s (0:41:42)",
+      "status": "passed",
+      "log_sha256": "13ce1f4a8da2804765ec5772ee122005b16d99e64a7b1d0c9ec6107610d199ac",
+      "failure_summary_lines": [],
+      "native_selected": 114,
+      "native_collected": 153
     }
   },
   "static_checks": {
@@ -1631,6 +1652,23 @@
         ],
         "routes": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT                                                       \n"
       }
+    },
+    "recognition_diagnostics_candidate": {
+      "ruff": {
+        "source_snapshot": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+        "exit_code": 0,
+        "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      "format": {
+        "source_snapshot": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+        "exit_code": 0,
+        "log_sha256": "cdf9c9f5d9f8437106b55a5199cb1187f22dff4ece6b3b4114adbe85709ec7e3"
+      },
+      "mypy": {
+        "source_snapshot": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+        "exit_code": 0,
+        "log_sha256": "c34cdf8c664808333d185231ecc9fc83e3d299f453bb02b38b898b98705a63e0"
+      }
     }
   },
   "requirements": {
@@ -1782,9 +1820,9 @@
   },
   "review": {
     "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
-    "standards": "Unchanged production source plus completed bounded final frozen native evidence review; zero remaining actionable findings.",
-    "spec": "Zero remaining actionable evidence findings. Original full environment failures/retest and known2/4 quality, P9/parent/independent/scale gaps remain explicit.",
-    "reviewed_commit": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "standards": "Final source: hard0/heuristic0/actionable0. Original full failures remain archived independently of final run and focused results.",
+    "spec": "Zero remaining source findings for P7 diagnostics and canonical private roots; P9/parent acceptance remains insufficient.",
+    "reviewed_commit": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
     "unresolved_actionable_findings": 0,
     "final_edits_after_review": "Embed matching final-native review/precommit preservation and refresh master reference/review metadata only;15 source/test files, Markdown, three new assets and runtime observations unchanged.",
     "original_implementation_reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
@@ -2148,6 +2186,29 @@
         "cause": "A stat-cache metadata refresh; origin not attributed. No staged tree or HEAD change."
       },
       "post_review_edits": "Embed this matching review/precommit preservation; refresh master evidence hash and review metadata only.15 source/test files, Markdown,three assets and all native observations remain exact."
+    },
+    "recognition_diagnostics_final": {
+      "candidate": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+      "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "prior_candidate": "b0176dcf7863802f98ab6788f637bde48bb94e76",
+      "standards": {
+        "hard": 0,
+        "heuristic": 0,
+        "actionable": 0
+      },
+      "spec": {
+        "actionable": 0
+      },
+      "review_mode": "Existing two read-only code-review subagents; no tests/builds/services by reviewers. All13 candidate hashes match.",
+      "incremental_scope": [
+        "tests/test_import_progress.py"
+      ],
+      "standards_result": "Visible withdrawn-caption predicate tightens asynchronous test readiness;45second bound and filename/history assertions retained. Prior product guards remain.",
+      "spec_result": "No relaxation of desktop or historical read behavior; previous source findings stay closed.",
+      "metadata_correction": "Derived probe2 scope explicitly says pass/characterization; raw receipt/trace/log unchanged, probe1 setup-invalid retained separately.",
+      "diagnosis_sha256": "8ed6b45920ac49f8076375dcce286e567d97563a558b6d68202a2c8b7c26e206",
+      "verification_known_at_review": "V5 later static/focused/full/build results not presumed passed by reviewers.",
+      "parent_acceptance": "insufficient; independent quality, scale, full production compiler, real services and other platforms remain incomplete."
     }
   },
   "limits": {
@@ -2182,7 +2243,7 @@
     "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4.",
     "Final b553 native local-CPU Save/one-page continuation/retained-text and frozen CLI old/new reads passed using the known decimal fixture. This adds one product CPU worker; separate earlier29 calibration/build calls and3 identifier diagnostics stay unchanged. No independent/scale/service/new-install acceptance."
   ],
-  "offline_development": "completed offline development checks with two retained full-suite TMPDIR/Qt local-server failures; unchanged desktop-startup file retested 5 passed. No clean full-suite pass; real-service, independent quality, scale and remaining platform acceptance insufficient",
+  "offline_development": "Final d9 complete offline suite passed: 3955 passed, 27 skipped, 561 deselected, 386 warnings in 2502.30s (0:41:42). Original b553/d283 complete failures, b017 interrupted candidate and bounded retests remain separately archived. Real-service, independent quality, scale, full production compiler and remaining platform acceptance remain insufficient.",
   "offline_corpus_followup": {
     "source_snapshot": "828504a1540fd634816275016ba49d0508016aee",
     "layout_observation_source": "5603d2ec6ea6bf7afab0fd91a09b369e9af202c3",
@@ -2617,7 +2678,7 @@
     "quality_acceptance": "insufficient",
     "overall_p9_acceptance": "insufficient"
   },
-  "last_updated": "2026-10-27T02:04:18.670536+00:00",
+  "last_updated": "2026-10-27",
   "offline_desktop_x11_followup": {
     "evidence_file": "issue-165-desktop-x11.json",
     "evidence_sha256": "019463d4c617d6c03d22075c6c9f19172b069f3ffd9318db5887966058916086",
@@ -2828,6 +2889,27 @@
     "independent_quality_executed": false,
     "scale_expanded": false,
     "challenge_quality_passed": false,
+    "overall_p9_acceptance": "insufficient"
+  },
+  "offline_recognition_diagnostics_followup": {
+    "file": "issue-165-recognition-diagnostics.json",
+    "sha256": "5ffe5f8f3c6eaa2b857cc4c3cc21ca6331e9936e1d974abb24fe197e502a715c",
+    "runtime_snapshot": "d9e402c86e4f7673fb2ebefd318f78282d9b9a18",
+    "production_changes": true,
+    "new_cpu_calls": 0,
+    "real_service_calls": 0,
+    "full_status": "passed",
+    "full_summary": "3955 passed, 27 skipped, 561 deselected, 386 warnings in 2502.30s (0:41:42)",
+    "prior_full_failed": "7 failed, 3947 passed, 27 skipped, 561 deselected, 386 warnings in 2953.72s (0:49:13)",
+    "focused": "105 passed, 1 warning in 140.20s (0:02:20)",
+    "interrupted_candidate": "b017 SIGTERM after2544 progress markers and one node failure; incomplete, source4377 unchanged",
+    "source_review_actionable": {
+      "standards": 0,
+      "spec": 0
+    },
+    "frozen_inventory_files": 20317,
+    "frozen_embedded_modules": 7767,
+    "native_view_and_refresh_passed": true,
     "overall_p9_acceptance": "insufficient"
   }
 }

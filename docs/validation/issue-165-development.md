@@ -4,6 +4,7 @@ Date: 2026-10-26; desktop and bounded CPU diagnostic follow-up: 2026-10-27.
 Scope: [#165](https://github.com/wooveep/UrltraKB/issues/165),
 P0–P9 ([#166](https://github.com/wooveep/UrltraKB/issues/166)–[#176](https://github.com/wooveep/UrltraKB/issues/176)).
 The machine-readable companion is [issue-165-development.json](issue-165-development.json).
+Latest P7 diagnostics and separate complete-run outcomes: [read-only diagnosis evidence](issue-165-recognition-diagnostics.json).
 
 The user authorized offline development and explicitly deferred real OCR and
 vision services. CPU inference below used the actual installed engine. Cloud
@@ -71,7 +72,7 @@ worktree.
 | P4-C / #171 | Single-image jobs protocol, durable POST intent, known-job recovery, bounded GET retries, response/asset capture and content cache | Loopback protocol passed; real Paddle deployment insufficient |
 | P5 / #172 | Image-only vision role, independent configuration, provenance, shared content cache and historical text counterevidence | Actual SDK loopback pixels passed; real model capability/quality insufficient |
 | P6 / #173 | One frozen result feeds retained processing, indexing/compilation gates, reader and typed source evidence; historical versions stay fixed | Offline application/evidence behavior passed; full real-model short/long chain insufficient |
-| P7 / #174 | Shared CLI/HTTP/runtime use cases, fixed continue previews and seven-step optional creation setup | Offline three-entry and bounded frozen Debian skip/pause/reprocess flow passed; remaining native flows and platform acceptance insufficient |
+| P7 / #174 | Shared CLI/HTTP/runtime use cases, fixed continue previews, readonly operation/run/budget/target diagnostics and seven-step optional creation setup | Offline three-entry and bounded frozen Debian skip/pause/reprocess flow passed; remaining native flows and platform acceptance insufficient |
 | P8 / #175 | Crash/checkpoint recovery, response-loss replay, scope ownership, batch visibility, settings/backup and compatibility regressions | Automated offline evidence recorded below |
 | P9 / #176 | Reproducible CPU verification, complete four-entry local Linux build, native pause flow and actual TCP reading evidence; explicit quality/scale/platform limits | **Insufficient; not closed** |
 
@@ -905,6 +906,26 @@ Historical full-suite failures and the startup retest remain unchanged; no new
 full suite was run for this evidence-only follow-up. Known challenge quality is
 still **2/4**. Independent quality, scale, new installation/clean-OS and real
 services remain unexecuted, so **P9 and parent #165 remain insufficient**.
+
+## Shared read-only recognition diagnostics across entrypoints
+
+[issue-165-recognition-diagnostics.json](issue-165-recognition-diagnostics.json) records P7 step10 at source `d9e402c86e4f7673fb2ebefd318f78282d9b9a18`. CLI `recognition read REQUEST_ID --diagnostics`, authenticated HTTP `diagnostics=true`, and the native “诊断与恢复” tab share one read case. They report operation/run/attempt identities, model/OCR budgets, fixed processing/target, durable cutpoint and explicit next-step hints. Detailed runs and attempts each stop at 20 records; complete counts and older unknown submissions remain visible.
+
+Authorization and all facts use one explicit read-only WAL snapshot. Active recovery details return busy while ordinary historical frozen text stays readable. Desktop preview uses a pure snapshot without reconciling abandoned rounds. Unknown submissions require explicit resubmission or route switching; known-job continuations keep their persisted state. Verified captures with missing necessary images still offer asset collection. Suggestions require a fresh preview and explicit action.
+
+Seventeen observed diagnostic RED/GREEN slices covered 12 public-boundary cases; bounded-history characterization and the review-driven read-transaction correction are identified separately. The full run exposed six history-image failures under an aliased TMPDIR. One minimized public case failed on both the preceding b553 and d283 sources and passed when only TMPDIR became canonical. A permanent alias parameter failed before the product change and passed after canonicalizing the shared private temporary-directory parent. Ownership, relative-path, symlink, integrity and cleanup checks remain intact.
+
+The final immutable-source focused selection passed **105 passed, 1 warning in 140.20s (0:02:20)** (native 12/12). Ruff, formatting and mypy over 625 files passed. Both review axes reported zero remaining source findings. The final complete offline run finished **3955 passed, 27 skipped, 561 deselected, 386 warnings in 2502.30s (0:41:42)**, status **passed**. All 4,377 exported source files stayed exact.
+
+The preceding d283 complete run remains failed: **7 failed, 3947 passed, 27 skipped, 561 deselected, 386 warnings in 2953.72s (0:49:13)**. Six failures have the confirmed alias trigger above. The separate import-progress assertion expected `existing.md` while its asynchronous label said “正在核对…”. Four original isolated passes established no cause. A later passive probe showed that the old assertion could also pass before the GUI observed withdrawal, then displayed “已撤下” with the same historical body. The corrected test waits for that visible state as well as availability, retaining its filename/body assertions and 45-second bound. This is a test synchronization correction, not a new claimed behavioral RED or product change. An invalid first diagnostic launcher is marked as setup failure. The intermediate b017 complete-suite attempt was explicitly interrupted by SIGTERM after 2,544 progress markers and one failed node; it is not a completed suite. Its log, result, source postcheck and cleanup remain archived alongside the two complete runs.
+
+The final Linux bundle maps 20,317 files and 7,767 embedded Python modules, including 14,029 Office files. Four actual frozen CLI reads and five loopback HTTP GETs agreed over the two retained b553 requests; authentication rejected the unauthenticated GET. API cleanup used controlled SIGTERM (exit −15), with no remaining namespace children, rather than a claimed natural exit.
+
+External X11 input opened the final executable's diagnostic tab and refreshed it once. Visible request, target, run, attempt and budgets matched public JSON. The GUI exited naturally with code 0 in 77.41 seconds; no forced descendant cleanup or leftover processes occurred. All 24 recognition/execution/target tables, 25 CAS files, the original 39-file fixture and historical plain-read digest stayed exact. New OCR/model/service calls, installs, imports, self-checks and downloads were all zero.
+
+![Final frozen native diagnosis over retained facts](issue-165-recognition-diagnostics/native-diagnostics.png)
+
+Known quality remains 8/8 calibration and 2/4 fixed challenges. Independent quality, scale, real services, the full production compiler chain and other platforms remain insufficient; **P9 and parent #165 remain incomplete**.
 
 ## Automated verification
 
