@@ -812,6 +812,54 @@ visual verification was attempted. P9, independent quality, scale expansion,
 the full production compiler chain and the parent issue remain **insufficient**.
 
 
+## Remaining CPU identifiers: bounded diagnosis, no adopted correction
+
+The [identifier diagnosis](issue-165-cpu-identifiers.json) retains the previous
+decimal result unchanged. Public retained `read_result`/`project_result` replays
+still show no exact `NW61` occurrence on the tracking page or either duplicated
+paragraph. These old fixed versions must remain unchanged; a future correction
+requires a newly prepared generation at the approved public seam. The retained
+read replay is a historical symptom check, not a green regression for new code.
+
+Two new unchanged-parameter local engine measurements reproduced every original
+line, physical crop digest, ordinal, polygon and score. CTC directly emits the
+extra spaces and lower-case `w`; repeated-row binding has not drifted.
+
+![Original tracked identifier line](issue-165-cpu-identifiers/tracking-line.png)
+
+The frozen material deliberately adds six tracking pixels inside its identifier.
+Across the three grayscale masks, code gaps span 8–10 pixels and overlap real
+word boundaries at 8–9 pixels. Their retained CTC space probabilities are about
+.994–.995, also overlapping genuine word spaces. This evidence does not safely
+distinguish which existing spaces should be removed. Strict contiguous code
+checks remain failed; their truth and scoring are not relaxed.
+
+![Original duplicated paragraph line](issue-165-cpu-identifiers/duplicate-line.png)
+
+The two duplicate-line `w` choices have probabilities .7614/.7658, with uppercase
+`W` alternatives .2382/.2339. Their actual glyph height is 21 pixels in all three
+masks, matching same-line `R`/`N`; ordinary x-height glyphs span 15–17 pixels.
+These measurements motivate further calibration, but one known page does not
+prove a safe general character-rewrite policy. No case rewriting was adopted.
+
+A separately bounded third call changed only `Rec.rec_batch_num` from its pinned
+upstream default 6 to 1. The two short-line normalized widths changed from 1180
+to 771/774, with original crops and models exact. Both `Nw61` outputs remained.
+Batch size alone did not fix this known page; production parameters remain
+unchanged. Other preprocessing explanations remain untested.
+
+The three standalone diagnostic calls are separate from the previous committed
+29-call follow-up. Their owned offline namespaces ended without remaining
+processes; product-worker starts, new public recognition requests, cloud OCR,
+vision, main-model services and independent/scale calls were zero. No model or
+dependency changed. Resource figures retain the earlier best-effort sampling
+limits. The full suite was not repeated for this diagnosis/documentation-only
+change; the previous full failure and successful whole-file environment retest
+remain exactly as recorded. Known quality stays **2/4**. P9, parent, independent
+quality, scale, remaining desktop/platform and real-service acceptance remain
+**insufficient**.
+
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model

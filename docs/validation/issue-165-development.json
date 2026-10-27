@@ -1770,11 +1770,11 @@
   },
   "review": {
     "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
-    "standards": "Passed: seven-file b553 source and final bounded evidence, ordinary Office manifest, original full with two environment failures and successful whole-file retest rechecked.",
-    "spec": "Zero new actionable source/evidence findings; two strict challenge failures, independent/scale gaps and P9/parent insufficiency retained.",
+    "standards": "Unchanged production source plus completed bounded identifier-diagnostic evidence review; zero remaining actionable findings.",
+    "spec": "Zero remaining actionable evidence findings. Original full environment failures/retest and known2/4 quality, P9/parent/independent/scale gaps remain explicit.",
     "reviewed_commit": "b553dd480fe6267c02c0110d2923743194d84eb1",
     "unresolved_actionable_findings": 0,
-    "final_edits_after_review": "Append matching final review and precommit preservation receipts to the new report and refresh master-reference/review metadata only. Seven source/test files, reviewed Markdown, old evidence and three new assets remain unchanged.",
+    "final_edits_after_review": "Embed matching identifier-diagnostic review/precommit preservation and refresh master reference/review metadata only; source, Markdown, three new assets and runtime observations unchanged.",
     "original_implementation_reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
     "closed_followup_findings": [
       {
@@ -2052,6 +2052,46 @@
       "post_review_changes": "Append this final review and before-commit preservation receipt to the new evidence JSON and refresh matching master reference/review metadata only. Seven source/test files, Markdown, three new assets and all observed receipts remain unchanged. Reviewed SHA values identify the pre-receipt documents and are not self-referential.",
       "overall_p9_acceptance": "insufficient",
       "overall_parent_acceptance": "insufficient"
+    },
+    "cpu_identifier_diagnostic_review": {
+      "comparison_base": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "implementation_parent": "a40859ab5899bd08e4385c683d1852eeafde6d26",
+      "runtime_source_snapshot": "b553dd480fe6267c02c0110d2923743194d84eb1",
+      "reviewed_evidence_sha256": "8851b4d3c081c3aa7739520c334794d86845b5285cb777fe0b84ef1f544b144e",
+      "reviewed_master_sha256": "928182908564529535751242be655855d6a11cecefe7849b4cf8695602797375",
+      "reviewed_markdown_sha256": "231300fba9e5adc40d0d10317aad00a34029df0f01be51cbc708337b44296e5c",
+      "standards": {
+        "agent": "/root/standards_review",
+        "hard_findings": 0,
+        "heuristic_findings": 0,
+        "actionable_findings": 0,
+        "conclusion": "Six-path evidence-only scope, 70 raw records and two crop bindings verified; nine production/test files and original dirty/snapshot files unchanged. Bounded three calls, rejected batch-size hypothesis and historical failure limits stated accurately."
+      },
+      "spec": {
+        "agent": "/root/spec_review",
+        "actionable_findings": 0,
+        "conclusion": "Raw bytes, CTC values, crop physical ordinals and exact six-path hashes match. Three standalone calls are separate from old 29. Historical replay is a symptom check; no generic rewrite or parameter change is justified. Known quality remains 2/4 and P9/parent insufficient."
+      },
+      "scope": {
+        "raw_records": 70,
+        "new_local_engine_calls": 3,
+        "new_product_cpu_workers": 0,
+        "new_public_recognition_requests": 0,
+        "real_service_calls": 0,
+        "production_changes": false,
+        "fixed_challenges_passed": 2,
+        "fixed_challenges": 4,
+        "independent_quality_executed": false,
+        "scale_expanded": false,
+        "overall_p9_acceptance": "insufficient"
+      },
+      "index_metadata_incident": {
+        "before_sha256": "4e848241a8f98a78bf57f98c2876273e69ceed40be79e10bd5eb15a96da150e5",
+        "reconstructed_sha256": "44a749ebbab8ef66001848a17405ef5e3618d3bbc187a42421df45210ac897e4",
+        "expected_sha256": "44a749ebbab8ef66001848a17405ef5e3618d3bbc187a42421df45210ac897e4",
+        "restored": true
+      },
+      "post_review_edits": "Embed this receipt and precommit preservation; refresh master evidence hash and review metadata only. Markdown, three assets, nine source/test files and observations stay byte-exact."
     }
   },
   "limits": {
@@ -2082,7 +2122,8 @@
     "Source/frozen Debian all-off flows, frozen CLI/TCP HTTP reads and bounded frozen offline CPU package import/single-page continuation passed; remaining native flows, clean-OS release/installation and arm64/Windows/macOS matrices remain incomplete.",
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance.",
-    "The original eight-page English word-boundary failure and historical d78 1/4 challenges remain unchanged. V2 decimal recovery retains the known eight-page pass and improves the same four fixed challenges to 2/4; tracked-identifier spacing and duplicated-code case errors still fail. Independent local quality and 32-page expansion remain unexecuted."
+    "The original eight-page English word-boundary failure and historical d78 1/4 challenges remain unchanged. V2 decimal recovery retains the known eight-page pass and improves the same four fixed challenges to 2/4; tracked-identifier spacing and duplicated-code case errors still fail. Independent local quality and 32-page expansion remain unexecuted.",
+    "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4."
   ],
   "offline_development": "completed offline development checks with two retained full-suite TMPDIR/Qt local-server failures; unchanged desktop-startup file retested 5 passed. No clean full-suite pass; real-service, independent quality, scale and remaining platform acceptance insufficient",
   "offline_corpus_followup": {
@@ -2519,7 +2560,7 @@
     "quality_acceptance": "insufficient",
     "overall_p9_acceptance": "insufficient"
   },
-  "last_updated": "2026-10-27T01:33:05.858112+00:00",
+  "last_updated": "2026-10-27T02:04:18.670536+00:00",
   "offline_desktop_x11_followup": {
     "evidence_file": "issue-165-desktop-x11.json",
     "evidence_sha256": "019463d4c617d6c03d22075c6c9f19172b069f3ffd9318db5887966058916086",
@@ -2683,6 +2724,24 @@
     "full_clean_pass": false,
     "startup_retest_summary": "5 passed in 9.55s",
     "all_original_failed_nodes_retested_and_passed": true,
+    "overall_p9_acceptance": "insufficient"
+  },
+  "offline_cpu_identifier_diagnostic": {
+    "evidence_file": "issue-165-cpu-identifiers.json",
+    "evidence_sha256": "fbd9544a9dbb8333000502667d9e436fac57be9947e1f037d0ea6e05e3612ce3",
+    "runtime_snapshot": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "implementation_parent": "a40859ab5899bd08e4385c683d1852eeafde6d26",
+    "status": "Completed bounded diagnosis; unchanged raw CTC failures reproduced, batch-size counterfactual did not repair them. No production change adopted.",
+    "quality_challenges_passed": 2,
+    "quality_challenges": 4,
+    "new_local_CPU_engine_calls": 3,
+    "product_cpu_worker_starts": 0,
+    "real_service_calls": 0,
+    "new_public_recognition_requests": 0,
+    "independent_quality_executed": false,
+    "scale_expanded": false,
+    "source_or_parameter_change_adopted": false,
+    "full_suite_rerun": false,
     "overall_p9_acceptance": "insufficient"
   }
 }

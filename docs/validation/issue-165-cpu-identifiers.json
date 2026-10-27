@@ -1,0 +1,506 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-27",
+  "issue": "https://github.com/wooveep/UrltraKB/issues/165",
+  "scope": "Bounded diagnosis only. No correction or production parameter change was adopted.",
+  "overall_p9_acceptance": "insufficient",
+  "overall_parent_acceptance": "insufficient",
+  "parent_issue_closed": false,
+  "source": {
+    "implementation_parent": "a40859ab5899bd08e4385c683d1852eeafde6d26",
+    "runtime_snapshot": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "original_calibration_execution": "81da60670686c2ab2f789adb730dc07a8ee847f1",
+    "approved_review_baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "unchanged_source_test_sha256": {
+      "ultrakb/recognition/cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2",
+      "tests/test_recognition_local_cpu.py": "8a963de677aa7f7f0e8255f164bcd1638da4dce0fe903ed53453838ef509f853",
+      "tests/fixtures/pdf-spacing-decimals.pdf": "a4110086d94ceada9db332cb87520905b5e3d5aea55c41cee94c223744d038b2",
+      "tests/fixtures/pdf-spacing-decimals.json": "d49126c09fab07b2b8f33edd1141723121d8afe2a5a54a92f5bafd8c87769aff",
+      "packaging/desktop/desktop.spec": "754cca97b01fa28057e8c538142442c2ff663a46528a656b4124897f1deaaebd",
+      "tests/test_frozen_sidecar.py": "a83e81a65fb18503d2964feb711a2db3b875ec4b5614d21dfeee5df96670dbe8",
+      "tests/test_file_size.py": "6cbb615183635ef6b92ef7d571064ee7d0cd18d2f54da2f4bb02f0a69fe03b17",
+      "ultrakb/recognition/cpu_profile.py": "6d59a9979d1494ff0273d9a81888ad5e012c7a7d4ce2b998b3df1e12b84aa939",
+      "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a"
+    },
+    "product_source_changes": false,
+    "model_or_dependency_changes": false
+  },
+  "previous_decimal_evidence": {
+    "path": "docs/validation/issue-165-cpu-decimal.json",
+    "sha256": "23a7bca1e43253f2b2952e3073361b3a56db1fc7ff29f74778ee7614e0e6e1c3",
+    "previous_followup_CPU_calls": 29,
+    "unchanged": true
+  },
+  "feedback": {
+    "public_retained_read_project_replays": {
+      "replay_script_sha256": "138a7c8429b1443b790b32fa94df84658b792e1bb13273141ec7908a90e70067",
+      "runs": [
+        {
+          "page": null,
+          "command": [
+            "unshare",
+            "--user",
+            "--map-root-user",
+            "--net",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/.venv/bin/python",
+            "-B",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-failed-identifiers-diagnostic-v1/replay.py"
+          ],
+          "exit_code": 1,
+          "elapsed_seconds": 0.19751111598452553,
+          "log_sha256": "672d9ecb44da45caa07fc6f2b20b7de0703fbf0c5f417b40d86cf926139a277a",
+          "observed_missing_NW61": [
+            3,
+            4
+          ]
+        },
+        {
+          "page": 3,
+          "command": [
+            "unshare",
+            "--user",
+            "--map-root-user",
+            "--net",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/.venv/bin/python",
+            "-B",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-failed-identifiers-diagnostic-v1/replay.py",
+            "3"
+          ],
+          "exit_code": 1,
+          "elapsed_seconds": 0.18267637502867728,
+          "log_sha256": "be5e985ffd12ffdf72e1cec1c2869650198ca4dff5d8d13f3127f9765d9d9907",
+          "observed_missing_NW61": [
+            3
+          ]
+        },
+        {
+          "page": 4,
+          "command": [
+            "unshare",
+            "--user",
+            "--map-root-user",
+            "--net",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/.venv/bin/python",
+            "-B",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-failed-identifiers-diagnostic-v1/replay.py",
+            "4"
+          ],
+          "exit_code": 1,
+          "elapsed_seconds": 0.17494571401039138,
+          "log_sha256": "03bd9971d98199e6efc872319e6b1542c1c0043bac17cc9a7bdc5b4628ace486",
+          "observed_missing_NW61": [
+            4
+          ]
+        }
+      ],
+      "new_inference_calls": 0,
+      "real_service_calls": 0,
+      "source_changes": 0
+    },
+    "scope": "Retained public read/project replay remains red as required by fixed-result immutability. It demonstrates the historical symptom, not a future green regression. Any future fix requires a newly prepared generation at the approved public seam and preserved old-result reading.",
+    "fresh_measurements_reproduce_original_raw_and_candidate": true,
+    "future_new_generation_regression_still_required": true
+  },
+  "findings": {
+    "scope": "Bounded diagnosis only. No correction or production parameter change was adopted.",
+    "source_commit": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "root_head": "a40859ab5899bd08e4385c683d1852eeafde6d26",
+    "ranked_hypotheses": [
+      {
+        "rank": 1,
+        "verdict": "supported for the origin of the symptom, not a complete model-level cause",
+        "evidence": "Both newly measured CTC collapsed literals exactly reproduce original extra spaces and lower-case w."
+      },
+      {
+        "rank": 2,
+        "verdict": "ordinal/crop binding drift rejected; batch-padding-only explanation rejected on the one fixed duplicate page; other preprocessing effects untested",
+        "evidence": "Every original ordinal, crop digest, polygon and score matches. Rec.rec_batch_num=1 changes the short-line normalized widths from1180 to771/774, but both Nw61 outputs remain."
+      },
+      {
+        "rank": 3,
+        "verdict": "The tracking intent is declared by the frozen material; the code characters have6 extra tracking pixels. Their measured gaps overlap genuine word spaces. Duplicate-page physical W is cap height, unlike the raw lower-case decode.",
+        "evidence": "Frozen materials plan plus retained input/crop pixels and per-character three-mask heights; no assertion of independent human quality acceptance."
+      }
+    ],
+    "tracking": {
+      "model_text": "Identifier N W 6 1 stays intact.",
+      "mask_space_boundaries": [
+        [
+          {
+            "left": "r",
+            "right": "N",
+            "left_character_index": 9,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9978261590003967
+          },
+          {
+            "left": "N",
+            "right": "W",
+            "left_character_index": 11,
+            "physical_gap": 10,
+            "ctc_space_probability": 0.9952288866043091
+          },
+          {
+            "left": "W",
+            "right": "6",
+            "left_character_index": 13,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.995353102684021
+          },
+          {
+            "left": "6",
+            "right": "1",
+            "left_character_index": 15,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9937007427215576
+          },
+          {
+            "left": "1",
+            "right": "s",
+            "left_character_index": 17,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9943575263023376
+          },
+          {
+            "left": "s",
+            "right": "i",
+            "left_character_index": 23,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9982008934020996
+          }
+        ],
+        [
+          {
+            "left": "r",
+            "right": "N",
+            "left_character_index": 9,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9978261590003967
+          },
+          {
+            "left": "N",
+            "right": "W",
+            "left_character_index": 11,
+            "physical_gap": 10,
+            "ctc_space_probability": 0.9952288866043091
+          },
+          {
+            "left": "W",
+            "right": "6",
+            "left_character_index": 13,
+            "physical_gap": 8,
+            "ctc_space_probability": 0.995353102684021
+          },
+          {
+            "left": "6",
+            "right": "1",
+            "left_character_index": 15,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9937007427215576
+          },
+          {
+            "left": "1",
+            "right": "s",
+            "left_character_index": 17,
+            "physical_gap": 8,
+            "ctc_space_probability": 0.9943575263023376
+          },
+          {
+            "left": "s",
+            "right": "i",
+            "left_character_index": 23,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9982008934020996
+          }
+        ],
+        [
+          {
+            "left": "r",
+            "right": "N",
+            "left_character_index": 9,
+            "physical_gap": 8,
+            "ctc_space_probability": 0.9978261590003967
+          },
+          {
+            "left": "N",
+            "right": "W",
+            "left_character_index": 11,
+            "physical_gap": 10,
+            "ctc_space_probability": 0.9952288866043091
+          },
+          {
+            "left": "W",
+            "right": "6",
+            "left_character_index": 13,
+            "physical_gap": 8,
+            "ctc_space_probability": 0.995353102684021
+          },
+          {
+            "left": "6",
+            "right": "1",
+            "left_character_index": 15,
+            "physical_gap": 8,
+            "ctc_space_probability": 0.9937007427215576
+          },
+          {
+            "left": "1",
+            "right": "s",
+            "left_character_index": 17,
+            "physical_gap": 8,
+            "ctc_space_probability": 0.9943575263023376
+          },
+          {
+            "left": "s",
+            "right": "i",
+            "left_character_index": 23,
+            "physical_gap": 9,
+            "ctc_space_probability": 0.9982008934020996
+          }
+        ]
+      ],
+      "conclusion": "The current pixel-gap/CTC-space evidence cannot safely identify which existing spaces encode tracking rather than word boundaries. Do not delete them using the expected identifier."
+    },
+    "case": {
+      "physical_lines": [
+        {
+          "recognition_index": 2,
+          "model_text": "the locked barrier. Reference Nw61.",
+          "crop_pixels_sha256": "a41260d4ffd0bcd5f9ed76ed983885decbabaa376431d5f4ed2450e3b1683679"
+        },
+        {
+          "recognition_index": 5,
+          "model_text": "the locked barrier. Reference Nw61.",
+          "crop_pixels_sha256": "112447f82198d25272f5701ef8fe405997c21d6afffa7bbc3e426a34b93506f8"
+        }
+      ],
+      "observed_w_probability": [
+        0.7613990306854248,
+        0.7657544612884521
+      ],
+      "observed_W_alternative_probability": [
+        0.2381981909275055,
+        0.2338811457157135
+      ],
+      "candidate_glyph_height_all_masks": 21,
+      "two_uppercase_anchor_heights_all_masks": [
+        21,
+        21
+      ],
+      "known_xheight_ranges_by_threshold": {
+        "64": [
+          15,
+          15
+        ],
+        "128": [
+          15,
+          16
+        ],
+        "192": [
+          16,
+          17
+        ]
+      },
+      "conclusion": "Pixels and an alternative class motivate further calibration, but this single known duplicate page does not establish a safe general case-rewrite policy. No case rewrite was adopted."
+    },
+    "counterfactual": {
+      "changed_parameter": {
+        "Rec.rec_batch_num": {
+          "original_pinned_upstream_default": 6,
+          "counterfactual": 1
+        }
+      },
+      "same_original_pixels_and_models": true,
+      "original_raw_Nw61_occurrences": 2,
+      "counterfactual_raw_Nw61_occurrences": 2,
+      "strict_NW61_still_missing": true,
+      "product_adoption": false
+    },
+    "call_accounting": {
+      "unchanged_local_engine_measurements": 2,
+      "parameter_only_counterfactual_engine_calls": 1,
+      "total_new_local_engine_calls": 3,
+      "observed_product_cpu_worker_starts": 0,
+      "real_cloud_ocr_calls": 0,
+      "real_vision_calls": 0,
+      "real_main_model_calls": 0,
+      "new_public_recognition_requests": 0,
+      "independent_set_calls": 0,
+      "scale_expansion": false,
+      "scope": "Three standalone diagnostic engine calls, separate from the previously committed29-call decimal follow-up."
+    },
+    "feedback_loop_scope": "Retained public read/project replay remains red as required by fixed-result immutability. It demonstrates the historical symptom, not a future green regression. Any future fix requires a newly prepared generation at the approved public seam and preserved old-result reading.",
+    "production_changes": false,
+    "full_suite_rerun": false,
+    "quality_challenges_passed": 2,
+    "quality_challenges": 4,
+    "overall_p9_acceptance": "insufficient",
+    "overall_parent_acceptance": "insufficient",
+    "next_action": "Keep the current OCR profile and all failure outcomes. Further optical correction needs separately bounded calibration and a new-generation regression; continue other offline native acceptance without claiming quality/scale/service closure."
+  },
+  "observations": {
+    "page3": {
+      "exit_code": 0,
+      "failure": null,
+      "elapsed_seconds": 1.1822374180192128,
+      "network_namespace": "net:[4026533388]",
+      "forced_cleanup": [],
+      "remaining_non_zombie_processes": [],
+      "resource_samples": 11,
+      "sampled_aggregate_rss_kib": 238344,
+      "sampled_private_apparent_bytes": 1002534,
+      "observed_cpu_worker_starts": 0,
+      "observer_sha256": "ac6a526ae564ea407cb046b364249647f897bd8ffaa4c208ef8d5a4733104d50",
+      "plan_sha256": "afa9b22927e5f81b251d1e19d282691707dded98d2b8bdc8a9531385ce163f16",
+      "log_sha256": "269f09796e8c48a7c0e9a3ba02f928baab0ddd9a4230f9f9a427f7ebe852da75",
+      "scope": "Owned namespace sampled aggregate RSS and five-second private apparent bytes; shared mappings count per process, neither global nor instantaneous peaks.",
+      "signal_handlers_installed_before_popen": true,
+      "disk_sampling": "lstat traversal with device/inode deduplication; no symlink following; only concurrent FileNotFoundError is skipped and counted; other I/O failures stop the run."
+    },
+    "page4": {
+      "exit_code": 0,
+      "failure": null,
+      "elapsed_seconds": 1.5051873850170523,
+      "network_namespace": "net:[4026533643]",
+      "forced_cleanup": [],
+      "remaining_non_zombie_processes": [],
+      "resource_samples": 14,
+      "sampled_aggregate_rss_kib": 254520,
+      "sampled_private_apparent_bytes": 1024854,
+      "observed_cpu_worker_starts": 0,
+      "observer_sha256": "ac6a526ae564ea407cb046b364249647f897bd8ffaa4c208ef8d5a4733104d50",
+      "plan_sha256": "f881640461394b9988a6281139d13327967597cb63ef29206d6257db1fe50a47",
+      "log_sha256": "c45561f6bafbfa514cdae74a8d67e49af60be85079095f6fbfed0554da8c01d9",
+      "scope": "Owned namespace sampled aggregate RSS and five-second private apparent bytes; shared mappings count per process, neither global nor instantaneous peaks.",
+      "signal_handlers_installed_before_popen": true,
+      "disk_sampling": "lstat traversal with device/inode deduplication; no symlink following; only concurrent FileNotFoundError is skipped and counted; other I/O failures stop the run."
+    },
+    "page4-batch1": {
+      "exit_code": 0,
+      "failure": null,
+      "elapsed_seconds": 1.288452633016277,
+      "network_namespace": "net:[4026533388]",
+      "forced_cleanup": [],
+      "remaining_non_zombie_processes": [],
+      "resource_samples": 12,
+      "sampled_aggregate_rss_kib": 254612,
+      "sampled_private_apparent_bytes": 1026145,
+      "observed_cpu_worker_starts": 0,
+      "observer_sha256": "ac6a526ae564ea407cb046b364249647f897bd8ffaa4c208ef8d5a4733104d50",
+      "plan_sha256": "15d418722a540ad4b52978cc18fb52a82fa283978f143f9f995773de64acf48e",
+      "log_sha256": "9430914564793f86414d1d0939e6fb350a74c24ccfdf9076ddecf0de56c243f5",
+      "scope": "Owned namespace sampled aggregate RSS and five-second private apparent bytes; shared mappings count per process, neither global nor instantaneous peaks.",
+      "signal_handlers_installed_before_popen": true,
+      "disk_sampling": "lstat traversal with device/inode deduplication; no symlink following; only concurrent FileNotFoundError is skipped and counted; other I/O failures stop the run."
+    }
+  },
+  "call_accounting": {
+    "unchanged_local_engine_measurements": 2,
+    "parameter_only_counterfactual_engine_calls": 1,
+    "total_new_local_engine_calls": 3,
+    "observed_product_cpu_worker_starts": 0,
+    "real_cloud_ocr_calls": 0,
+    "real_vision_calls": 0,
+    "real_main_model_calls": 0,
+    "new_public_recognition_requests": 0,
+    "independent_set_calls": 0,
+    "scale_expansion": false,
+    "scope": "Three standalone diagnostic engine calls, separate from the previously committed29-call decimal follow-up."
+  },
+  "validation": {
+    "source_parameters_not_adopted": true,
+    "full_suite_rerun": false,
+    "reason": "Only diagnosis and documentation; source/model/runtime unchanged. Prior completed full with two TMPDIR failures and successful whole-file retest remains separately archived, not relabelled."
+  },
+  "preservation": {
+    "original_dirty_files_byte_unchanged": 25,
+    "main_index_sha256": "44a749ebbab8ef66001848a17405ef5e3618d3bbc187a42421df45210ac897e4",
+    "main_index_byte_unchanged": true,
+    "previous_report_and_assets_unchanged": true
+  },
+  "primary_evidence": {
+    "raw_archive": {
+      "path": "docs/validation/issue-165-cpu-identifiers/raw-evidence.json.gz",
+      "sha256": "57a1ab7175fd4f639c99aeaecb5f9f33e0e51abb1057dd113daaf0f6814db337",
+      "bytes": 1775626,
+      "uncompressed_sha256": "ee17c423dff65f5030cfa574f9eac424687308b4866f1dd141af645bf413d0ff",
+      "uncompressed_bytes": 6076657
+    },
+    "raw_records": 70,
+    "crops": [
+      {
+        "path": "docs/validation/issue-165-cpu-identifiers/tracking-line.png",
+        "sha256": "fe1a6dbe7c015e146c99bb280e25883bc7278743f5f8ed8fffb2c34d9e13a21f",
+        "bytes": 11115,
+        "page": 3,
+        "recognition_index": 0,
+        "crop_pixels_sha256": "185658868d2546d7f23958605de4943f0de4af4bc8473e55c19f5c04aaba1932"
+      },
+      {
+        "path": "docs/validation/issue-165-cpu-identifiers/duplicate-line.png",
+        "sha256": "f02fe4783d491ffe16fa3295f62c4f9ad6b5af6ee0434293c702647ca35350b4",
+        "bytes": 14034,
+        "page": 4,
+        "recognition_index": 2,
+        "crop_pixels_sha256": "a41260d4ffd0bcd5f9ed76ed983885decbabaa376431d5f4ed2450e3b1683679"
+      }
+    ],
+    "all_decoded_record_bytes_verified": true
+  },
+  "review": {
+    "status": "completed",
+    "standards_actionable": 0,
+    "spec_actionable": 0
+  },
+  "open_acceptance": "Known quality stays2/4; no production rewrite/profile change, independent quality, scale expansion, real service, new desktop or other-platform acceptance.",
+  "final_review": {
+    "comparison_base": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "implementation_parent": "a40859ab5899bd08e4385c683d1852eeafde6d26",
+    "runtime_source_snapshot": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "reviewed_evidence_sha256": "8851b4d3c081c3aa7739520c334794d86845b5285cb777fe0b84ef1f544b144e",
+    "reviewed_master_sha256": "928182908564529535751242be655855d6a11cecefe7849b4cf8695602797375",
+    "reviewed_markdown_sha256": "231300fba9e5adc40d0d10317aad00a34029df0f01be51cbc708337b44296e5c",
+    "standards": {
+      "agent": "/root/standards_review",
+      "hard_findings": 0,
+      "heuristic_findings": 0,
+      "actionable_findings": 0,
+      "conclusion": "Six-path evidence-only scope, 70 raw records and two crop bindings verified; nine production/test files and original dirty/snapshot files unchanged. Bounded three calls, rejected batch-size hypothesis and historical failure limits stated accurately."
+    },
+    "spec": {
+      "agent": "/root/spec_review",
+      "actionable_findings": 0,
+      "conclusion": "Raw bytes, CTC values, crop physical ordinals and exact six-path hashes match. Three standalone calls are separate from old 29. Historical replay is a symptom check; no generic rewrite or parameter change is justified. Known quality remains 2/4 and P9/parent insufficient."
+    },
+    "scope": {
+      "raw_records": 70,
+      "new_local_engine_calls": 3,
+      "new_product_cpu_workers": 0,
+      "new_public_recognition_requests": 0,
+      "real_service_calls": 0,
+      "production_changes": false,
+      "fixed_challenges_passed": 2,
+      "fixed_challenges": 4,
+      "independent_quality_executed": false,
+      "scale_expanded": false,
+      "overall_p9_acceptance": "insufficient"
+    },
+    "index_metadata_incident": {
+      "before_sha256": "4e848241a8f98a78bf57f98c2876273e69ceed40be79e10bd5eb15a96da150e5",
+      "reconstructed_sha256": "44a749ebbab8ef66001848a17405ef5e3618d3bbc187a42421df45210ac897e4",
+      "expected_sha256": "44a749ebbab8ef66001848a17405ef5e3618d3bbc187a42421df45210ac897e4",
+      "restored": true
+    },
+    "post_review_edits": "Embed this receipt and precommit preservation; refresh master evidence hash and review metadata only. Markdown, three assets, nine source/test files and observations stay byte-exact."
+  },
+  "final_preservation": {
+    "scope": "After final review, before the evidence-only commit.",
+    "unchanged_source_test_files": 9,
+    "original_dirty_files_byte_exact": 25,
+    "baseline_snapshots_byte_exact": 32,
+    "baseline_workspace_files_still_exact": 19,
+    "main_index_sha256": "44a749ebbab8ef66001848a17405ef5e3618d3bbc187a42421df45210ac897e4",
+    "owned_paths": 6,
+    "owned_paths_disjoint_from_original_dirty": true,
+    "reviewed_markdown_and_assets_unchanged": true
+  }
+}
