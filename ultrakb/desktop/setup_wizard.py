@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -372,9 +373,19 @@ class SetupWizard(QDialog):
                 return
             self.accept()
             self.window.open_knowledge_base(root, workspace="资料")
-            self.window.statusBar().showMessage(
-                result[1] or "知识库已创建。现在可以导入第一份资料。"
-            )
+            if result[1]:
+                notice = QMessageBox(
+                    QMessageBox.Icon.Warning,
+                    "知识库已创建，设置待补全",
+                    result[1],
+                    QMessageBox.StandardButton.Ok,
+                    self.window,
+                )
+                notice.setTextFormat(Qt.TextFormat.PlainText)
+                notice.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+                notice.open()
+            else:
+                self.window.statusBar().showMessage("知识库已创建。现在可以导入第一份资料。")
 
         self.window.io.submit(
             create,
