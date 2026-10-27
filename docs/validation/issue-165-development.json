@@ -1651,7 +1651,8 @@
       "real_service_acceptance": "insufficient",
       "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient",
       "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
-      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
+      "final_decimal_native_followup": "Final frozen Linux known-page local CPU Save/continue/read and preserved admission/history passed; independent/service/full acceptance remains insufficient."
     },
     "R05": {
       "offline_behavior": "passed",
@@ -1673,7 +1674,8 @@
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
       "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
-      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
+      "final_decimal_native_followup": "Final frozen Linux known-page local CPU Save/continue/read and preserved admission/history passed; independent/service/full acceptance remains insufficient."
     },
     "R10": {
       "offline_behavior": "passed",
@@ -1683,32 +1685,37 @@
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
       "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
-      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed."
+      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed.",
+      "final_decimal_native_followup": "Final frozen Linux known-page local CPU Save/continue/read and preserved admission/history passed; independent/service/full acceptance remains insufficient."
     },
     "R12": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
       "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
-      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed."
+      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed.",
+      "final_decimal_native_followup": "Final frozen Linux known-page local CPU Save/continue/read and preserved admission/history passed; independent/service/full acceptance remains insufficient."
     },
     "R13": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
       "native_source_followup": "passed for fixed-input pause/read and current-action-bound continuation; full real-service acceptance remains insufficient",
-      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
+      "final_decimal_native_followup": "Final frozen Linux known-page local CPU Save/continue/read and preserved admission/history passed; independent/service/full acceptance remains insufficient."
     },
     "R14": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
       "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
       "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
-      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed."
+      "inherited_role_followup": "First local role override preserves latest global hidden admission policy under existing locks; public nested/revert and real Qt local/inherited/concurrent cases plus actual rebuilt native Save passed.",
+      "final_decimal_native_followup": "Final frozen Linux known-page local CPU Save/continue/read and preserved admission/history passed; independent/service/full acceptance remains insufficient."
     },
     "R15": {
       "offline_behavior": "passed",
       "real_service_acceptance": "insufficient",
       "frozen_debian_followup": "passed within archived actual four-entry Linux artifact, off-role/native pause and fixed CLI/TCP HTTP read scope; independent full acceptance remains insufficient",
-      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient"
+      "frozen_cpu_followup": "passed within actual frozen Linux offline package import, explicit one-page continuation, saved admission limits and retained reading only; full independent acceptance remains insufficient",
+      "final_decimal_native_followup": "Final frozen Linux known-page local CPU Save/continue/read and preserved admission/history passed; independent/service/full acceptance remains insufficient."
     }
   },
   "acceptance": {
@@ -1733,14 +1740,16 @@
       "offline_behavior": "passed",
       "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
       "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
-      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance",
+      "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance."
     },
     "A6": {
       "status": "insufficient",
       "offline_behavior": "passed",
       "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
       "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
-      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance",
+      "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance."
     },
     "A7": {
       "status": "insufficient",
@@ -1749,19 +1758,22 @@
     "A8": {
       "status": "insufficient",
       "offline_behavior": "passed",
-      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance",
+      "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance."
     },
     "A9": {
       "status": "insufficient",
       "offline_behavior": "passed",
-      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance",
+      "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance."
     },
     "A10": {
       "status": "insufficient",
       "offline_behavior": "passed",
       "native_source_x11_zero_inference_followup": "passed within the archived skip/pause/configure/reprocess and public historical-read scope; not full acceptance",
       "frozen_debian_zero_inference_followup": "passed for bounded frozen skip/pause/reprocess and actual CLI/TCP HTTP retained/historical reads only; no full acceptance",
-      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance"
+      "frozen_cpu_followup": "bounded known-input native CPU flow and retained historical reads passed; not independent quality/full acceptance",
+      "final_decimal_native_followup": "Bounded final frozen native CPU and retained-text/CLI history flow passed; not full acceptance."
     },
     "A11": {
       "status": "insufficient",
@@ -1770,11 +1782,11 @@
   },
   "review": {
     "baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
-    "standards": "Unchanged production source plus completed bounded identifier-diagnostic evidence review; zero remaining actionable findings.",
+    "standards": "Unchanged production source plus completed bounded final frozen native evidence review; zero remaining actionable findings.",
     "spec": "Zero remaining actionable evidence findings. Original full environment failures/retest and known2/4 quality, P9/parent/independent/scale gaps remain explicit.",
     "reviewed_commit": "b553dd480fe6267c02c0110d2923743194d84eb1",
     "unresolved_actionable_findings": 0,
-    "final_edits_after_review": "Embed matching identifier-diagnostic review/precommit preservation and refresh master reference/review metadata only; source, Markdown, three new assets and runtime observations unchanged.",
+    "final_edits_after_review": "Embed matching final-native review/precommit preservation and refresh master reference/review metadata only;15 source/test files, Markdown, three new assets and runtime observations unchanged.",
     "original_implementation_reviewed_commit": "da848b0135724432b84cfc8e3ed62b1e556a3736",
     "closed_followup_findings": [
       {
@@ -2092,6 +2104,50 @@
         "restored": true
       },
       "post_review_edits": "Embed this receipt and precommit preservation; refresh master evidence hash and review metadata only. Markdown, three assets, nine source/test files and observations stay byte-exact."
+    },
+    "cpu_decimal_native_review": {
+      "comparison_base": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+      "implementation_parent": "4e0fde0c99505b68faea636a9b858f537ac780b2",
+      "runtime_source_snapshot": "b553dd480fe6267c02c0110d2923743194d84eb1",
+      "reviewed_evidence_sha256": "616cdd6fec5f0dc54b8e78cabd5d8398bf465c5a36b2ddd9c893bcd894ceb9f5",
+      "reviewed_master_sha256": "0338bcce92732f60e0cf2cb1b2dd48cf4a8e979f12b46db4e0dee9e9125b7d91",
+      "reviewed_markdown_sha256": "74cfd218d94808ed125fa80328b823adced26941ce98b385013b06489d490f73",
+      "standards": {
+        "agent": "/root/standards_review",
+        "hard_findings": 0,
+        "heuristic_findings": 0,
+        "actionable_findings": 0,
+        "conclusion": "Six paths,86 exact raw records,16 screenshot bytes,20317 bundle and7330 profile files match.15 sources,original25 dirty files,32 baseline snapshots and the restored index are preserved. One verified CPU attempt, old17/current25CAS, native blocked task and zero-service/index/compiler ledgers support the bounded claim."
+      },
+      "spec": {
+        "agent": "/root/spec_review",
+        "actionable_findings": 0,
+        "conclusion": "One native GUI natural exit,one new product CPU document call,zero self-check and services. Recognition ready and awaiting_model_configuration are distinct; saved hidden limits, historical CAS and full old CLI stdout are exact. Historical quality2/4,full2fail and scoped5pass retest retained; R/A,P9 and parent acceptance not promoted."
+      },
+      "scope": {
+        "raw_records": 86,
+        "screenshots": 16,
+        "new_product_cpu_document_calls": 1,
+        "new_self_checks": 0,
+        "real_service_calls": 0,
+        "production_changes": false,
+        "old_public_stdout_sha256": "045a548fce9ff36ce11fe0764030e8ba56fb7807ef13d3ba609eb20edfb2b397",
+        "old_public_stdout_bytes": 1872,
+        "fixed_challenges_passed": 2,
+        "fixed_challenges": 4,
+        "independent_quality_executed": false,
+        "scale_expanded": false,
+        "overall_p9_acceptance": "insufficient"
+      },
+      "index_metadata_incident": {
+        "before_sha256": "9b64faee851f96fe56d0cc6f6345e69e7e25f62ea64a6519f15b87272ba78f92",
+        "reconstructed_sha256": "a98ec3c87f42584f4cfb117e3605dfb85b1dba1627d8f4fe1297f97fa80ea67c",
+        "expected_sha256": "a98ec3c87f42584f4cfb117e3605dfb85b1dba1627d8f4fe1297f97fa80ea67c",
+        "all_stage_mode_blob_path_equal_head": true,
+        "restored": true,
+        "cause": "A stat-cache metadata refresh; origin not attributed. No staged tree or HEAD change."
+      },
+      "post_review_edits": "Embed this matching review/precommit preservation; refresh master evidence hash and review metadata only.15 source/test files, Markdown,three assets and all native observations remain exact."
     }
   },
   "limits": {
@@ -2123,7 +2179,8 @@
     "Actual online 8/32/128/500-page short/long compilation and reader chain is unexecuted.",
     "Development limits have not been calibrated and frozen for quality acceptance.",
     "The original eight-page English word-boundary failure and historical d78 1/4 challenges remain unchanged. V2 decimal recovery retains the known eight-page pass and improves the same four fixed challenges to 2/4; tracked-identifier spacing and duplicated-code case errors still fail. Independent local quality and 32-page expansion remain unexecuted.",
-    "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4."
+    "Bounded three-call identifier diagnosis reproduces raw CTC spaces and lower-case w with exact original crop ordinals. Internal tracked-code gaps overlap word spaces; batch-size1 changes padding but still yields Nw61. No generic character/space correction or parameter change has been justified; quality remains2/4.",
+    "Final b553 native local-CPU Save/one-page continuation/retained-text and frozen CLI old/new reads passed using the known decimal fixture. This adds one product CPU worker; separate earlier29 calibration/build calls and3 identifier diagnostics stay unchanged. No independent/scale/service/new-install acceptance."
   ],
   "offline_development": "completed offline development checks with two retained full-suite TMPDIR/Qt local-server failures; unchanged desktop-startup file retested 5 passed. No clean full-suite pass; real-service, independent quality, scale and remaining platform acceptance insufficient",
   "offline_corpus_followup": {
@@ -2742,6 +2799,35 @@
     "scale_expanded": false,
     "source_or_parameter_change_adopted": false,
     "full_suite_rerun": false,
+    "overall_p9_acceptance": "insufficient"
+  },
+  "offline_cpu_decimal_native_followup": {
+    "evidence_file": "issue-165-cpu-decimal-native.json",
+    "evidence_sha256": "a18cf29c6fced6457b7ae4d15157a47689e6a5b575cac66d10f5ad50fb55830a",
+    "source_commit": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "entrypoint_sha256": "fd1cda19f8762896fc8b30c42214d728be353f9cfde4c522b48bc5f5ee259505",
+    "scope": "Actual final frozen Linux GUI save local CPU→one explicit known decimal-page continuation→native retained text reading, then frozen CLI old/new historical reads. Existing installed profile reused.",
+    "status": "passed within bounded functional scope",
+    "new_local_product_cpu_calls": 1,
+    "new_self_checks": 0,
+    "new_public_recognition_requests": 2,
+    "real_service_calls": 0,
+    "actual_frozen_inventory_files_verified": 20317,
+    "installed_profile_files_verified": 7330,
+    "old_cas_files_byte_exact": 17,
+    "cas_files_verified": 25,
+    "historical_fixed_read_preserved": true,
+    "saved_admission_limits_preserved": true,
+    "old_request_id": "fa91bd813db246abbfb42e434227983a",
+    "new_request_id": "12197e4e53f149febf002a65c013a031",
+    "new_manifest_digest": "3808a70bf071f7354646f8578b2537e40497b76439f95cdd246ab0b19faa6661",
+    "recognition_gate": "ready",
+    "downstream_status": "awaiting_model_configuration",
+    "gui_exit_code": 0,
+    "recorded_owned_processes_reaped": true,
+    "independent_quality_executed": false,
+    "scale_expanded": false,
+    "challenge_quality_passed": false,
     "overall_p9_acceptance": "insufficient"
   }
 }

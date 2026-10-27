@@ -1,0 +1,937 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-27",
+  "issue": 176,
+  "parent_issue": 165,
+  "scope": "One actual final frozen Linux GUI using existing installed CPU profile and known one-page decimal fixture: save off→local CPU role settings, review and confirm one gap continuation, read retained original/history and exit. Functional wiring only; not new installation, independent quality, scale, full compiler, real services or cross-platform acceptance.",
+  "status": "passed_within_bounded_functional_scope",
+  "overall_p9_acceptance": "insufficient",
+  "overall_parent_acceptance": "insufficient",
+  "parent_issue_closed": false,
+  "production_changes": false,
+  "source": {
+    "approved_review_baseline": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "implementation_parent": "4e0fde0c99505b68faea636a9b858f537ac780b2",
+    "runtime_snapshot": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "runtime_version": "0.1.dev334+gb553dd480fe6",
+    "source_retention_ref": "refs/ultrakb/evidence/issue165-cpu-decimal-v4",
+    "unchanged_source_test_sha256": {
+      "ultrakb/recognition/cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2",
+      "tests/test_recognition_local_cpu.py": "8a963de677aa7f7f0e8255f164bcd1638da4dce0fe903ed53453838ef509f853",
+      "tests/fixtures/pdf-spacing-decimals.pdf": "a4110086d94ceada9db332cb87520905b5e3d5aea55c41cee94c223744d038b2",
+      "tests/fixtures/pdf-spacing-decimals.json": "d49126c09fab07b2b8f33edd1141723121d8afe2a5a54a92f5bafd8c87769aff",
+      "packaging/desktop/desktop.spec": "754cca97b01fa28057e8c538142442c2ff663a46528a656b4124897f1deaaebd",
+      "tests/test_frozen_sidecar.py": "a83e81a65fb18503d2964feb711a2db3b875ec4b5614d21dfeee5df96670dbe8",
+      "tests/test_file_size.py": "6cbb615183635ef6b92ef7d571064ee7d0cd18d2f54da2f4bb02f0a69fe03b17",
+      "ultrakb/recognition/cpu_profile.py": "6d59a9979d1494ff0273d9a81888ad5e012c7a7d4ce2b998b3df1e12b84aa939",
+      "ultrakb/recognition/cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+      "ultrakb/desktop/recognition_dialog.py": "51297b74e946fb12f998e32db589e3f2ef741561265fba64597c2d790de8c488",
+      "ultrakb/desktop/recognition_setup.py": "0b10fac7b52bcc095b8b89d85fd3eafa14b4c1fe1360f3d51f5f7fdc1153ace5",
+      "ultrakb/application/settings.py": "0c27906089457dd97c0812b5ba14a64f05dca7b69af7945ce53327688ee17ee0",
+      "ultrakb/application/recognition.py": "87db8d4dd8ba0c3eee56411582d5ceb967f248491d3dfa256d511ca5117ef4a5",
+      "ultrakb/application/recognition_actions.py": "a3b83febd9212decaeed6ef89c95ebfe45785e17a218ba6e5978ea71e48b4ba5",
+      "ultrakb/runtime/recognition_batch.py": "bbd2ba4d96a14c877093ac1451a61f9b17080235fd7e5109bd9bdaf540df15c0"
+    }
+  },
+  "prior_immutable_evidence": {
+    "decimal": {
+      "file": "issue-165-cpu-decimal.json",
+      "sha256": "23a7bca1e43253f2b2952e3073361b3a56db1fc7ff29f74778ee7614e0e6e1c3",
+      "scope": "Original29 local calls, complete Office bundle, known8/8 and challenge2/4 plus full2fail/3940pass and unchanged-file startup5pass retest remain historical and unmodified."
+    },
+    "identifier_diagnostic": {
+      "file": "issue-165-cpu-identifiers.json",
+      "sha256": "fbd9544a9dbb8333000502667d9e436fac57be9947e1f037d0ea6e05e3612ce3",
+      "scope": "Three standalone diagnostic engine calls, no adopted correction. Separate from this one new product worker."
+    }
+  },
+  "artifact_identity": {
+    "entrypoint_sha256": "fd1cda19f8762896fc8b30c42214d728be353f9cfde4c522b48bc5f5ee259505",
+    "inventory_sha256": "4ce4842e20087c011667a4b032e19e8bb2e2f5ac492174462744f2b4896673b3",
+    "inventory_asset": "issue-165-cpu-decimal/frozen-inventory.json.gz",
+    "inventory_asset_sha256": "e068f6471074882cbd45b0718c21c10f32ea23a650a884d489950e1ebf9a29a0",
+    "actual_files_verified_before_and_after": 20317,
+    "embedded_modules": 7766,
+    "ordinary_office_files_in_retained_manifest": 14029,
+    "executable_sha_alone_identifies_complete_bundle": false,
+    "installed_profile_manifest_sha256": "0aeb2fb6f3534d4c941faac172192498b961151e076ae670912b844d0b992ef5",
+    "installed_artifacts_verified": 7330,
+    "installed_profile_reused": true,
+    "new_install_or_package_import_executed": false
+  },
+  "materials": {
+    "known_fixture": true,
+    "original_pdf_sha256": "a4110086d94ceada9db332cb87520905b5e3d5aea55c41cee94c223744d038b2",
+    "original_pdf_bytes": 17741,
+    "physical_pages": 1,
+    "actual_worker_pixels_sha256": "f0f93c68320f908a42d6822b5c74a9e7c12e94571a50b5cbd8c2fe20408c6924",
+    "expected_literal_text": "The limit is 3.75 V at 07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+    "independent_set_executed": false,
+    "scale_expanded": false
+  },
+  "fixed_plan": {
+    "schema_version": 1,
+    "scope": "One actual final frozen Linux GUI using existing installed CPU profile and known one-page decimal fixture: save off→local CPU role settings, review and confirm one gap continuation, read retained original/history and exit. Functional wiring only; not new installation, independent quality, scale, full compiler, real services or cross-platform acceptance.",
+    "parent_commit": "4e0fde0c99505b68faea636a9b858f537ac780b2",
+    "source_commit": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "source_version": "0.1.dev334+gb553dd480fe6",
+    "source_root": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source",
+    "program_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/packaging/desktop/dist/UltraKB/UltraKB",
+    "entrypoint_sha256": "fd1cda19f8762896fc8b30c42214d728be353f9cfde4c522b48bc5f5ee259505",
+    "inventory_path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/inventory.json",
+    "inventory_sha256": "4ce4842e20087c011667a4b032e19e8bb2e2f5ac492174462744f2b4896673b3",
+    "observer_sha256": "7f2fed63e60b1cd5c44faff11136a89873b0ab2afcb079b179987b45afe806d0",
+    "monitor_sha256": "7e162b64963d7dce1b6106067d46b817b1afec0e3b097857fe45031f255676a0",
+    "cpu_worker_sha256": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+    "application_artifacts": {
+      "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+      "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+    },
+    "whitespace_policy": {
+      "id": "pixel-ctc-whitespace-v2",
+      "grayscale_thresholds": [
+        64,
+        128,
+        192
+      ],
+      "minimum_gap_median_ratio": 2.5,
+      "minimum_ctc_space_probability": 0.02,
+      "maximum_peak_distance_crop_heights": 0.5,
+      "minimum_nonwhitespace_characters": 8,
+      "line_gap_cluster": {
+        "minimum_ctc_space_probability": 0.2,
+        "maximum_ctc_intra_word_probability": 0.02,
+        "minimum_existing_space_anchors": 2,
+        "minimum_intra_word_boundaries": 8,
+        "minimum_gap_separation_pixels": 2
+      }
+    },
+    "input_pdf": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/tests/fixtures/pdf-spacing-decimals.pdf",
+    "input_pdf_sha256": "a4110086d94ceada9db332cb87520905b5e3d5aea55c41cee94c223744d038b2",
+    "input_pdf_bytes": 17741,
+    "input_expected_text": "The limit is 3.75 V at 07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+    "installed_cpu_root": "/home/cloudyi/.cache/ultrakb-issue165-evidence/imported-cpu",
+    "profile_manifest_sha256": "0aeb2fb6f3534d4c941faac172192498b961151e076ae670912b844d0b992ef5",
+    "maximum_seconds": 600,
+    "maximum_gui_launches": 1,
+    "maximum_new_imports": 1,
+    "maximum_new_processing_rounds": 1,
+    "maximum_cpu_ocr_calls": 1,
+    "maximum_cpu_self_checks": 0,
+    "maximum_cpu_document_calls": 1,
+    "maximum_input_physical_pages": 1,
+    "maximum_pdf_bytes": 20000,
+    "maximum_pixels_per_page": 4000000,
+    "allowed_cpu_input_digests": {
+      "f0f93c68320f908a42d6822b5c74a9e7c12e94571a50b5cbd8c2fe20408c6924": "known decimal physical page1"
+    },
+    "maximum_cloud_jobs": 0,
+    "maximum_vision_calls": 0,
+    "maximum_main_model_calls": 0,
+    "maximum_known_fees": 0,
+    "maximum_private_ui_and_tmp_bytes": 268435456,
+    "maximum_aggregate_sampled_rss_bytes": 2147483648,
+    "short_private_tmpdir": "/tmp/uk165-dgui-eo59p1cw",
+    "concurrency": 1,
+    "fixture_preparation": "Before GUI launch, final frozen CLI init and add with OCR off and zero main/vision/cloud policy; public locked settings fixture writer installs no code/model and registers private KB. Capture old fixed request/manifest/CAS, then UI alone saves role and continues once. Existing verified installed profile is linked into isolated settings; no import/self-check action.",
+    "network": "Fresh unshared Linux user/network namespace with no routes or external interfaces for preparation and GUI/descendants. Real HOME retained, private ULTRAKB/XDG config, no dotenv/service credential environment or source PYTHONPATH in product. No browser is used.",
+    "success_criteria": [
+      "Full final frozen inventory still matches20317 files, source/settings/helper identity fixed before launch.",
+      "Initial off-mode import is paused, zero attempts/model calls, original PDF and old fixed records captured.",
+      "Actual native Save sets local CPU and retains one-call admission/zero-cloud-download/vision/main limits.",
+      "Actual native Confirm once produces exactly one persisted document attempt and a ready fixed result with exact known literal text and application policy; missing main connection remains paused before index/compiler.",
+      "Old fixed request/manifests/CAS and public historical reads stay exact. Native literal original reader is exercised without any extra action.",
+      "Native GUI exits cleanly, all recorded owned descendants reaped, observer and journal agree with native ledgers."
+    ],
+    "stop_conditions": [
+      "No automatic retry, second GUI launch, second CPU worker, self-check, new material/threshold/profile/model, dependency/resource download or service call.",
+      "Unexpected product/observer failure: capture, preserve evidence and stop this attempt before dependent actions.",
+      "On resource, time, input or process integrity cap, clean only owned recorded identities and retain failed attempt."
+    ],
+    "sampling_scope": "External polling is observation, not an exhaustive global count/admission gate. Corroborate one observed worker/captured request/response with native quota/attempt/checkpoint, one explicit user continuation, fixed input and zero downstream service ledger.",
+    "independent_quality_executed": false,
+    "scale_expanded": false,
+    "overall_p9_acceptance": "insufficient",
+    "fixture_preparer_sha256": {
+      "prepare_settings.py": "7cecd3b28cbb793fbed62b44433de79864f23396a4001f623582ccd516af9669",
+      "prepare_fixture.py": "0ccf3302381807913d36f4afbafe1f645dd0f22700f1882d0bced1aa8aaaac69",
+      "launch_ui.py": "b5e08992cc559485fe6c5e21ca1aa71043ef4505a22d2c18f97f083bdd6cc4d9",
+      "complete_preparation.py": "fe30c09b394adce89eb9f32c777505594892051f4ea24058c740e7cc4b1ac7e3"
+    },
+    "preparation_revision": {
+      "previous_plan_sha256": "950c229a9b5c6e9394ac96e17f2a65d341910ac3fca5fa5ef4dd615c339f308f",
+      "product_or_cpu_started": false,
+      "detail": "Use the exact documented recognition gate enum paused_required_body_gap in fixture assertions."
+    },
+    "preparation_history": {
+      "original_plan_sha256": "70730e69700ef89e560a0f0d12d25512adadeaeea8ca3afc2f22c77b1e21931b",
+      "status": "prepared",
+      "initial_helper_failure_receipt_sha256": "feb037578592726b5a03e08a3b489b34d148bf6d7a5800e360e13bd5642255db",
+      "read_only_completion_helper_sha256": "fe30c09b394adce89eb9f32c777505594892051f4ea24058c740e7cc4b1ac7e3",
+      "completion_result_sha256": "ec55d64074816935befefbac6cb0ca40e59ceb4c9b4ea40bc4136f86815c0b82",
+      "completed_cli_commands": 4,
+      "gui_launches_so_far": 0,
+      "cpu_attempts_so_far": 0,
+      "model_requests_so_far": 0,
+      "metadata_helper_failure": "A local plan-update snippet missed its own sha binding (NameError) after writing the completion-only helper. The following read-only command completed under the original unchanged plan; no init/settings/add rerun, GUI or inference occurred. This current GUI plan is now fixed before launch."
+    }
+  },
+  "native_observation": {
+    "schema_version": 1,
+    "scope": "One actual final frozen Linux GUI using existing installed CPU profile and known one-page decimal fixture: save off→local CPU role settings, review and confirm one gap continuation, read retained original/history and exit. Functional wiring only; not new installation, independent quality, scale, full compiler, real services or cross-platform acceptance.",
+    "stop_reason": "actual desktop executable exited",
+    "observer_failure": null,
+    "cleanup_errors": [],
+    "elapsed_seconds_including_operator_observation": 313.38654552202206,
+    "gui_exit_code": 0,
+    "gui_forced_termination": false,
+    "gui_pid": 2435828,
+    "xvfb_pid": 2435817,
+    "gui_and_xvfb_reaped": true,
+    "entrypoint_sha256": "fd1cda19f8762896fc8b30c42214d728be353f9cfde4c522b48bc5f5ee259505",
+    "plan_sha256": "50331ddbc8724fe61d5724d19ce2950d7c14320e302b526354b0fa1efa0c5f95",
+    "observer_sha256": "7f2fed63e60b1cd5c44faff11136a89873b0ab2afcb079b179987b45afe806d0",
+    "cpu_invocations_observed": 1,
+    "process_monitor_sha256": "c10562b10792f7feefb70f5b1eadd43eb233bef199ce24825553f9a2c88d3ee6",
+    "monitor_error": null,
+    "screenshots": [
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/01-startup.png",
+        "sha256": "c1cb5adeeb1381611797036e4c7c63d9a920668b38e678ebb069dc4c130b4579",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 6.722737049043644
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/02-library-menu.png",
+        "sha256": "38be0f2b319b81b8d926473eced9de856891167041782b74032a0ae31b158c85",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 20.212163150019478
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/03-paused-document.png",
+        "sha256": "204271461e30ed89d46194a0f0c379a9745d9f533b5e8dd6ba4b14ca68aa7d64",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 31.012165471038315
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/04-document-actions.png",
+        "sha256": "1d13f4ac2e6a613cc49bb752d62b6cbf549e4e74b807d3e0167f4170061ea424",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 50.9632009229972
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/05-recognition-preview-off.png",
+        "sha256": "03d85cdc1fdd978581f11c51ab4bde4affdde170ebd9d7ade4822817e8bde404",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 63.45396532700397
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/06-ocr-settings-off.png",
+        "sha256": "53fc4bd839e984630e50b208806556db1938486b8cde1bffe9182bdcfbda5f48",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 85.32454973802669
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/07-ocr-choices.png",
+        "sha256": "09d367a88c52039bedbf08ec3474fd80f9260e05369602648abf4d3434a37e23",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 101.033407800016
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/08-local-cpu-saved.png",
+        "sha256": "915cef3d16e61cda6ac8b6074e97938805ae8672ce16080675314e89e2b27ec7",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 116.07249514001887
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/09-current-preview-before-continue.png",
+        "sha256": "a06c8e5178d52cf18a49b6c61a6955c17e6f3600e871d95f5d4e86f19fff6fd1",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 144.23727308301022
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/10-one-continuation-submitted.png",
+        "sha256": "d4af5e82f1138726493a476a6ca0df931efd9948d8a3e48f3641fee2c08e52a9",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 157.72434795100708
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/11-retained-ready-preview.png",
+        "sha256": "b2b497ff1403b7336afe685a2934bb34db2847ffeeb00c39439529c4dda1b95d",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 183.60231540503446
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/12-native-original-reader.png",
+        "sha256": "4d6ff3d1181bf8f3b4031258341fbf1e6c216dcdccc00d51f13cfe53750c6359",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 205.2111347290338
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/13-task-main-connection-pause.png",
+        "sha256": "2dbf7e5b423b0c0a7519407296ed777f2bc2c6f567c9ade1e798642a30e27208",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 221.96881324704736
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/14-task-fixed-result-and-missing-main.png",
+        "sha256": "a84d9fd66c34577f63b16144a04ed323b18fb654e4879f2953802783a043eab2",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 254.80647638102528
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/15-task-execution-options.png",
+        "sha256": "bce04a0222b26e73aca15d3fd05ecf2ecdb9ae70126b39e9dfb6f945e4b984e5",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 269.2387139610364
+      },
+      {
+        "path": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/16-native-exit-menu.png",
+        "sha256": "b10c5359b8359b4a1ca3701a74bf55a9cf828ff2953770aae3f30afe68d51ad8",
+        "width": 1600,
+        "height": 1000,
+        "elapsed_seconds": 301.09028491500067
+      }
+    ],
+    "events": 47,
+    "program_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "program_stderr_sha256": "61dbdd7282d3f511f436a55c856ac76ca4556512ed8e36cb28e8d68889352916",
+    "real_service_calls": 0,
+    "quality_acceptance": "not exercised",
+    "overall_p9_acceptance": "insufficient"
+  },
+  "post_exit_audit": {
+    "schema_version": 1,
+    "status": "passed",
+    "source_commit": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "scope": "Read-only post-exit native ledger/CAS/profile/process audit and two actual frozen CLI historical reads. Known one-page functional wiring only.",
+    "plan_sha256": "50331ddbc8724fe61d5724d19ce2950d7c14320e302b526354b0fa1efa0c5f95",
+    "result_sha256": "101cb86b3448c6ee305851f187ec5272bedb40d66e097bc7775390679419da75",
+    "audit_script_sha256": "e5a221fdb42c8b11b098419d93aaf74bc1aba0ee6d625c0d12c0dcda24f145ef",
+    "entrypoint_sha256": "fd1cda19f8762896fc8b30c42214d728be353f9cfde4c522b48bc5f5ee259505",
+    "inventory_files_verified_before_and_after": 20317,
+    "installed_artifacts_verified": 7330,
+    "cas_files_verified": 25,
+    "old_cas_files_byte_exact": 17,
+    "old_native_rows_preserved": true,
+    "old_public_fixed_read_byte_exact": true,
+    "old_request_id": "fa91bd813db246abbfb42e434227983a",
+    "new_request_id": "12197e4e53f149febf002a65c013a031",
+    "new_unit_revision_id": "314726a049aa403c9ff530df2436898d",
+    "new_manifest_digest": "3808a70bf071f7354646f8578b2537e40497b76439f95cdd246ab0b19faa6661",
+    "new_binding": {
+      "processing_id": "8df7316bbe384b77ba1bc7c370dc0d1b",
+      "request_id": "12197e4e53f149febf002a65c013a031",
+      "manifest_digest": "3808a70bf071f7354646f8578b2537e40497b76439f95cdd246ab0b19faa6661",
+      "gate": "ready"
+    },
+    "new_frozen": {
+      "schema_version": 1,
+      "request_id": "12197e4e53f149febf002a65c013a031",
+      "source_revision_id": "fd4aeefa785245acb3b47197f02cdea3",
+      "original_digest": "a4110086d94ceada9db332cb87520905b5e3d5aea55c41cee94c223744d038b2",
+      "policy_digest": "716641ec7f50fea47568c7f2ad23e670871bbec2a26db8c657536ded5c758c2a",
+      "classification": "scan_only",
+      "pages": [
+        {
+          "schema_version": 1,
+          "page": 1,
+          "width": 595.3333129882812,
+          "height": 842.0,
+          "rotation": 0,
+          "image": {
+            "schema_version": 1,
+            "digest": "f0f93c68320f908a42d6822b5c74a9e7c12e94571a50b5cbd8c2fe20408c6924",
+            "media_type": "image/png",
+            "byte_count": 9969
+          },
+          "native_text": "",
+          "native_reliable": false,
+          "native_basis": null,
+          "required_body": true,
+          "no_body_basis": null,
+          "ink_fraction": 0.005371238780734117
+        }
+      ],
+      "evidence": [
+        {
+          "schema_version": 1,
+          "evidence_id": "72393ddbb5600157a5c5a47856b744d9af07fc576a5be497304bb0f955e8c692",
+          "page": 1,
+          "region": "page",
+          "kind": "ocr_transcription",
+          "text": "The limit is 3.75 V at 07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+          "text_format": "literal",
+          "precision": "page",
+          "bbox": null,
+          "result_digest": "324bbca4f5ae6fcb3d33a792bc31c469bc05b367100629a9c66f892c3b814a3f",
+          "uncertainty": []
+        }
+      ],
+      "gaps": [],
+      "gate": "ready",
+      "assets": [
+        {
+          "schema_version": 1,
+          "digest": "8b909f8318a60f4783c5cdd40e4264a428267d6b179075c288eab6b3d02782a3",
+          "media_type": "application/octet-stream",
+          "byte_count": 5184
+        },
+        {
+          "schema_version": 1,
+          "digest": "f0f93c68320f908a42d6822b5c74a9e7c12e94571a50b5cbd8c2fe20408c6924",
+          "media_type": "image/png",
+          "byte_count": 9969
+        }
+      ],
+      "figures": []
+    },
+    "attempts": [
+      {
+        "attempt_id": "257680626e6f4e8288dd55888a8a7f00",
+        "run_id": "f183ecab99d44b94a8270ac329c2f1fa",
+        "request_id": "12197e4e53f149febf002a65c013a031",
+        "page": 1,
+        "input_digest": "f0f93c68320f908a42d6822b5c74a9e7c12e94571a50b5cbd8c2fe20408c6924",
+        "backend": "local_light",
+        "state": "verified",
+        "result_digest": "324bbca4f5ae6fcb3d33a792bc31c469bc05b367100629a9c66f892c3b814a3f"
+      }
+    ],
+    "zero_row_tables": {
+      "ukb_recognition_cloud_submissions": 0,
+      "ukb_recognition_cloud_events": 0,
+      "ukb_recognition_vision_quotas": 0,
+      "ukb_usage_requests": 0,
+      "ukb_index_revisions": 0,
+      "ukb_revision_inputs": 0,
+      "ukb_compile_records": 0,
+      "ukb_recognition_request_claims": 0
+    },
+    "model_budgets": [
+      {
+        "model_budget_id": "9a07b9841c4b4d4c944296d7646702d5",
+        "task_id": "137879ec743c4fae860280b40c04dea1",
+        "fingerprint": "a06654828b8a6ccf720257cd410b0bac44e38850bbee20f5eed362fabcacd856",
+        "max_calls": 0,
+        "used": 0,
+        "deadline_at": 1793067722.8498042
+      },
+      {
+        "model_budget_id": "849eed0586564137907a7e50f2af9da0",
+        "task_id": "3ab5b756614748719ac33d09b35e3443",
+        "fingerprint": "a06654828b8a6ccf720257cd410b0bac44e38850bbee20f5eed362fabcacd856",
+        "max_calls": 0,
+        "used": 0,
+        "deadline_at": 1793067994.480194
+      }
+    ],
+    "recognition_quotas": [
+      {
+        "model_budget_id": "9a07b9841c4b4d4c944296d7646702d5",
+        "policy_digest": "055bd575ba1396ea9fbd03792e5b27a3dea01911ed156e97c8b371a96b88cc59",
+        "deadline_at": 1793067722.8498042,
+        "max_calls": 1,
+        "used": 0
+      },
+      {
+        "model_budget_id": "849eed0586564137907a7e50f2af9da0",
+        "policy_digest": "8b3cde566b957723ecae33a8ec5830980ba30a2a976fbf7781ac9464702fd65d",
+        "deadline_at": 1793067994.480194,
+        "max_calls": 1,
+        "used": 1
+      }
+    ],
+    "closed_scopes": [
+      {
+        "scope_id": "0abdf28fb08d44aba6cb2056d05291a0",
+        "operation_id": "09845517c0db918b33c2158e3343171e51046b2f898114f6eab942df84d5e2e7",
+        "generation": "669a9db9a6504f01b8f28274bc32859d",
+        "owner_hash": "e7e955a7f5f7d93a224c0c69838bda4935f282a1425d20c3c183b67566360439",
+        "state": "closed"
+      },
+      {
+        "scope_id": "341970d93b7f4b2f96d6b738b1268766",
+        "operation_id": "793c1125e0d840678718c98774680766",
+        "generation": "669a9db9a6504f01b8f28274bc32859d",
+        "owner_hash": "a33fedaa1fbf98dff814ed4b5a18cb51a62c86ac3e5efdf34c7218cbaac8ead5",
+        "state": "closed"
+      }
+    ],
+    "task_receipt_path": "settings/desktop/tasks/4f016248d5484412af6fe37c581e93b8.json",
+    "task_receipt_sha256": "ffd21c52e7cdc9b6716a1dd41865ef80b8e98999dde668d5066f08d81a862d06",
+    "task_receipt": {
+      "id": "4f016248d5484412af6fe37c581e93b8",
+      "kb_dir": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/libraries/DecimalKB",
+      "operation": "ContinueRecognition",
+      "state": "blocked",
+      "stage": "blocked",
+      "total": 1,
+      "results": [
+        {
+          "status": "blocked",
+          "resources": [],
+          "error": "资料已保存，未生成知识：原件及固定识别结果可读。awaiting_model_configuration",
+          "session_id": null,
+          "turn_count": 0,
+          "quality": [],
+          "halt": false,
+          "output_state": "none",
+          "revision": null,
+          "changes": [
+            "Source: 31e64c2d9b7d40e196bf3f2b8a13a9d2; revision: fd4aeefa785245acb3b47197f02cdea3; blocked",
+            "Body units: 1; discovery pending: None",
+            "File imports pending: None; continue with process-pending",
+            "资料已保存，未生成知识：原件及固定识别结果可读。awaiting_model_configuration",
+            "Unfinished: connection_setup",
+            "模型用量：历史未记录",
+            "Unit: pdf-spacing-decimals.pdf; b6c229e7837643588ef1db647b19fca0; awaiting_model_configuration; target: 314726a049aa403c9ff530df2436898d; actual source: none",
+            "Successful unit: none; knowledge: none; view: legacy",
+            "Diagnostic: ; 资料已保存，未生成知识：原件及固定识别结果可读。awaiting_model_configuration",
+            "Conversion retained; indexing incomplete. Retry this source to continue.",
+            "Recovery point: 12197e4e53f149febf002a65c013a031",
+            "Physical pages: 1",
+            "Capacity: unknown; No reliable request capacity has been established",
+            "模型用量：历史未记录"
+          ],
+          "unfinished": [
+            "connection_setup"
+          ],
+          "usage": null,
+          "model_usage": null,
+          "context": null,
+          "quality_known": null,
+          "answer_outcome": null,
+          "import_units": [
+            {
+              "unit_id": "b6c229e7837643588ef1db647b19fca0",
+              "status": "awaiting_model_configuration",
+              "target_revision_id": "314726a049aa403c9ff530df2436898d",
+              "successful_revision_id": null,
+              "successful_source_revision_id": null,
+              "knowledge_revision_id": null,
+              "view_id": "legacy",
+              "proposal_id": null,
+              "error_type": null,
+              "message": "资料已保存，未生成知识：原件及固定识别结果可读。awaiting_model_configuration",
+              "job_id": null,
+              "length_class": null,
+              "execution_mode": null,
+              "processing": {
+                "schema_version": 1,
+                "length_class": "short",
+                "execution_mode": "full",
+                "measurement_value": 1,
+                "characters": null,
+                "measurement_unit": "physical_page",
+                "measurement_fingerprint": "pdf-physical-pages-v1",
+                "pdf_limit": {
+                  "schema_version": 1,
+                  "short_max_pages": 10,
+                  "source": "default",
+                  "key": "pdf_short_max_pages",
+                  "legacy_force_index": false,
+                  "legacy_threshold": null
+                },
+                "capacity_status": "unknown",
+                "capacity_reason": "No reliable request capacity has been established",
+                "capacity_source": "unknown",
+                "capacity_model": null,
+                "estimated_input_tokens": null,
+                "input_limit": null,
+                "output_reserve_tokens": null
+              },
+              "target_processing": null,
+              "key": "body",
+              "name": "pdf-spacing-decimals.pdf",
+              "doc_name": "pdf-spacing-decimals-31e64c2d",
+              "pages": 1,
+              "tokens": null,
+              "characters": null,
+              "block_count": null,
+              "model_usage": null,
+              "quality": [],
+              "unfinished": [
+                "connection_setup"
+              ],
+              "completed_stages": [],
+              "recovery_point": "12197e4e53f149febf002a65c013a031"
+            }
+          ],
+          "removal_items": [],
+          "generation": null
+        }
+      ],
+      "stop_requested": false,
+      "processes_reaped": true,
+      "started_at": "2026-10-27T02:25:34.066693+00:00",
+      "error": "资料已保存，未生成知识：原件及固定识别结果可读。awaiting_model_configuration",
+      "text_truncated": false,
+      "retry_of": null,
+      "usage": null,
+      "model_usage": {
+        "execution_ids": [
+          "304f9da6c010429d88b688e3c6c54c46"
+        ],
+        "source_ids": [],
+        "unit_ids": [],
+        "selections": [
+          {
+            "execution_id": "304f9da6c010429d88b688e3c6c54c46",
+            "source_id": null,
+            "unit_id": null
+          }
+        ],
+        "kb_id": "7f1377e1a7104bd4ae22da53c904d4ae",
+        "generation": "669a9db9a6504f01b8f28274bc32859d",
+        "ledger": "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/libraries/DecimalKB/.ultrakb/kb.sqlite",
+        "current": {
+          "input_total": 0,
+          "output_total": 0,
+          "cached_input": 0,
+          "reasoning_output": 0,
+          "total_known": 0,
+          "requests": 0,
+          "actual_sends": 0,
+          "unsent_attempts": 0,
+          "send_unknown": 0,
+          "unknown_requests": 0,
+          "in_flight_requests": 0,
+          "unknown_fields": {
+            "input_total": 0,
+            "output_total": 0,
+            "cached_input": 0,
+            "reasoning_output": 0
+          },
+          "collection_complete": true,
+          "usage_complete": true,
+          "request_ids": [],
+          "request_ids_complete": false,
+          "stages": {}
+        },
+        "cumulative": {
+          "input_total": 0,
+          "output_total": 0,
+          "cached_input": 0,
+          "reasoning_output": 0,
+          "total_known": 0,
+          "requests": 0,
+          "actual_sends": 0,
+          "unsent_attempts": 0,
+          "send_unknown": 0,
+          "unknown_requests": 0,
+          "in_flight_requests": 0,
+          "unknown_fields": {
+            "input_total": 0,
+            "output_total": 0,
+            "cached_input": 0,
+            "reasoning_output": 0
+          },
+          "collection_complete": true,
+          "usage_complete": true,
+          "request_ids": [],
+          "request_ids_complete": false,
+          "stages": {}
+        },
+        "history_status": "execution_only",
+        "model_tasks": []
+      },
+      "activities": [],
+      "completed_stages": [
+        "execution.cleanup.v1",
+        "preparing"
+      ],
+      "source_count": 0,
+      "unit_count": 0,
+      "not_applicable": [],
+      "current_source": null,
+      "compile_work": null,
+      "pending_stops": []
+    },
+    "provenance_sha256": "20ce290858ad7559aff89eb4a9542be94b5903e2a1da9350f6138d1739f9d2d6",
+    "frozen_cli_reads": [
+      {
+        "name": "old",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+          "--kb-dir",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/libraries/DecimalKB",
+          "recognition",
+          "read",
+          "fa91bd813db246abbfb42e434227983a"
+        ],
+        "exit_code": 0,
+        "request_id": "fa91bd813db246abbfb42e434227983a",
+        "response_sha256": "045a548fce9ff36ce11fe0764030e8ba56fb7807ef13d3ba609eb20edfb2b397",
+        "new_inference": false
+      },
+      {
+        "name": "new",
+        "command": [
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+          "--kb-dir",
+          "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/libraries/DecimalKB",
+          "recognition",
+          "read",
+          "12197e4e53f149febf002a65c013a031"
+        ],
+        "exit_code": 0,
+        "request_id": "12197e4e53f149febf002a65c013a031",
+        "response_sha256": "53ccfeab91f1e7ca12e948fc62be78a4ea3c795d9c1bdfda2a7ecb788f2682a1",
+        "new_inference": false
+      }
+    ],
+    "native_settings_saved_limits_preserved": true,
+    "global_defaults_unchanged": true,
+    "screenshots_verified": 16,
+    "visual_scope": "All16 inspected. Image11 shows ready and exact literal text; image12 is the native retained original text reader, not an external PDF launch. Images13/14 show task list and cleanup/details panel despite their filenames; awaiting_model_configuration is proved by the native task receipt, not those labels. GUI citation-history navigation was not exercised; old fixed read uses frozen CLI.",
+    "gui_exit_code": 0,
+    "gui_forced_termination": false,
+    "all_recorded_processes_gone": true,
+    "new_product_cpu_document_attempts": 1,
+    "cpu_self_checks": 0,
+    "observed_cpu_workers": 1,
+    "raw_worker_sha256": "8b909f8318a60f4783c5cdd40e4264a428267d6b179075c288eab6b3d02782a3",
+    "raw_model_text": "Thelimit is3.75 Vat07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+    "readable_text": "The limit is 3.75 V at 07:45.\nDo not change 0.05 A or 12.50 kPa.\nReference LK92.",
+    "actual_application_artifacts": {
+      "cpu_worker.py": "b67c98f7231fe3d983d4482f5924299897c3745228228ec567e8a5c46c4f4e9a",
+      "cpu_spacing.py": "19b90d0d36998d38007ea41fd49b1294235ca53d437011c0af1bc69fd64083a2"
+    },
+    "whitespace_policy": {
+      "id": "pixel-ctc-whitespace-v2",
+      "grayscale_thresholds": [
+        64,
+        128,
+        192
+      ],
+      "minimum_gap_median_ratio": 2.5,
+      "minimum_ctc_space_probability": 0.02,
+      "maximum_peak_distance_crop_heights": 0.5,
+      "minimum_nonwhitespace_characters": 8,
+      "line_gap_cluster": {
+        "minimum_ctc_space_probability": 0.2,
+        "maximum_ctc_intra_word_probability": 0.02,
+        "minimum_existing_space_anchors": 2,
+        "minimum_intra_word_boundaries": 8,
+        "minimum_gap_separation_pixels": 2
+      }
+    },
+    "resource_monitor": {
+      "count": 1,
+      "monitor_error": null,
+      "stop_reason": null,
+      "sample_count": 6230,
+      "disk_sampling_gaps": [],
+      "sampled_peak_aggregate_rss_kib": 1039140,
+      "sampled_peak_ui_and_tmp_apparent_bytes": 7363742,
+      "forced_owned_descendant_cleanup_pids": [],
+      "remaining_owned_process_identities": [],
+      "sampling_scope": "GUI plus observed descendants, all thread children, nominal 50 ms idle / 10 ms during CPU workers. RSS sums shared mappings; not unique physical memory or guaranteed instantaneous peak. Private UI and short TMP apparent bytes sampled once per second; excludes package/build/global caches.",
+      "network_namespace": "net:[4026533388]"
+    },
+    "timing_scope": "313.39seconds includes operator input and inspection. Engine init/inference and per-worker max RSS are separate observations, not throughput or cold/warm scale qualification.",
+    "real_service_calls": 0,
+    "independent_quality_executed": false,
+    "scale_expanded": false,
+    "quality_scope": "Known decimal fixture reused; historical challenge quality remains2/4.",
+    "overall_p9_acceptance": "insufficient",
+    "overall_parent_acceptance": "insufficient"
+  },
+  "failure_history": {
+    "fixture_audit_helper": {
+      "classification": "External fixture-audit helper used a nonexistent table name after successful init/settings/off-mode add. No GUI launch or CPU/model dispatch.",
+      "error": "sqlite3.OperationalError: no such table: ukb_application_tasks",
+      "completed_commands": [
+        {
+          "name": "01-init",
+          "command": [
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+            "init",
+            "--model",
+            "gpt-5.4",
+            "--language",
+            "en"
+          ],
+          "exit_code": 0,
+          "stdout_sha256": "5093a799f99ce863f5c4e99eaddbfc0e8b4b5b8a531ce911e62525dc9d8e1e53",
+          "stderr_sha256": "3e7fcf4b0ea851d43afc6f92380f5140eaa472cae3e888ba1898c55284521089"
+        },
+        {
+          "name": "02-private-settings",
+          "command": [
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/.venv/bin/python",
+            "-B",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/prepare_settings.py"
+          ],
+          "exit_code": 0,
+          "stdout_sha256": "4740950218ad92b4c0565682276e2764dc5b736f4f099c0fa8d61dfc45b7f8dd",
+          "stderr_sha256": "8f787b48a6ac9f39266f6abd1de3e2296cf750bc55dadb0b138445398e03f1bb"
+        },
+        {
+          "name": "03-paused-add",
+          "command": [
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/packaging/desktop/dist/UltraKB/UltraKBCLI",
+            "--kb-dir",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-native-ui-v1/ui/libraries/DecimalKB",
+            "add",
+            "/home/cloudyi/.cache/ultrakb-issue165-evidence/p9-decimal-source-v4/source/tests/fixtures/pdf-spacing-decimals.pdf",
+            "--no-download-remote-assets"
+          ],
+          "exit_code": 0,
+          "stdout_sha256": "007044ce5fdb22facc3f9f29b9e126e45e01a77f89d8bdbf8153a28c047e160e",
+          "stderr_sha256": "6e3435c12df016b838d7be412db714bc20cca65b11087d30cde684eff55aeb30"
+        }
+      ],
+      "cpu_attempts": 0,
+      "model_requests": 0,
+      "gui_launches": 0,
+      "retry_scope": "Read-only completion of the prepared fixture audit and one frozen CLI historical read; no repeat of init/settings/add and no CPU inference."
+    },
+    "metadata_helper": "Local plan metadata snippet missed sha binding after writing the completion-only helper. Read-only completion then succeeded under the unchanged original plan; final GUI plan was fixed before the only launch. No init/settings/add was repeated and no GUI/CPU had started.",
+    "product_gui_launches": 1,
+    "product_gui_exit_code": 0,
+    "no_product_or_model_retry": true
+  },
+  "call_accounting": {
+    "this_native_followup_new_local_product_cpu_workers": 1,
+    "this_native_followup_persisted_document_attempts": 1,
+    "this_native_followup_new_self_checks": 0,
+    "this_native_followup_new_recognition_requests": 2,
+    "request_scope": "One off-mode initial import and one explicit native gap continuation; one actual CPU attempt on the second request.",
+    "this_native_followup_frozen_cli_commands": 5,
+    "cli_command_scope": "Frozen init/off-mode add/initial old read and two post-exit old/new reads; separate public settings fixture-writer subprocess.",
+    "previous_decimal_followup_local_calls_unchanged": 29,
+    "previous_identifier_standalone_calls_unchanged": 3,
+    "real_cloud_jobs": 0,
+    "real_vision_calls": 0,
+    "real_main_model_calls": 0,
+    "dependency_or_model_downloads": 0,
+    "independent_quality_calls": 0,
+    "scale_calls": 0,
+    "observation_limit": "Polling is not an exhaustive global counter/admission gate; the one captured request/response is corroborated with the native one-call quota, verified attempt, single explicit continuation and task/zero-service ledgers."
+  },
+  "checks": {
+    "new_full_suite_run": false,
+    "new_source_tests_run": false,
+    "reason": "Production source/tests and frozen bundle unchanged; actual native flow, complete inventory/profile/CAS, preserved native tables and two frozen historical reads validate the new scope.",
+    "historical_full_clean_pass": false,
+    "historical_full_summary": "2 failed, 3940 passed, 27 skipped, 561 deselected, 386 warnings in 2808.11s (0:46:48)",
+    "historical_startup_retest_summary": "5 passed in 9.55s",
+    "historical_quality_challenges_passed": 2,
+    "historical_quality_challenges": 4
+  },
+  "assets": {
+    "raw": {
+      "path": "docs/validation/issue-165-cpu-decimal-native/raw-evidence.json.gz",
+      "sha256": "897f0907166a7b10601cd4704cb5e25bd6bd6ec5cab798d8f5e7f7bfdaf58abd",
+      "bytes": 3572910,
+      "raw_records": 86,
+      "uncompressed_sha256": "402e454f1634ca07dd744c9089e710c65927dfee560932bbf7a8ccb5c74f7994",
+      "uncompressed_bytes": 7239311,
+      "all_records_roundtrip_verified": true
+    },
+    "screenshots": {
+      "ready-preview.png": {
+        "path": "docs/validation/issue-165-cpu-decimal-native/ready-preview.png",
+        "sha256": "b2b497ff1403b7336afe685a2934bb34db2847ffeeb00c39439529c4dda1b95d",
+        "bytes": 105658
+      },
+      "original-reader.png": {
+        "path": "docs/validation/issue-165-cpu-decimal-native/original-reader.png",
+        "sha256": "4d6ff3d1181bf8f3b4031258341fbf1e6c216dcdccc00d51f13cfe53750c6359",
+        "bytes": 105579
+      }
+    }
+  },
+  "preservation": {
+    "original_dirty_files_byte_exact": 25,
+    "baseline_snapshots_byte_exact": 32,
+    "baseline_workspace_files_still_exact": 19,
+    "unchanged_source_test_files": 15,
+    "main_index_sha256": "a98ec3c87f42584f4cfb117e3605dfb85b1dba1627d8f4fe1297f97fa80ea67c",
+    "staged_diff_empty": true
+  },
+  "remaining_acceptance": [
+    "Known challenge quality remains2/4; tracked-identifier spacing and duplicated-code case still fail.",
+    "No independent corpus, new32/128/500-page or throughput qualification.",
+    "Native retained text reader and frozen CLI historical reading passed; no external PDF launch or GUI citation-history navigation.",
+    "No final-build new installation/clean-OS/release/cross-platform claim.",
+    "Cloud OCR, vision and main/compiler acceptance remain deferred under the user offline-only instruction."
+  ],
+  "review": {
+    "status": "completed",
+    "standards_actionable": 0,
+    "spec_actionable": 0
+  },
+  "final_review": {
+    "comparison_base": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+    "implementation_parent": "4e0fde0c99505b68faea636a9b858f537ac780b2",
+    "runtime_source_snapshot": "b553dd480fe6267c02c0110d2923743194d84eb1",
+    "reviewed_evidence_sha256": "616cdd6fec5f0dc54b8e78cabd5d8398bf465c5a36b2ddd9c893bcd894ceb9f5",
+    "reviewed_master_sha256": "0338bcce92732f60e0cf2cb1b2dd48cf4a8e979f12b46db4e0dee9e9125b7d91",
+    "reviewed_markdown_sha256": "74cfd218d94808ed125fa80328b823adced26941ce98b385013b06489d490f73",
+    "standards": {
+      "agent": "/root/standards_review",
+      "hard_findings": 0,
+      "heuristic_findings": 0,
+      "actionable_findings": 0,
+      "conclusion": "Six paths,86 exact raw records,16 screenshot bytes,20317 bundle and7330 profile files match.15 sources,original25 dirty files,32 baseline snapshots and the restored index are preserved. One verified CPU attempt, old17/current25CAS, native blocked task and zero-service/index/compiler ledgers support the bounded claim."
+    },
+    "spec": {
+      "agent": "/root/spec_review",
+      "actionable_findings": 0,
+      "conclusion": "One native GUI natural exit,one new product CPU document call,zero self-check and services. Recognition ready and awaiting_model_configuration are distinct; saved hidden limits, historical CAS and full old CLI stdout are exact. Historical quality2/4,full2fail and scoped5pass retest retained; R/A,P9 and parent acceptance not promoted."
+    },
+    "scope": {
+      "raw_records": 86,
+      "screenshots": 16,
+      "new_product_cpu_document_calls": 1,
+      "new_self_checks": 0,
+      "real_service_calls": 0,
+      "production_changes": false,
+      "old_public_stdout_sha256": "045a548fce9ff36ce11fe0764030e8ba56fb7807ef13d3ba609eb20edfb2b397",
+      "old_public_stdout_bytes": 1872,
+      "fixed_challenges_passed": 2,
+      "fixed_challenges": 4,
+      "independent_quality_executed": false,
+      "scale_expanded": false,
+      "overall_p9_acceptance": "insufficient"
+    },
+    "index_metadata_incident": {
+      "before_sha256": "9b64faee851f96fe56d0cc6f6345e69e7e25f62ea64a6519f15b87272ba78f92",
+      "reconstructed_sha256": "a98ec3c87f42584f4cfb117e3605dfb85b1dba1627d8f4fe1297f97fa80ea67c",
+      "expected_sha256": "a98ec3c87f42584f4cfb117e3605dfb85b1dba1627d8f4fe1297f97fa80ea67c",
+      "all_stage_mode_blob_path_equal_head": true,
+      "restored": true,
+      "cause": "A stat-cache metadata refresh; origin not attributed. No staged tree or HEAD change."
+    },
+    "post_review_edits": "Embed this matching review/precommit preservation; refresh master evidence hash and review metadata only.15 source/test files, Markdown,three assets and all native observations remain exact."
+  },
+  "final_preservation": {
+    "scope": "After final review, before the evidence-only commit.",
+    "unchanged_source_test_files": 15,
+    "original_dirty_files_byte_exact": 25,
+    "baseline_snapshots_byte_exact": 32,
+    "baseline_workspace_files_still_exact": 19,
+    "main_index_sha256": "a98ec3c87f42584f4cfb117e3605dfb85b1dba1627d8f4fe1297f97fa80ea67c",
+    "owned_paths": 6,
+    "owned_paths_disjoint_from_original_dirty": true,
+    "reviewed_markdown_and_assets_unchanged": true
+  }
+}

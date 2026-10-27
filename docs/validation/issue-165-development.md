@@ -860,6 +860,52 @@ quality, scale, remaining desktop/platform and real-service acceptance remain
 **insufficient**.
 
 
+## Final frozen native desktop: local CPU Save and decimal continuation
+
+[issue-165-cpu-decimal-native.json](issue-165-cpu-decimal-native.json) records one native X11 observation of the same
+`b553dd480fe6267c02c0110d2923743194d84eb1` frozen Linux bundle. Complete inventory
+verification still matched **20,317 files** before and after the run; the reused
+installed profile matched **7,330 artifact digests**. No production source,
+test, model, profile or parameter changed, and no installation/import/self-check
+was performed in this follow-up.
+
+The private known decimal fixture was first imported with OCR off. Native Save
+then selected local CPU while preserving the fixed one-call/page admission,
+zero cloud/download/vision limits and zero main-model budget. Exactly one native
+Confirm Continue produced one captured and persisted verified CPU attempt. The
+refreshed native preview showed `ready` and the expected literal decimal/time
+text; the native original text reader displayed the same retained body.
+
+![Final frozen ready preview](issue-165-cpu-decimal-native/ready-preview.png)
+
+![Final frozen native original text reader](issue-165-cpu-decimal-native/original-reader.png)
+
+The old **17 CAS files** and fixed native records stayed exact; all **25 current
+CAS files** passed digest verification. Two actual frozen CLI old/new reads
+preserved the old response and returned the new fixed manifest. The native task
+receipt is `blocked` with `awaiting_model_configuration`, and model/index/compiler
+request tables stayed empty. Task detail screenshots show a completed cleanup
+stage; their observer filenames do not establish the missing-model reason.
+No external PDF launch or GUI citation-history navigation was exercised.
+
+The GUI exited naturally with code 0 and every recorded owned process was
+reaped. The 313.39-second observation includes operator input and inspection;
+it is not throughput evidence. External process sampling saw one CPU worker,
+corroborated by the one-call quota, raw response and native verified attempt.
+This **one new product CPU call** is separate from the earlier 29 local calls
+and the three identifier-diagnostic calls. Real cloud OCR, vision and main-model
+calls remain **0**.
+
+The preparation audit's nonexistent task-table name and a local metadata helper
+`NameError` are retained. Completion corrected only the read-only audit; it did
+not repeat init/settings/add or launch a GUI/model retry. All 16 screenshots and
+the native evidence are archived in the companion raw asset.
+
+Historical full-suite failures and the startup retest remain unchanged; no new
+full suite was run for this evidence-only follow-up. Known challenge quality is
+still **2/4**. Independent quality, scale, new installation/clean-OS and real
+services remain unexecuted, so **P9 and parent #165 remain insufficient**.
+
 ## Automated verification
 
 Run with the locked dev/API/desktop environment. `pytest` rejects real-model
