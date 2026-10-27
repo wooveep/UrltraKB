@@ -97,7 +97,8 @@ def test_import_progress_keeps_target_and_rechecks_a_delayed_next_step(tmp_path,
         removed = window.manager.submit(kb, [RemoveDocument(published.source_id, preview.version)])
         wait(lambda: window.manager.get(removed).state in TERMINAL)
         assert window.manager.get(removed).state == "completed"
-        wait(lambda: progress._available is True)
+        # Availability and the focus caption finish independently after withdrawal.
+        wait(lambda: progress._available is True and "已撤下" in window.focus_caption.text())
         assert "existing.md" in window.focus_caption.text()
         progress.poll()
         wait(lambda: progress.ask.isEnabled())
