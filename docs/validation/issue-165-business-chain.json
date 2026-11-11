@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "date": "2026-11-11",
+  "issue": "https://github.com/wooveep/UrltraKB/issues/165",
+  "scope": "Optional OCR/vision business integration, not recognition quality tuning.",
+  "production_source_commit": "761753823e5401a1ddc7c456be3a651291dde25f",
+  "production_source_changed": false,
+  "test_source_sha256": {
+    "tests/test_recognition_business_chain.py": "cf79ae90911b26bf70f5a769a9248d5ceca51156a3d593e66dc5e39859d89287",
+    "tests/recognition_business_fixtures.py": "b9211799deabf27546961b0b435bacce8fcf6975e31de62854dc256ddba74339"
+  },
+  "providers": {
+    "ocr_local": "Injected external-provider boundary, plus explicit installed RapidOCR smoke.",
+    "ocr_jobs": "Loopback HTTP submit, poll, download and result capture.",
+    "vision": "Loopback HTTP with the actual locked SDK and image payload.",
+    "main": "Loopback HTTP with the actual locked SDK and text-only requests.",
+    "real_target_service_calls": 0
+  },
+  "packages": {
+    "pageindex": "0.3.0.dev3+urltrakb.19",
+    "ictree": "0.1.0+urltrakb.4",
+    "pageindex-condb": "1.0+urltrakb.8",
+    "litellm": "1.87.2+urltrakb.4"
+  },
+  "focused_final": {
+    "tests": 11,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "passed": 10,
+    "seconds": 37.313,
+    "started_at": "2026-11-11T12:39:21.522298+08:00",
+    "junit_sha256": "89bd27fd412b53ff6fea866f62fb01372a928ac2aeea2b94b3148ae52685c305"
+  },
+  "installed_cpu_final": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 1,
+    "seconds": 5.103,
+    "started_at": "2026-11-11T12:38:17.847453+08:00",
+    "junit_sha256": "be2bfad17594b1c23f036e8bed34d6e2b7bddc27701fc3cfb39a1f546a5ba675",
+    "profile_manifest_sha256": "0aeb2fb6f3534d4c941faac172192498b961151e076ae670912b844d0b992ef5",
+    "physical_pages_in_final_smoke": 1,
+    "accuracy_thresholds": null
+  },
+  "full_offline_suite": {
+    "tests": 4043,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 30,
+    "passed": 4013,
+    "seconds": 2155.343,
+    "started_at": "2026-11-11T12:32:36.863397+08:00",
+    "junit_sha256": "228293bbe574e9a17aeda55984498322cd9267272b7f1554bd14ea461a61e5a2",
+    "summary": "4013 passed, 30 skipped, 561 deselected, 532 warnings in 2155.43s (0:35:55)",
+    "deselected": 561,
+    "log_sha256": "477d1db1df700a990736a61d2be623a948b5a8a7d9ae36206c5ca0fb003a124d",
+    "test_collection": "Before fixture-only review cleanup; unchanged production source. Final affected tests checked separately."
+  },
+  "static_checks": {
+    "ruff_check": "passed",
+    "ruff_format": "passed, 1223 files",
+    "mypy": "passed, 627 source files"
+  },
+  "review": {
+    "standards_remaining_findings": 0,
+    "spec_remaining_findings": 0
+  },
+  "scenarios": [
+    "six OCR route / vision switch combinations",
+    "two scan pause then enable-and-continue cases",
+    "retained OCR plus vision, configure main later, downstream-only with both disabled",
+    "eleven-page scan, default long-document indexing, publication, page Reader and question",
+    "installed CPU single-page OCR plus vision, compilation, publication and question"
+  ],
+  "engineering_diagnostics": [
+    "Initial development environment loaded old PageIndex and non-vendored LiteLLM; reinstalling existing repository pins corrected it.",
+    "Reviewed fixture cleanup removed stage-label assertions and prompt-prose matching. A too-general schema route shadowed node work; corrected its precedence and reran the final affected tests."
+  ],
+  "remaining_scope": [
+    "Real target-service compatibility remains deferred.",
+    "No recognition accuracy, 500-page throughput or other-platform release acceptance claimed."
+  ]
+}

@@ -1,5 +1,12 @@
 # PDF recognition: development evidence for #165
 
+Current acceptance scope, revised by the maintainer on 2026-11-11: verify optional
+OCR/vision integration and the complete application chain. CPU recognition
+accuracy, case/spacing differences and batch padding diagnosis no longer block
+this delivery. See the [business-chain verification](issue-165-business-chain.md).
+The measurements and quality verdicts below remain historical evidence under the
+earlier acceptance scope; they are not rewritten as quality passes.
+
 Date: 2026-10-26; desktop and bounded CPU diagnostic follow-up: 2026-10-27.
 Scope: [#165](https://github.com/wooveep/UrltraKB/issues/165),
 P0–P9 ([#166](https://github.com/wooveep/UrltraKB/issues/166)–[#176](https://github.com/wooveep/UrltraKB/issues/176)).
