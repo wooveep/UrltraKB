@@ -1,0 +1,210 @@
+{
+  "started_at": "2026-10-22T04:08:57.000133+00:00",
+  "kb": "/home/cloudyi/CodeWorkspace/UrltraKB/examples/kb/20261022-whitepaper-validated",
+  "source_sha256": "809721970ff601f27152abd4a55b4225dbfffca11f2916d6594c3252ac3fac33",
+  "model": "deepseek/deepseek-flash",
+  "model_policy": null,
+  "status": "completed",
+  "ended_at": "2026-10-22T04:32:00.984213+00:00",
+  "elapsed_seconds": 1383.974533607,
+  "quality": [],
+  "unfinished": [],
+  "model_usage": {
+    "execution_ids": [
+      "d37d9850142c46d784c6256f066a16a2"
+    ],
+    "source_ids": [
+      "3b83a85997154265a5c2731b78039d59"
+    ],
+    "unit_ids": [],
+    "selections": [
+      {
+        "execution_id": "d37d9850142c46d784c6256f066a16a2",
+        "source_id": "3b83a85997154265a5c2731b78039d59",
+        "unit_id": null
+      }
+    ],
+    "kb_id": "ba714a6f8c6b41e48a75c861fcc61bcd",
+    "generation": "8217569bfa1e411a83e4df4db64343f2",
+    "ledger": "/home/cloudyi/CodeWorkspace/UrltraKB/examples/kb/20261022-whitepaper-validated/.ultrakb/kb.sqlite",
+    "current": {
+      "input_total": 880759,
+      "output_total": 430147,
+      "cached_input": 31104,
+      "reasoning_output": 320121,
+      "total_known": 1310906,
+      "requests": 88,
+      "actual_sends": 88,
+      "unsent_attempts": 0,
+      "send_unknown": 0,
+      "unknown_requests": 0,
+      "in_flight_requests": 0,
+      "unknown_fields": {
+        "input_total": 0,
+        "output_total": 0,
+        "cached_input": 0,
+        "reasoning_output": 0
+      },
+      "collection_complete": true,
+      "usage_complete": true,
+      "request_ids": [],
+      "request_ids_complete": false,
+      "stages": {
+        "model_request": {
+          "requests": 88,
+          "input_total": 880759,
+          "output_total": 430147
+        }
+      }
+    },
+    "cumulative": {
+      "input_total": 880759,
+      "output_total": 430147,
+      "cached_input": 31104,
+      "reasoning_output": 320121,
+      "total_known": 1310906,
+      "requests": 88,
+      "actual_sends": 88,
+      "unsent_attempts": 0,
+      "send_unknown": 0,
+      "unknown_requests": 0,
+      "in_flight_requests": 0,
+      "unknown_fields": {
+        "input_total": 0,
+        "output_total": 0,
+        "cached_input": 0,
+        "reasoning_output": 0
+      },
+      "collection_complete": true,
+      "usage_complete": true,
+      "request_ids": [],
+      "request_ids_complete": false,
+      "stages": {
+        "model_request": {
+          "requests": 88,
+          "input_total": 880759,
+          "output_total": 430147
+        }
+      }
+    },
+    "history_status": "recorded",
+    "model_tasks": []
+  },
+  "verification": "passed",
+  "verified_at": "2026-10-22T04:35:55.068103+00:00",
+  "import_unfinished": [
+    "synchronize wiki"
+  ],
+  "projection_recovery": [
+    {
+      "status": "pending",
+      "plan_id": "8a4c0d2e4f4b4203ac377515ebf96ee5",
+      "applied_count": 63,
+      "pending_count": 61,
+      "conflict_count": 0,
+      "error_code": null
+    },
+    {
+      "status": "synced",
+      "plan_id": "8a4c0d2e4f4b4203ac377515ebf96ee5",
+      "applied_count": 61,
+      "pending_count": 0,
+      "conflict_count": 0,
+      "error_code": null
+    }
+  ],
+  "page_count": 184,
+  "covered_page_count": 184,
+  "index_revision": "d77e72c9942846659566a69f4253fce3",
+  "knowledge_revision": "f970e54e7408446faeffc2339bcf88fe",
+  "publication_id": "b1ea591efcb44d77820d42ddfbac304b",
+  "navigation_status": "complete",
+  "node_count": 184,
+  "vm_parent_count": 1,
+  "vm_descendants": 90,
+  "coarse_nodes": [],
+  "published_files": 187,
+  "wiki_files_verified": 187,
+  "summaries": [
+    "summaries/CNware-WinSphere-V9-4-0-\u4ea7\u54c1\u767d\u76ae\u4e66-3b83a859.md"
+  ],
+  "concepts": [
+    "concepts/cluster-high-availability.md",
+    "concepts/compute-virtualization.md",
+    "concepts/virtual-machine-migration.md"
+  ],
+  "entities": [
+    "entities/cnware-winserver.md",
+    "entities/cnware-winshere.md",
+    "entities/vmware-vsphere.md",
+    "entities/winfabric.md",
+    "entities/winhong.md"
+  ],
+  "schema_version": 1,
+  "base_commit": "1a53e1e0118f7974a09dccdd555e85005e6a6adc",
+  "branch": "dev-1.2.0",
+  "sdk_version": "0.3.0.dev3+urltrakb.18",
+  "implementation_status": "working-tree",
+  "original_import_receipt": ".scratch/whitepaper-navfix-20261022/result.json",
+  "membership_audit": {
+    "candidates": 97,
+    "membership_differences": [],
+    "native_parent_start": [
+      65,
+      436
+    ],
+    "native_next_sibling_start": [
+      119,
+      88
+    ]
+  },
+  "checks": {
+    "full_offline": {
+      "passed": 3873,
+      "skipped": 16,
+      "deselected_live": 561,
+      "log": ".scratch/whitepaper-navfix-20261022/offline-tests.log",
+      "boundary": "Full run began before final membership safety and rejection-reason refinements."
+    },
+    "after_final_membership_refinement": {
+      "passed": 106,
+      "deselected_live": 4,
+      "log": "/tmp/ultrakb-navigation-final.log"
+    },
+    "final_affected_regressions": {
+      "passed": 84,
+      "deselected_live": 3,
+      "log": ".scratch/whitepaper-navfix-20261022/final-regressions.log",
+      "command": ".venv/bin/python -m pytest -q tests/test_physical_navigation_recovery.py tests/test_storage_navigation_degradation.py tests/test_toc_body_recovery.py tests/test_subtree_recovery.py tests/test_index_node_batches.py tests/test_local_pageindex.py -m 'not live' --tb=short --show-capture=no"
+    },
+    "ruff_check": "passed",
+    "ruff_format": "passed",
+    "mypy": {
+      "status": "passed",
+      "source_files": 571
+    },
+    "diff_check": "passed",
+    "vendor_source_audit": "passed",
+    "vendor_artifacts": "passed",
+    "isolated_wheel_install": "passed",
+    "isolated_dependencies": "passed"
+  },
+  "implementation_sha256": {
+    "scripts/local_pageindex.py": "4602a853c5ae955ce9415e1f2b8608d8239c79a38e71d27b584aac15330ce673",
+    "scripts/local_vendors.py": "aa97cf5379eda4db611659f2b3c9b2c88685a5436b994958e90e765b3f1e5064",
+    "tests/test_local_pageindex.py": "9bc8bba15951d24f43013b2b7a5024dad09aa0001f2ffe6e8a363f597423a3cb",
+    "tests/test_toc_body_recovery.py": "20d078f753b7266efb77634813818e2e8c0638311230e865598a84fff87824b8",
+    "ultrakb/application/storage_compilation.py": "18c3a8ebe2cf0408705701e8209b257c46c97ad03e9271daae8961ba9174f8f0",
+    "ultrakb/normalization.py": "9d1babace7bf69ae1f080264a0ee90fd08b5b995b9edc77bb1de327bb530ae3d",
+    "vendor/PageIndex/pageindex/index/body_locations.py": "1d2ec737d2689e979887add2055c6b91e2994be9f840b76ef5537e1515cb0e84",
+    "vendor/PageIndex/pageindex/index/page_index.py": "1c08f6193624a60bc4ad80533cc7fb3e992320470e6aaeca426e97d33b13da15",
+    "vendor/PageIndex/pageindex/index/physical_sections.py": "0cf24ed85fe483a1dedb18e80489484dd172e0f2677b0b34748e2bcbc431fc78",
+    "vendor/PageIndex/pageindex/index/pipeline.py": "65c3dbe08c35d5ad535133692856d05bd3a5e0a051f135646e243e7b98cca558",
+    "vendor/PageIndex/pageindex/index/toc_titles.py": "4a759079fc8f952ce03566e5f2cd1579f4dfa0a3a02c00ef4265537dec5d224f",
+    "tests/physical_navigation_fixtures.py": "08868b9382d6965c278a75315e3e05824e2a43684856218655178151952d9344",
+    "tests/test_physical_navigation_recovery.py": "37ebdba412dc59f03041bcdd2f4107807f7d945600ee9e7fad57f4d432f3dbef",
+    "tests/test_storage_navigation_degradation.py": "dc578db8c1a37ca3ad96ac240059751dc32bc2c5c2179eb0b792e054ddeb3d67",
+    "vendor/PageIndex/pageindex/index/physical_fallback.py": "f417f29b9d0836e7550e11813048f5d315339419a0ba60fc60bc78277977294c",
+    "vendor/PageIndex/pageindex/index/physical_membership.py": "e02c42f15a7fea23720854026ad51419174bca5ebecfb0f1a20e9706869cac1c"
+  }
+}

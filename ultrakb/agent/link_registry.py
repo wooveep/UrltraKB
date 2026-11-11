@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ultrakb import frontmatter
 from ultrakb.agent.page_response import PageResponseError, load_protocol_json
-from ultrakb.lint import _normalize_target, _wikilink_matches
+from ultrakb.lint import _normalize_target, _wikilink_matches, _wikilink_parts
 
 
 @dataclass(frozen=True)
@@ -163,8 +163,7 @@ class FrozenLinkRegistry:
     def render(self, content, *, field="content", resolutions=None):
         chunks, cursor, errors = [], 0, []
         for match in _wikilink_matches(content):
-            raw, _, alias = match.group(1).partition("|")
-            raw, alias = raw.strip(), alias.strip()
+            raw, alias, delimiter = _wikilink_parts(match.group(1))
             if raw.startswith(("original:", "figure:")):
                 continue
             identity = hashlib.sha256(f"{field}:{match.start()}".encode()).hexdigest()[:20]
@@ -192,7 +191,9 @@ class FrozenLinkRegistry:
                         }
                     )
             display = alias or raw.rsplit("/", 1)[-1].replace("-", " ").replace("_", " ")
-            rendered = f"[[{resolved}{'|' + alias if alias else ''}]]" if resolved else display
+            rendered = (
+                f"[[{resolved}{delimiter + alias if alias else ''}]]" if resolved else display
+            )
             chunks.extend((content[cursor : match.start()], rendered))
             cursor = match.end()
         chunks.append(content[cursor:])

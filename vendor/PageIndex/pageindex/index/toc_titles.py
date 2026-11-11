@@ -4,6 +4,7 @@ import json
 import re
 
 from .utils import extract_json
+from .physical_sections import heading as parse_heading, section_identity
 
 
 def _compact(text):
@@ -33,13 +34,13 @@ def _validated_heading(response, item, page_list, start_index, first, last):
     )
     if not re.search(pattern, page_list[page - start_index][0]):
         return None
-    numbered = re.match(r"^(\d+(?:\.\d+)*)(?:[.、)]?\s+)(.+)$", heading, re.S)
-    section = str(item.get("structure") or "")
-    if re.fullmatch(r"\d+(?:\.\d+)*", section):
+    numbered = parse_heading(heading, allow_attached=True)
+    section = section_identity(item.get("structure"))
+    if section:
         # A neighboring heading on the same page is not evidence for this entry.
-        if not numbered or numbered.group(1) != section:
+        if not numbered or numbered[1] != section:
             return None
-    actual_title = numbered.group(2).strip() if numbered else heading
+    actual_title = numbered[0].strip() if numbered else heading
     if _compact(actual_title) != _compact(title):
         return None
     return {

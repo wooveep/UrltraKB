@@ -597,7 +597,7 @@ def test_an_old_physical_navigation_checkpoint_cannot_override_body_recovery(mon
 
 
 @pytest.mark.parametrize("failed", [False, True])
-def test_real_collection_preserves_body_pages_and_publishes_only_a_valid_rebuild(
+def test_real_collection_keeps_a_valid_rebuild_or_an_explicit_complete_source_range(
     tmp_path, monkeypatch, failed
 ):
     from pageindex import LocalClient
@@ -650,23 +650,24 @@ def test_real_collection_preserves_body_pages_and_publishes_only_a_valid_rebuild
     client.register_parser(OriginalPages())
     try:
         col = client.collection()
+        identity = col.add(str(source))
+        doc = col.get_document(identity, include_text=True)
         if failed:
-            with pytest.raises(IndexQualityError) as failure:
-                col.add(str(source))
-            assert getattr(failure.value, "local_recovery_exhausted", False)
-            assert col.list_documents() == []
+            [node] = doc["structure"]
+            assert (node["start_index"], node["end_index"]) == (1, len(pages))
+            assert node["navigation_status"] == "coarse"
+            assert node["title_origin"] == "generated" and "anchor" not in node
+            assert not node.get("nodes")
         else:
-            identity = col.add(str(source))
-            doc = col.get_document(identity, include_text=True)
             chapter = next(n for n in doc["structure"] if n["structure"] == "4.21")
             assert [n["structure"] for n in chapter["nodes"]] == ["4.21.6", "4.21.7", "4.21.8"]
             assert chapter["toc_recovery"]["entries"][0]["title"] == "系统"
-            assert [p["content"] for p in col.get_page_content(identity, "1-5")] == [
-                text for text, _ in pages
-            ]
-            before = len(model.calls)
-            assert col.add(str(source)) == identity
-            assert len(model.calls) == before
+        assert [p["content"] for p in col.get_page_content(identity, "1-5")] == [
+            text for text, _ in pages
+        ]
+        before = len(model.calls)
+        assert col.add(str(source)) == identity
+        assert len(model.calls) == before
         assert source.read_bytes() == b"Immutable original source"
     finally:
         client.close()

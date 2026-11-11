@@ -1,0 +1,291 @@
+{
+  "status": "completed",
+  "before": {
+    "requests": 107,
+    "response_receipts": 107,
+    "compile_responses": 19
+  },
+  "after": {
+    "requests": 107,
+    "response_receipts": 107,
+    "compile_responses": 19
+  },
+  "additional_requests": 0,
+  "elapsed_seconds": 5.463667398000325,
+  "verified_at": "2026-10-22T06:35:11.510005+00:00",
+  "source_id": "3dae7f9465d84246af3eff4cfb6fd400",
+  "units": [
+    {
+      "unit_id": "a19460141c7e41ddb73b4504cf1d9300",
+      "status": "completed",
+      "target_revision_id": "58319b281a0d46f189f6787c93b067da",
+      "successful_revision_id": "58319b281a0d46f189f6787c93b067da",
+      "successful_source_revision_id": "60afde9128724266b28bcbb3650fdd94",
+      "knowledge_revision_id": "c156628742b540f89439dc339bded706",
+      "view_id": "legacy",
+      "proposal_id": null,
+      "error_type": null,
+      "message": null,
+      "job_id": null,
+      "length_class": "long",
+      "execution_mode": "segmented",
+      "processing": {
+        "schema_version": 1,
+        "length_class": "long",
+        "execution_mode": "segmented",
+        "measurement_value": 184,
+        "characters": null,
+        "measurement_unit": "physical_page",
+        "measurement_fingerprint": "pdf-physical-pages-v1",
+        "pdf_limit": {
+          "schema_version": 1,
+          "short_max_pages": 10,
+          "source": "default",
+          "key": "pdf_short_max_pages",
+          "legacy_force_index": false,
+          "legacy_threshold": null
+        },
+        "capacity_status": "not_needed",
+        "capacity_reason": "Long document uses the shared index",
+        "capacity_source": "unknown",
+        "capacity_model": null,
+        "estimated_input_tokens": null,
+        "input_limit": null,
+        "output_reserve_tokens": null
+      },
+      "target_processing": {
+        "schema_version": 1,
+        "length_class": "long",
+        "execution_mode": "segmented",
+        "measurement_value": 184,
+        "characters": null,
+        "measurement_unit": "physical_page",
+        "measurement_fingerprint": "pdf-physical-pages-v1",
+        "pdf_limit": {
+          "schema_version": 1,
+          "short_max_pages": 10,
+          "source": "default",
+          "key": "pdf_short_max_pages",
+          "legacy_force_index": false,
+          "legacy_threshold": null
+        },
+        "capacity_status": "not_needed",
+        "capacity_reason": "Long document uses the shared index",
+        "capacity_source": "unknown",
+        "capacity_model": null,
+        "estimated_input_tokens": null,
+        "input_limit": null,
+        "output_reserve_tokens": null
+      },
+      "key": "body",
+      "name": "CNware-WinSphere-V9.4.0-\u4ea7\u54c1\u767d\u76ae\u4e66.pdf",
+      "doc_name": "CNware-WinSphere-V9-4-0-\u4ea7\u54c1\u767d\u76ae\u4e66-3dae7f94",
+      "pages": null,
+      "tokens": null,
+      "characters": null,
+      "block_count": null,
+      "model_usage": {
+        "execution_ids": [
+          "4f5eafb199c941ffa5733ee50c3c3d9c"
+        ],
+        "source_ids": [
+          "3dae7f9465d84246af3eff4cfb6fd400"
+        ],
+        "unit_ids": [
+          "a19460141c7e41ddb73b4504cf1d9300"
+        ],
+        "selections": [
+          {
+            "execution_id": "4f5eafb199c941ffa5733ee50c3c3d9c",
+            "source_id": "3dae7f9465d84246af3eff4cfb6fd400",
+            "unit_id": "a19460141c7e41ddb73b4504cf1d9300"
+          }
+        ],
+        "kb_id": "08b052ab947642d98ad4e6a0032bb642",
+        "generation": "812caba0c56942e4a61ccde8fee3eb3c",
+        "ledger": "/home/cloudyi/CodeWorkspace/UrltraKB/examples/kb/20261022/.ultrakb/kb.sqlite",
+        "current": {
+          "input_total": 0,
+          "output_total": 0,
+          "cached_input": 0,
+          "reasoning_output": 0,
+          "total_known": 0,
+          "requests": 0,
+          "actual_sends": 0,
+          "unsent_attempts": 0,
+          "send_unknown": 0,
+          "unknown_requests": 0,
+          "in_flight_requests": 0,
+          "unknown_fields": {
+            "input_total": 0,
+            "output_total": 0,
+            "cached_input": 0,
+            "reasoning_output": 0
+          },
+          "collection_complete": true,
+          "usage_complete": true,
+          "request_ids": [],
+          "request_ids_complete": false,
+          "stages": {}
+        },
+        "cumulative": {
+          "input_total": 892837,
+          "output_total": 465481,
+          "cached_input": 34048,
+          "reasoning_output": 354132,
+          "total_known": 1358318,
+          "requests": 107,
+          "actual_sends": 107,
+          "unsent_attempts": 0,
+          "send_unknown": 0,
+          "unknown_requests": 0,
+          "in_flight_requests": 0,
+          "unknown_fields": {
+            "input_total": 0,
+            "output_total": 0,
+            "cached_input": 0,
+            "reasoning_output": 0
+          },
+          "collection_complete": true,
+          "usage_complete": true,
+          "request_ids": [],
+          "request_ids_complete": false,
+          "stages": {
+            "model_request": {
+              "requests": 107,
+              "input_total": 892837,
+              "output_total": 465481
+            }
+          }
+        },
+        "history_status": "recorded",
+        "model_tasks": []
+      },
+      "quality": [],
+      "unfinished": [
+        "synchronize wiki"
+      ],
+      "completed_stages": [],
+      "recovery_point": null
+    }
+  ],
+  "publication_id": "ab7f8d3f233f4f778d3b2c643cbc9f18",
+  "knowledge_revision_id": "c156628742b540f89439dc339bded706",
+  "published_files": 192,
+  "projection": {
+    "status": "synced",
+    "plan_id": "fd61a48dc02e4619866237756e2a99b8",
+    "applied_count": 3,
+    "pending_count": 0,
+    "conflict_count": 0,
+    "error_code": null
+  },
+  "original_sha256": "809721970ff601f27152abd4a55b4225dbfffca11f2916d6594c3252ac3fac33",
+  "page_count": 184,
+  "covered_pages": 184,
+  "index_revision": "de7f4734968d4273a68eff8d2a033a03",
+  "navigation_status": "complete",
+  "coarse_nodes": [],
+  "navigation_nodes": 184,
+  "entities": [
+    "entities/cnware-virtualization-platform.md",
+    "entities/kylin-os.md",
+    "entities/openstack.md",
+    "entities/qianxin.md",
+    "entities/uniontech-uos.md",
+    "entities/vmware-vsphere.md",
+    "entities/wincenter.md",
+    "entities/winfabric.md",
+    "entities/winhong.md",
+    "entities/winserver.md"
+  ],
+  "concepts": [
+    "concepts/resource-overcommit-and-scheduling.md",
+    "concepts/virtual-machine-live-migration.md",
+    "concepts/virtualization-high-availability.md"
+  ],
+  "source_units": [
+    {
+      "unit_id": "a19460141c7e41ddb73b4504cf1d9300",
+      "unit_revision_id": "58319b281a0d46f189f6787c93b067da",
+      "source_id": "3dae7f9465d84246af3eff4cfb6fd400",
+      "processing_id": "adf2f1f7c3e145f18a511ce2f34bb29f",
+      "source_revision_id": "60afde9128724266b28bcbb3650fdd94",
+      "key": "body",
+      "doc_name": "CNware-WinSphere-V9-4-0-\u4ea7\u54c1\u767d\u76ae\u4e66-3dae7f94",
+      "generation": 1,
+      "label": "CNware-WinSphere-V9-4-0-\u4ea7\u54c1\u767d\u76ae\u4e66-3dae7f94"
+    }
+  ],
+  "import_quality": [],
+  "schema_version": 1,
+  "application_task_id": "fdd1099d652c44f983aa6f5a0750c905",
+  "original_execution_id": "9f5c9f3771f74808b1e941a6d8ac800c",
+  "kb": "/home/cloudyi/CodeWorkspace/UrltraKB/examples/kb/20261022",
+  "base_commit": "1a53e1e01",
+  "implementation_status": "working-tree",
+  "original_error": "Compilation incomplete: entities",
+  "reproduced_error": "page_link_unresolved",
+  "replay": {
+    "status": "passed",
+    "raw_sha256": "e0e4c464c0b8535f972bd2f1b8b8dbf3108fd7a2bf5f60329e5d532a422c2c75",
+    "resolved_links": 25,
+    "model_sends": 0
+  },
+  "controls": [
+    {
+      "case": "original",
+      "status": "rejected",
+      "error": "page_link_unresolved",
+      "links": [
+        "entities/wincenter\\",
+        "entities/winserver\\",
+        "entities/winfabric\\"
+      ]
+    },
+    {
+      "case": "valid-json",
+      "status": "rejected",
+      "error": "page_link_unresolved",
+      "links": [
+        "entities/wincenter\\",
+        "entities/winserver\\",
+        "entities/winfabric\\"
+      ]
+    },
+    {
+      "case": "ordinary-pipe",
+      "status": "accepted"
+    }
+  ],
+  "checks": {
+    "new_regression_cases": 5,
+    "pre_fix_regressions": {
+      "failed": 5,
+      "log": ".scratch/entity-recovery-20261022/red.log"
+    },
+    "final_link_regressions": {
+      "passed": 134,
+      "deselected_live": 2,
+      "log": ".scratch/entity-recovery-20261022/regressions.log"
+    },
+    "final_publication_regressions": {
+      "passed": 254,
+      "deselected_live": 28,
+      "log": ".scratch/entity-recovery-20261022/publication-regressions.log"
+    },
+    "ruff_check": "passed",
+    "ruff_format": "passed",
+    "mypy": {
+      "source_files": 571,
+      "status": "passed"
+    }
+  },
+  "implementation_sha256": {
+    "ultrakb/lint.py": "e3f726609d575b8de049f7b245cb5a8f05014bcee9e411379ef82b7273557573",
+    "ultrakb/agent/compiler.py": "fe60e37a9a17b1bd01ac40c9a52fd797d718693c5269d0eaf52c53fc5fccc30d",
+    "ultrakb/agent/create_generation.py": "4ecae613b403eb6ae428f20d387b348798764df29250147e42d72a500b193cea",
+    "ultrakb/agent/link_registry.py": "c1ef374197add9c1515b4d31f85f5ce29f8d0a0380eb837b731940c2cd5afd11",
+    "tests/test_table_wikilink_delivery.py": "3ebe6b2f0d9476696fef0d19d8764a018229973d5194ab43991e24209719424e"
+  }
+}

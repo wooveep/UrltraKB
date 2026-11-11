@@ -39,7 +39,7 @@ class CreationBatch:
 
 def _validate(raw, batch):
     if batch.links:
-        raw = batch.links.response(raw)
+        raw = batch.links.response(json.dumps(parse_page(raw), ensure_ascii=False))
     return parse_page(
         validate_page_delivery(
             raw,
@@ -295,11 +295,8 @@ def prepare_page_creation(
                     batch.signature,
                     protocol="page-json",
                     stage=creation.stage(number),
-                    validate=lambda raw, batch=batch: validate_page_delivery(
-                        batch.links.response(raw) if batch.links else raw,
-                        original_excerpts=batch.excerpts,
-                        figure_context=batch.figures if batch.figures.figures else None,
-                        expected_coverage=batch.coverage,
+                    validate=lambda raw, batch=batch: json.dumps(
+                        _validate(raw, batch), ensure_ascii=False
                     ),
                     excerpts=batch.excerpts,
                     metadata={

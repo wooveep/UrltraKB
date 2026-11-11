@@ -17,6 +17,11 @@ NUMBERED_HEADING_PREFIX = (
     r"(?P<section>\d+(?:\.\d+)*)(?:[.、)](?=\D)\s*|\s+|"
     r"(?=[\u3400-\u9fff\uf900-\ufaff]))"
 )
+CHINESE_NUMERALS = r"零〇一二三四五六七八九十百千万两"
+CHINESE_HEADING_PREFIX = (
+    rf"(?:(?P<enclosed>[（(][{CHINESE_NUMERALS}]+[）)])\s*|"
+    rf"(?P<chinese>[{CHINESE_NUMERALS}]+)[、.．]\s*)"
+)
 
 
 class SubtreeQualityError(IndexQualityError):
@@ -61,18 +66,40 @@ def compact(value):
     return re.sub(r"\s+", "", _comparison_text(value))
 
 
+def section_identity(value):
+    """Compare native numbering styles without changing the source spelling."""
+    if not isinstance(value, str):
+        return None
+    value = _comparison_text(value).strip()
+    return value if re.fullmatch(
+        rf"\d+(?:\.\d+)*|[{CHINESE_NUMERALS}]+|\([{CHINESE_NUMERALS}]+\)", value
+    ) else None
+
+
+def number_line(value):
+    value = _comparison_text(value).strip()
+    found = re.fullmatch(
+        rf"(?:(\d+(?:\.\d+)*)(?:[.、)])?|第\s*([\d{CHINESE_NUMERALS}]+)\s*章|"
+        rf"(\([{CHINESE_NUMERALS}]+\))|([{CHINESE_NUMERALS}]+)[、.])", value)
+    return next((group for group in found.groups() if group), None) if found else None
+
+
 def heading(line, *, allow_attached=False):
     stripped = line.strip()
     if re.search(r"\.{2,}|…|⋯", stripped):
         return None
     markdown = re.match(r"^#{1,6}\s+(.+?)(?:\s+#+)?$", stripped)
     body = markdown.group(1) if markdown else stripped
-    chapter = re.match(r"^第\s*(\d+)\s*章\s*(.+)$", body)
+    chapter = re.match(rf"^第\s*([\d{CHINESE_NUMERALS}]+)\s*章\s*(.+)$", body)
     if chapter:
         return chapter.group(2), chapter.group(1)
     numbered = re.match(r"^" + NUMBERED_HEADING_PREFIX + r"(?P<title>.+)$", body)
     if numbered:
         return numbered.group("title"), numbered.group("section")
+    chinese = re.match(r"^" + CHINESE_HEADING_PREFIX + r"(?P<title>.+)$", body)
+    if chinese:
+        return chinese.group('title'), section_identity(
+            chinese.group('enclosed') or chinese.group('chinese'))
     if allow_attached:
         # A delivered title supplies the literal wording for this comparison.
         # Dotted section numbers may touch Latin text (e.g. 4.4.7DRS规则).
@@ -95,7 +122,8 @@ def literal_title_pattern(item):
     return (
         r"(?m)^[ \t]*(?:#{1,6}[ \t]+)?"
         r"(?:(?P<section>\d+(?:\.\d+)*)(?:[.、)](?=\D)\s*|\s+|(?=[^\W\d_]))"
-        r"|第\s*(?P<chapter>\d+)\s*章\s*)?" + literal + r"[ \t]*$"
+        rf"|第\s*(?P<chapter>[\d{CHINESE_NUMERALS}]+)\s*章\s*|"
+        + CHINESE_HEADING_PREFIX + r")?" + literal + r"[ \t]*$"
     )
 
 
@@ -130,7 +158,9 @@ def literal_heading_matches(pattern, text):
             native = [index for _, index in offsets[first:last]]
             first, last = min(native), max(native) + 1
         result.append({'range': [first, last], 'excerpt': text[first:last],
-                       'section': match.group('section') or match.group('chapter')})
+                       'section': next((match.group(key) for key in
+                                        ('section', 'chapter', 'enclosed', 'chinese')
+                                        if match.group(key)), None)})
     return result
 
 
@@ -149,13 +179,12 @@ def heading_candidates(item, page_list, start_index=1):
                                'excerpt': text[offset:offset + len(line.rstrip())], 'section': parsed[1]})
             # PDF extraction often puts a section number on its own line.
             # Only join the immediately adjacent title, keeping its native span.
-            number_only = re.fullmatch(
-                r'(?:(\d+(?:\.\d+)*)(?:[.、)])?|第\s*(\d+)\s*章)', line.strip())
+            number_only = number_line(line)
             if number_only and index + 1 < len(lines) and compact(lines[index + 1]) == wanted:
                 end = offset + len(line) + len(lines[index + 1].rstrip())
                 result.append({'unit': number, 'range': [offset, end],
                                'excerpt': text[offset:end],
-                               'section': number_only.group(1) or number_only.group(2)})
+                               'section': number_only})
             # A wrapped heading may cross the page boundary. Keep its start on
             # the first page and record the continuation, without altering text.
             if parsed and index == len(lines) - 1 and number - start_index + 1 < len(page_list):
@@ -181,11 +210,11 @@ def heading_candidates(item, page_list, start_index=1):
 @lru_cache(maxsize=8)
 def _numbered_pages(texts, start):
     result = {}
-    pattern = re.compile(r'(?m)^[ \t]*(?:#{1,6}[ \t]+)?(?:(\d+(?:\.\d+)*)(?=\s|[^\W\d_]|$)|第\s*(\d+)\s*章)')
     for number, text in enumerate(texts, start):
-        for match in pattern.finditer(text):
-            section = match.group(1) or match.group(2)
-            if number not in result.setdefault(section, []):
+        for line in text.splitlines():
+            parsed = heading(line, allow_attached=True)
+            section = parsed[1] if parsed else number_line(line)
+            if section and number not in result.setdefault(section, []):
                 result[section].append(number)
     return result
 
@@ -195,7 +224,7 @@ def unique_heading(item, page_list, start_index=1, *, prefer_declared_page=False
     if item.get('structure') is not None and not isinstance(item['structure'], str):
         raise IndexQualityError('Physical structure must be a string or null')
     parsed = heading(item['title'], allow_attached=True)
-    sections = {value for value in (item.get('structure'), parsed[1] if parsed else None)
+    sections = {section_identity(value) or value for value in (item.get('structure'), parsed[1] if parsed else None)
                 if value}
     if len(sections) > 1:
         return None
@@ -245,7 +274,8 @@ def title_line_positions(item, page_list, start_index=1):
     for number, (text, *_) in enumerate(page_list, start_index):
         offset = 0
         for line in text.splitlines(keepends=True):
-            if wanted and compact(line) == wanted:
+            parsed_line = heading(line, allow_attached=True)
+            if wanted and compact(parsed_line[0] if parsed_line else line) == wanted:
                 matches.append({'unit': number, 'range': [offset, offset + len(line.rstrip())]})
             offset += len(line)
     return matches
@@ -258,7 +288,9 @@ def finish_title_verification(item, response, page_list, start_index=1, boundary
         answer = response['answer']
     else:
         answer = 'no'
+    reason = None
     if boundary:
+        from .physical_membership import outside_parent
         # A model establishes heading role, not physical coordinates. Native
         # positions plus confirmed parent bounds can prove membership even
         # when printed page labels mislead the model's separate membership claim.
@@ -266,12 +298,19 @@ def finish_title_verification(item, response, page_list, start_index=1, boundary
         current = [position for position in positions if position['unit'] == page_number]
         proved = (boundary.start_confirmed and boundary.end_confirmed and len(current) == 1
                   and all(boundary.contains(position) for position in positions))
-        if (positions and boundary.start_confirmed and boundary.end_confirmed
+        if answer != 'yes':
+            reason = 'unverified_heading'
+        elif outside_parent(item, page_list, start_index, boundary):
+            answer, reason = 'no', 'outside_parent'
+        elif (positions and boundary.start_confirmed and boundary.end_confirmed
                 and not any(boundary.contains(position) for position in current)):
             answer = 'no'
         elif not proved and response.get('belongs_to_parent') is not True:
-            answer = 'no'
-    return {'list_index': item['list_index'], 'answer': answer, 'title': title, 'page_number': page_number}
+            answer, reason = 'no', 'unverified_membership'
+    result = {'list_index': item['list_index'], 'answer': answer, 'title': title, 'page_number': page_number}
+    if reason:
+        result.update(rejection_reason=reason, heading_answer=response.get('answer', 'no'))
+    return result
 
 
 def physical_child_entries(boundary, entries, page_list, start_index=1):
@@ -321,10 +360,10 @@ class SectionBoundary:
         parent = heading(self.title, allow_attached=True)
         if compact(title) != compact(parent[0] if parent else self.title):
             return False
-        section = item.get('structure') or (parsed[1] if parsed else None)
+        section = section_identity(item.get('structure')) or item.get('structure') or (parsed[1] if parsed else None)
         if parsed and parsed[1] and section != parsed[1]:
             return False
-        parent_section = self.structure or (parent[1] if parent else None)
+        parent_section = section_identity(self.structure) or self.structure or (parent[1] if parent else None)
         if parent_section and section and parent_section != section:
             return False
         page = self.start[0] - start_index

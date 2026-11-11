@@ -310,6 +310,10 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                     }
                     if segmented:
                         document = indexes.document(index)
+                        if document.get("navigation_status") == "coarse":
+                            from ultrakb.compilation_report import report_compile_issue
+
+                            report_compile_issue("navigation_coarse")
                         await compile_long_doc(
                             target.doc_name,
                             baseline.directory / f"summaries/{target.doc_name}.md",

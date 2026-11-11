@@ -15,6 +15,7 @@ from .physical_sections import (
     heading,
     literal_heading_matches,
     literal_title_pattern,
+    number_line,
     unique_heading,
 )
 
@@ -33,11 +34,10 @@ def _native_numbers(texts, start):
             section = parsed[1] if parsed else None
             if (
                 section is None
-                and re.fullmatch(r"\d+(?:\.\d+)*", line.strip())
                 and index + 1 < len(lines)
             ):
-                section = line.strip()
-            if section:
+                section = number_line(line)
+            if section and re.fullmatch(r"\d+(?:\.\d+)*", section):
                 result.append((tuple(int(n) for n in section.split(".")), (number, offset)))
             offset += len(line)
     return tuple(result)

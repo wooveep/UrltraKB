@@ -953,6 +953,9 @@ async def fix_incorrect_toc(toc_with_page_number, page_list, incorrect_results, 
         check_item['physical_index'] = physical_index_int
         check_result = await check_title_appearance(check_item, page_list, start_index, model, boundary=boundary)
 
+        if check_result.get('rejection_reason') == 'outside_parent':
+            return {**check_result, 'is_valid': False, 'physical_index': physical_index_int}
+
         if check_result['answer'] != 'yes':
             replacement = await reconcile_body_title(
                 toc_with_page_number[list_index], page_list, start_index,
@@ -1009,6 +1012,8 @@ async def fix_incorrect_toc(toc_with_page_number, page_list, incorrect_results, 
                 'list_index': result['list_index'],
                 'title': result['title'],
                 'physical_index': result.get('physical_index'),
+                **({'rejection_reason': result['rejection_reason']}
+                   if 'rejection_reason' in result else {}),
             })
 
     if logger:
@@ -1033,6 +1038,9 @@ async def fix_incorrect_toc_with_retries(toc_with_page_number, page_list, incorr
         current_toc, current_incorrect = await fix_incorrect_toc(current_toc, page_list, current_incorrect, start_index, model, logger, **({"policy": policy} if policy else {}), **({"boundary": boundary} if boundary else {}))
                 
         fix_attempt += 1
+        if boundary and not policy:
+            from .physical_membership import exclude_nonmembers
+            current_toc, current_incorrect = exclude_nonmembers(current_toc, current_incorrect)
         if before is not None and current_incorrect and before == current_toc:
             if policy:
                 reasons = [policy.validate_entry(current_toc[item['list_index']], start_index, len(page_list))
@@ -1155,6 +1163,14 @@ async def _meta_processor_once(page_list, mode=None, toc_content=None, toc_page_
         )
     
     accuracy, incorrect_results = await verify_toc(page_list, toc_with_page_number, start_index=start_index, model=opt.model, **({"policy": policy} if policy else {}), **({"boundary": boundary} if boundary else {}))
+
+    if boundary and not policy:
+        from .physical_membership import exclude_nonmembers
+        toc_with_page_number, incorrect_results = exclude_nonmembers(
+            toc_with_page_number, incorrect_results)
+        if not toc_with_page_number:
+            return []
+        accuracy = 1 - len(incorrect_results) / len(toc_with_page_number)
         
     logger.info({
         'mode': 'process_toc_with_page_numbers',
@@ -1221,8 +1237,17 @@ async def process_large_node_recursively(node, page_list, opt=None, logger=None,
         print('large node:', node['title'], 'start_index:', node['start_index'], 'end_index:', node['end_index'], 'token_num:', token_num)
 
         boundary = SectionBoundary.from_node(node)
-        node_toc_tree = await meta_processor(node_page_list, mode='process_no_toc', start_index=node['start_index'], opt=opt, logger=logger, boundary=boundary, **({'policy': policy} if policy else {}))
-        node_toc_tree = await check_title_appearance_in_start_concurrent(node_toc_tree, page_list, model=opt.model, logger=logger, **({"policy": policy} if policy else {}))
+        from ..errors import IndexQualityError
+        try:
+            node_toc_tree = await meta_processor(node_page_list, mode='process_no_toc', start_index=node['start_index'], opt=opt, logger=logger, boundary=boundary, **({'policy': policy} if policy else {}))
+            node_toc_tree = await check_title_appearance_in_start_concurrent(node_toc_tree, page_list, model=opt.model, logger=logger, **({"policy": policy} if policy else {}))
+        except IndexQualityError as error:
+            if policy:
+                raise
+            from .physical_fallback import retain_coarse_navigation
+            if logger:
+                logger.info({'navigation': 'coarse_parent', 'error': type(error).__name__})
+            return retain_coarse_navigation(node, error)
         
         # Filter out items with None physical_index before post_processing
         valid_node_toc_items = [item for item in node_toc_tree if item.get('physical_index') is not None]

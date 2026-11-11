@@ -148,6 +148,9 @@ def build_index(parsed: ParsedDocument, model: str = None, opt=None) -> dict:
             "doc_name": parsed.doc_name,
             "structure": structure,
         }
+        from .physical_fallback import has_coarse_navigation
+        if has_coarse_navigation(structure):
+            result['navigation_status'] = 'coarse'
 
         if opt.if_add_doc_description:
             try:
@@ -195,5 +198,15 @@ async def _content_based_pipeline(page_list, opt, policy=None):
     from .page_index import tree_parser
 
     logger = _NullLogger()
-    structure = await tree_parser(page_list, opt, doc=None, logger=logger, **({"policy": policy} if policy else {}))
+    from ..errors import IndexQualityError
+    try:
+        structure = await tree_parser(page_list, opt, doc=None, logger=logger, **({"policy": policy} if policy else {}))
+    except IndexQualityError as error:
+        if policy:
+            raise
+        from .physical_fallback import retain_coarse_navigation
+        from .physical_sections import document_range_entry
+        from .utils import post_processing
+        structure = post_processing([document_range_entry(page_list)], len(page_list))
+        retain_coarse_navigation(structure[0], error)
     return structure

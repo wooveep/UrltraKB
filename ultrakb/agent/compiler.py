@@ -551,6 +551,7 @@ async def _llm_call_page_async(
     from ultrakb.agent.page_response import (
         PageResponseError,
         page_repair_message,
+        parse_page,
     )
 
     if response_protocol not in {
@@ -651,6 +652,10 @@ async def _llm_call_page_async(
 
             with phase_observation("validation", stage=step_name, work_id=checkpoint_key):
                 if link_registry:
+                    if response_protocol == "page-json" and page_update is None:
+                        # Syntax recovery must precede identity validation, including
+                        # its bounded repair. Every later validator sees this object.
+                        raw = json.dumps(parse_page(raw), ensure_ascii=False)
                     raw = link_registry.response(raw)
                 result = validate_page_delivery(
                     raw,

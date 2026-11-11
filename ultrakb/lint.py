@@ -46,6 +46,18 @@ def _wikilink_matches(text: str) -> list[re.Match[str]]:
     ]
 
 
+def _wikilink_parts(raw: str) -> tuple[str, str | None, str]:
+    """Separate the page identity from a Markdown-escaped table alias delimiter."""
+    target, delimiter, alias = raw.partition("|")
+    target = target.strip()
+    escaped = bool(delimiter and target.endswith("\\"))
+    # Wiki paths cannot contain backslashes. Repeated escaping of the alias
+    # delimiter still denotes the same identity; render one table-safe escape.
+    if escaped:
+        target = target.rstrip("\\")
+    return target, alias.strip() if delimiter else None, r"\|" if escaped else "|"
+
+
 def _normalize_target(target: str) -> str:
     """Normalize a wikilink target for fuzzy comparison.
 
@@ -115,14 +127,7 @@ def strip_ghost_wikilinks(
     ghosts: list[str] = []
 
     def _repl(m: re.Match) -> str:
-        raw = m.group(1)
-        if "|" in raw:
-            target, alias = raw.split("|", 1)
-            target = target.strip()
-            alias = alias.strip()
-        else:
-            target = raw.strip()
-            alias = None
+        target, alias, delimiter = _wikilink_parts(m.group(1))
 
         # Direct hit
         if target in known_targets:
@@ -132,7 +137,7 @@ def strip_ghost_wikilinks(
         canonical = norm_index.get(_normalize_target(target))
         if canonical is not None:
             if alias:
-                return f"[[{canonical}|{alias}]]"
+                return f"[[{canonical}{delimiter}{alias}]]"
             return f"[[{canonical}]]"
 
         # Ghost — strip brackets, leave readable display
@@ -181,8 +186,7 @@ def _extract_wikilinks(text: str) -> list[str]:
 
     Handles ``[[target|display text]]`` alias syntax — only the target is returned.
     """
-    raw = [match.group(1) for match in _wikilink_matches(text)]
-    return [link.split("|")[0].strip() for link in raw]
+    return [_wikilink_parts(match.group(1))[0] for match in _wikilink_matches(text)]
 
 
 def wiki_targets(paths) -> set[str]:
