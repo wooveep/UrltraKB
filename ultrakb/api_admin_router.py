@@ -128,6 +128,24 @@ async def citations_extract_endpoint(request: CitationExtractRequest) -> dict[st
     }
 
 
+def _serialize_reading_assets(assets: Any) -> dict[str, Any]:
+    """Convert ``ReadingAssets`` (containing ``Path``/``MappingProxyType``/``bytes``) to JSON."""
+    if isinstance(assets, dict):
+        return assets
+    images = getattr(assets, "images", None)
+    image_keys = (
+        sorted(str(key) for key in images.keys())
+        if images is not None and hasattr(images, "keys")
+        else []
+    )
+    return {
+        "publication_id": getattr(assets, "publication_id", None),
+        "page": getattr(assets, "page", None),
+        "base_url": getattr(assets, "base_url", None),
+        "images": image_keys,
+    }
+
+
 @admin_router.post("/api/v1/admin/citations/verify")
 async def citations_verify_endpoint(request: CitationVerifyRequest) -> dict[str, Any]:
     kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
@@ -146,7 +164,7 @@ async def citations_verify_endpoint(request: CitationVerifyRequest) -> dict[str,
         "kb": request.kb,
         "content": content,
         "note": note,
-        "assets": assets,
+        "assets": _serialize_reading_assets(assets),
     }
 
 

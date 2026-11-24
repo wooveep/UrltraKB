@@ -124,14 +124,71 @@ class TokenMeasure:
         return text[:lo]
 
 
-def question_measure(snapshot) -> TokenMeasure:
+def conservative_token_measure(
+    model: str,
+    *,
+    context_window: int | None = None,
+) -> TokenMeasure:
+    """Build a conservative fallback TokenMeasure for unknown custom endpoints in lenient mode."""
+    from ultrakb.validation_policy import DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+
+    raw_window = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW if context_window is None else context_window
+    window = max(4096, int(raw_window))
+    output_reserve = min(4096, max(1024, window // 8))
+    input_limit = max(1024, window - output_reserve)
+    base_policy = {
+        "model": model,
+        "measurement_model": "gpt-4",
+        "input_limit": input_limit,
+        "output_reserve_tokens": output_reserve,
+        "context_window_tokens": window,
+        "source": "conservative_default",
+        "unknown_reason": None,
+        "catalog_fingerprint": "conservative-default-v1",
+        "tokenizer_asset": None,
+    }
+    try:
+        return TokenMeasure(base_policy)
+    except Exception:
+        return TokenMeasure({**base_policy, "measurement_unit": "token_upper_bound"})
+
+
+def question_measure(snapshot, *, policy=None) -> TokenMeasure:
     from ultrakb.execution_capacity import capacity_policy
+    from ultrakb.validation_policy import (
+        DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+        DEFAULT_VALIDATION_MODE,
+        ValidationMode,
+        parse_validation_mode,
+    )
 
     values = snapshot.values()
-    policy = capacity_policy(
-        values["effective"],
+    effective = values["effective"]
+    cap_policy = capacity_policy(
+        effective,
         custom_endpoint=bool(values["credentials"]["base_url"]),
         tokenizer_snapshot=values.get("tokenizer_asset"),
         base_url=values["credentials"]["base_url"],
     )
-    return TokenMeasure(policy)
+    if cap_policy["unknown_reason"]:
+        mode = (
+            parse_validation_mode(policy)
+            if policy is not None
+            else parse_validation_mode(
+                effective.get("validation_mode"), default=DEFAULT_VALIDATION_MODE
+            )
+        )
+        # In lenient mode, when no explicit (broken/mismatched) model_capacity
+        # override was set, fall back to the conservative default window promised
+        # by model_connections and compile_capacity so chat/query work out of the box.
+        if mode is ValidationMode.LENIENT and effective.get("model_capacity") is None:
+            raw_window = effective.get(
+                "conservative_context_window", DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+            )
+            window = (
+                raw_window
+                if type(raw_window) is int and raw_window > 0
+                else DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+            )
+            return conservative_token_measure(effective["model"], context_window=window)
+    return TokenMeasure(cap_policy)

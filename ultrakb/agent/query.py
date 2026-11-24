@@ -91,16 +91,18 @@ def build_query_agent(
 
     from ultrakb.agent.managed_model import ManagedAgentModel
     from ultrakb.llm_execution import active_executor
+    from ultrakb.llm_request_options import resolve_litellm_model
 
     managed = ManagedAgentModel(executor) if (executor := active_executor()) else None
     if managed:
         model_settings["retry"] = managed.retry_settings()
+    litellm_model = resolve_litellm_model(model, bundle.base_url if bundle is not None else None)
 
     return Agent(
         name="wiki-query",
         instructions=instructions,
         tools=[read_file, get_page_content],
-        model=managed or f"litellm/{model}",
+        model=managed or f"litellm/{litellm_model}",
         model_settings=ModelSettings(**model_settings),
     )
 

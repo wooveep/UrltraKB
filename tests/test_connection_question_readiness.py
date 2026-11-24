@@ -65,8 +65,13 @@ def test_connection_proof_survives_missing_capacity_but_question_preflight_block
         from ultrakb.model_tokenizer import ContextCapacityError, question_measure
 
         with ExecutionContext(require_verified_connection=True).begin(kb):
+            # Strict mode still blocks missing capacity before sending a question.
             with pytest.raises(ContextCapacityError):
-                question_measure(snapshot)
+                question_measure(snapshot, policy="strict")
+            # Lenient mode falls back to the conservative window promised by connection state.
+            fallback = question_measure(snapshot)
+            assert fallback.policy["source"] == "conservative_default"
+            assert fallback.input_limit > 0
 
     capacity = template_capacity(CONNECTION_TEMPLATES[2])
     if scope == "global":
@@ -102,8 +107,17 @@ def test_unusable_capacity_blocks_question_without_conflating_connection_probe(
     from ultrakb.model_tokenizer import ContextCapacityError, question_measure
 
     with kb_ingest_lock(kb / ".ultrakb"):
+        snapshot = capture_config(kb)
         with pytest.raises(ContextCapacityError):
-            question_measure(capture_config(kb))
+            question_measure(snapshot, policy="strict")
+        if case == "custom_model":
+            # In lenient mode, an unconfigured custom endpoint uses conservative fallback.
+            fallback = question_measure(snapshot)
+            assert fallback.policy["source"] == "conservative_default"
+        else:
+            # Explicit but incomplete/mismatched model_capacity still blocks even in lenient mode.
+            with pytest.raises(ContextCapacityError):
+                question_measure(snapshot)
     state = connections.verify_model_connection(kb)
     assert state.code == "authentication"
     assert len(service.requests) == 1

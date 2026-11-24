@@ -9,7 +9,7 @@ from ultrakb.compilation_report import (
 )
 from ultrakb.execution_capacity import capacity_policy, request_input
 from ultrakb.llm_execution import CompletionExecutor, ModelRequest, RoleBindings, active_executor
-from ultrakb.model_tokenizer import TokenMeasure
+from ultrakb.model_tokenizer import TokenMeasure, conservative_token_measure
 from ultrakb.validation_policy import (
     DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
     DEFAULT_VALIDATION_MODE,
@@ -28,24 +28,7 @@ def conservative_compile_measure(
     context_window: int = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
 ) -> TokenMeasure:
     """Build a conservative fallback TokenMeasure for unknown custom endpoints."""
-    window = max(4096, int(context_window))
-    output_reserve = min(4096, max(1024, window // 8))
-    input_limit = max(1024, window - output_reserve)
-    base_policy = {
-        "model": model,
-        "measurement_model": "gpt-4",
-        "input_limit": input_limit,
-        "output_reserve_tokens": output_reserve,
-        "context_window_tokens": window,
-        "source": "conservative_default",
-        "unknown_reason": None,
-        "catalog_fingerprint": "conservative-default-v1",
-        "tokenizer_asset": None,
-    }
-    try:
-        return TokenMeasure(base_policy)
-    except Exception:
-        return TokenMeasure({**base_policy, "measurement_unit": "token_upper_bound"})
+    return conservative_token_measure(model, context_window=context_window)
 
 
 def _emit_capacity_fallback_warning(model: str, context_window: int, reason: str | None) -> None:
