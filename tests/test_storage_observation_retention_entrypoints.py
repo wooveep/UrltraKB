@@ -1,7 +1,6 @@
 """Manual observation archive has one schema and policy in all adapters."""
 
 import json
-import time
 
 import pytest
 import test_storage_task_entrypoints as task_cases
@@ -60,38 +59,3 @@ def test_cli_http_archive_retain_core_costs_and_report_coverage(imported_task, m
     after = read_knowledge_task(root, task_id, limit=128)
     assert after.task == before.task and after.requests == before.requests
     assert sum(stage.observation_coverage == "retired" for stage in after.stages) == 2
-
-
-def test_qt_previews_candidates_and_archives_details_without_erasing_task_facts(
-    imported_task, monkeypatch
-):
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    widgets = pytest.importorskip("PySide6.QtWidgets")
-    from ultrakb.desktop.storage_maintenance import StorageMaintenanceDialog
-
-    root, task_id, _ = imported_task
-    age_task(root, capture_task_identity(root))
-    app = widgets.QApplication.instance() or widgets.QApplication([])
-    dialog = StorageMaintenanceDialog(root)
-
-    def until(predicate):
-        deadline = time.monotonic() + 5
-        while not predicate() and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(0.01)
-        assert predicate(), dialog.status.text()
-
-    try:
-        until(lambda: dialog.overview is not None and not dialog.busy)
-        assert dialog.overview.observations.candidate_count > 0
-        assert "90 天" in dialog.body.toPlainText()
-        dialog.archive_observations()
-        until(lambda: dialog.last_result is not None and not dialog.busy)
-        assert dialog.last_result.archived_count > 0
-        assert "已归档阶段观测" in dialog.body.toPlainText()
-        retained = read_knowledge_task(root, task_id, limit=128)
-        assert retained.coverage["storage_costs_retired"]
-        assert retained.task.usage.actual_sends == retained.task.budget.used == 2
-    finally:
-        dialog.close()
-        until(dialog.io.stopped)

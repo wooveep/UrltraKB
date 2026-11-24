@@ -1,11 +1,7 @@
 """The ordinary adapters and native preview use the same managed CNKI source."""
 
 import importlib
-import json
-import os
 import shutil
-import subprocess
-import sys
 
 import pytest
 from click.testing import CliRunner
@@ -109,61 +105,3 @@ def test_native_watch_does_not_queue_derived_pdf(kb_dir, cnki_source, pdf_model)
     finally:
         watch.stop()
         assert watch.join(5)
-
-
-def test_native_source_reader_opens_cnki_pdf_without_office_metadata(
-    kb_dir, cnki_source, pdf_model, tmp_path
-):
-    pytest.importorskip("PySide6")
-    from ultrakb.application.documents import import_document
-    from ultrakb.documents import read_document_source
-
-    imported = import_document(kb_dir, cnki_source)
-    source = read_document_source(kb_dir, imported.source_id)
-    payload = tmp_path / "source.json"
-    payload.write_text(json.dumps(source))
-    code = """
-import hashlib, json, sys, time
-from pathlib import Path
-from types import SimpleNamespace
-from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QLabel
-from PySide6.QtGui import QDesktopServices
-from ultrakb.desktop.source_reader import SourceReader
-from ultrakb.desktop.io import LocalIO
-from ultrakb.application.views import published_scope
-app = QApplication([])
-opened = []
-QDesktopServices.openUrl = lambda url: opened.append(url.toLocalFile()) or True
-root = Path(sys.argv[1])
-source = json.loads(Path(sys.argv[2]).read_text())
-window = QWidget()
-window.io = LocalIO(window)
-window.read_scope = published_scope(root)
-window.appearance = SimpleNamespace(dark=False)
-window.zoom = SimpleNamespace(currentData=lambda: 1.0)
-reader = SourceReader(window, root, source)
-button = next(button for button in reader.findChildren(QPushButton)
-              if '生成的 PDF' in button.text())
-button.click()
-deadline = time.monotonic() + 5
-while not opened and time.monotonic() < deadline:
-    app.processEvents()
-    time.sleep(0.01)
-assert len(opened) == 1
-assert hashlib.sha256(Path(opened[0]).read_bytes()).hexdigest() == source['cnki']['pdf_digest']
-assert any('KDH' in label.text() for label in reader.findChildren(QLabel))
-reader.close()
-window.io.stop()
-while not window.io.stopped() and time.monotonic() < deadline:
-    app.processEvents()
-    time.sleep(0.01)
-assert window.io.stopped()
-"""
-    result = subprocess.run(
-        [sys.executable, "-c", code, str(kb_dir), str(payload)],
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr

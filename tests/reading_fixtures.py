@@ -1,6 +1,6 @@
 """Publish explicitly declared physical-page evidence in the native catalog."""
 
-from ultrakb.desktop.verification_data import retain_document
+from verification_data import retain_document
 
 
 def publish_original(kb, records, *, doc_name="manual"):

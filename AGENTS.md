@@ -10,13 +10,23 @@ humans steer, agents execute. Optimize changes for agent legibility.
 - `README.md` — user-facing overview and commands.
 
 ## Dev commands
-- Install: `pip install -e ".[dev]"`  (or `uv sync --extra dev` — plain `uv sync` skips the dev tools)
+- Install: `pip install -e ".[dev]"`  (or `uv sync --extra dev --extra api` — plain `uv sync` skips dev/API tools)
 - Run CLI: `ultrakb <command>`  (entry point: `ultrakb.cli:cli`)
+- Run Sidecar daemon: `ultrakb-daemon --port 0`  (entry point: `ultrakb.daemon:main`)
+- Run Desktop (Tauri v2 + React 19): `cd desktop-tauri && pnpm tauri dev`
 - Test: `pytest`
 - Lint/format/types: `ruff check .` · `ruff format .` · `mypy ultrakb`
 
-## Module map (ultrakb/)
+## Module map (ultrakb/ & desktop-tauri/)
+> **Release 2.0.0 architecture**: Legacy PySide6 (`ultrakb/desktop/`) and the browser-free static rendering chain (`ultrakb/rendering/`) have been retired and removed. The desktop workbench now lives in `desktop-tauri/` (Tauri v2 + React 19) backed by the local `ultrakb-daemon` Python Sidecar.
+
 - `cli.py` — Click CLI entry point & command wiring *(large; see tech-debt)*.
+- `daemon.py`, `api.py`, `api_*_router.py` — Local Sidecar daemon (`ultrakb-daemon`), FastAPI REST API, and unified SSE stream (`ultrakb.runtime.event.v1`).
+- `application/` — Shared use cases called by CLI, REST API, and Sidecar (never imports entrypoint adapters).
+- `runtime/` — Qt-free `TaskManager`, `RuntimeEventBus`, `ChatOutbox`, `PendingDispatcher`, `task_status`, `task_actions`, and directory watch registry.
+- `parsing/` — Pluggable `DocumentParser` Provider architecture (built-in lightweight `pymupdf`/`markitdown` + optional MinerU, Docling Serve, VLM-OCR, local LibreOffice).
+- `validation_policy.py` — Three-tier lenient/strict validation policy and structured `DiagnosticItem` contracts.
+- `storage/` — SQLite v2 (schema v41, `libsqlite3 >= 3.51.3`) + CAS Blob store, diagnostics & deferred pages.
 - `config.py` — config loading/validation (LiteLLM passthrough, env).
 - `converter.py` — document → markdown conversion (markitdown).
 - `url_ingest.py` — fetch & ingest URLs (trafilatura).
@@ -36,6 +46,7 @@ humans steer, agents execute. Optimize changes for agent legibility.
 - `agent/tools.py` — shared wiki read/write tool functions used by query/linter (and by chat indirectly via `query.build_chat_agent`).
 - `agent/skills.py`, `agent/skill_runner.py`, `skill/` — Skill Factory.
 - `deck/`, `templates/`, `prompts/` — deck output, templates, prompt assets.
+- `desktop-tauri/` — Tauri v2 Rust shell + React 19/TypeScript/Vite/Tailwind workbench (native KaTeX, Mermaid, Shiki).
 
 ## Hard invariants
 - Deps are pinned **exactly** (supply-chain caution). Vet before bumping.

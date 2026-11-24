@@ -1,10 +1,6 @@
 """Refresh reviews have complete bounded pages and load full differences on selection."""
 
 import json
-import os
-import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 from test_storage_generators import generator_knowledge
@@ -55,7 +51,7 @@ def retained_refresh_reviews(tmp_path):
     return root, identity, current, expected
 
 
-def test_refresh_review_tail_is_accessible_through_shared_cli_http_and_qt_io(tmp_path, monkeypatch):
+def test_refresh_review_tail_is_accessible_through_shared_cli_and_http(tmp_path, monkeypatch):
     root, identity, scope, expected = retained_refresh_reviews(tmp_path)
     (root / ".ultrakb/config.yaml").unlink()
     first = list_refresh_proposal_page(root, scope=scope)
@@ -100,83 +96,6 @@ def test_refresh_review_tail_is_accessible_through_shared_cli_http_and_qt_io(tmp
             "/api/v1/refresh/proposals", params={"kb": str(root), "after": "0" * 32}
         )
         assert invalid.status_code == 400
-
-    pytest.importorskip("PySide6.QtWidgets")
-    process = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import runpy, sys; from pathlib import Path; "
-            "sys.path.insert(0, str(Path(sys.argv[1]).parent)); "
-            "runpy.run_path(sys.argv[1])['_exercise_refresh_desktop'](Path(sys.argv[2]))",
-            str(Path(__file__).resolve()),
-            str(root),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
-    )
-    assert process.returncode == 0, process.stdout + process.stderr
-
-
-def _exercise_refresh_desktop(root):
-    import logging
-    import time
-
-    from PySide6.QtWidgets import QApplication, QWidget
-
-    from ultrakb.desktop.io import LocalIO
-    from ultrakb.desktop.refresh import RefreshDialog
-    from ultrakb.knowledge_scope import live_scope
-    from ultrakb.storage.coordination import try_reclamation
-    from ultrakb.storage.database import open_database
-
-    logging.disable(logging.CRITICAL)
-    with open_database(root, read_only=True) as db:
-        identity = db.identity
-    app = QApplication.instance() or QApplication([])
-    window = QWidget()
-    window.scope = live_scope(root)
-    window.read_scope = storage_scope(root, identity)
-    window.io = LocalIO(window)
-    dialog = RefreshDialog(window, root)
-    assert dialog.scope is window.read_scope
-    window.read_scope = None
-
-    def until(predicate, seconds=8):
-        end = time.monotonic() + seconds
-        while not predicate() and time.monotonic() < end:
-            app.processEvents()
-            time.sleep(0.01)
-        assert predicate(), "Desktop refresh I/O did not finish"
-
-    try:
-        until(lambda: dialog.more_button.isEnabled())
-        assert "来源撤回" in dialog.reasons.toPlainText()
-        assert dialog.proposals.count() == 0 and not dialog.accept_button.isEnabled()
-        dialog.load_more()
-        until(lambda: dialog.proposals.count() == 1)
-        assert not dialog.more_button.isEnabled()
-        dialog.proposals.setCurrentRow(0)
-        until(lambda: "Reviewed replacement" in dialog.diff.toPlainText())
-        assert dialog.accept_button.isEnabled()
-        until(window.io.stopped)
-        with try_reclamation(root, identity) as db:
-            assert db is not None
-            dialog.reload()
-            end = time.monotonic() + 0.15
-            while time.monotonic() < end:
-                app.processEvents()
-                time.sleep(0.01)
-            assert not window.io.stopped()
-            dialog.close()
-            window.io.stop()
-            until(window.io.stopped, seconds=2)
-    finally:
-        dialog.close()
-        window.io.stop()
-        until(window.io.stopped, seconds=2)
 
 
 @pytest.mark.asyncio

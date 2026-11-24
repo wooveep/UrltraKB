@@ -108,14 +108,22 @@ def test_parent_process_monitor_triggers_on_exit():
 
 
 @pytest.mark.unit
-def test_runtime_outbox_and_task_status_reexports():
-    from ultrakb.desktop.chat_outbox import ChatOutbox as DesktopOutbox
-    from ultrakb.desktop.task_status import STATES as DESKTOP_STATES
-    from ultrakb.runtime.chat_outbox import ChatOutbox as RuntimeOutbox
-    from ultrakb.runtime.task_status import STATES as RUNTIME_STATES
+def test_runtime_outbox_and_task_status_and_retired_desktop():
+    import importlib.util
 
-    assert DesktopOutbox is RuntimeOutbox
-    assert DESKTOP_STATES is RUNTIME_STATES
+    from ultrakb.runtime.chat_outbox import ChatOutbox
+    from ultrakb.runtime.pending_control import PendingDispatcher
+    from ultrakb.runtime.task_actions import requests_for
+    from ultrakb.runtime.task_status import STATES, detail_text, stage_text
+
+    assert ChatOutbox is not None
+    assert PendingDispatcher is not None
+    assert callable(requests_for)
+    assert callable(detail_text)
+    assert callable(stage_text)
+    assert "running" in STATES
+    assert importlib.util.find_spec("ultrakb.desktop") is None
+    assert importlib.util.find_spec("ultrakb.rendering") is None
 
 
 @pytest.mark.integration

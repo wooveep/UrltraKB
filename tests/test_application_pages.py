@@ -150,7 +150,7 @@ def test_page_deletion_rejects_an_old_generation_without_writing(kb_dir):
     from ultrakb.application.knowledge_bases import initialize_kb
 
     initialize_kb(kb_dir, seed_environment=False)
-    from ultrakb.desktop.verification_data import publish_pages
+    from verification_data import publish_pages
 
     publish_pages(kb_dir, {"concepts/first.md": b"Retain this page.\n"})
 

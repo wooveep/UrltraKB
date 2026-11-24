@@ -1,10 +1,6 @@
 """Capture returned source versions; no focus or tool-log inference of citations."""
 
 import asyncio
-import json
-import os
-import subprocess
-import sys
 from dataclasses import replace
 
 import pytest
@@ -24,27 +20,6 @@ from ultrakb.application.query_views import resolve_query_views
 from ultrakb.config import LlmCredentialBundle
 
 pytest_plugins = ("processing_fixtures",)
-
-
-@pytest.mark.native
-def test_native_focus_and_answer_sources(tmp_path):
-    pytest.importorskip("PySide6")
-    result = subprocess.run(
-        [
-            sys.executable,
-            "scripts/verify_answer_sources.py",
-            "--headless",
-            "--output",
-            str(tmp_path / "gui"),
-        ],
-        env=dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONPATH="."),
-        capture_output=True,
-        text=True,
-        timeout=90,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    report = json.loads((tmp_path / "gui/result.json").read_text())
-    assert len(report["checks"]) == 5 and report["service"] == "no model calls"
 
 
 @pytest.fixture
@@ -170,7 +145,7 @@ def test_legacy_answer_is_explicitly_unknown_and_bad_paths_are_rejected(kb_dir):
     from ultrakb.locks import kb_ingest_lock
 
     with kb_ingest_lock(kb_dir / ".ultrakb"):
-        from ultrakb.desktop.verification_data import publish_pages
+        from verification_data import publish_pages
 
         publish_pages(kb_dir, {"summaries/old.md": b"# Current old reference"})
     answer = CompletedAnswer(

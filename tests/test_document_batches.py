@@ -1,10 +1,5 @@
 """Fresh applicability and CAS protect the explicit checkbox subset."""
 
-import json
-import os
-import subprocess
-import sys
-
 import pytest
 
 from ultrakb.application.document_actions import DocumentIdentity, document_inventory
@@ -15,32 +10,12 @@ from ultrakb.application.document_batches import (
 )
 
 
-def test_native_checkbox_identity_and_shortcut_boundaries(tmp_path):
-    pytest.importorskip("PySide6")
-    result = subprocess.run(
-        [
-            sys.executable,
-            "scripts/verify_document_selection.py",
-            "--headless",
-            "--output",
-            str(tmp_path / "gui"),
-        ],
-        env=dict(os.environ, PYTHONPATH=".", QT_QPA_PLATFORM="offscreen"),
-        capture_output=True,
-        text=True,
-        timeout=90,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    report = json.loads((tmp_path / "gui/result.json").read_text())
-    assert len(report["checks"]) == 4 and report["service"] == "no model calls"
-
-
 def test_review_rejects_changed_knowledge_and_removed_target(kb_dir):
     from publication_fixtures import publish_document
+    from verification_data import publish_pages
 
     from ultrakb.application.removal import remove_document
     from ultrakb.config import LlmCredentialBundle
-    from ultrakb.desktop.verification_data import publish_pages
     from ultrakb.locks import atomic_write_text, kb_ingest_lock
 
     path = kb_dir / "raw/manual.md"

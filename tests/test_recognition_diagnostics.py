@@ -1,11 +1,8 @@
 """Users inspect a retained recognition round without performing more work."""
 
 import json
-import os
 import subprocess
 import sys
-import time
-from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -440,97 +437,6 @@ def test_unknown_cloud_submission_diagnosis_keeps_spend_and_requires_an_explicit
         assert response.exit_code == 0, response.output
         assert json.loads(response.output)["next_step"]["suggested_actions"] == ["continue_gaps"]
         assert [request[0] for request in service.requests] == ["POST"]
-
-
-@pytest.mark.native
-def test_native_window_shows_saved_diagnosis_without_continuing_work(kb_dir, tmp_path):
-    pytest.importorskip("PySide6.QtWidgets")
-    from ultrakb.application.documents import import_document
-    from ultrakb.application.recognition_actions import preview_recognition
-
-    imported = import_document(kb_dir, make_pdf(tmp_path / "native.pdf"))
-    with open_database(kb_dir, read_only=True) as db:
-        identity = db.identity
-    abandoned = CatalogStore(kb_dir, identity).admit(
-        make_pdf(tmp_path / "unrelated.pdf"), source_key="native-unrelated"
-    )
-    control = tmp_path / "native-unrelated-request.txt"
-    _abandon_ocr_round(kb_dir, abandoned.revision_id, control)
-    expected = tmp_path / "native-diagnostic.json"
-    expected.write_text(
-        json.dumps(
-            {"source_id": imported.source_id, "request_id": imported.units[0].recovery_point}
-        )
-    )
-    process = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import runpy,sys; from pathlib import Path; "
-            "sys.path.insert(0,str(Path(sys.argv[1]).parent)); "
-            "runpy.run_path(sys.argv[1])['_exercise_native_diagnosis']"
-            "(Path(sys.argv[2]),Path(sys.argv[3]))",
-            str(Path(__file__).resolve()),
-            str(kb_dir),
-            str(expected),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
-    )
-    assert process.returncode == 0, process.stdout + process.stderr
-    unrelated = CliRunner().invoke(
-        cli,
-        ["--kb-dir", str(kb_dir), "recognition", "read", control.read_text(), "--diagnostics"],
-    )
-    assert unrelated.exit_code == 1
-    assert "busy" in unrelated.output.lower()
-    assert (
-        preview_recognition(kb_dir, imported.source_id).request_id
-        == imported.units[0].recovery_point
-    )
-
-
-def _exercise_native_diagnosis(root, expected_path):
-    from PySide6.QtWidgets import QApplication, QPlainTextEdit, QWidget
-
-    from ultrakb.desktop.io import LocalIO
-    from ultrakb.desktop.recognition_dialog import RecognitionDialog
-
-    expected = json.loads(expected_path.read_text())
-    app = QApplication.instance() or QApplication([])
-    window = QWidget()
-    window.io = LocalIO(window)
-    dialog = RecognitionDialog(window, root, expected["source_id"])
-    try:
-        dialog.show()
-        end = time.monotonic() + 10
-        panel = None
-        while time.monotonic() < end:
-            app.processEvents()
-            panel = dialog.findChild(QPlainTextEdit, "recognitionDiagnostics")
-            if panel and expected["request_id"] in panel.toPlainText():
-                break
-            time.sleep(0.01)
-        assert panel is not None, "No saved recognition diagnosis is available in the window"
-        index = dialog.tabs.indexOf(panel)
-        assert index >= 0 and dialog.tabs.tabText(index) == "诊断与恢复"
-        dialog.tabs.setCurrentIndex(index)
-        app.processEvents()
-        content = panel.toPlainText()
-        assert panel.isReadOnly() and panel.isVisible()
-        assert expected["request_id"] in content
-        assert "目标已绑定" in content and "paused_required_body_gap" in content
-        assert "OCR 额度" in content and "预览" in content
-    finally:
-        dialog.close()
-        window.io.stop()
-        end = time.monotonic() + 5
-        while not window.io.stopped() and time.monotonic() < end:
-            app.processEvents()
-            time.sleep(0.01)
-        assert window.io.stopped()
 
 
 def test_diagnosis_names_a_verified_checkpoint_before_an_interrupted_freeze(kb_dir, tmp_path):

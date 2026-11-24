@@ -49,33 +49,6 @@ def test_rejected_input_retains_its_actual_preflight_failure_and_frozen_digest(t
     assert storage_scope(root, identity).publication_id == publication.publication_id
 
 
-def test_qt_groups_earlier_input_stages_with_the_admitted_original(imported_task, monkeypatch):
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    widgets = pytest.importorskip("PySide6.QtWidgets")
-    from ultrakb.desktop.knowledge_tasks import fill_stage_tree
-
-    root, task_id, _ = imported_task
-    detail = read_knowledge_task(root, task_id, limit=128)
-    observations = [
-        stage.observation.input
-        for stage in detail.stages
-        if stage.stage_code in {"import.freeze.v1", "import.preflight.v1", "import.admit.v1"}
-    ]
-    assert len(observations) == 3
-    assert len({original.temporary_input_id for original in observations}) == 1
-    app = widgets.QApplication.instance() or widgets.QApplication([])
-    tree = widgets.QTreeWidget()
-    try:
-        fill_stage_tree(tree, detail.stages)
-        assert [tree.topLevelItem(i).text(0) for i in range(tree.topLevelItemCount())].count(
-            "guide.md"
-        ) == 1
-    finally:
-        tree.close()
-        tree.deleteLater()
-        app.processEvents()
-
-
 def test_missing_input_retains_a_failed_freeze_without_claiming_a_digest(tmp_path):
     root, identity, publication = question_knowledge(tmp_path)
     context = ExecutionContext()

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="ultrakb/desktop/assets/brand/ultrakb-mark.svg" alt="UltraKB" width="88" />
+  <img src="assets/brand/ultrakb-mark.svg" alt="UltraKB" width="88" />
   <h1>UltraKB</h1>
   <p>把原始资料编译为可阅读、可追溯、持续积累的本地知识库。</p>
   <p>原生桌面工作台 · CLI · REST API · PageIndex 树检索</p>
@@ -86,21 +86,27 @@ Word 和 PowerPoint 的版式转换需要项目固定的私有 LibreOffice 运�
 
 ## 桌面工作台
 
-桌面使用 PySide6 / Qt Widgets，包含概览、资料、知识、会话、产物和任务页面，
-支持知识库管理、来源阅读、流式回答、任务停止以及浅色、深色和跟随系统主题。
+Release 2.0.0 已正式退役旧版 PySide6 / Qt Widgets 与静态 PNG 渲染链，全面切换为
+`desktop-tauri/`（**Tauri v2 + React 19**）+ **`ultrakb-daemon`（Python Sidecar）**架构，
+包含概览、资料、知识、对话、产物、任务和设置工作台，支持浏览器原生 KaTeX、Mermaid、
+Shiki 代码高亮、容错诊断与局部重试。
 
-在仓库根目录准备本地渲染资源并启动：
+在仓库根目录启动开发环境：
 
 ```bash
-uv run python scripts/prepare_desktop_assets.py
-uv run ultrakb-desktop
+uv sync --frozen --extra api --extra dev
+cd desktop-tauri && pnpm install && pnpm tauri dev
 ```
 
-资源准备需要 Rust **1.95.0** 和网络连接。Office 转换、嵌入附件恢复等资源
-有各自的准备步骤，见[桌面指南](docs/desktop.md)和[构建指南](packaging/desktop/README.md)。
-完整便携目录中的桌面入口名为 `UltraKB`，并附带 `UltraKBCLI`、`UltraKBAPI` 和
-`UltraKBVerify`。支持的平台、构建条件及验收记录以构建指南为准。
-Debian 安装包提供与 Python 安装相同的 `ultrakb`、`ultrakb-desktop` 和 `ultrakb-api` 命令。
+独立启动本地 Sidecar 后端：
+
+```bash
+uv run ultrakb-daemon --port 0
+```
+
+四平台打包（Windows x64 / macOS arm64 / Debian amd64 / Debian arm64）、Windows Evergreen WebView2
+与 Linux `WEBKIT_DISABLE_DMABUF_RENDERER=1` 兜底说明见[桌面指南](docs/desktop.md)和[构建指南](packaging/desktop/README.md)。
+Debian 安装包提供 `ultrakb`、`ultrakb-daemon` 和 `ultrakb-api` 命令。
 
 ## 常用命令
 
@@ -244,8 +250,8 @@ ultrakb-api --host 127.0.0.1 --port 7566
 
 ## 名称切换与旧数据
 
-Python 包及 CLI 已从 `openkb` 切换为 `ultrakb`，桌面和 API 的命令分别为
-`ultrakb-desktop` 与 `ultrakb-api`，环境变量前缀统一为 `ULTRAKB_`。
+Python 包及 CLI 已从 `openkb` 切换为 `ultrakb`，Sidecar 和 API 的命令分别为
+`ultrakb-daemon` 与 `ultrakb-api`（旧 `ultrakb-desktop` 入口已在 Release 2.0.0 退役），环境变量前缀统一为 `ULTRAKB_`。
 知识库状态目录为 `.ultrakb/`，格式标识为 `ultrakb.context-kb` 第 **2** 版，
 全局设置目录改为 `~/.config/ultrakb/`。
 

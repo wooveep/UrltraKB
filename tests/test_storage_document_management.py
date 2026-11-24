@@ -156,7 +156,7 @@ async def test_http_batch_compiles_two_retained_units_with_authoritative_usage(t
 
 
 def test_native_batch_retains_all_worksheet_identities_and_revalidates_targets(tmp_path):
-    from ultrakb.desktop.document_batch_actions import requests_for
+    from ultrakb.runtime.task_actions import requests_for
 
     root, identity, first = compile_input(tmp_path)
     second = CatalogStore(root, identity).plan_unit(

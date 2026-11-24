@@ -71,10 +71,7 @@ def stage_macos(program: Path, app: Path, identity: dict, inventory: dict) -> Pa
         version=info_plist(identity)["CFBundleShortVersionString"],
         bundle_identifier="io.github.wooveep.ultrakb",
         info_plist=info_plist(identity),
-        icon=str(
-            Path(__file__).resolve().parents[1]
-            / "ultrakb/desktop/assets/brand/ultrakb-app-icon.ico"
-        ),
+        icon=str(Path(__file__).resolve().parents[1] / "assets/brand/ultrakb-app-icon.ico"),
     )
     office = program / "_internal/office"
     if office.is_dir():

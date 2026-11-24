@@ -5,6 +5,7 @@ import json
 import pytest
 from agents import Runner, set_tracing_disabled
 from native_usage_fixtures import observe_executor
+from verification_data import publish_pages
 
 from ultrakb.agent.query import build_query_agent, build_run_config_from_bundle
 from ultrakb.application.conversation_memory import ConversationMemory
@@ -13,7 +14,6 @@ from ultrakb.application.stored_conversation_recall import recall_stored_users
 from ultrakb.application.views import published_scope
 from ultrakb.context.preparation import IntentTurn, PreparedConversationInput
 from ultrakb.context.recall import selected_user_excerpts
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.model_tokenizer import TokenMeasure
 from ultrakb.storage.session_store import SessionStore
 

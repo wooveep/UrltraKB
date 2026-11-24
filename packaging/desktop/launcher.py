@@ -1,4 +1,4 @@
-"""Frozen entry points; spawn dispatch must precede application imports."""
+"""Frozen Sidecar, CLI and REST entry points; spawn dispatch precedes app imports."""
 
 import multiprocessing
 import os
@@ -16,11 +16,10 @@ if __name__ == "__main__":
         from ultrakb.cnki.worker import main
 
         raise SystemExit(main(sys.argv[2:]))
-    program = Path(sys.executable).stem.lower().removeprefix("ultrakb")
-    if program in {"cli", "api"}:
-        from ultrakb.runtime.assets import configure_sdk_resources
+    from ultrakb.runtime.assets import configure_sdk_resources
 
-        configure_sdk_resources()
+    configure_sdk_resources()
+    program = Path(sys.executable).stem.lower().removeprefix("ultrakb")
     if program == "cli":
         from ultrakb.cli import cli
 
@@ -29,11 +28,7 @@ if __name__ == "__main__":
         from ultrakb.api import main
 
         main()
-    elif program == "verify":
-        from ultrakb.desktop.verification import main
-
-        raise SystemExit(main())
     else:
-        from ultrakb.desktop.bootstrap import main
+        from ultrakb.daemon import main
 
         raise SystemExit(main())

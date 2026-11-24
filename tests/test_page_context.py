@@ -29,9 +29,9 @@ def test_page_context_includes_sources_outlinks_and_backlinks(kb_dir):
 
 def test_reader_refuses_an_external_wiki_directory(kb_dir):
     import pytest
+    from verification_data import publish_pages
 
     from ultrakb.application.pages import read_page
-    from ultrakb.desktop.verification_data import publish_pages
 
     publish_pages(kb_dir, {"index.md": b"Committed index"})
     outside = kb_dir.with_name(kb_dir.name + "-outside")

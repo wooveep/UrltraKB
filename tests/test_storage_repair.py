@@ -64,7 +64,7 @@ def test_only_explicit_repair_rebuilds_missing_navigation(tmp_path):
         assert db.connection.execute("SELECT COUNT(*) FROM ukb_usage_requests").fetchone()[0] == 0
 
 
-@pytest.mark.parametrize("entrypoint", ["cli", "http", "desktop"])
+@pytest.mark.parametrize("entrypoint", ["cli", "http"])
 def test_explicit_navigation_repair_is_available_without_reading_or_model_configuration(
     tmp_path, monkeypatch, entrypoint
 ):
@@ -82,7 +82,7 @@ def test_explicit_navigation_repair_is_available_without_reading_or_model_config
         response = CliRunner().invoke(cli, ["--kb-dir", str(root), "storage", "repair-navigation"])
         assert response.exit_code == 0, response.output
         result = json.loads(response.output)
-    elif entrypoint == "http":
+    else:
         register_kb_alias("repair-test", root)
         monkeypatch.setenv("ULTRAKB_API_TOKEN", "repair-test-token")
         with TestClient(create_app()) as client:
@@ -97,37 +97,6 @@ def test_explicit_navigation_repair_is_available_without_reading_or_model_config
             )
             assert response.status_code == 200, response.text
             result = response.json()
-    else:
-        import time
-        from dataclasses import asdict
-
-        monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-        widgets = pytest.importorskip("PySide6.QtWidgets")
-        from ultrakb.desktop.storage_maintenance import StorageMaintenanceDialog
-
-        app = widgets.QApplication.instance() or widgets.QApplication([])
-        dialog = StorageMaintenanceDialog(root)
-
-        def wait():
-            deadline = time.monotonic() + 5
-            while dialog.busy and time.monotonic() < deadline:
-                app.processEvents()
-                time.sleep(0.01)
-            assert not dialog.busy
-
-        try:
-            wait()
-            dialog.repair_navigation()
-            wait()
-            assert dialog.last_result is not None, dialog.body.toPlainText()
-            result = asdict(dialog.last_result)
-        finally:
-            dialog.done(0)
-            deadline = time.monotonic() + 5
-            while not dialog.io.stopped() and time.monotonic() < deadline:
-                app.processEvents()
-                time.sleep(0.01)
-            assert dialog.io.stopped()
     assert result["status"] == "completed"
     assert result["publication_id"] == publication.publication_id
     assert store.bind().publication_id == publication.publication_id

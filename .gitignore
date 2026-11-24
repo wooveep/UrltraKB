@@ -31,9 +31,7 @@ docs/internal/
 examples/docs/
 examples/kb/
 
-# Locally assembled native rendering runtimes (included by desktop packaging).
-/ultrakb/rendering/assets/
-/ultrakb/rendering/rust-helper/target/
+# Locally assembled optional native document helpers.
 /ultrakb/office/assets/runtime
 /ultrakb/office/launcher/target/
 /ultrakb/cfb_helper/assets/runtime/

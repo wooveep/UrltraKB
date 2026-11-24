@@ -234,7 +234,7 @@ def test_delivery_separates_source_from_branded_runtime(tmp_path, system):
     program = tmp_path / "program"
     (program / "_internal/ultrakb").mkdir(parents=True)
     suffix = ".exe" if system == "Windows" else ""
-    for name in ("UltraKB", "UltraKBCLI", "UltraKBAPI", "UltraKBVerify"):
+    for name in ("UltraKBDaemon", "UltraKBCLI", "UltraKBAPI"):
         (program / (name + suffix)).write_bytes(b"inventoried executable fixture")
         (program / (name + suffix)).chmod(0o755)
     (program / "_internal/ultrakb/_build_info.json").write_text(json.dumps(identity))
@@ -266,8 +266,8 @@ def test_delivery_separates_source_from_branded_runtime(tmp_path, system):
     else:
         with tarfile.open(output / runtime.name) as archive:
             archive.extractall(extracted, filter="data")
-        assert (extracted / "UltraKB/UltraKB").stat().st_mode & 0o111
-        assert (extracted / "UltraKB/UltraKB").samefile(extracted / "UltraKB/UltraKBCLI")
+        assert (extracted / "UltraKB/UltraKBDaemon").stat().st_mode & 0o111
+        assert (extracted / "UltraKB/UltraKBDaemon").samefile(extracted / "UltraKB/UltraKBCLI")
         assert (extracted / "UltraKB/_internal/library.so").read_bytes() == b"shared runtime"
     release = read_distribution(extracted / "UltraKB/distribution", identity)
     assert {f.kind for f in release.files} == {"licenses", "notice"}
@@ -290,13 +290,13 @@ def test_delivery_separates_source_from_branded_runtime(tmp_path, system):
     )
     assert repeated_runtime.sha256 == runtime.sha256
     if system == "Linux":
-        (program / "UltraKB").chmod(0o644)
+        (program / "UltraKBDaemon").chmod(0o644)
         with pytest.raises(ValueError, match="not executable"):
             package_runtime(
                 source, program, inventory, materials, output / companion.name, tmp_path / "nonexec"
             )
-        (program / "UltraKB").chmod(0o755)
-    (program / ("UltraKB" + suffix)).write_bytes(b"changed executable")
+        (program / "UltraKBDaemon").chmod(0o755)
+    (program / ("UltraKBDaemon" + suffix)).write_bytes(b"changed executable")
     before = hashlib.sha256((output / runtime.name).read_bytes()).hexdigest()
     with pytest.raises(FileExistsError):
         package_runtime(source, program, inventory, materials, output / companion.name, output)

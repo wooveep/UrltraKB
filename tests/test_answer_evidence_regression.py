@@ -4,9 +4,9 @@ import json
 
 import pytest
 from reading_fixtures import publish_original
+from verification_data import publish_pages, retain_document
 
 from ultrakb.application.query_views import QuerySelection, resolve_query_views
-from ultrakb.desktop.verification_data import publish_pages, retain_document
 from ultrakb.file_digest import hash_file
 
 

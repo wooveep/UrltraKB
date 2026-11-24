@@ -6,7 +6,7 @@ import hashlib
 import os
 from pathlib import Path, PurePosixPath
 
-ENTRYPOINTS = ("UltraKB", "UltraKBCLI", "UltraKBAPI", "UltraKBVerify")
+ENTRYPOINTS = ("UltraKBDaemon", "UltraKBCLI", "UltraKBAPI")
 
 
 def runtime_asset(relative: str) -> bool:

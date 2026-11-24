@@ -10,7 +10,6 @@ import pytest
 from scripts.desktop_platform import desktop_target
 from scripts.macos_bundle import bundle_toc, info_plist
 from scripts.package_installers import stage_debian
-from scripts.prepare_desktop_assets import NODE_HASHES
 
 
 @pytest.mark.parametrize(
@@ -26,7 +25,6 @@ def test_runtime_download_matches_native_host(system, machine, name, archive):
     target = desktop_target(system, machine)
     assert target.name == name
     assert target.node_archive == archive
-    assert len(NODE_HASHES[archive]) == 64
 
 
 @pytest.mark.parametrize("host", [("Linux", "i686"), ("Windows", "x86"), ("Darwin", "x86_64")])
@@ -41,7 +39,7 @@ def test_unsupported_host_fails_explicitly(host):
 def test_debian_metadata_and_extracted_installation(tmp_path, arch, version):
     program = tmp_path / "program"
     (program / "_internal").mkdir(parents=True)
-    for name in ("UltraKB", "UltraKBCLI", "UltraKBAPI"):
+    for name in ("UltraKBDaemon", "UltraKBCLI", "UltraKBAPI"):
         (program / name).write_text("#!/bin/sh\nexit 0\n")
         (program / name).chmod(0o755)
     (program / "_internal/lib.so.1").write_bytes(b"library")
@@ -60,14 +58,14 @@ def test_debian_metadata_and_extracted_installation(tmp_path, arch, version):
     ).strip() == version.replace(".dev", "~dev")
     installed = tmp_path / "installed"
     subprocess.run(["dpkg-deb", "--extract", str(deb), str(installed)], check=True)
-    assert (installed / "opt/ultrakb/UltraKB").stat().st_mode & 0o111
+    assert (installed / "opt/ultrakb/UltraKBDaemon").stat().st_mode & 0o111
     assert (installed / "opt/ultrakb/_internal/lib.so").is_symlink()
     assert (installed / "opt/ultrakb/_internal/lib.so").read_bytes() == b"library"
     assert 'exec /opt/ultrakb/UltraKBCLI "$@"' in (installed / "usr/bin/ultrakb").read_text()
-    assert 'exec /opt/ultrakb/UltraKB "$@"' in (installed / "usr/bin/ultrakb-desktop").read_text()
+    assert (
+        'exec /opt/ultrakb/UltraKBDaemon "$@"' in (installed / "usr/bin/ultrakb-daemon").read_text()
+    )
     assert 'exec /opt/ultrakb/UltraKBAPI "$@"' in (installed / "usr/bin/ultrakb-api").read_text()
-    desktop = installed / "usr/share/applications/ultrakb.desktop"
-    assert "Exec=ultrakb-desktop\n" in desktop.read_text()
 
 
 def test_macos_bundle_keeps_metadata_out_of_code_directories(tmp_path):
@@ -125,7 +123,7 @@ def test_program_copy_preserves_mac_framework_links(tmp_path):
     info = original / "_internal/ultrakb/_build_info.json"
     info.parent.mkdir()
     info.write_text(json.dumps(identity))
-    for name in ("UltraKB", "UltraKBCLI", "UltraKBAPI", "UltraKBVerify"):
+    for name in ("UltraKBDaemon", "UltraKBCLI", "UltraKBAPI"):
         (original / name).write_bytes(b"executable")
         (original / name).chmod(0o755)
     inventory = {

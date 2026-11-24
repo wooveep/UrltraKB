@@ -2,9 +2,9 @@
 
 import pytest
 from test_api import _auth, _client, _use_named_kb
+from verification_data import retain_document
 
 from ultrakb.application.views import published_scope
-from ultrakb.desktop.verification_data import retain_document
 from ultrakb.storage.catalog_store import CatalogStore
 
 

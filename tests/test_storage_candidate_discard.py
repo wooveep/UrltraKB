@@ -149,8 +149,8 @@ def test_discard_protects_active_work_busy_readers_and_published_history(tmp_pat
     assert before.read("index.md") and knowledge.bind().read("index.md") == b"A complete candidate"
 
 
-@pytest.mark.parametrize("adapter", ["cli", "http", "desktop"])
-def test_candidate_discard_is_available_through_the_three_real_adapters(
+@pytest.mark.parametrize("adapter", ["cli", "http"])
+def test_candidate_discard_is_available_through_cli_and_http_adapters(
     tmp_path, adapter, monkeypatch
 ):
     root, identity, _ = compile_input(tmp_path)
@@ -183,7 +183,7 @@ def test_candidate_discard_is_available_through_the_three_real_adapters(
         )
         assert discarded.exit_code == 0, discarded.output
         assert json.loads(discarded.output)["status"] == "discarded"
-    elif adapter == "http":
+    else:
         from fastapi.testclient import TestClient
 
         from ultrakb.api import create_app
@@ -212,34 +212,6 @@ def test_candidate_discard_is_available_through_the_three_real_adapters(
             assert response.status_code == 200 and response.json()["status"] == "discarded", (
                 response.text
             )
-    else:
-        import time
-
-        from ultrakb.desktop.storage_candidates import StorageCandidatesDialog
-
-        widgets = pytest.importorskip("PySide6.QtWidgets")
-        app = widgets.QApplication.instance() or widgets.QApplication([])
-        dialog = StorageCandidatesDialog(root, identity)
-        monkeypatch.setattr(
-            widgets.QMessageBox, "question", lambda *a, **k: widgets.QMessageBox.Yes
-        )
-
-        def until(predicate):
-            deadline = time.monotonic() + 5
-            while not predicate() and time.monotonic() < deadline:
-                app.processEvents()
-                time.sleep(0.01)
-            assert predicate(), dialog.status.text()
-
-        try:
-            until(lambda: dialog.list.count() == 1 and not dialog.busy)
-            dialog.list.setCurrentRow(0)
-            dialog.discard_selected()
-            until(lambda: dialog.last_result is not None and not dialog.busy)
-            assert dialog.last_result.status == "discarded"
-        finally:
-            dialog.reject()
-            app.processEvents()
     assert list_storage_candidates(root).items == ()
     for _ in range(20):
         if not retire_unused_roots(root).has_more:

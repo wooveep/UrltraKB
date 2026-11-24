@@ -8,8 +8,8 @@ import pytest
 from ultrakb.application.conversations import read_conversation
 from ultrakb.application.knowledge_bases import initialize_kb
 from ultrakb.application.sessions import list_conversations
-from ultrakb.desktop.chat_outbox import ChatOutbox
 from ultrakb.knowledge_scope import resolve_scope
+from ultrakb.runtime.chat_outbox import ChatOutbox
 from ultrakb.storage.session_catalog import SessionCatalog
 
 
@@ -68,46 +68,6 @@ def test_outbox_rejects_a_replaced_database_even_when_the_kb_directory_is_unchan
     outbox.recover(root)
     assert list_conversations(root) == []
     assert not list(outbox._directory(root).glob("*.json"))
-
-
-def test_desktop_history_load_keeps_its_captured_store_identity(tmp_path):
-    from types import SimpleNamespace
-
-    from ultrakb.desktop.conversations import Chat, Conversations
-    from ultrakb.storage.session_store import SessionStore
-
-    root, replacement = tmp_path / "kb", tmp_path / "replacement"
-    initialize_kb(root, seed_environment=False)
-    scope = resolve_scope(root)
-    initialize_kb(replacement, seed_environment=False)
-    new_scope = resolve_scope(replacement)
-    SessionStore(replacement, new_scope.knowledge.identity).create(
-        "same-session", model="gpt-4o-mini", language="en"
-    )
-    SessionStore(replacement, new_scope.knowledge.identity).append_exchange(
-        "same-session", "new", "Question from another store", "Answer from another store"
-    )
-    os.replace(root / ".ultrakb", tmp_path / "old-state")
-    os.replace(replacement / ".ultrakb", root / ".ultrakb")
-
-    class ImmediateIO:
-        def submit(self, operation, loaded, **options):
-            try:
-                value = operation()
-            except Exception as error:
-                loaded(None, error)
-            else:
-                loaded(value, None)
-
-    controller = Conversations.__new__(Conversations)
-    controller.window = SimpleNamespace(
-        scope=scope, kb=root, _quitting=False, _deleting_kbs=set(), io=ImmediateIO()
-    )
-    controller.active = None
-    controller.update_controls = lambda: None
-    chat = Chat(root, "same-session", persisted=True)
-    controller.load(chat)
-    assert chat.read_error and chat.turns == []
 
 
 def test_recovery_waiting_for_a_session_does_not_block_new_desktop_admission(tmp_path):

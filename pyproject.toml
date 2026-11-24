@@ -72,7 +72,6 @@ Issues = "https://github.com/wooveep/UrltraKB/issues"
 
 [project.scripts]
 ultrakb = "ultrakb.cli:cli"
-ultrakb-desktop = "ultrakb.desktop.bootstrap:main"
 ultrakb-api = "ultrakb.api:main"
 ultrakb-daemon = "ultrakb.daemon:main"
 
@@ -87,7 +86,9 @@ markers = [
 ]
 
 [project.optional-dependencies]
-desktop = ["PySide6-Essentials==6.11.2", "shiboken6==6.11.2", "markdown-it-py==4.2.0", "pygments==2.20.0"]
+# Release 2.0.0 retired PySide6/Qt Widgets in favor of desktop-tauri/ + ultrakb-daemon Sidecar.
+# Keep the `desktop` extra pointing to the Sidecar/API runtime dependencies.
+desktop = ["fastapi==0.139.0", "uvicorn==0.47.0", "python-multipart==0.0.29"]
 dev = [
     "pytest==9.0.3",
     "pytest-asyncio==1.3.0",
@@ -118,7 +119,7 @@ exclude = ["/ultrakb/web"]
 # Ignored scratch symlinks must not claim vendor directory identities during traversal.
 skip-excluded-dirs = true
 include = [
-    "/ultrakb", "/skills", "/tests", "/scripts", "/packaging", "/examples", "/assets/fonts",
+    "/ultrakb", "/skills", "/tests", "/scripts", "/packaging", "/examples", "/assets/fonts", "/assets/brand",
     "/vendor/PageIndex", "/vendor/ChatIndex", "/vendor/ConDB", "/vendor/LiteLLM",
     "/docs/vendor-sdk.md",
     "/docs/office-ingest.md",
@@ -139,21 +140,6 @@ exclude = ["/ultrakb/web", "/frontend"]
 # `ultrakb deck new` / `--critique` / chat `/deck` work right after
 # `pip install` (scan_local_skills also looks under ultrakb/_skills/).
 [tool.hatch.build.targets.wheel.force-include]
-"assets/fonts/README.md" = "ultrakb/desktop/assets/fonts/README.md"
-"assets/fonts/SourceCodePro-Bold.ttf" = "ultrakb/desktop/assets/fonts/SourceCodePro-Bold.ttf"
-"assets/fonts/SourceCodePro-BoldIt.ttf" = "ultrakb/desktop/assets/fonts/SourceCodePro-BoldIt.ttf"
-"assets/fonts/SourceCodePro-It-OFL.txt" = "ultrakb/desktop/assets/fonts/SourceCodePro-It-OFL.txt"
-"assets/fonts/SourceCodePro-It.ttf" = "ultrakb/desktop/assets/fonts/SourceCodePro-It.ttf"
-"assets/fonts/SourceCodePro-Medium.ttf" = "ultrakb/desktop/assets/fonts/SourceCodePro-Medium.ttf"
-"assets/fonts/SourceCodePro-Regular-OFL.txt" = "ultrakb/desktop/assets/fonts/SourceCodePro-Regular-OFL.txt"
-"assets/fonts/SourceCodePro-Regular.ttf" = "ultrakb/desktop/assets/fonts/SourceCodePro-Regular.ttf"
-"assets/fonts/SourceHanSansCN-Bold.otf" = "ultrakb/desktop/assets/fonts/SourceHanSansCN-Bold.otf"
-"assets/fonts/SourceHanSansCN-Medium.otf" = "ultrakb/desktop/assets/fonts/SourceHanSansCN-Medium.otf"
-"assets/fonts/SourceHanSansCN-OFL.txt" = "ultrakb/desktop/assets/fonts/SourceHanSansCN-OFL.txt"
-"assets/fonts/SourceHanSansCN-Regular.otf" = "ultrakb/desktop/assets/fonts/SourceHanSansCN-Regular.otf"
-"assets/fonts/FrankRuhlHofshi-Bold.otf" = "ultrakb/desktop/assets/fonts/FrankRuhlHofshi-Bold.otf"
-"assets/fonts/OfficeSymbol-OFL.txt" = "ultrakb/desktop/assets/fonts/OfficeSymbol-OFL.txt"
-"assets/fonts/manifest.json" = "ultrakb/desktop/assets/fonts/manifest.json"
 "skills/ultrakb-deck-neon" = "ultrakb/_skills/ultrakb-deck-neon"
 "skills/ultrakb-deck-editorial" = "ultrakb/_skills/ultrakb-deck-editorial"
 "skills/ultrakb-html-critic" = "ultrakb/_skills/ultrakb-html-critic"

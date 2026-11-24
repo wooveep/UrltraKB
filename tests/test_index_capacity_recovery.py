@@ -2,13 +2,13 @@
 
 import pymupdf
 from error_transport import ErrorTransport
+from verification_data import publish_pages
 
 from ultrakb.application.documents import import_document
 from ultrakb.application.execution import ExecutionContext
 from ultrakb.application.knowledge_tasks import read_application_task
 from ultrakb.application.views import published_scope
 from ultrakb.config import save_config
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.runtime.requests import RetrySource
 from ultrakb.runtime.tasks import TaskManager
 from ultrakb.storage.catalog_store import CatalogStore

@@ -37,7 +37,8 @@ def test_frozen_application_finds_office_after_bundle_relocation(
 def test_private_runtime_converts_word_and_powerpoint(
     kb_dir, office_runtime, tmp_path, monkeypatch
 ):
-    from ultrakb.desktop.verification_runtimes import verify_office_conversions
+    from office_fixtures import verify_office_conversions
+
     from ultrakb.office import convert
 
     run = convert.run_supervised

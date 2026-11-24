@@ -108,7 +108,6 @@ API and development extras explicitly:
 ```sh
 uv sync --frozen --python 3.12.13 --extra desktop --extra api --extra dev
 uv pip install --python .venv/bin/python -r packaging/desktop/build-requirements.txt
-.venv/bin/python scripts/prepare_desktop_assets.py
 .venv/bin/python scripts/build_desktop.py
 ```
 
@@ -123,23 +122,21 @@ After freezing, run the inventory with that export's Python environment:
 .venv/bin/python scripts/inventory_desktop.py --source . --output /path/to/new-inventory.json
 ```
 
-The inventory verifies the four executable archives, embedded Python modules,
+The inventory verifies the Sidecar executable archives, embedded Python modules,
 base library and collected files against their actual build inputs. It records
-file hashes and primary Python, npm, runtime, font and Debian package owners;
+file hashes and primary Python, runtime, font and Debian package owners;
 unmapped files or changed inputs fail the check. Nested native dependencies and
 their source/licence materials still require a separate audit. On Windows the
 freezer uses only its Python and Windows system directories in PATH, avoiding
 accidental collection of DLLs from developer utilities.
 
-`prepare_desktop_assets.py` verifies the Node and font downloads and builds
-the locked native renderer. `build_desktop.py` caches the pinned token
-vocabularies, then freezes the desktop and complete core dependency set.
-The resulting `dist/UltraKB` directory contains:
+`build_desktop.py` caches the pinned token vocabularies, verifies `libsqlite3 >= 3.51.3`,
+and freezes the slim Sidecar `onedir` (excluding retired PySide6, `ultrakb/rendering/assets`,
+and bundled private LibreOffice). The resulting `dist/UltraKBDaemon` directory contains:
 
-- `UltraKB`: native Qt Widgets workbench.
-- `UltraKBCLI`: existing Click commands, without Qt initialization.
-- `UltraKBAPI`: independent REST service, without Qt initialization.
-- `UltraKBVerify`: explicit acceptance runner for this build.
+- `UltraKBDaemon`: local FastAPI + SSE Python Sidecar launched by the Tauri v2 shell (`desktop-tauri/`).
+- `UltraKBCLI`: existing Click commands.
+- `UltraKBAPI`: independent REST service.
 
 Keep the program directory together. Data and settings use the existing
 user-selected KB directories and configured user profile, not this directory.

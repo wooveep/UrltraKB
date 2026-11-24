@@ -93,7 +93,7 @@ def test_reads_wiki_file(kb_root: str, tmp_path: Path) -> None:
     (tmp_path / "wiki").mkdir()
     target = tmp_path / "wiki" / "index.md"
     target.write_text("# Wiki content", encoding="utf-8")
-    from ultrakb.desktop.verification_data import publish_pages
+    from verification_data import publish_pages
 
     publish_pages(tmp_path, {"index.md": b"# Wiki content"})
     result = read_kb_file("wiki/index.md", kb_root)

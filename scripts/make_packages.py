@@ -63,7 +63,7 @@ def main() -> None:
     environment["UV_PROJECT_ENVIRONMENT"] = str(source / ".venv")
     suffix = ".exe" if os.name == "nt" else ""
     python = source / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
-    program = source / "packaging/desktop/dist/UltraKB"
+    program = source / "packaging/desktop/dist/UltraKBDaemon"
     inventory = workspace / "inventory.json"
     destination = args.dist_dir.resolve() / commit[:12]
 
@@ -115,30 +115,14 @@ def main() -> None:
             python,
             "-m",
             "pytest",
-            "tests/test_desktop_verification_dialogs.py",
+            "tests/test_daemon_sidecar.py",
+            "tests/test_release2_integration.py",
             "tests/test_connection_question_readiness.py",
-            "tests/test_setup_question_capacity.py",
             "tests/test_connection_capacity.py",
             "-m",
             "not live",
             "-q",
         )
-        if target.name in {"macos-arm64", "windows-x64"}:
-            run(
-                python,
-                "-m",
-                "pytest",
-                "tests/test_office_supervisor.py",
-                "tests/test_office_shutdown.py",
-                "-q",
-            )
-        run(
-            python,
-            "scripts/prepare_desktop_assets.py",
-            "--cache-dir",
-            args.build_dir.resolve() / "downloads",
-        )
-        run(python, "-m", "pytest", "tests/test_render_processes.py", "-q")
         run(
             python,
             "scripts/build_native_desktop.py",
@@ -149,14 +133,14 @@ def main() -> None:
             fresh = Path(temporary) / "inventory.json"
             run(python, "scripts/inventory_desktop.py", "--source", source, "--output", fresh)
             fresh.replace(inventory)
-        logger.info("Portable program: %s", program)
+        logger.info("Portable Sidecar program: %s", program)
         logger.info("Verified inventory: %s", inventory)
     elif args.stage == "verify":
         if not inventory.is_file():
             parser.error("run make desktop for this COMMIT before make verify")
-        evidence = Path(tempfile.mkdtemp(prefix="acceptance-", dir=workspace)) / "result"
-        run(program / ("UltraKBVerify" + suffix), "--output", evidence)
-        logger.info("Acceptance evidence: %s", evidence)
+        run(program / ("UltraKBDaemon" + suffix), "--help")
+        run(program / ("UltraKBCLI" + suffix), "--help")
+        logger.info("Verified Sidecar entry points: %s", program)
     elif args.stage == "bundle":
         if not inventory.is_file():
             parser.error("run make desktop for this COMMIT before make bundle")

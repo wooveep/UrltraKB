@@ -1,7 +1,6 @@
 """Shared, readable task status for runtime APIs, Sidecar events, and UI shells.
 
-Sunk from ``ultrakb.desktop.task_status`` into ``ultrakb.runtime`` to eliminate
-Qt/desktop coupling.
+Owned by ``ultrakb.runtime`` without GUI or Qt coupling.
 """
 
 from __future__ import annotations
@@ -229,16 +228,194 @@ def read_source_diagnostics(kb_dir: Path, source_id: str) -> dict[str, Any]:
     }
 
 
+_KNOWLEDGE_STATES: dict[str, str] = {
+    "started": "执行中",
+    "stopping": "正在安全停止",
+    "completed": "已完成",
+    "failed": "失败",
+    "cancelled": "已取消",
+    "interrupted": "已中断",
+    "reused": "已复用",
+}
+_KNOWLEDGE_STAGES: dict[str, str] = {
+    "import.freeze.v1": "固定导入输入",
+    "import.preflight.v1": "检查原文内容",
+    "import.admit.v1": "接纳原件",
+    "import.process.v1": "转换与解析",
+    "import.reprocess.v1": "重新处理保留原件",
+    "workbook.inventory.v1": "读取工作表清单",
+    "worksheet.normalize.v1": "整理工作表原文",
+    "worksheet.validate.v1": "校验工作表内容",
+    "import.retain_original.v1": "保留原件和原图",
+    "compile.inputs.v1": "准备编译输入",
+    "compile.generate.v1": "生成知识",
+    "compile.validate.v1": "校验知识",
+    "compile.persist.v1": "保存候选成果",
+    "knowledge.publish.v1": "发布知识",
+    "wiki.sync.v1": "同步工作副本",
+    "session.export.v1": "导出对话原文",
+    "execution.cleanup.v1": "清理与收尾",
+    "model_request.v1": "模型请求",
+}
+
+
+def _usage_lines(label: str, usage: Any) -> list[str]:
+    if usage is None:
+        return [f"{label}：尚无记录"]
+    return [
+        f"{label} · 已知发送：{usage.actual_sends} · 发送未知：{usage.send_unknown}",
+        f"已知输入：{usage.input_total} token · 已知输出：{usage.output_total} token",
+        f"用量未知请求：{usage.unknown_requests} · 尚未结束：{usage.in_flight_requests}",
+    ]
+
+
+def detail_text(detail: Any) -> str:
+    """Format a KnowledgeTaskDetail record as readable multi-line Chinese text."""
+    task, budget, execution = detail.task, detail.task.budget, detail.execution
+    lines = [
+        f"本次执行状态：{_KNOWLEDGE_STATES.get(execution.state, execution.state)}",
+        f"任务最新状态：{_KNOWLEDGE_STATES.get(task.state, task.state)}",
+        f"开始：{execution.started_at} · 结束：{execution.ended_at or '未记录'}",
+        f"预算已用：{budget.used} · "
+        f"剩余：{budget.remaining if budget.remaining is not None else '未设上限'}",
+        *_usage_lines("本次执行", detail.execution_usage),
+        *_usage_lines("任务累计", task.usage),
+        "",
+        "当前阶段页（父子阶段耗时不可相加作为任务耗时）：",
+    ]
+    if execution.application_task_id is not None:
+        lines[0:0] = [
+            f"应用任务：{execution.application_task_id}",
+            f"工作单元：{execution.application_unit_id or '未记录'}",
+            *(
+                [f"重试来源任务：{execution.parent_application_task_id}"]
+                if execution.parent_application_task_id is not None
+                else []
+            ),
+        ]
+    for stage in detail.stages:
+        elapsed = (
+            f"{stage.duration_seconds:.3f} 秒" if stage.duration_seconds is not None else "未知"
+        )
+        lines.append(
+            f"{_KNOWLEDGE_STAGES.get(stage.stage_code, stage.stage_code)} · "
+            f"{_KNOWLEDGE_STATES.get(stage.state, stage.state)} · 耗时 {elapsed}"
+        )
+    lines.extend(
+        ["", f"当前请求页：{len(detail.requests)} 条；发布页：{len(detail.publications)} 条。"]
+    )
+    projection_labels = {
+        "pending": "待同步",
+        "paused": "外部编辑已暂停同步",
+        "conflict": "同步冲突",
+        "synced": "已同步",
+        "superseded": "已被后续发布取代",
+        "not_recorded": "未记录同步状态",
+    }
+    for publication in detail.publications:
+        status = projection_labels[publication.projection_status]
+        if publication.projection_details == "retired":
+            status += " · 同步明细已回收"
+        lines.append(f"{publication.published_at} · {status}")
+    lines.extend(
+        [
+            "",
+            "此页有后续记录。" if not detail.coverage["page_complete"] else "此页没有后续记录。",
+            "非模型阶段覆盖：部分；资源采样和价格：未记录。未知用量不代表免费。",
+            f"统计时点：{detail.statistics_at} · 导出版本：{detail.schema_version}",
+        ]
+    )
+    if detail.coverage.get("storage_costs_retired"):
+        lines.append("部分详细观测已归档；核心阶段、用量和成果仍保留。")
+    if detail.coverage.get("compiler_diagnostics") == "partial":
+        lines.append("部分诊断载荷已归档；核心成果和用量仍保留。")
+    return "\n".join(lines)
+
+
+def stage_text(detail: Any) -> str:
+    """Format a KnowledgeStageDetail record as readable multi-line Chinese text."""
+    stage, original = detail.stage, detail.stage.input
+    lines = [
+        f"阶段：{_KNOWLEDGE_STAGES.get(stage.stage_code, stage.stage_code)}",
+        f"状态：{_KNOWLEDGE_STATES.get(stage.state, stage.state)}",
+        f"工作项序号：{stage.ordinal if stage.ordinal is not None else '未记录'}",
+        f"开始：{stage.started_at} · 结束：{stage.ended_at or '未记录'}",
+        f"失败原因代码：{stage.error_code or '无记录'}",
+    ]
+    if original is not None:
+        lines += [
+            f"资料：{original.name} · 原件大小：{original.original_bytes} 字节",
+            f"资料修订序号：{original.source_ordinal}",
+            f"处理单元：{original.unit_label or original.document_name or '尚未关联'}",
+        ]
+    else:
+        lines.append(
+            "保留输入描述暂不可用。" if stage.input_unavailable_reason else "尚未关联资料。"
+        )
+    if stage.observation is not None and stage.observation.input is not None:
+        observed = stage.observation.input
+        lines.append(f"观测输入：{observed.input_name or '未记录名称'}")
+        if observed.input_bytes is not None:
+            lines.append(f"输入大小：{observed.input_bytes} 字节")
+        if observed.unit_label is not None:
+            lines.append(f"工作表：{observed.unit_label}")
+        if observed.item_count is not None:
+            unit = {"pages": "页", "cells": "单元格", "tokens": "token", "items": "项"}
+            lines.append(f"输入规模：{observed.item_count} {unit.get(observed.item_kind, '项')}")
+    costs = stage.observation.storage if stage.observation is not None else None
+    if costs is not None:
+        lines += [
+            "",
+            "内置存储调用的观测范围；嵌套观测单列：",
+            f"写事务：{costs.writer_attempts} 次 · 提交 {costs.writer_commits} · "
+            f"回滚 {costs.writer_rollbacks} · 未确认 {costs.writer_errors}",
+            f"写者等待：{costs.writer_wait_seconds:.6f} 秒 · "
+            f"持锁：{costs.writer_hold_seconds:.6f} 秒 · "
+            f"最长持锁：{costs.writer_max_hold_seconds:.6f} 秒",
+            f"Blob 已知读取：{costs.blob_read_bytes} 字节 · "
+            f"已确认写入：{costs.blob_write_bytes} 字节 · 去重命中：{costs.blob_dedup_hits}",
+        ]
+        if costs.blob_read_errors or costs.blob_write_errors:
+            lines.append("出错的 Blob 操作可能包含尚无法确认的部分字节。")
+    elif stage.observation_coverage == "retired":
+        lines.append("此阶段详细观测已归档；核心阶段和用量仍保留。")
+    else:
+        lines.append("此阶段尚无独立的存储成本记录。")
+    scope = "处理单元" if detail.usage_scope == "unit" else "资料"
+    lines += [
+        "",
+        f"以下用量范围：该{scope}。",
+        *_usage_lines("本次执行", detail.current_usage),
+        *_usage_lines("历史累计", detail.cumulative_usage),
+        "",
+        f"此阶段直接关联的请求页：{len(detail.requests)} 条。",
+    ]
+    for request in detail.requests:
+        lines.append(
+            f"{request.model} · {_KNOWLEDGE_STATES.get(request.state, request.state)} · "
+            f"发送：{request.send_status} · "
+            f"输入：{request.input_total if request.input_total is not None else '未知'} · "
+            f"输出：{request.output_total if request.output_total is not None else '未知'}"
+        )
+    lines += [
+        "还有后续请求。" if detail.requests_after is not None else "此阶段请求已到末页。",
+        f"统计时点：{detail.statistics_at} · 导出版本：{detail.schema_version}",
+    ]
+    return "\n".join(lines)
+
+
 __all__ = [
     "OPERATIONS",
     "STAGES",
     "STATES",
     "current_source",
+    "detail_text",
     "needs_attention",
     "pending_item_status",
     "processing_progress_title",
     "read_source_diagnostics",
     "serialize_task_view",
+    "stage_text",
     "task_counts",
     "task_progress",
 ]

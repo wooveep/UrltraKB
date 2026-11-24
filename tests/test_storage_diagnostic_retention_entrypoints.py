@@ -1,8 +1,6 @@
 """Diagnostic archive adapters preserve actual model receipts and accepted work."""
 
-import asyncio
 import json
-import time
 
 import pytest
 from click.testing import CliRunner
@@ -15,7 +13,9 @@ from ultrakb.storage.coordination import storage_stage
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 
-async def test_three_adapters_share_diagnostic_policy_and_preserve_paid_work(tmp_path, monkeypatch):
+async def test_cli_and_http_adapters_share_diagnostic_policy_and_preserve_paid_work(
+    tmp_path, monkeypatch
+):
     from ultrakb.api import create_app
     from ultrakb.cli import cli
     from ultrakb.config import register_kb_alias
@@ -59,29 +59,6 @@ async def test_three_adapters_share_diagnostic_policy_and_preserve_paid_work(tmp
             ).json()["diagnostics"]
             assert preview["retention_days"] == 30
             assert preview["payload_target_bytes"] == 512 * 1024**2
-        monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-        widgets = pytest.importorskip("PySide6.QtWidgets")
-        from ultrakb.desktop.storage_maintenance import StorageMaintenanceDialog
-
-        app = widgets.QApplication.instance() or widgets.QApplication([])
-        dialog = StorageMaintenanceDialog(root)
-
-        async def until(predicate):
-            deadline = time.monotonic() + 5
-            while not predicate() and time.monotonic() < deadline:
-                app.processEvents()
-                await asyncio.sleep(0.01)
-            assert predicate(), dialog.status.text()
-
-        try:
-            await until(lambda: dialog.overview is not None and not dialog.busy)
-            assert "30 天" in dialog.body.toPlainText() and "512 MiB" in dialog.body.toPlainText()
-            dialog.archive_diagnostics()
-            await until(lambda: dialog.last_result is not None and not dialog.busy)
-            assert dialog.last_result.status == "completed"
-        finally:
-            dialog.close()
-            await until(dialog.io.stopped)
         after = read_knowledge_task(root, context.storage_execution.task_id, limit=128)
         assert after.task == before.task and after.requests == before.requests
         assert len(service.requests) == 3

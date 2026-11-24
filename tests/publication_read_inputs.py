@@ -2,7 +2,7 @@
 
 
 def publish_fixture(kb_dir):
-    from ultrakb.desktop.verification_data import publish_pages
+    from verification_data import publish_pages
 
     wiki = kb_dir / "wiki"
     return publish_pages(

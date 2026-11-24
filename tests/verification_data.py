@@ -1,4 +1,6 @@
-"""Real retained inputs for opt-in Qt acceptance, without invoking a model."""
+"""Real retained inputs for offline storage and integration tests, without invoking a model."""
+
+from __future__ import annotations
 
 import json
 from uuid import uuid4
@@ -48,7 +50,7 @@ def retain_document(kb, name, doc_name, text, *, pages=None, summary=None, asset
             body_path="body.md",
             source_path="pages.json" if pages is not None else None,
             source_kind="pages" if pages is not None else "markdown",
-            fingerprint="native-qt-fixture-v1",
+            fingerprint="native-storage-fixture-v1",
             operation_id=uuid4().hex,
             decision=classify_markdown_tokens(50_000 if pages is not None else 100),
         )

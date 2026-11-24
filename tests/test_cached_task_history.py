@@ -1,9 +1,9 @@
 """An unavailable knowledge base cannot hide a confirmed cached worker result."""
 
 import pytest
+from verification_data import publish_pages
 
 from ultrakb.application.pages import read_page
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.runtime.requests import SavePage
 from ultrakb.runtime.tasks import TaskManager
 from ultrakb.storage.database import database_path

@@ -148,8 +148,8 @@ async def test_interrupted_plan_retirement_retries_without_orphaning_references(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("adapter", ["cli", "http", "desktop"])
-async def test_three_adapters_retire_unsealed_plans_with_the_same_core_preserved(
+@pytest.mark.parametrize("adapter", ["cli", "http"])
+async def test_cli_and_http_adapters_retire_unsealed_plans_with_the_same_core_preserved(
     abandoned_plan, adapter, monkeypatch
 ):
     root, identity, _, context, _, _, service, _ = abandoned_plan
@@ -162,7 +162,7 @@ async def test_three_adapters_retire_unsealed_plans_with_the_same_core_preserved
         result = CliRunner().invoke(cli, ["--kb-dir", str(root), "storage", "retire-roots"])
         assert result.exit_code == 0, result.output
         assert json.loads(result.output)["retired_generator_plans"] == 1
-    elif adapter == "http":
+    else:
         from fastapi.testclient import TestClient
 
         from ultrakb.api import create_app
@@ -186,32 +186,6 @@ async def test_three_adapters_retire_unsealed_plans_with_the_same_core_preserved
             result = client.post("/api/v1/storage/retire-roots", json=request, headers=headers)
             assert result.status_code == 200, result.text
             assert result.json()["retired_generator_plans"] == 1
-    else:
-        import time
-
-        from ultrakb.desktop.storage_maintenance import StorageMaintenanceDialog
-
-        widgets = pytest.importorskip("PySide6.QtWidgets")
-        app = widgets.QApplication.instance() or widgets.QApplication([])
-        dialog = StorageMaintenanceDialog(root)
-
-        def until(predicate):
-            deadline = time.monotonic() + 5
-            while not predicate() and time.monotonic() < deadline:
-                app.processEvents()
-                time.sleep(0.01)
-            assert predicate(), dialog.status.text()
-
-        try:
-            until(lambda: dialog.overview is not None and not dialog.busy)
-            assert dialog.overview.roots.candidate_generator_plans == 1
-            assert "未封存生成计划" in dialog.body.toPlainText()
-            dialog.retire_roots()
-            until(lambda: dialog.last_result is not None and not dialog.busy)
-            assert dialog.last_result.retired_generator_plans == 1
-        finally:
-            dialog.reject()
-            app.processEvents()
     after = read_knowledge_task(root, context.storage_execution.task_id, identity=identity)
     assert after.requests == before.requests and after.task.budget == before.task.budget
     assert len(service.requests) == 2

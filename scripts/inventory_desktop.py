@@ -35,7 +35,6 @@ def normalized(name: str) -> str:
 class Inputs:
     def __init__(self, source: Path, identity: dict) -> None:
         self.source = source
-        self.assets = source / "ultrakb/rendering/assets"
         self.components: dict[str, dict] = {}
         self.owners: dict[Path, tuple[str, str]] = {}
         self.used: set[str] = set()
@@ -68,37 +67,15 @@ class Inputs:
                 upstream_repository=provenance["repository"],
                 upstream_commit=provenance["commit"],
             )
-        self.npm = json.loads((source / "ultrakb/rendering/package-lock.json").read_text("utf-8"))[
-            "packages"
-        ]
-        for name, item in self.npm.items():
-            if name:
-                self.add(
-                    "npm/" + name.removeprefix("node_modules/"),
-                    item["version"],
-                    declared_license=item.get("license", ""),
-                    source_url=item["resolved"],
-                    integrity=item["integrity"],
-                )
-        self.node = self.add("runtime/Node", "24.20.0")
-        self.font = self.add("font/NotoSansCJK", "Sans2.004")
         self.application_fonts = {}
-        for font in json.loads((source / "assets/fonts/manifest.json").read_text("utf-8")):
-            key = self.add("font/" + font["family"], font["version"], declared_license="OFL-1.1")
-            for filename in (font["file"], font["license"]):
-                self.application_fonts[filename] = key
-        self.renderer = self.add(
-            "build/native-renderer",
-            identity["version"],
-            source="ultrakb/rendering/rust-helper",
-            lock_sha256=digest(source / "ultrakb/rendering/rust-helper/Cargo.lock"),
-        )
-        self.generated = self.add(
-            "build/desktop-assets",
-            identity["version"],
-            source="scripts/prepare_desktop_assets.py",
-            lock_sha256=digest(source / "ultrakb/rendering/package-lock.json"),
-        )
+        manifest_path = source / "assets/fonts/manifest.json"
+        if manifest_path.is_file():
+            for font in json.loads(manifest_path.read_text("utf-8")):
+                key = self.add(
+                    "font/" + font["family"], font["version"], declared_license="OFL-1.1"
+                )
+                for filename in (font["file"], font["license"]):
+                    self.application_fonts[filename] = key
         self.vocabulary = self.add(
             "resource/tiktoken-vocabularies",
             metadata.version("tiktoken"),
@@ -135,43 +112,6 @@ class Inputs:
         for directory, component in self.vendor_sources.items():
             if path.is_relative_to(directory):
                 return component, path.relative_to(self.source).as_posix()
-        if path.is_relative_to(self.assets):
-            relative = path.relative_to(self.assets).as_posix()
-            for name in sorted(self.npm, key=len, reverse=True):
-                if name and relative.startswith(name + "/"):
-                    item = self.npm[name]
-                    return "npm/" + name.removeprefix("node_modules/") + "@" + item[
-                        "version"
-                    ], relative
-            if relative in {"node", "node.exe", "NODE-LICENSE"}:
-                return self.node, relative
-            if relative in {
-                "fonts/LICENSE",
-                "fonts/NotoSansCJKsc-Regular.otf",
-                "fonts/NotoSansCJKsc-Bold.otf",
-            }:
-                return self.font, relative
-            if relative in {"renderer", "renderer.exe"}:
-                return self.renderer, relative
-            if relative in {
-                "package.json",
-                "package-lock.json",
-                "mathjax_render.mjs",
-                "process_guard.mjs",
-            }:
-                original = self.source / "ultrakb/rendering" / relative
-                if digest(original) != digest(path):
-                    raise ValueError(f"Copied rendering source changed: {relative}")
-                return self.ultrakb, "ultrakb/rendering/" + relative
-            if relative in {"manifest.json", "node_modules/.package-lock.json"}:
-                return self.generated, "ultrakb/rendering/assets/" + relative
-            for name, item in self.npm.items():
-                for executable in item.get("bin", {}):
-                    if relative in {
-                        f"node_modules/.bin/{executable}{suffix}" for suffix in ("", ".cmd", ".ps1")
-                    }:
-                        return self.generated, "ultrakb/rendering/assets/" + relative
-            raise ValueError(f"Unrecognized generated rendering asset: {relative}")
         if path.is_relative_to(self.source / "assets/fonts"):
             relative = path.relative_to(self.source).as_posix()
             return self.application_fonts.get(path.name, self.ultrakb), relative
@@ -267,7 +207,7 @@ def inventory(source: Path, program: Path, analysis: Path) -> dict:
     files = []
     expected_executables = {
         name + (".exe" if os.name == "nt" else "")
-        for name in ("UltraKB", "UltraKBCLI", "UltraKBAPI", "UltraKBVerify")
+        for name in ("UltraKBDaemon", "UltraKBCLI", "UltraKBAPI")
     }
     found_executables = set()
     embedded_bootstrap = {}
@@ -378,7 +318,9 @@ def main() -> None:
     args = parser.parse_args()
     packaging = args.source / "packaging/desktop"
     result = inventory(
-        args.source, packaging / "dist/UltraKB", packaging / "build/freeze/desktop/Analysis-00.toc"
+        args.source,
+        packaging / "dist/UltraKBDaemon",
+        packaging / "build/freeze/desktop/Analysis-00.toc",
     )
     with args.output.open("x", encoding="utf-8", newline="\n") as stream:
         json.dump(result, stream, indent=2, ensure_ascii=False)

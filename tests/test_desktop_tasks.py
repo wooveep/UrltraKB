@@ -1,7 +1,8 @@
 """Real spawn execution at the agreed task lifecycle/application boundary."""
 
+from verification_data import publish_pages
+
 from ultrakb.application.pages import read_page
-from ultrakb.desktop.verification_data import publish_pages
 
 
 def test_task_saves_page_in_spawn_worker_and_retains_confirmed_history(kb_dir, tmp_path):

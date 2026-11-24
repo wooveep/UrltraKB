@@ -1235,13 +1235,13 @@ def test_remove_stream_not_found(monkeypatch, kb_dir):
 
 
 def _seed_short(kb_dir: Path, *, slug: str = "notes", name: str = "notes.md"):
-    from ultrakb.desktop.verification_data import retain_document
+    from verification_data import retain_document
 
     return retain_document(kb_dir, name, slug, "The value is 17.", summary="The value is 17.")
 
 
 def _seed_long(kb_dir: Path, *, slug="paper", name="paper.pdf", doc_id="unused"):
-    from ultrakb.desktop.verification_data import retain_document
+    from verification_data import retain_document
 
     return retain_document(
         kb_dir,
