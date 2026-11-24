@@ -1,20 +1,31 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, RefreshCw, Search, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ExternalLink,
+  Maximize2,
+  Network,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { apiClient } from "../api/client";
 import type { GraphNode } from "../api/types";
+import { Badge, Button, EmptyState } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 
 const TYPE_COLORS: Record<string, string> = {
-  Concept: "#2dd4bf",
-  Product: "#4ade80",
-  Summary: "#38bdf8",
-  Work: "#818cf8",
-  Organization: "#c084fc",
-  Person: "#facc15",
-  Place: "#f472b6",
-  Event: "#fbbf24",
-  Entity: "#94a3b8",
+  Concept: "#14b8a6",
+  Product: "#22c55e",
+  Summary: "#3b82f6",
+  Work: "#6366f1",
+  Organization: "#a855f7",
+  Person: "#eab308",
+  Place: "#ec4899",
+  Event: "#f97316",
+  Entity: "#64748b",
 };
 
 interface PositionedNode extends GraphNode {
@@ -25,12 +36,20 @@ interface PositionedNode extends GraphNode {
 }
 
 export const GraphPage: React.FC = () => {
-  const { activeKb, navigateToWikiPage } = useAppStore();
+  const { activeKb, theme, navigateToWikiPage } = useAppStore();
   const [search, setSearch] = useState("");
   const [hiddenTypes, setHiddenTypes] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+  });
 
   const graphQuery = useQuery({
     queryKey: ["kb-graph", activeKb],
@@ -50,9 +69,8 @@ export const GraphPage: React.FC = () => {
         (!q || n.label.toLowerCase().includes(q) || n.id.toLowerCase().includes(q)),
     );
 
-    // Deterministic golden-angle radial layout grouped by summaries (inner ring) and concepts/entities (outer ring)
-    const width = 920;
-    const height = 620;
+    const width = 960;
+    const height = 640;
     const cx = width / 2;
     const cy = height / 2;
 
@@ -62,26 +80,26 @@ export const GraphPage: React.FC = () => {
     const positioned: PositionedNode[] = [];
     summaries.forEach((n, idx) => {
       const angle = (2 * Math.PI * idx) / Math.max(1, summaries.length) - Math.PI / 2;
-      const ring = Math.min(140, 75 + summaries.length * 6);
+      const ring = Math.min(148, 78 + summaries.length * 6);
       positioned.push({
         ...n,
         x: cx + Math.cos(angle) * ring,
         y: cy + Math.sin(angle) * ring,
-        r: 7 + Math.min(11, Math.sqrt((n.in || 0) + (n.out || 0)) * 2.2),
-        color: TYPE_COLORS[n.type] ?? "#94a3b8",
+        r: 7.5 + Math.min(11, Math.sqrt((n.in || 0) + (n.out || 0)) * 2.2),
+        color: TYPE_COLORS[n.type] ?? "#64748b",
       });
     });
 
     others.forEach((n, idx) => {
       const angle = idx * 2.399963229728653;
       const frac = (idx + 1) / Math.max(1, others.length);
-      const radius = 175 + Math.sqrt(frac) * 125;
+      const radius = 155 + Math.sqrt(frac) * 105;
       positioned.push({
         ...n,
         x: cx + Math.cos(angle) * radius,
         y: cy + Math.sin(angle) * radius * 0.78,
         r: 5.5 + Math.min(10, Math.sqrt((n.in || 0) + (n.out || 0)) * 2.0),
-        color: TYPE_COLORS[n.type] ?? "#94a3b8",
+        color: TYPE_COLORS[n.type] ?? "#64748b",
       });
     });
 
@@ -110,193 +128,323 @@ export const GraphPage: React.FC = () => {
     });
   };
 
+  const resetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const fitCanvas = () => {
+    setZoom(0.92);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if ((e.target as HTMLElement).closest("[data-graph-node]")) return;
+    dragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: pan.x,
+      origY: pan.y,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragRef.current.active) return;
+    const dx = (e.clientX - dragRef.current.startX) / zoom;
+    const dy = (e.clientY - dragRef.current.startY) / zoom;
+    setPan({ x: dragRef.current.origX + dx, y: dragRef.current.origY + dy });
+  };
+
+  const handlePointerUp = () => {
+    dragRef.current.active = false;
+  };
+
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.12 : -0.12;
+    setZoom((z) => Math.max(0.45, Math.min(2.4, Number((z + delta).toFixed(2)))));
+  };
+
+  const labelFill = theme === "dark" ? "#e2e8f0" : "#1e293b";
+  const edgeBaseStroke = theme === "dark" ? "rgba(148,163,184,0.22)" : "rgba(100,116,139,0.28)";
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="flex items-center gap-3">
-          <h1 className="text-sm font-bold">知识图谱</h1>
-          <span className="font-mono text-xs text-slate-500">
+    <div className="ukb-card ukb-dot-grid relative flex h-full min-h-0 w-full overflow-hidden rounded-xl">
+      {/* Floating Frosted-Glass Top Toolbar */}
+      <div className="ukb-glass absolute left-3 right-3 top-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 shadow-[var(--shadow-popover)]">
+        <div className="flex items-center gap-2.5">
+          <Network className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+          <h1 className="text-xs font-bold tracking-tight text-[var(--text-primary)]">知识图谱</h1>
+          <Badge tone="neutral">
             {nodes.length} 节点 · {edges.length} 关联
-          </span>
+          </Badge>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+            <Search
+              className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
             <input
-              type="text"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="搜索节点..."
-              className="rounded-lg border border-slate-200 bg-slate-50 py-1 pl-8 pr-2.5 text-xs outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-950"
+              aria-label="搜索图谱节点"
+              className="h-7.5 w-44 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
+
+          <div className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
+              aria-label="缩小图谱"
+              className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <span className="min-w-11 text-center font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.15).toFixed(2))))}
+              aria-label="放大图谱"
+              className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
-            aria-label="缩小"
-            className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            onClick={fitCanvas}
+            aria-label="适应画布"
+            title="适应画布"
+            className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            <ZoomOut className="h-3.5 w-3.5" />
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
+
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
-            aria-label="放大"
-            className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            onClick={resetView}
+            aria-label="重置视图"
+            title="重置缩放与位置"
+            className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
-            <ZoomIn className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-          <button
-            type="button"
+
+          <Button
+            variant="secondary"
+            size="xs"
+            icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
             onClick={() => void graphQuery.refetch()}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
             刷新
-          </button>
+          </Button>
         </div>
       </div>
 
-      {/* Main Canvas + Inspector */}
-      <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-slate-100 dark:border-slate-800">
-        {nodes.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center text-xs text-slate-400">
-            {graphQuery.isLoading
-              ? "正在构建知识图谱..."
-              : "当前知识库暂无图谱节点，请先导入并编译文档。"}
-          </div>
-        ) : (
-          <svg viewBox="0 0 920 620" className="h-full w-full flex-1 select-none">
-            <g transform={`translate(${460 * (1 - zoom)}, ${310 * (1 - zoom)}) scale(${zoom})`}>
-              {/* Directed Wikilink Edges */}
-              {edges.map((edge, idx) => {
-                const src = nodeById.get(edge.source);
-                const tgt = nodeById.get(edge.target);
-                if (!src || !tgt) return null;
-                const hot = focusId && (edge.source === focusId || edge.target === focusId);
-                return (
-                  <line
-                    key={idx}
-                    x1={src.x}
-                    y1={src.y}
-                    x2={tgt.x}
-                    y2={tgt.y}
-                    stroke={hot ? "#2dd4bf" : "rgba(148,163,184,0.22)"}
-                    strokeWidth={hot ? 1.8 : 0.9}
-                    opacity={focusId && !hot ? 0.15 : 0.9}
-                  />
-                );
-              })}
-
-              {/* Nodes */}
-              {nodes.map((node) => {
-                const isSelected = node.id === selectedId;
-                const isNeighbor =
-                  !focusId || node.id === focusId || adjacency.get(focusId)?.has(node.id);
-                return (
-                  <g
-                    key={node.id}
-                    transform={`translate(${node.x}, ${node.y})`}
-                    onMouseEnter={() => setHoveredId(node.id)}
-                    onMouseLeave={() => setHoveredId(null)}
-                    onClick={() => setSelectedId(node.id)}
-                    onDoubleClick={() => navigateToWikiPage(node.id)}
-                    className="cursor-pointer"
-                    opacity={isNeighbor ? 1 : 0.25}
-                  >
-                    {isSelected && (
-                      <circle
-                        r={node.r + 5}
-                        fill="none"
-                        stroke={node.color}
-                        strokeWidth={2}
-                        strokeDasharray="3 3"
-                      />
-                    )}
-                    <circle r={node.r} fill={node.color} />
-                    <text
-                      y={node.r + 13}
-                      textAnchor="middle"
-                      fill="#e2e8f0"
-                      fontSize={10}
-                      className="pointer-events-none font-mono"
-                    >
-                      {node.label.length > 20 ? `${node.label.slice(0, 19)}…` : node.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-          </svg>
-        )}
-
-        {/* Bottom-left Type Legend */}
-        {(graphQuery.data?.types ?? []).length > 0 && (
-          <div className="absolute bottom-3 left-3 flex flex-wrap gap-1.5 rounded-xl border border-slate-800 bg-slate-900/85 p-2 backdrop-blur">
-            {graphQuery.data?.types.map((t) => {
-              const hidden = hiddenTypes.has(t);
+      {/* Full-Bleed Interactive SVG Graph */}
+      {nodes.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <EmptyState
+            icon={<Network className="h-5 w-5" aria-hidden="true" />}
+            title={graphQuery.isLoading ? "正在构建知识图谱..." : "暂无可展示的图谱节点"}
+            description="导入并编译文档后，UltraKB 会自动抽取文档摘要、核心概念与实体间的双链关系网络。"
+          />
+        </div>
+      ) : (
+        <svg
+          viewBox="0 0 960 640"
+          role="img"
+          aria-label={`知识图谱可视化，共 ${nodes.length} 个节点与 ${edges.length} 条关联`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onWheel={handleWheel}
+          className="h-full w-full flex-1 cursor-grab select-none active:cursor-grabbing"
+        >
+          <g
+            transform={`translate(${480 * (1 - zoom) + pan.x * zoom}, ${
+              320 * (1 - zoom) + pan.y * zoom
+            }) scale(${zoom})`}
+          >
+            {/* Directed Wikilink Edges */}
+            {edges.map((edge, idx) => {
+              const src = nodeById.get(edge.source);
+              const tgt = nodeById.get(edge.target);
+              if (!src || !tgt) return null;
+              const hot = Boolean(focusId && (edge.source === focusId || edge.target === focusId));
               return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => toggleType(t)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] transition ${
-                    hidden ? "opacity-35" : "bg-slate-800/80"
-                  }`}
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: TYPE_COLORS[t] ?? "#94a3b8" }}
-                  />
-                  <span>{t}</span>
-                </button>
+                <line
+                  key={idx}
+                  x1={src.x}
+                  y1={src.y}
+                  x2={tgt.x}
+                  y2={tgt.y}
+                  stroke={hot ? "var(--accent)" : edgeBaseStroke}
+                  strokeWidth={hot ? 2 : 1}
+                  opacity={focusId && !hot ? 0.14 : 0.92}
+                />
               );
             })}
-          </div>
-        )}
 
-        {/* Right Node Inspector */}
-        {selectedNode && (
-          <div className="w-72 shrink-0 space-y-3 overflow-y-auto border-l border-slate-800 bg-slate-900/95 p-4 text-xs">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span
-                  className="inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold text-slate-950"
-                  style={{ backgroundColor: selectedNode.color }}
+            {/* Nodes */}
+            {nodes.map((node) => {
+              const isSelected = node.id === selectedId;
+              const isHovered = node.id === hoveredId;
+              const isNeighbor =
+                !focusId || node.id === focusId || adjacency.get(focusId)?.has(node.id);
+              return (
+                <g
+                  key={node.id}
+                  data-graph-node={node.id}
+                  transform={`translate(${node.x}, ${node.y})`}
+                  onMouseEnter={() => setHoveredId(node.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onClick={() => setSelectedId(node.id)}
+                  onDoubleClick={() => navigateToWikiPage(node.id)}
+                  className="cursor-pointer"
+                  opacity={isNeighbor ? 1 : 0.18}
                 >
-                  {selectedNode.type}
-                </span>
-                <h2 className="mt-1.5 text-sm font-bold">{selectedNode.label}</h2>
-                <div className="font-mono text-[10px] text-slate-400">{selectedNode.id}</div>
+                  {(isSelected || isHovered) && (
+                    <circle
+                      r={node.r + 6}
+                      fill={node.color}
+                      fillOpacity={0.16}
+                      stroke={node.color}
+                      strokeWidth={isSelected ? 2 : 1.25}
+                      strokeDasharray={isSelected ? "3 2" : undefined}
+                    />
+                  )}
+                  <circle
+                    r={node.r}
+                    fill={node.color}
+                    stroke="var(--bg-surface)"
+                    strokeWidth={1.75}
+                  />
+                  <text
+                    y={node.r + 14}
+                    textAnchor="middle"
+                    fill={labelFill}
+                    fontSize={10.5}
+                    fontWeight={isSelected || isHovered ? 600 : 400}
+                    className="pointer-events-none font-mono"
+                  >
+                    {node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      )}
+
+      {/* Floating Bottom-Left Type Filter Pills */}
+      {(graphQuery.data?.types ?? []).length > 0 && (
+        <div
+          role="group"
+          aria-label="节点类型筛选"
+          className="ukb-glass absolute bottom-3 left-3 z-20 flex max-w-[70%] flex-wrap gap-1.5 rounded-xl border border-[var(--border-subtle)] p-2 shadow-[var(--shadow-popover)]"
+        >
+          {graphQuery.data?.types.map((t) => {
+            const hidden = hiddenTypes.has(t);
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => toggleType(t)}
+                aria-pressed={!hidden}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-opacity ${
+                  hidden
+                    ? "border-transparent opacity-40"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: TYPE_COLORS[t] ?? "#64748b" }}
+                  aria-hidden="true"
+                />
+                <span>{t}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Right Floating Slide-out Node Summary Card */}
+      {selectedNode && (
+        <aside
+          aria-label="节点详情摘要"
+          className="ukb-glass absolute bottom-3 right-3 top-18 z-20 flex w-76 flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] shadow-[var(--shadow-popover)]"
+        >
+          <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] p-4">
+            <div className="min-w-0">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
+                style={{ backgroundColor: selectedNode.color }}
+              >
+                {selectedNode.type}
+              </span>
+              <h2 className="mt-2 truncate text-sm font-bold text-[var(--text-primary)]">
+                {selectedNode.label}
+              </h2>
+              <div className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+                {selectedNode.id}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedId(null)}
+              aria-label="关闭节点详情"
+              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+            {selectedNode.description && (
+              <p className="leading-relaxed text-[var(--text-secondary)]">
+                {selectedNode.description}
+              </p>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">入链引用</div>
+                <div className="mt-0.5 font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+                  {selectedNode.in}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                <div className="text-[10px] text-[var(--text-muted)]">出链指向</div>
+                <div className="mt-0.5 font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+                  {selectedNode.out}
+                </div>
               </div>
             </div>
 
-            {selectedNode.description && (
-              <p className="leading-relaxed text-slate-300">{selectedNode.description}</p>
-            )}
-
-            <div className="flex gap-3 font-mono text-[11px] text-slate-400">
-              <span>入链：{selectedNode.in}</span>
-              <span>出链：{selectedNode.out}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigateToWikiPage(selectedNode.id)}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-xs font-medium text-white hover:bg-sky-500"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              直达 Wiki 页编辑
-            </button>
-
             {selectedNode.sources.length > 0 && (
               <div>
-                <div className="mb-1 text-[11px] font-semibold text-slate-400">关联来源</div>
-                <ul className="space-y-1 font-mono text-[11px] text-slate-300">
+                <div className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                  关联来源 ({selectedNode.sources.length})
+                </div>
+                <ul className="space-y-1 font-mono text-[11px] text-[var(--text-secondary)]">
                   {selectedNode.sources.map((s) => (
-                    <li key={s} className="truncate rounded bg-slate-800/80 px-2 py-1">
+                    <li
+                      key={s}
+                      className="truncate rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1"
+                    >
                       {s}
                     </li>
                   ))}
@@ -304,8 +452,20 @@ export const GraphPage: React.FC = () => {
               </div>
             )}
           </div>
-        )}
-      </div>
+
+          <div className="border-t border-[var(--border-subtle)] p-3">
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full"
+              icon={<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => navigateToWikiPage(selectedNode.id)}
+            >
+              直达 Wiki 页编辑
+            </Button>
+          </div>
+        </aside>
+      )}
     </div>
   );
 };

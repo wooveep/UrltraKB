@@ -78,10 +78,11 @@ describe("DiagnosticInspector", () => {
     expect(screen.queryByText(/MinerU 端点不可达/)).not.toBeInTheDocument();
   });
 
-  it("triggers one-click retry page and retry document callbacks", async () => {
+  it("triggers one-click retry page, retry document, and settings navigation callbacks", async () => {
     const user = userEvent.setup();
     const onRetryPage = vi.fn();
     const onRetrySource = vi.fn();
+    const onNavigateSettings = vi.fn();
 
     render(
       <DiagnosticInspector
@@ -90,6 +91,7 @@ describe("DiagnosticInspector", () => {
         deferredPages={sampleDeferred}
         onRetryPage={onRetryPage}
         onRetrySource={onRetrySource}
+        onNavigateSettings={onNavigateSettings}
       />,
     );
 
@@ -99,5 +101,24 @@ describe("DiagnosticInspector", () => {
     const retryDocButtons = screen.getAllByRole("button", { name: "重试文档" });
     await user.click(retryDocButtons[0]);
     expect(onRetrySource).toHaveBeenCalledWith("src-101");
+
+    await user.click(screen.getByRole("button", { name: "前往设置" }));
+    expect(onNavigateSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports collapsible inspection mode", async () => {
+    const user = userEvent.setup();
+    render(
+      <DiagnosticInspector
+        sourceId="src-101"
+        diagnostics={sampleDiagnostics}
+        collapsible
+        defaultCollapsed
+      />,
+    );
+
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /容错诊断检视器/ }));
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
   });
 });

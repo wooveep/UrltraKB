@@ -4,6 +4,7 @@ import { apiClient } from "./api/client";
 import { RuntimeEventStream } from "./api/events";
 import { getRuntimeEnvironment } from "./api/tauriBridge";
 import { LayoutShell } from "./components/LayoutShell";
+import { ToastCenter } from "./components/ui";
 import { ChatPage } from "./pages/ChatPage";
 import { GraphPage } from "./pages/GraphPage";
 import { ImportCenterPage } from "./pages/ImportCenterPage";
@@ -35,7 +36,32 @@ const WorkbenchRoot: React.FC = () => {
     applyRuntimeEvent,
     upsertTask,
     upsertSourceDiagnostics,
+    syncSystemTheme,
+    setThemeMode,
   } = useAppStore();
+
+  // Sync system prefers-color-scheme changes & cross-window storage overrides
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const onMediaChange = () => syncSystemTheme();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "ultrakb-theme") {
+        if (e.newValue === "light" || e.newValue === "dark") {
+          setThemeMode(e.newValue);
+        } else {
+          setThemeMode("system");
+        }
+      }
+    };
+
+    mq?.addEventListener?.("change", onMediaChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      mq?.removeEventListener?.("change", onMediaChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [setThemeMode, syncSystemTheme]);
 
   useEffect(() => {
     let active = true;
@@ -113,9 +139,12 @@ const WorkbenchRoot: React.FC = () => {
   };
 
   return (
-    <LayoutShell kbs={kbs} onRefreshKbs={() => void kbsQuery.refetch()}>
-      {renderPage()}
-    </LayoutShell>
+    <>
+      <LayoutShell kbs={kbs} onRefreshKbs={() => void kbsQuery.refetch()}>
+        {renderPage()}
+      </LayoutShell>
+      <ToastCenter />
+    </>
   );
 };
 

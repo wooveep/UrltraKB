@@ -1,0 +1,454 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  BookOpen,
+  Check,
+  Database,
+  FolderUp,
+  Globe,
+  Laptop,
+  LayoutDashboard,
+  MessageSquare,
+  Moon,
+  Network,
+  PanelLeft,
+  Plus,
+  Search,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  UploadCloud,
+} from "lucide-react";
+import type { KbSummaryItem, NavSection, ValidationMode } from "../api/types";
+import { useAppStore, type ThemeMode } from "../store/useAppStore";
+import { Kbd, Modal } from "./ui";
+
+export interface CommandItem {
+  id: string;
+  group: "导航页面" | "切换知识库" | "快捷操作" | "外观与校验策略";
+  label: string;
+  subtitle?: string;
+  keywords?: string[];
+  shortcut?: string;
+  active?: boolean;
+  icon: React.ReactNode;
+  onSelect: () => void;
+}
+
+export interface CommandPaletteProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  kbs: KbSummaryItem[];
+  onQuickImportFiles?: () => void;
+  onQuickImportFolder?: () => void;
+  onOpenCreateKb?: () => void;
+  onSwitchValidationMode?: (mode: ValidationMode) => void;
+}
+
+const NAV_COMMANDS: Array<{
+  id: NavSection;
+  label: string;
+  subtitle: string;
+  keywords: string[];
+  icon: React.ReactNode;
+}> = [
+  {
+    id: "overview",
+    label: "概览仪表盘",
+    subtitle: "KPI 指标、系统健康与待补衍生页",
+    keywords: ["overview", "dashboard", "home", "概览", "首页"],
+    icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    id: "import",
+    label: "导入中心",
+    subtitle: "拖放文件、批量 URL、6 阶段进度与诊断",
+    keywords: ["import", "ingest", "upload", "watch", "导入", "诊断"],
+    icon: <UploadCloud className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    id: "wiki",
+    label: "知识库 (Wiki)",
+    subtitle: "三栏阅读、分屏 Markdown / KaTeX / Mermaid 编辑",
+    keywords: ["wiki", "pages", "markdown", "editor", "知识库", "阅读"],
+    icon: <BookOpen className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    id: "chat",
+    label: "问答工作台",
+    subtitle: "基于 PageIndex 树索引流式问答与原文核对",
+    keywords: ["chat", "qa", "ask", "问答", "对话", "原文"],
+    icon: <MessageSquare className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    id: "graph",
+    label: "知识图谱",
+    subtitle: "交互式概念与实体关系网络可视化",
+    keywords: ["graph", "network", "nodes", "图谱", "关系"],
+    icon: <Network className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    id: "lint",
+    label: "健康检查 (Lint)",
+    subtitle: "扫描断链、孤儿页与语义一致性修复",
+    keywords: ["lint", "health", "check", "健康", "检查", "修复"],
+    icon: <ShieldCheck className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    id: "studio",
+    label: "创作工坊",
+    subtitle: "编译 HTML 幻灯片 Deck 与可导出 Skill 包",
+    keywords: ["studio", "deck", "skill", "创作", "幻灯片"],
+    icon: <Sparkles className="h-4 w-4" aria-hidden="true" />,
+  },
+  {
+    id: "settings",
+    label: "设置中心",
+    subtitle: "模型连接、校验严格度与解析器 Provider 配置",
+    keywords: ["settings", "config", "model", "parser", "设置", "配置"],
+    icon: <Settings className="h-4 w-4" aria-hidden="true" />,
+  },
+];
+
+export const CommandPalette: React.FC<CommandPaletteProps> = ({
+  open,
+  onOpenChange,
+  kbs,
+  onQuickImportFiles,
+  onQuickImportFolder,
+  onOpenCreateKb,
+  onSwitchValidationMode,
+}) => {
+  const {
+    activeNav,
+    activeKb,
+    themeMode,
+    setActiveNav,
+    setActiveKb,
+    setThemeMode,
+    toggleSidebar,
+    pushToast,
+  } = useAppStore();
+
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Global ⌘K / Ctrl+K shortcut
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        onOpenChange(!open);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, [open, onOpenChange]);
+
+  useEffect(() => {
+    if (open) {
+      setQuery("");
+      setActiveIndex(0);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [open]);
+
+  const commands = useMemo<CommandItem[]>(() => {
+    const closeAnd = (fn: () => void) => () => {
+      onOpenChange(false);
+      fn();
+    };
+
+    const items: CommandItem[] = [
+      ...NAV_COMMANDS.map((nav) => ({
+        id: `nav:${nav.id}`,
+        group: "导航页面" as const,
+        label: nav.label,
+        subtitle: nav.subtitle,
+        keywords: nav.keywords,
+        active: activeNav === nav.id,
+        icon: nav.icon,
+        onSelect: closeAnd(() => setActiveNav(nav.id)),
+      })),
+      ...kbs.map((kb) => ({
+        id: `kb:${kb.name}`,
+        group: "切换知识库" as const,
+        label: kb.name,
+        subtitle: `${kb.path} · ${kb.document_count} 篇文档`,
+        keywords: ["kb", "workspace", "知识库", kb.name, kb.path],
+        active: activeKb === kb.name,
+        icon: <Database className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => {
+          setActiveKb(kb.name);
+          pushToast({ title: `已切换知识库：${kb.name}`, tone: "info" });
+        }),
+      })),
+      {
+        id: "action:import-files",
+        group: "快捷操作",
+        label: "快速导入本地文件",
+        subtitle: "打开原生文件选择器零拷贝导入",
+        keywords: ["import", "file", "pdf", "导入文件"],
+        icon: <UploadCloud className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => {
+          if (onQuickImportFiles) onQuickImportFiles();
+          else setActiveNav("import");
+        }),
+      },
+      {
+        id: "action:import-folder",
+        group: "快捷操作",
+        label: "快速导入整个目录",
+        subtitle: "递归扫描文件夹内支持文档并入队",
+        keywords: ["import", "folder", "directory", "导入目录"],
+        icon: <FolderUp className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => {
+          if (onQuickImportFolder) onQuickImportFolder();
+          else setActiveNav("import");
+        }),
+      },
+      {
+        id: "action:import-url",
+        group: "快捷操作",
+        label: "批量导入网页 / PDF URL",
+        subtitle: "跳转到导入中心的批量 URL 面板",
+        keywords: ["url", "web", "link", "网址", "导入"],
+        icon: <Globe className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => setActiveNav("import")),
+      },
+      {
+        id: "action:create-kb",
+        group: "快捷操作",
+        label: "新建或挂载本地知识库",
+        subtitle: "初始化新知识库或关联任意本机目录",
+        keywords: ["new", "create", "kb", "init", "新建"],
+        icon: <Plus className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => onOpenCreateKb?.()),
+      },
+      {
+        id: "action:toggle-sidebar",
+        group: "快捷操作",
+        label: "折叠 / 展开左侧导航栏",
+        subtitle: "获得更宽敞的阅读与图谱视野",
+        keywords: ["sidebar", "collapse", "expand", "侧边栏"],
+        icon: <PanelLeft className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => toggleSidebar()),
+      },
+      ...([
+        {
+          mode: "light" as ThemeMode,
+          label: "切换为浅色主题（温润纸感）",
+          icon: <Sun className="h-4 w-4" aria-hidden="true" />,
+          kw: ["theme", "light", "浅色", "日间"],
+        },
+        {
+          mode: "dark" as ThemeMode,
+          label: "切换为深色主题（曜石板岩）",
+          icon: <Moon className="h-4 w-4" aria-hidden="true" />,
+          kw: ["theme", "dark", "深色", "夜间"],
+        },
+        {
+          mode: "system" as ThemeMode,
+          label: "主题跟随系统外观",
+          icon: <Laptop className="h-4 w-4" aria-hidden="true" />,
+          kw: ["theme", "system", "auto", "系统"],
+        },
+      ].map((t) => ({
+        id: `theme:${t.mode}`,
+        group: "外观与校验策略" as const,
+        label: t.label,
+        keywords: t.kw,
+        active: themeMode === t.mode,
+        icon: t.icon,
+        onSelect: closeAnd(() => {
+          setThemeMode(t.mode);
+          pushToast({ title: t.label, tone: "info" });
+        }),
+      }))),
+      {
+        id: "validation:lenient",
+        group: "外观与校验策略",
+        label: "切换校验模式：宽松容错 (lenient · 推荐)",
+        subtitle: "自动修复格式偏差，局部失败转待补队列",
+        keywords: ["validation", "lenient", "容错", "宽松"],
+        icon: <ShieldCheck className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => onSwitchValidationMode?.("lenient")),
+      },
+      {
+        id: "validation:strict",
+        group: "外观与校验策略",
+        label: "切换校验模式：严格审计 (strict)",
+        subtitle: "启用全量 Schema 与双链白名单强校验",
+        keywords: ["validation", "strict", "严格", "审计"],
+        icon: <ShieldAlert className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => onSwitchValidationMode?.("strict")),
+      },
+    ];
+
+    return items;
+  }, [
+    activeKb,
+    activeNav,
+    kbs,
+    onOpenChange,
+    onOpenCreateKb,
+    onQuickImportFiles,
+    onQuickImportFolder,
+    onSwitchValidationMode,
+    pushToast,
+    setActiveKb,
+    setActiveNav,
+    setThemeMode,
+    themeMode,
+    toggleSidebar,
+  ]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return commands;
+    return commands.filter((cmd) => {
+      const hay = `${cmd.label} ${cmd.subtitle ?? ""} ${(cmd.keywords ?? []).join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [commands, query]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<CommandItem["group"], CommandItem[]>();
+    for (const item of filtered) {
+      const list = map.get(item.group) ?? [];
+      list.push(item);
+      map.set(item.group, list);
+    }
+    return Array.from(map.entries());
+  }, [filtered]);
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => (filtered.length ? (prev + 1) % filtered.length : 0));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0,
+      );
+    } else if (e.key === "Enter" && filtered[activeIndex]) {
+      e.preventDefault();
+      filtered[activeIndex].onSelect();
+    }
+  };
+
+  let flatCursor = -1;
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      ariaLabel="全局命令面板"
+      size="command"
+      hideHeader
+    >
+      <div className="flex flex-col" data-testid="command-palette">
+        {/* Search bar */}
+        <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleInputKeyDown}
+            placeholder="输入命令、页面、知识库名称或设置..."
+            aria-label="搜索命令、页面或知识库"
+            className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-none"
+          />
+          <Kbd>Esc</Kbd>
+        </div>
+
+        {/* Results */}
+        <div
+          role="listbox"
+          aria-label="命令结果列表"
+          className="max-h-[380px] overflow-y-auto p-2"
+        >
+          {filtered.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+              未找到匹配“{query}”的命令或知识库
+            </div>
+          ) : (
+            grouped.map(([groupName, items]) => (
+              <div key={groupName} className="mb-2 last:mb-0">
+                <div className="px-2.5 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                  {groupName}
+                </div>
+                <div className="space-y-0.5">
+                  {items.map((item) => {
+                    flatCursor += 1;
+                    const idx = flatCursor;
+                    const selected = idx === activeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onClick={item.onSelect}
+                        className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                          selected
+                            ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                            : "text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                        }`}
+                      >
+                        <span
+                          className={
+                            selected ? "text-[var(--accent)]" : "text-[var(--text-muted)]"
+                          }
+                        >
+                          {item.icon}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-medium">{item.label}</div>
+                          {item.subtitle && (
+                            <div className="truncate text-[11px] text-[var(--text-muted)]">
+                              {item.subtitle}
+                            </div>
+                          )}
+                        </div>
+                        {item.active && (
+                          <Check
+                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Footer hints */}
+        <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-4 py-2 text-[11px] text-[var(--text-muted)]">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <Kbd>↑</Kbd>
+              <Kbd>↓</Kbd> 选择
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>↵</Kbd> 执行
+            </span>
+          </div>
+          <span className="tabular-nums">{filtered.length} 项可用</span>
+        </div>
+      </div>
+    </Modal>
+  );
+};

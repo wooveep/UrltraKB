@@ -2,13 +2,16 @@ import React, { useEffect, useMemo, useRef } from "react";
 import MarkdownIt from "markdown-it";
 import katex from "katex";
 import { buildAssetUrl } from "../api/tauriBridge";
+import { useAppStore } from "../store/useAppStore";
 
 export interface MarkdownRendererProps {
   content: string;
   kb?: string;
   apiBaseUrl?: string;
   className?: string;
+  enableCitations?: boolean;
   onWikilinkClick?: (target: string) => void;
+  onCitationClick?: (citationIndex: number) => void;
 }
 
 function escapeHtml(text: string): string {
@@ -66,12 +69,13 @@ export function stripFrontmatter(markdown: string): string {
 }
 
 /**
- * Render markdown with KaTeX math (`$...$` / `$$...$$`), `[[wikilink]]` chips,
- * Mermaid placeholders, and rewritten `ultrakb-asset://` images.
+ * Render markdown with KaTeX math (`$...$` / `$$...$$`), `[[wikilink]]` pills,
+ * enhanced code blocks with language badge + copy button, Mermaid placeholders,
+ * optional numbered citation chips `[1]`, and rewritten `ultrakb-asset://` images.
  */
 export function renderMarkdownToHtml(
   markdown: string,
-  options: { kb?: string; apiBaseUrl?: string } = {},
+  options: { kb?: string; apiBaseUrl?: string; enableCitations?: boolean } = {},
 ): string {
   const mathTokens: string[] = [];
   const stashMath = (expr: string, displayMode: boolean): string => {
@@ -103,26 +107,36 @@ export function renderMarkdownToHtml(
     stashMath(expr, true),
   );
   // Inline math $...$
-  preprocessed = preprocessed.replace(/(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g, (_m, expr: string) =>
-    stashMath(expr, false),
+  preprocessed = preprocessed.replace(
+    /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g,
+    (_m, expr: string) => stashMath(expr, false),
   );
+
+  // Convert [[target]] or [[target|label]] outside code blocks
+  preprocessed = preprocessed.replace(/\[\[([^[\]]+)\]\]/g, (_m, inner: string) => {
+    const [rawTarget, rawAlias] = inner.split("|");
+    const target = rawTarget.trim();
+    const label = (rawAlias ?? rawTarget).trim();
+    if (!target || target.startsWith("original:")) {
+      return `<span class="inline-block rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-secondary)]">${escapeHtml(inner)}</span>`;
+    }
+    return `<a href="#wikilink" class="ukb-wikilink" data-wikilink="${escapeHtml(target)}">${escapeHtml(label)}</a>`;
+  });
+
+  // Optional numbered citation pills [1], [2] (skipping markdown links [1](url))
+  if (options.enableCitations) {
+    preprocessed = preprocessed.replace(
+      /(?<!\[)\[(\d{1,3})\](?!\()/g,
+      (_m, num: string) =>
+        `<button type="button" class="ukb-citation-badge" data-citation="${num}" aria-label="核对出处 ${num}">${num}</button>`,
+    );
+  }
 
   // Restore fenced code blocks
   preprocessed = preprocessed.replace(
     /UKBCODEFENCE(\d+)ENDFENCE/g,
     (_m, idx: string) => codeFenceStash[Number(idx)] ?? "",
   );
-
-  // Convert [[target]] or [[target|label]] outside inline code
-  preprocessed = preprocessed.replace(/\[\[([^[\]]+)\]\]/g, (_m, inner: string) => {
-    const [rawTarget, rawAlias] = inner.split("|");
-    const target = rawTarget.trim();
-    const label = (rawAlias ?? rawTarget).trim();
-    if (!target || target.startsWith("original:")) {
-      return `<span class="inline-block rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">${escapeHtml(inner)}</span>`;
-    }
-    return `<a href="#wikilink" class="ukb-wikilink" data-wikilink="${escapeHtml(target)}">${escapeHtml(label)}</a>`;
-  });
 
   const md = new MarkdownIt({
     html: true,
@@ -144,16 +158,27 @@ export function renderMarkdownToHtml(
     return defaultImage(tokens, idx, opts, env, self);
   };
 
-  const defaultFence = md.renderer.rules.fence;
-  md.renderer.rules.fence = (tokens, idx, opts, env, self) => {
+  md.renderer.rules.fence = (tokens, idx) => {
     const token = tokens[idx];
-    const info = token.info.trim().toLowerCase();
-    if (info === "mermaid") {
-      return `<div class="ukb-mermaid-container" data-mermaid="${escapeHtml(token.content.trim())}"><pre class="text-xs opacity-75">${escapeHtml(token.content.trim())}</pre></div>`;
+    const rawInfo = token.info.trim();
+    const lang = rawInfo.split(/\s+/)[0]?.toLowerCase() || "";
+    const codeText = token.content;
+
+    if (lang === "mermaid") {
+      return `<div class="ukb-mermaid-container" data-mermaid="${escapeHtml(codeText.trim())}"><pre class="text-xs opacity-75">${escapeHtml(codeText.trim())}</pre></div>`;
     }
-    return defaultFence
-      ? defaultFence(tokens, idx, opts, env, self)
-      : self.renderToken(tokens, idx, opts);
+
+    const encodedCode = encodeURIComponent(codeText);
+    const displayLang = lang || "text";
+    return (
+      `<div class="ukb-code-block">` +
+      `<div class="ukb-code-header">` +
+      `<span class="ukb-code-lang">${escapeHtml(displayLang)}</span>` +
+      `<button type="button" class="ukb-code-copy" data-copy-code="${escapeHtml(encodedCode)}" aria-label="复制代码">复制</button>` +
+      `</div>` +
+      `<pre><code class="language-${escapeHtml(displayLang)}">${escapeHtml(codeText)}</code></pre>` +
+      `</div>`
+    );
   };
 
   let html = md.render(preprocessed);
@@ -164,20 +189,21 @@ export function renderMarkdownToHtml(
   return html;
 }
 
-let mermaidInitialized = false;
-
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
   kb,
   apiBaseUrl,
   className = "",
+  enableCitations = false,
   onWikilinkClick,
+  onCitationClick,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const theme = useAppStore((s) => s.theme);
 
   const html = useMemo(
-    () => renderMarkdownToHtml(content, { kb, apiBaseUrl }),
-    [content, kb, apiBaseUrl],
+    () => renderMarkdownToHtml(content, { kb, apiBaseUrl, enableCitations }),
+    [content, kb, apiBaseUrl, enableCitations],
   );
 
   useEffect(() => {
@@ -190,14 +216,11 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     void import("mermaid")
       .then(async ({ default: mermaid }) => {
         if (cancelled) return;
-        if (!mermaidInitialized) {
-          mermaid.initialize({
-            startOnLoad: false,
-            securityLevel: "strict",
-            theme: document.documentElement.classList.contains("dark") ? "dark" : "default",
-          });
-          mermaidInitialized = true;
-        }
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme: theme === "dark" ? "dark" : "neutral",
+        });
         let counter = 0;
         for (const el of Array.from(nodes)) {
           if (cancelled) break;
@@ -221,15 +244,43 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [html]);
+  }, [html, theme]);
 
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-wikilink]");
-    if (!target) return;
-    event.preventDefault();
-    const linkTarget = target.getAttribute("data-wikilink");
-    if (linkTarget && onWikilinkClick) {
-      onWikilinkClick(linkTarget);
+    const targetEl = event.target as HTMLElement | null;
+    if (!targetEl) return;
+
+    const copyBtn = targetEl.closest<HTMLButtonElement>("[data-copy-code]");
+    if (copyBtn) {
+      event.preventDefault();
+      const encoded = copyBtn.getAttribute("data-copy-code") ?? "";
+      const text = decodeURIComponent(encoded);
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(text).then(() => {
+          copyBtn.textContent = "已复制";
+          window.setTimeout(() => {
+            copyBtn.textContent = "复制";
+          }, 1500);
+        });
+      }
+      return;
+    }
+
+    const citationBtn = targetEl.closest<HTMLElement>("[data-citation]");
+    if (citationBtn && onCitationClick) {
+      event.preventDefault();
+      const num = Number(citationBtn.getAttribute("data-citation"));
+      if (Number.isFinite(num)) onCitationClick(num);
+      return;
+    }
+
+    const wikilink = targetEl.closest<HTMLElement>("[data-wikilink]");
+    if (wikilink) {
+      event.preventDefault();
+      const linkTarget = wikilink.getAttribute("data-wikilink");
+      if (linkTarget && onWikilinkClick) {
+        onWikilinkClick(linkTarget);
+      }
     }
   };
 
