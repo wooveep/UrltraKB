@@ -75,12 +75,12 @@ export const LibraryWorkspacePage: React.FC = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* Top Clean Blue-White Segmented Pill Header */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)]/80 bg-[var(--bg-canvas)]/85 px-5 py-3">
+      {/* Top Clean Porcelain Segmented Pill Header */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-divider)] bg-[var(--bg-canvas)]/90 px-5 py-3">
         <div
           role="tablist"
           aria-label="知识空间子视图"
-          className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-2xs"
+          className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-[var(--shadow-xs)]"
         >
           {LIBRARY_TABS.map(({ id, label, icon: Icon }) => {
             const active = currentTab === id;
@@ -91,10 +91,10 @@ export const LibraryWorkspacePage: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => openLibrarySpace(id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                className={`ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
                   active
-                    ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)] shadow-2xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/70 hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -115,16 +115,16 @@ export const LibraryWorkspacePage: React.FC = () => {
                 ? `正在监听 ${watchQuery.data.raw_dir || "raw/"}，点击停止`
                 : "开启 raw/ 目录自动监听"
             }
-            className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-              watchQuery.data?.active
-                ? "border-[var(--status-repaired-border)] bg-[var(--status-repaired-soft)] text-[var(--status-repaired)]"
-                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]"
-            }`}
+            className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Radar
-              className={`h-3.5 w-3.5 ${watchQuery.data?.active ? "ukb-motion-pulse" : ""}`}
-              aria-hidden="true"
-            />
+            {watchQuery.data?.active ? (
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-[var(--status-repaired)] ukb-motion-pulse"
+                aria-hidden="true"
+              />
+            ) : (
+              <Radar className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+            )}
             <span>{watchQuery.data?.active ? "目录监听中" : "目录监听"}</span>
           </button>
 
@@ -136,7 +136,7 @@ export const LibraryWorkspacePage: React.FC = () => {
           >
             <span>任务抽屉</span>
             {capsule.running > 0 && (
-              <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.2 text-[10px] text-white tabular-nums">
+              <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.2 text-[10px] font-semibold text-[var(--accent-text-soft)] tabular-nums">
                 {capsule.running}
               </span>
             )}

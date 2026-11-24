@@ -1,107 +1,128 @@
 /* ============================================================================
- * UltraKB 2.0 Design System — Pure Blue & White AI Aesthetic (OKLCH)
- * Default Light: Morning Mist Ice-Blue Canvas + Cloud-Blue Sidebar + Pure White Cards
- * Optional Dark: Deep Midnight Navy + Luminous Sky-Azure Accents
+ * UltraKB 2.0 Design System — Porcelain & Mist-Blue Serene Palette (OKLCH)
+ * Default Light: Cool Porcelain Canvas + Whisper Mist Sidebar + Pure White Cards
+ * Optional Dark: Low-Chroma Slate Midnight + Calm Silver-Mist Accents
  * ============================================================================ */
 
 :root {
   /* Keep root base declaration `light dark` and reflect <meta name="color-scheme"> below */
   color-scheme: light dark;
 
-  /* --- Morning Mist Blue-White Tokens (Default Light) --- */
-  --canvas-light: oklch(0.978 0.011 250); /* #F5F8FF */
-  --sidebar-light: oklch(0.955 0.02 250); /* #EDF3FF */
+  /* --- Global Unified Motion Tokens --- */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 220ms;
+  --dur-panel: 260ms;
+
+  /* --- Porcelain & Mist-Blue Surface Tokens (Default Light) --- */
+  --canvas-light: oklch(0.988 0.003 250); /* Pure cool porcelain white */
+  --sidebar-light: oklch(0.974 0.005 250); /* Seamless ~1.4% step from canvas */
   --surface-light: oklch(1 0 0); /* #FFFFFF */
-  --surface-subtle-light: oklch(0.968 0.014 252); /* #F1F6FF */
-  --surface-hover-light: oklch(0.938 0.025 253); /* #E4EEFF */
-  --surface-active-light: oklch(0.942 0.032 254); /* #E8F1FF */
-  --glass-light: oklch(0.992 0.008 250 / 0.84);
+  --surface-subtle-light: oklch(0.976 0.004 250); /* Whisper-light recessed surface */
+  --surface-hover-light: oklch(0.956 0.006 250); /* Gentle neutral cool hover */
+  --surface-active-light: oklch(0.948 0.01 252);
+  --glass-light: oklch(0.992 0.003 250 / 0.86);
 
-  --border-subtle-light: oklch(0.905 0.022 250);
-  --border-strong-light: oklch(0.835 0.034 252);
-  --border-inner-light: oklch(1 0 0 / 0.9);
+  --border-subtle-light: oklch(0.922 0.006 250); /* Neutral cool hairline */
+  --border-divider-light: oklch(0.922 0.006 250 / 0.75); /* Ultra-light seam */
+  --border-strong-light: oklch(0.858 0.009 250); /* Restrained hover/form border */
+  --border-inner-light: oklch(1 0 0 / 0.92);
 
-  --ink-primary-light: oklch(0.22 0.04 258); /* #0F1D3A */
-  --ink-secondary-light: oklch(0.42 0.042 254); /* >= 7:1 on white */
-  --ink-muted-light: oklch(0.5 0.04 252); /* #526584, >= 4.9:1 on white */
+  --ink-primary-light: oklch(0.23 0.015 254); /* Deep serene ink, >= 13:1 on white */
+  --ink-secondary-light: oklch(0.43 0.016 252); /* >= 7:1 on white */
+  --ink-muted-light: oklch(0.54 0.014 250); /* >= 4.6:1 on white */
 
-  /* Brand AI Azure */
-  --accent-light: oklch(0.56 0.21 258); /* #2563EB */
-  --accent-hover-light: oklch(0.48 0.215 260); /* #1D4ED8 */
-  --accent-soft-light: oklch(0.945 0.032 254); /* #E8F1FF */
-  --accent-text-soft-light: oklch(0.46 0.205 260); /* #1D4ED8 on soft pill */
-  --accent-border-light: oklch(0.81 0.075 255);
+  /* Restrained Mist / Slate Blue Brand Accent */
+  --accent-light: oklch(0.51 0.095 252); /* ~#486896 serene steel-mist blue */
+  --accent-hover-light: oklch(0.46 0.105 252);
+  --accent-active-light: oklch(0.42 0.105 252);
+  --accent-soft-light: oklch(0.955 0.011 252); /* Low-chroma mist pill bg */
+  --accent-text-soft-light: oklch(0.44 0.072 252); /* Calm slate-blue text >= 6.5:1 */
+  --accent-border-light: oklch(0.88 0.02 252); /* Whisper mist hairline */
   --accent-ink-light: oklch(1 0 0);
-  --accent-glow-light: oklch(0.56 0.21 258 / 0.22);
+  --accent-glow-light: oklch(0.51 0.075 252 / 0.13);
 
-  /* Semantic Diagnostic & Status Tokens (Light) */
-  --repaired-light: oklch(0.46 0.135 164);
-  --repaired-soft-light: oklch(0.96 0.03 164);
-  --repaired-border-light: oklch(0.84 0.07 164);
+  /* Primary Button Satin Vertical Gradient Stops (Light) */
+  --brand-btn-top-light: oklch(0.535 0.092 252);
+  --brand-btn-bottom-light: oklch(0.485 0.098 252);
+  --brand-btn-top-hover-light: oklch(0.495 0.1 252);
+  --brand-btn-bottom-hover-light: oklch(0.448 0.104 252);
+  --brand-btn-top-active-light: oklch(0.45 0.102 252);
+  --brand-btn-bottom-active-light: oklch(0.415 0.104 252);
 
-  --warning-light: oklch(0.52 0.145 64);
-  --warning-soft-light: oklch(0.968 0.032 76);
-  --warning-border-light: oklch(0.86 0.08 72);
+  /* Low-Chroma Semantic Accents (Light — C ~ 0.065–0.085) */
+  --repaired-light: oklch(0.47 0.065 164); /* Muted sage-teal */
+  --repaired-soft-light: oklch(0.962 0.01 164);
+  --repaired-border-light: oklch(0.892 0.018 164);
 
-  --deferred-light: oklch(0.48 0.165 244);
-  --deferred-soft-light: oklch(0.955 0.032 246);
-  --deferred-border-light: oklch(0.83 0.075 246);
+  --warning-light: oklch(0.51 0.075 68); /* Warm sand-amber */
+  --warning-soft-light: oklch(0.968 0.011 76);
+  --warning-border-light: oklch(0.896 0.022 72);
 
-  --error-light: oklch(0.52 0.19 22);
-  --error-soft-light: oklch(0.965 0.028 20);
-  --error-border-light: oklch(0.84 0.08 22);
+  --deferred-light: oklch(0.49 0.075 248); /* Serene mist-blue */
+  --deferred-soft-light: oklch(0.958 0.011 248);
+  --deferred-border-light: oklch(0.888 0.02 248);
 
-  --scrollbar-thumb-light: oklch(0.71 0.035 252);
-  --scrollbar-track-light: oklch(0.965 0.012 250);
+  --error-light: oklch(0.5 0.085 22); /* Soft terracotta-red */
+  --error-soft-light: oklch(0.965 0.011 20);
+  --error-border-light: oklch(0.892 0.022 22);
 
-  /* --- Deep Midnight Blue Tokens (Optional Dark) --- */
-  --canvas-dark: oklch(0.145 0.025 260);
-  --sidebar-dark: oklch(0.122 0.026 260);
-  --surface-dark: oklch(0.188 0.028 260);
-  --surface-subtle-dark: oklch(0.222 0.032 258);
-  --surface-hover-dark: oklch(0.258 0.036 258);
-  --surface-active-dark: oklch(0.275 0.068 258);
-  --glass-dark: oklch(0.172 0.028 260 / 0.84);
+  --scrollbar-thumb-light: oklch(0.82 0.007 250);
+  --scrollbar-track-light: transparent;
 
-  --border-subtle-dark: oklch(0.285 0.034 258);
-  --border-strong-dark: oklch(0.365 0.042 258);
+  /* --- Low-Chroma Slate Midnight Tokens (Optional Dark) --- */
+  --canvas-dark: oklch(0.155 0.01 254);
+  --sidebar-dark: oklch(0.142 0.011 254);
+  --surface-dark: oklch(0.188 0.012 254);
+  --surface-subtle-dark: oklch(0.214 0.013 254);
+  --surface-hover-dark: oklch(0.242 0.015 254);
+  --surface-active-dark: oklch(0.258 0.024 252);
+  --glass-dark: oklch(0.175 0.012 254 / 0.86);
+
+  --border-subtle-dark: oklch(0.268 0.013 254);
+  --border-divider-dark: oklch(0.268 0.013 254 / 0.78);
+  --border-strong-dark: oklch(0.338 0.017 254);
   --border-inner-dark: oklch(1 0 0 / 0.06);
 
-  --ink-primary-dark: oklch(0.955 0.01 250);
-  --ink-secondary-dark: oklch(0.79 0.022 252);
-  --ink-muted-dark: oklch(0.64 0.026 252);
+  --ink-primary-dark: oklch(0.945 0.006 250);
+  --ink-secondary-dark: oklch(0.77 0.011 252);
+  --ink-muted-dark: oklch(0.62 0.012 252);
 
-  --accent-dark: oklch(0.68 0.175 252);
-  --accent-hover-dark: oklch(0.74 0.165 250);
-  --accent-soft-dark: oklch(0.265 0.068 256);
-  --accent-text-soft-dark: oklch(0.86 0.085 248);
-  --accent-border-dark: oklch(0.45 0.12 256);
-  --accent-ink-dark: oklch(0.14 0.03 260);
-  --accent-glow-dark: oklch(0.68 0.175 252 / 0.25);
+  --accent-dark: oklch(0.69 0.086 250);
+  --accent-hover-dark: oklch(0.74 0.09 250);
+  --accent-active-dark: oklch(0.64 0.088 250);
+  --accent-soft-dark: oklch(0.255 0.024 252);
+  --accent-text-soft-dark: oklch(0.84 0.046 248);
+  --accent-border-dark: oklch(0.37 0.034 252);
+  --accent-ink-dark: oklch(0.15 0.012 254);
+  --accent-glow-dark: oklch(0.69 0.086 250 / 0.16);
 
-  /* Semantic Diagnostic & Status Tokens (Dark) */
-  --repaired-dark: oklch(0.74 0.135 164);
-  --repaired-soft-dark: oklch(0.24 0.044 164);
-  --repaired-border-dark: oklch(0.42 0.085 164);
+  --brand-btn-top-dark: oklch(0.575 0.086 252);
+  --brand-btn-bottom-dark: oklch(0.515 0.09 252);
+  --brand-btn-top-hover-dark: oklch(0.615 0.09 252);
+  --brand-btn-bottom-hover-dark: oklch(0.555 0.094 252);
+  --brand-btn-top-active-dark: oklch(0.525 0.088 252);
+  --brand-btn-bottom-active-dark: oklch(0.475 0.092 252);
 
-  --warning-dark: oklch(0.8 0.135 74);
-  --warning-soft-dark: oklch(0.255 0.046 68);
-  --warning-border-dark: oklch(0.46 0.095 70);
+  /* Low-Chroma Semantic Accents (Dark) */
+  --repaired-dark: oklch(0.73 0.066 164);
+  --repaired-soft-dark: oklch(0.23 0.016 164);
+  --repaired-border-dark: oklch(0.35 0.028 164);
 
-  --deferred-dark: oklch(0.75 0.14 238);
-  --deferred-soft-dark: oklch(0.245 0.052 242);
-  --deferred-border-dark: oklch(0.44 0.095 242);
+  --warning-dark: oklch(0.78 0.074 72);
+  --warning-soft-dark: oklch(0.24 0.018 70);
+  --warning-border-dark: oklch(0.37 0.032 70);
 
-  --error-dark: oklch(0.73 0.165 22);
-  --error-soft-dark: oklch(0.245 0.05 22);
-  --error-border-dark: oklch(0.45 0.105 22);
+  --deferred-dark: oklch(0.74 0.074 246);
+  --deferred-soft-dark: oklch(0.235 0.02 246);
+  --deferred-border-dark: oklch(0.36 0.032 246);
 
-  --scrollbar-thumb-dark: oklch(0.46 0.035 258);
-  --scrollbar-track-dark: oklch(0.165 0.024 260);
+  --error-dark: oklch(0.73 0.085 22);
+  --error-soft-dark: oklch(0.24 0.02 22);
+  --error-border-dark: oklch(0.37 0.036 22);
 
-  /* --- Brand Gradient & Radii --- */
-  --brand-gradient: linear-gradient(135deg, #2563eb 0%, #38bdf8 100%);
-  --brand-gradient-hover: linear-gradient(135deg, #1d4ed8 0%, #0ea5e9 100%);
+  --scrollbar-thumb-dark: oklch(0.38 0.015 254);
+  --scrollbar-track-dark: transparent;
 
   /* --- Resolved Semantic Tokens (Light default) --- */
   --bg-canvas: var(--canvas-light);
@@ -113,6 +134,7 @@
   --bg-glass: var(--glass-light);
 
   --border-subtle: var(--border-subtle-light);
+  --border-divider: var(--border-divider-light);
   --border-strong: var(--border-strong-light);
   --border-inner: var(--border-inner-light);
 
@@ -122,11 +144,19 @@
 
   --accent: var(--accent-light);
   --accent-hover: var(--accent-hover-light);
+  --accent-active: var(--accent-active-light);
   --accent-soft: var(--accent-soft-light);
   --accent-text-soft: var(--accent-text-soft-light);
   --accent-border: var(--accent-border-light);
   --accent-ink: var(--accent-ink-light);
   --accent-glow: var(--accent-glow-light);
+
+  --brand-btn-top: var(--brand-btn-top-light);
+  --brand-btn-bottom: var(--brand-btn-bottom-light);
+  --brand-btn-top-hover: var(--brand-btn-top-hover-light);
+  --brand-btn-bottom-hover: var(--brand-btn-bottom-hover-light);
+  --brand-btn-top-active: var(--brand-btn-top-active-light);
+  --brand-btn-bottom-active: var(--brand-btn-bottom-active-light);
 
   --status-repaired: var(--repaired-light);
   --status-repaired-soft: var(--repaired-soft-light);
@@ -147,19 +177,26 @@
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --scrollbar-track: var(--scrollbar-track-light);
 
-  /* Soft Blue-Tinted Diffuse Shadows */
+  /* Whisper-Light Neutral Ambient Shadows */
+  --shadow-xs: 0 1px 2px oklch(0.25 0.015 250 / 0.04);
   --shadow-card:
-    0 10px 32px -12px oklch(0.5 0.18 255 / 0.14),
-    0 1px 2px oklch(0.32 0.08 255 / 0.04);
+    0 1px 2px oklch(0.25 0.015 250 / 0.04),
+    0 8px 24px -12px oklch(0.28 0.025 250 / 0.06);
   --shadow-float:
-    0 18px 44px -14px oklch(0.46 0.19 256 / 0.18),
-    0 2px 10px -2px oklch(0.36 0.12 256 / 0.07);
+    0 2px 6px -1px oklch(0.25 0.015 250 / 0.05),
+    0 14px 34px -14px oklch(0.28 0.025 250 / 0.09);
   --shadow-popover:
-    0 20px 48px -12px oklch(0.38 0.16 256 / 0.2),
-    0 4px 14px -4px oklch(0.32 0.1 256 / 0.08);
+    0 4px 12px -2px oklch(0.25 0.015 250 / 0.07),
+    0 18px 40px -12px oklch(0.26 0.02 250 / 0.12);
   --shadow-modal:
-    0 28px 68px -14px oklch(0.24 0.1 258 / 0.26),
-    0 8px 24px -8px oklch(0.24 0.1 258 / 0.12);
+    0 8px 20px -6px oklch(0.22 0.015 250 / 0.1),
+    0 26px 56px -14px oklch(0.22 0.018 250 / 0.18);
+  --shadow-brand-btn:
+    inset 0 1px 0 oklch(1 0 0 / 0.16),
+    0 1px 2px oklch(0.35 0.06 252 / 0.18);
+  --shadow-brand-btn-hover:
+    inset 0 1px 0 oklch(1 0 0 / 0.18),
+    0 3px 10px -3px oklch(0.35 0.06 252 / 0.24);
 
   /* Typography */
   --font-sans:
@@ -186,6 +223,7 @@
     --bg-active: var(--surface-active-dark);
     --bg-glass: var(--glass-dark);
     --border-subtle: var(--border-subtle-dark);
+    --border-divider: var(--border-divider-dark);
     --border-strong: var(--border-strong-dark);
     --border-inner: var(--border-inner-dark);
     --text-primary: var(--ink-primary-dark);
@@ -193,11 +231,18 @@
     --text-muted: var(--ink-muted-dark);
     --accent: var(--accent-dark);
     --accent-hover: var(--accent-hover-dark);
+    --accent-active: var(--accent-active-dark);
     --accent-soft: var(--accent-soft-dark);
     --accent-text-soft: var(--accent-text-soft-dark);
     --accent-border: var(--accent-border-dark);
     --accent-ink: var(--accent-ink-dark);
     --accent-glow: var(--accent-glow-dark);
+    --brand-btn-top: var(--brand-btn-top-dark);
+    --brand-btn-bottom: var(--brand-btn-bottom-dark);
+    --brand-btn-top-hover: var(--brand-btn-top-hover-dark);
+    --brand-btn-bottom-hover: var(--brand-btn-bottom-hover-dark);
+    --brand-btn-top-active: var(--brand-btn-top-active-dark);
+    --brand-btn-bottom-active: var(--brand-btn-bottom-active-dark);
     --status-repaired: var(--repaired-dark);
     --status-repaired-soft: var(--repaired-soft-dark);
     --status-repaired-border: var(--repaired-border-dark);
@@ -224,6 +269,7 @@
     --bg-active: light-dark(var(--surface-active-light), var(--surface-active-dark));
     --bg-glass: light-dark(var(--glass-light), var(--glass-dark));
     --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --border-divider: light-dark(var(--border-divider-light), var(--border-divider-dark));
     --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
     --border-inner: light-dark(var(--border-inner-light), var(--border-inner-dark));
     --text-primary: light-dark(var(--ink-primary-light), var(--ink-primary-dark));
@@ -231,11 +277,30 @@
     --text-muted: light-dark(var(--ink-muted-light), var(--ink-muted-dark));
     --accent: light-dark(var(--accent-light), var(--accent-dark));
     --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+    --accent-active: light-dark(var(--accent-active-light), var(--accent-active-dark));
     --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
     --accent-text-soft: light-dark(var(--accent-text-soft-light), var(--accent-text-soft-dark));
     --accent-border: light-dark(var(--accent-border-light), var(--accent-border-dark));
     --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
     --accent-glow: light-dark(var(--accent-glow-light), var(--accent-glow-dark));
+    --brand-btn-top: light-dark(var(--brand-btn-top-light), var(--brand-btn-top-dark));
+    --brand-btn-bottom: light-dark(var(--brand-btn-bottom-light), var(--brand-btn-bottom-dark));
+    --brand-btn-top-hover: light-dark(
+      var(--brand-btn-top-hover-light),
+      var(--brand-btn-top-hover-dark)
+    );
+    --brand-btn-bottom-hover: light-dark(
+      var(--brand-btn-bottom-hover-light),
+      var(--brand-btn-bottom-hover-dark)
+    );
+    --brand-btn-top-active: light-dark(
+      var(--brand-btn-top-active-light),
+      var(--brand-btn-top-active-dark)
+    );
+    --brand-btn-bottom-active: light-dark(
+      var(--brand-btn-bottom-active-light),
+      var(--brand-btn-bottom-active-dark)
+    );
     --status-repaired: light-dark(var(--repaired-light), var(--repaired-dark));
     --status-repaired-soft: light-dark(var(--repaired-soft-light), var(--repaired-soft-dark));
     --status-repaired-border: light-dark(var(--repaired-border-light), var(--repaired-border-dark));
@@ -255,21 +320,28 @@
   accent-color: var(--accent);
 }
 
-/* Explicit .dark class fallback + deeper midnight shadows */
+/* Explicit .dark class fallback + deeper neutral midnight shadows */
 .dark {
   color-scheme: dark;
+  --shadow-xs: 0 1px 2px oklch(0.05 0.01 254 / 0.35);
   --shadow-card:
     inset 0 1px 0 var(--border-inner-dark),
-    0 12px 32px -12px oklch(0.05 0.02 260 / 0.55);
+    0 10px 28px -12px oklch(0.05 0.012 254 / 0.5);
   --shadow-float:
     inset 0 1px 0 var(--border-inner-dark),
-    0 20px 48px -12px oklch(0.04 0.02 260 / 0.72);
+    0 18px 42px -12px oklch(0.04 0.012 254 / 0.65);
   --shadow-popover:
     inset 0 1px 0 var(--border-inner-dark),
-    0 20px 48px -10px oklch(0.04 0.02 260 / 0.78);
+    0 18px 44px -10px oklch(0.04 0.012 254 / 0.72);
   --shadow-modal:
     inset 0 1px 0 var(--border-inner-dark),
-    0 32px 72px -12px oklch(0.03 0.02 260 / 0.85);
+    0 28px 64px -12px oklch(0.03 0.012 254 / 0.8);
+  --shadow-brand-btn:
+    inset 0 1px 0 oklch(1 0 0 / 0.14),
+    0 1px 3px oklch(0.05 0.01 254 / 0.45);
+  --shadow-brand-btn-hover:
+    inset 0 1px 0 oklch(1 0 0 / 0.18),
+    0 4px 12px -3px oklch(0.05 0.01 254 / 0.58);
 }
 
 @media (forced-colors: active) {
@@ -279,12 +351,17 @@
     --bg-surface: Canvas;
     --bg-elevated: Canvas;
     --border-subtle: ButtonBorder;
+    --border-divider: ButtonBorder;
     --border-strong: ButtonText;
     --text-primary: CanvasText;
     --text-secondary: CanvasText;
     --text-muted: GrayText;
     --accent: Highlight;
     --accent-text-soft: HighlightText;
+    --status-repaired: CanvasText;
+    --status-warning: CanvasText;
+    --status-deferred: Highlight;
+    --status-error: CanvasText;
   }
 }
 
@@ -347,8 +424,8 @@ kbd,
   }
 
   *::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   *::-webkit-scrollbar-track {

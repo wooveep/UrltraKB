@@ -118,7 +118,7 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
               <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
               本地文件 / 目录
               {pendingPaths.length > 0 && (
-                <span className="rounded-full bg-[var(--accent)] px-1.5 text-[10px] text-white tabular-nums">
+                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 text-[10px] font-semibold text-[var(--accent-text-soft)] tabular-nums">
                   {pendingPaths.length}
                 </span>
               )}
@@ -128,16 +128,16 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
               role="tab"
               aria-selected={modeTab === "urls"}
               onClick={() => setModeTab("urls")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1 font-medium transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1 font-medium ${
                 modeTab === "urls"
-                  ? "bg-[var(--bg-surface)] text-[var(--accent-text-soft)] shadow-2xs"
+                  ? "bg-[var(--bg-surface)] text-[var(--accent-text-soft)] shadow-[var(--shadow-xs)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               <Globe className="h-3.5 w-3.5" aria-hidden="true" />
               批量 URL
               {parsedUrls.length > 0 && (
-                <span className="rounded-full bg-[var(--accent)] px-1.5 text-[10px] text-white tabular-nums">
+                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 text-[10px] font-semibold text-[var(--accent-text-soft)] tabular-nums">
                   {parsedUrls.length}
                 </span>
               )}
@@ -177,10 +177,10 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
                 setPendingPaths((prev) => Array.from(new Set([...prev, ...added])));
               }
             }}
-            className={`rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
+            className={`ukb-surface-transition rounded-2xl border border-dashed p-6 text-center ${
               dragOver
-                ? "border-[var(--accent)] bg-[var(--accent-soft)]/70"
-                : "border-[var(--accent-border)] bg-[var(--bg-elevated)]/55"
+                ? "border-[var(--accent)] bg-[var(--accent-soft)]/55"
+                : "border-[var(--border-strong)]/80 bg-[var(--bg-elevated)]/45"
             }`}
           >
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--bg-surface)] text-[var(--accent)] shadow-[var(--shadow-card)]">

@@ -187,7 +187,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
           {createErr && (
             <div
               role="alert"
-              className="rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-soft)] px-3 py-2 text-xs text-[var(--status-error)]"
+              className="ukb-semantic-card ukb-semantic-error rounded-lg px-3 py-2 text-xs text-[var(--status-error)]"
             >
               {createErr}
             </div>
@@ -256,7 +256,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
           ) : null}
 
           {repairNotice && (
-            <div className="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3 text-xs text-[var(--accent)]">
+            <div className="ukb-semantic-card ukb-semantic-accent rounded-lg p-3 text-xs text-[var(--text-primary)]">
               {repairNotice}
             </div>
           )}

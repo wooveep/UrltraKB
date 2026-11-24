@@ -1,6 +1,6 @@
 /* ============================================================================
- * Editorial AI Blue-White Markdown Typography (.ukb-markdown)
- * KaTeX, Mermaid, Shiki Code Cards, Wikilinks & Clickable Citation Pills
+ * Editorial Porcelain & Mist-Blue Markdown Typography (.ukb-markdown)
+ * KaTeX, Mermaid, Shiki Code Cards, Borderless Wikilinks & Citation Pills
  * ============================================================================ */
 
 .ukb-markdown {
@@ -64,15 +64,15 @@
 }
 
 .ukb-markdown a:not(.ukb-wikilink):not(.ukb-citation-badge) {
-  color: var(--accent);
+  color: var(--accent-text-soft);
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: var(--accent-border);
-  transition: color 120ms ease;
+  text-decoration-color: color-mix(in oklab, var(--accent) 32%, transparent);
 }
 
 .ukb-markdown a:not(.ukb-wikilink):not(.ukb-citation-badge):hover {
   color: var(--accent-hover);
+  text-decoration-color: var(--accent);
 }
 
 .ukb-markdown ul,
@@ -104,12 +104,12 @@
   font-size: 0.84em;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  padding: 0.1rem 0.4rem;
+  padding: 0.08rem 0.38rem;
   border-radius: 0.38rem;
-  color: var(--accent-text-soft);
+  color: var(--text-primary);
 }
 
-/* Enhanced Blue-White Shiki Code Card */
+/* Serene Neutral Shiki Code Card */
 .ukb-code-block {
   margin: 1.05rem 0;
   border-radius: 0.875rem;
@@ -117,7 +117,7 @@
   overflow: hidden;
   background: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 6px 20px -12px oklch(0.46 0.16 256 / 0.14);
+  box-shadow: var(--shadow-card);
 }
 
 .ukb-code-header {
@@ -136,7 +136,7 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 600;
-  color: var(--accent-text-soft);
+  color: var(--text-secondary);
 }
 
 .ukb-code-copy {
@@ -152,13 +152,12 @@
   font-size: 0.6875rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .ukb-code-copy:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent-text-soft);
+  background: color-mix(in oklab, var(--bg-surface) 94%, var(--accent) 6%);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .ukb-markdown pre {
@@ -195,7 +194,7 @@
 .ukb-markdown blockquote {
   margin: 0.95rem 0;
   padding: 0.65rem 1.1rem;
-  border-left: 3px solid var(--accent);
+  border-left: 2.5px solid var(--accent-border);
   background: var(--bg-elevated);
   border-radius: 0 0.75rem 0.75rem 0;
   color: var(--text-secondary);
@@ -237,7 +236,7 @@
 }
 
 .ukb-markdown tbody tr:nth-child(even) td {
-  background: color-mix(in oklab, var(--bg-elevated) 50%, transparent);
+  background: color-mix(in oklab, var(--bg-elevated) 45%, transparent);
 }
 
 .ukb-markdown img {
@@ -247,14 +246,15 @@
   margin: 0.9rem 0;
 }
 
+/* Soft Borderless Mist-Blue Wikilink Pill */
 .ukb-wikilink {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-  padding: 0.05rem 0.52rem;
+  padding: 0.04rem 0.5rem;
   margin: 0 0.08rem;
   border-radius: 9999px;
-  border: 1px solid var(--accent-border);
+  border: 1px solid transparent;
   background: var(--accent-soft);
   color: var(--accent-text-soft);
   font-size: 0.88em;
@@ -262,41 +262,51 @@
   line-height: 1.5;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .ukb-wikilink:hover {
-  background: color-mix(in oklab, var(--accent-soft) 70%, var(--accent) 30%);
-  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent-soft) 90%, var(--accent) 10%);
+  color: var(--accent-hover);
 }
 
+/* Restrained Borderless Citation Badge [1] */
 .ukb-citation-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.3rem;
-  height: 1.2rem;
-  padding: 0 0.34rem;
+  min-width: 1.25rem;
+  height: 1.15rem;
+  padding: 0 0.32rem;
   margin: 0 0.12rem;
   border-radius: 9999px;
-  border: 1px solid var(--accent-border);
+  border: 1px solid transparent;
   background: var(--accent-soft);
   color: var(--accent-text-soft);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 650;
+  font-size: 0.67rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   vertical-align: super;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
 
 .ukb-citation-badge:hover {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--accent-ink);
-  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ukb-citation-badge {
+    transition:
+      background-color var(--dur-fast) var(--ease-smooth),
+      color var(--dur-fast) var(--ease-smooth),
+      transform var(--dur-fast) var(--ease-smooth);
+  }
+
+  .ukb-citation-badge:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .ukb-mermaid-container {
@@ -321,5 +331,5 @@
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: 0.75rem;
-  background: color-mix(in oklab, var(--bg-elevated) 70%, transparent);
+  background: color-mix(in oklab, var(--bg-elevated) 60%, transparent);
 }

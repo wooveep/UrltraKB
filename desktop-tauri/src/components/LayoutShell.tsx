@@ -238,16 +238,16 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
       {/* Main Fluid Content Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {envBannerText && !dismissEnvHint && (
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-1.5 text-xs text-[var(--status-warning)]">
+          <div className="ukb-semantic-card ukb-semantic-warning flex shrink-0 items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-1.5 text-xs text-[var(--text-secondary)]">
             <div className="flex flex-wrap items-center gap-2">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--status-warning)]" aria-hidden="true" />
               <span>{envBannerText}</span>
               {runtimeEnv?.webview2DownloadUrl && (
                 <a
                   href={runtimeEnv.webview2DownloadUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-medium underline"
+                  className="inline-flex items-center gap-1 font-medium text-[var(--accent-text-soft)] underline"
                 >
                   下载 WebView2 离线安装包
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -257,7 +257,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
             <button
               type="button"
               onClick={() => setDismissEnvHint(true)}
-              className="cursor-pointer rounded-lg p-1 hover:bg-black/10"
+              className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               aria-label="关闭环境提示"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -280,9 +280,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
           aria-live="polite"
           className="ukb-glass pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-8"
         >
-          <div className="flex max-w-md flex-col items-center rounded-[24px] border-2 border-dashed border-[var(--accent)] bg-[var(--bg-surface)]/95 px-10 py-10 text-center shadow-[var(--shadow-modal)]">
-            <div className="ukb-hero-orb flex h-14 w-14 items-center justify-center rounded-2xl text-white">
-              <UploadCloud className="h-7 w-7" aria-hidden="true" />
+          <div className="flex max-w-md flex-col items-center rounded-[24px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-10 py-10 text-center shadow-[var(--shadow-modal)]">
+            <div className="ukb-hero-orb flex h-14 w-14 items-center justify-center rounded-2xl">
+              <UploadCloud className="h-6 w-6" aria-hidden="true" />
             </div>
             <h2 className="mt-4 text-base font-bold tracking-tight text-[var(--text-primary)]">
               松手即零拷贝导入资料

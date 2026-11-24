@@ -267,16 +267,16 @@ export const SettingsPage: React.FC = () => {
                   type="button"
                   onClick={() => setSection(id)}
                   aria-current={active ? "true" : undefined}
-                  className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all ${
+                  className={`ukb-interactive flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-left ${
                     active
-                      ? "border-[var(--accent-border)] bg-[var(--bg-surface)] text-[var(--accent-text-soft)] shadow-[var(--shadow-card)]"
+                      ? "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]"
                       : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                       active
-                        ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
+                        ? "bg-[var(--accent-soft)] text-[var(--accent)]"
                         : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
                     }`}
                   >

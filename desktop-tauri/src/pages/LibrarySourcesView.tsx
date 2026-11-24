@@ -305,10 +305,10 @@ export const LibrarySourcesView: React.FC = () => {
                 setPendingPaths((prev) => Array.from(new Set([...prev, ...added])));
               }
             }}
-            className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-dashed px-5 py-4 transition-all ${
+            className={`ukb-surface-transition flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed px-5 py-4 ${
               dragOver
-                ? "border-[var(--accent)] bg-[var(--accent-soft)]/70"
-                : "border-[var(--accent-border)]/75 bg-[var(--bg-elevated)]/55"
+                ? "border-[var(--accent)] bg-[var(--accent-soft)]/55"
+                : "border-[var(--border-strong)]/80 bg-[var(--bg-elevated)]/45"
             }`}
           >
             <div className="flex items-center gap-3.5">
@@ -360,7 +360,7 @@ export const LibrarySourcesView: React.FC = () => {
             {pendingPaths.map((p) => (
               <span
                 key={p}
-                className="inline-flex max-w-xs items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[11px] text-[var(--accent-text-soft)]"
+                className="inline-flex max-w-xs items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 font-mono text-[11px] text-[var(--accent-text-soft)]"
               >
                 <span className="truncate">{p}</span>
                 <button
@@ -382,7 +382,7 @@ export const LibrarySourcesView: React.FC = () => {
         <button
           type="button"
           onClick={() => setTaskDrawerOpen(true)}
-          className="ukb-card flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-left transition-all hover:border-[var(--accent-border)]"
+          className="ukb-card-interactive ukb-surface-transition flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-left"
         >
           <div className="flex items-center gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
@@ -609,7 +609,7 @@ export const LibrarySourcesView: React.FC = () => {
           ) : previewError ? (
             <div
               role="alert"
-              className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-soft)] p-3 text-[var(--status-error)]"
+              className="ukb-semantic-card ukb-semantic-error rounded-xl p-3 text-[var(--status-error)]"
             >
               {previewError}
             </div>
@@ -623,12 +623,12 @@ export const LibrarySourcesView: React.FC = () => {
                 </Badge>
               </div>
               {preview.lose_all_sources.length > 0 && (
-                <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] p-3">
+                <div className="ukb-semantic-card ukb-semantic-warning rounded-xl p-3">
                   <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-[var(--status-warning)]">
                     <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>将失去全部来源的页面 ({preview.lose_all_sources.length})</span>
                   </div>
-                  <ul className="max-h-28 list-disc space-y-0.5 overflow-y-auto pl-4 font-mono text-[11px]">
+                  <ul className="max-h-28 list-disc space-y-0.5 overflow-y-auto pl-4 font-mono text-[11px] text-[var(--text-secondary)]">
                     {preview.lose_all_sources.map((p) => (
                       <li key={p}>{p}</li>
                     ))}

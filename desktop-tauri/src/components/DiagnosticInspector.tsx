@@ -176,18 +176,18 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setCategory(tab.key)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
                     active
-                      ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                      ? "border-transparent bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span>{tab.label}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold tabular-nums ${
                       active
-                        ? "bg-white/20 text-inherit"
-                        : "bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                        ? "bg-[var(--bg-surface)]/80 text-[var(--accent-text-soft)]"
+                        : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
                     }`}
                   >
                     {tab.count}
@@ -215,7 +215,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                   return (
                     <div
                       key={`deferred-${page.page_path}`}
-                      className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[var(--status-deferred-border)] bg-[var(--status-deferred-soft)]/60 p-3"
+                      className="ukb-semantic-card ukb-semantic-deferred flex flex-wrap items-start justify-between gap-3 rounded-xl p-3"
                     >
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -229,7 +229,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                             {page.page_path}
                           </code>
                           {page.stage && (
-                            <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                            <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
                               {STAGE_LABELS[page.stage]}
                             </span>
                           )}
@@ -241,7 +241,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
 
                       {sourceId && onRetryPage && (
                         <Button
-                          variant="primary"
+                          variant="subtle"
                           size="xs"
                           loading={busy}
                           icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
@@ -259,11 +259,11 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                 const isAuto = item.severity === "auto_repaired";
                 const isSoft = item.severity === "soft_warning";
                 const tone: BadgeTone = isAuto ? "repaired" : isSoft ? "warning" : "error";
-                const cardSurface = isAuto
-                  ? "border-[var(--status-repaired-border)] bg-[var(--status-repaired-soft)]/50"
+                const semanticStrip = isAuto
+                  ? "ukb-semantic-repaired"
                   : isSoft
-                    ? "border-[var(--status-warning-border)] bg-[var(--status-warning-soft)]/50"
-                    : "border-[var(--status-error-border)] bg-[var(--status-error-soft)]/50";
+                    ? "ukb-semantic-warning"
+                    : "ukb-semantic-error";
 
                 const pageBusy =
                   Boolean(item.target_path) &&
@@ -273,7 +273,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                 return (
                   <div
                     key={`${item.code}-${item.target_path ?? index}-${index}`}
-                    className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3 ${cardSurface}`}
+                    className={`ukb-semantic-card ${semanticStrip} flex flex-wrap items-start justify-between gap-3 rounded-xl p-3`}
                   >
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -294,7 +294,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                         <code className="font-mono text-[11px] text-[var(--text-muted)]">
                           {item.code}
                         </code>
-                        <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                        <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                           {STAGE_LABELS[item.stage] ?? item.stage}
                         </span>
                         {item.target_path && (
@@ -316,7 +316,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                               aria-hidden="true"
                             />
                             <span>修复动作：</span>
-                            <code className="rounded bg-[var(--bg-surface)] px-1.5 py-0.2 font-mono text-[10px] text-[var(--status-repaired)]">
+                            <code className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.2 font-mono text-[10px] text-[var(--status-repaired)]">
                               {item.repair_action}
                             </code>
                           </span>
@@ -332,7 +332,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                         sourceId &&
                         onRetryPage && (
                           <Button
-                            variant="primary"
+                            variant="subtle"
                             size="xs"
                             loading={pageBusy}
                             icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}

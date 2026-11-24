@@ -32,7 +32,7 @@ export function highlightText(content: string, keyword: string): React.ReactNode
     part.toLowerCase() === q.toLowerCase() ? (
       <mark
         key={idx}
-        className="rounded bg-[var(--accent-soft)] px-0.5 text-[var(--accent-text-soft)] ring-1 ring-[var(--accent-border)]"
+        className="rounded bg-[var(--accent-soft)] px-0.5 text-[var(--accent-text-soft)]"
       >
         {part}
       </mark>
@@ -262,10 +262,10 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
                     setSelectedTargetPath(item.path);
                     void runVerifyCitation(item.path, item.target);
                   }}
-                  className={`max-w-full cursor-pointer truncate rounded-full border px-2.5 py-0.5 font-mono text-[10px] transition-colors ${
+                  className={`max-w-full cursor-pointer truncate rounded-full border px-2.5 py-0.5 font-mono text-[10px] ${
                     active
-                      ? "border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      ? "border-transparent bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   [{idx + 1}] {item.path}
@@ -342,7 +342,13 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
         {(verifying || verifyResult || verifyError) && (
           <section
             aria-label="引文核验结果"
-            className="space-y-2.5 rounded-2xl border border-[var(--accent-border)]/70 bg-[var(--bg-elevated)]/70 p-3.5"
+            className={`ukb-semantic-card space-y-2.5 rounded-2xl p-3.5 ${
+              verifyError
+                ? "ukb-semantic-error"
+                : verifying
+                  ? "ukb-semantic-accent"
+                  : "ukb-semantic-repaired"
+            }`}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
@@ -385,10 +391,10 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
               <p className="text-[11px] leading-relaxed text-[var(--status-error)]">{verifyError}</p>
             ) : verifyResult ? (
               <>
-                <p className="rounded-xl bg-[var(--accent-soft)]/80 px-3 py-2 text-[11px] leading-relaxed text-[var(--accent-text-soft)]">
+                <p className="rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                   {verifyResult.note}
                 </p>
-                <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3">
                   <pre className="whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-[var(--text-primary)]">
                     {renderedVerifiedExcerpt}
                   </pre>

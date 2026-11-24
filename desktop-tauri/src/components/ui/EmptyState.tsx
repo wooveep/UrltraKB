@@ -18,7 +18,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className = "",
 }) => (
   <div
-    className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--accent-border)] bg-[var(--bg-elevated)]/55 text-center ${
+    className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 text-center ${
       compact ? "px-5 py-8" : "px-8 py-14"
     } ${className}`}
   >

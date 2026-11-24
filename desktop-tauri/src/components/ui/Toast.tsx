@@ -2,13 +2,13 @@ import React from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { useAppStore, type ToastTone } from "../../store/useAppStore";
 
-const TONE_STYLES: Record<ToastTone, { border: string; icon: React.ReactNode }> = {
+const TONE_STYLES: Record<ToastTone, { accent: string; icon: React.ReactNode }> = {
   info: {
-    border: "border-[var(--accent-border)]",
+    accent: "ukb-semantic-accent",
     icon: <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />,
   },
   success: {
-    border: "border-[var(--status-repaired-border)]",
+    accent: "ukb-semantic-repaired",
     icon: (
       <CheckCircle2
         className="h-4 w-4 shrink-0 text-[var(--status-repaired)]"
@@ -17,7 +17,7 @@ const TONE_STYLES: Record<ToastTone, { border: string; icon: React.ReactNode }> 
     ),
   },
   warning: {
-    border: "border-[var(--status-warning-border)]",
+    accent: "ukb-semantic-warning",
     icon: (
       <AlertTriangle
         className="h-4 w-4 shrink-0 text-[var(--status-warning)]"
@@ -26,7 +26,7 @@ const TONE_STYLES: Record<ToastTone, { border: string; icon: React.ReactNode }> 
     ),
   },
   error: {
-    border: "border-[var(--status-error-border)]",
+    accent: "ukb-semantic-error",
     icon: (
       <AlertCircle className="h-4 w-4 shrink-0 text-[var(--status-error)]" aria-hidden="true" />
     ),
@@ -51,7 +51,7 @@ export const ToastCenter: React.FC = () => {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-[var(--bg-surface)] px-3.5 py-3 shadow-[var(--shadow-popover)] ${style.border}`}
+              className={`ukb-semantic-card ${style.accent} pointer-events-auto flex items-start gap-2.5 rounded-xl px-3.5 py-3 shadow-[var(--shadow-popover)]`}
             >
               {style.icon}
               <div className="min-w-0 flex-1">
@@ -83,7 +83,7 @@ export const ToastCenter: React.FC = () => {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-[var(--bg-surface)] px-3.5 py-3 shadow-[var(--shadow-popover)] ${style.border}`}
+              className={`ukb-semantic-card ${style.accent} pointer-events-auto flex items-start gap-2.5 rounded-xl px-3.5 py-3 shadow-[var(--shadow-popover)]`}
             >
               {style.icon}
               <div className="min-w-0 flex-1">

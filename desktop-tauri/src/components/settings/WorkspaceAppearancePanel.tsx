@@ -70,32 +70,32 @@ export const WorkspaceAppearancePanel: React.FC = () => {
     {
       mode: "light",
       title: "晨雾蓝白（默认）",
-      subtitle: "极净冰雾蓝白画布与纯白浮岛",
+      subtitle: "静谧微冷瓷白画布与雾霾蓝点缀",
       icon: Sun,
-      previewBg: "#F5F8FF",
-      previewSidebar: "#EDF3FF",
+      previewBg: "#FAFBFD",
+      previewSidebar: "#F5F7FA",
       previewCard: "#FFFFFF",
-      previewAccent: "#2563EB",
+      previewAccent: "#486896",
     },
     {
       mode: "dark",
       title: "深邃午夜蓝",
-      subtitle: "低眩光深海靛蓝与通透天蓝高亮",
+      subtitle: "低饱和静谧暗岩蓝与柔和雾蓝点缀",
       icon: Moon,
-      previewBg: "#0A1224",
-      previewSidebar: "#070D1B",
-      previewCard: "#121E36",
-      previewAccent: "#60A5FA",
+      previewBg: "#161B24",
+      previewSidebar: "#12161E",
+      previewCard: "#1F2633",
+      previewAccent: "#7E9CC4",
     },
     {
       mode: "system",
       title: "跟随系统",
       subtitle: `当前系统外观：${osPrefersDark ? "深色" : "浅色"}`,
       icon: Laptop,
-      previewBg: osPrefersDark ? "#0A1224" : "#F5F8FF",
-      previewSidebar: osPrefersDark ? "#070D1B" : "#EDF3FF",
-      previewCard: osPrefersDark ? "#121E36" : "#FFFFFF",
-      previewAccent: "#38BDF8",
+      previewBg: osPrefersDark ? "#161B24" : "#FAFBFD",
+      previewSidebar: osPrefersDark ? "#12161E" : "#F5F7FA",
+      previewCard: osPrefersDark ? "#1F2633" : "#FFFFFF",
+      previewAccent: osPrefersDark ? "#7E9CC4" : "#486896",
     },
   ];
 
@@ -119,10 +119,10 @@ export const WorkspaceAppearancePanel: React.FC = () => {
                 type="button"
                 onClick={() => setThemeMode(card.mode)}
                 aria-pressed={selected}
-                className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${
+                className={`ukb-surface-transition flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left ${
                   selected
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)]/35 shadow-2xs"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-border)]"
+                    ? "border-[var(--accent-border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-2 ring-[var(--accent-soft)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 {/* Mini Client Preview Thumbnail */}

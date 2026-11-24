@@ -40,11 +40,11 @@ export const KbSwitcherDropdown: React.FC<KbSwitcherDropdownProps> = ({
         aria-expanded={open}
         aria-label="切换知识库工作区"
         title={compact ? activeKb || "选择知识库" : undefined}
-        className={`flex w-full cursor-pointer items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] shadow-2xs transition-all hover:border-[var(--accent-border)] hover:shadow-xs ${
+        className={`ukb-interactive flex w-full cursor-pointer items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] hover:border-[var(--border-strong)] ${
           compact ? "h-9 justify-center px-0" : "h-9 px-2.5"
         }`}
       >
-        <span className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
+        <span className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--accent-text-soft)]">
           <Database className="h-3 w-3" aria-hidden="true" />
         </span>
         {!compact && (

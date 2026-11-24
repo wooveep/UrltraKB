@@ -151,10 +151,10 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                 type="button"
                 onClick={() => applyPreset(preset)}
                 aria-pressed={selected}
-                className={`group flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left transition-all ${
+                className={`ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left ${
                   selected
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)]/70 shadow-2xs ring-2 ring-[var(--accent)]/15"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface)]"
+                    ? "border-[var(--accent-border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-2 ring-[var(--accent-soft)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
                 }`}
               >
                 <div className="flex w-full items-center justify-between gap-2">
@@ -162,8 +162,8 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                     <span
                       className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs font-bold ${
                         selected
-                          ? "ukb-brand-btn text-white"
-                          : "bg-[var(--bg-surface)] text-[var(--accent-text-soft)] shadow-2xs"
+                          ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                          : "bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-[var(--shadow-xs)]"
                       }`}
                     >
                       {preset.id === "ollama" ? (
@@ -174,14 +174,14 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                         <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                     </span>
-                    <span className="text-xs font-bold text-[var(--text-primary)]">
+                    <span className="text-xs font-semibold text-[var(--text-primary)]">
                       {preset.name}
                     </span>
                   </div>
                   {selected ? (
                     <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                   ) : preset.badge ? (
-                    <Badge tone="accent">{preset.badge}</Badge>
+                    <Badge tone="neutral">{preset.badge}</Badge>
                   ) : null}
                 </div>
                 <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
@@ -204,7 +204,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                   if (tpl.model) onModelChange(tpl.model);
                   if (tpl.base_url !== undefined) onApiBaseChange(tpl.base_url ?? "");
                 }}
-                className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text-soft)]"
+                className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               >
                 {tpl.name}
               </button>
@@ -262,8 +262,14 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
           </div>
         </div>
 
-        {/* Prominent Azure Test Connection Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 px-4 py-3">
+        {/* Unified Neutral Connection Test Strip with Delicate Semantic Accent */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ${
+            probeStatus
+              ? `ukb-semantic-card ${probeStatus.ok ? "ukb-semantic-repaired" : "ukb-semantic-error"}`
+              : "border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55"
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-2.5 text-xs">
             {testingModel ? (
               <>
@@ -285,17 +291,9 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                     aria-hidden="true"
                   />
                 )}
-                <span
-                  className={
-                    probeStatus.ok
-                      ? "font-medium text-[var(--status-repaired)]"
-                      : "font-medium text-[var(--status-error)]"
-                  }
-                >
-                  {probeStatus.text}
-                </span>
+                <span className="font-medium text-[var(--text-primary)]">{probeStatus.text}</span>
                 {probeStatus.latencyMs != null && (
-                  <Badge tone="accent">{probeStatus.latencyMs} ms</Badge>
+                  <Badge tone="neutral">{probeStatus.latencyMs} ms</Badge>
                 )}
               </>
             ) : (
@@ -309,10 +307,10 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
           </div>
 
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
             loading={testingModel}
-            icon={<Play className="h-3.5 w-3.5" aria-hidden="true" />}
+            icon={<Play className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
             onClick={onTestModel}
           >
             测试连接

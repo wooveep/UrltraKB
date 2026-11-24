@@ -6,7 +6,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
- * Native <dialog> Modal & Right Slide-Over Drawer Containment + Motion
+ * Native <dialog> Modal & Right Slide-Over Drawer Containment + Smooth Motion
  * ============================================================================ */
 
 @layer base {
@@ -23,7 +23,7 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: oklch(0.2 0.04 258 / 0.32);
+  background: oklch(0.2 0.018 252 / 0.24);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
   overflow: hidden;
@@ -31,29 +31,70 @@ dialog::backdrop {
 }
 
 dialog.ukb-drawer-dialog::backdrop {
-  background: oklch(0.24 0.05 258 / 0.14);
-  backdrop-filter: blur(1.5px);
-  -webkit-backdrop-filter: blur(1.5px);
+  background: oklch(0.22 0.018 252 / 0.12);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   dialog[open]:not(.ukb-drawer-dialog) {
-    animation: ukb-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: ukb-dialog-in var(--dur-base) var(--ease-smooth);
   }
 
   dialog[open].ukb-drawer-dialog {
-    animation: ukb-drawer-slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: ukb-drawer-slide-in var(--dur-panel) var(--ease-smooth);
   }
 
   dialog[open]::backdrop {
-    animation: ukb-fade-in 160ms ease-out;
+    animation: ukb-fade-in var(--dur-fast) var(--ease-smooth);
+  }
+
+  /* Unified serene transitions for all interactive desktop controls */
+  :where(button, a, input, textarea, select, summary) {
+    transition-property: background-color, border-color, color, box-shadow, opacity;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease-smooth);
+  }
+
+  .ukb-interactive {
+    transition:
+      background-color var(--dur-fast) var(--ease-smooth),
+      border-color var(--dur-fast) var(--ease-smooth),
+      color var(--dur-fast) var(--ease-smooth),
+      box-shadow var(--dur-fast) var(--ease-smooth),
+      opacity var(--dur-fast) var(--ease-smooth),
+      transform var(--dur-fast) var(--ease-smooth);
+  }
+
+  .ukb-surface-transition {
+    transition:
+      background-color var(--dur-base) var(--ease-smooth),
+      border-color var(--dur-base) var(--ease-smooth),
+      box-shadow var(--dur-base) var(--ease-smooth),
+      transform var(--dur-base) var(--ease-smooth);
+  }
+
+  .ukb-panel-transition {
+    transition:
+      width var(--dur-panel) var(--ease-smooth),
+      opacity var(--dur-base) var(--ease-smooth),
+      transform var(--dur-panel) var(--ease-smooth);
+  }
+
+  .ukb-hover-actions {
+    transition: opacity var(--dur-fast) var(--ease-smooth);
+  }
+
+  .ukb-brand-btn:active:not(:disabled),
+  .ukb-btn:active:not(:disabled) {
+    transform: scale(0.985);
   }
 }
 
 @keyframes ukb-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.98);
+    transform: translateY(-6px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -63,8 +104,8 @@ dialog.ukb-drawer-dialog::backdrop {
 
 @keyframes ukb-drawer-slide-in {
   from {
-    opacity: 0.4;
-    transform: translateX(36px);
+    opacity: 0.45;
+    transform: translateX(28px);
   }
   to {
     opacity: 1;
@@ -87,7 +128,7 @@ dialog.ukb-drawer-dialog::backdrop {
     opacity: 1;
   }
   50% {
-    opacity: 0.42;
+    opacity: 0.45;
   }
 }
 
@@ -108,7 +149,7 @@ dialog.ukb-drawer-dialog::backdrop {
 
 .ukb-motion-pulse {
   @media (prefers-reduced-motion: no-preference) {
-    animation: ukb-pulse-soft 2s ease-in-out infinite;
+    animation: ukb-pulse-soft 2.2s ease-in-out infinite;
   }
 }
 
@@ -120,7 +161,7 @@ dialog.ukb-drawer-dialog::backdrop {
 
 .ukb-motion-progress {
   @media (prefers-reduced-motion: no-preference) {
-    animation: ukb-pulse-soft 1.4s ease-in-out infinite;
+    animation: ukb-pulse-soft 1.5s ease-in-out infinite;
   }
   @media (prefers-reduced-motion: reduce) {
     animation: ukb-pulse-soft 6s ease-in-out infinite;
@@ -129,14 +170,13 @@ dialog.ukb-drawer-dialog::backdrop {
 
 .ukb-motion-shimmer {
   @media (prefers-reduced-motion: no-preference) {
-    animation: ukb-shimmer-bar 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation: ukb-shimmer-bar 1.8s var(--ease-smooth) infinite;
   }
 }
 
 /* Reveal hover actions on keyboard focus and touch devices (natural-interactions) */
 .ukb-hover-actions {
   opacity: 0;
-  transition: opacity 140ms ease;
 }
 
 .group:hover .ukb-hover-actions,
@@ -174,7 +214,7 @@ dialog.ukb-drawer-dialog::backdrop {
 }
 
 /* ============================================================================
- * Pure Blue & White Surface Utilities
+ * Serene Porcelain & Mist-Blue Surface & Button Grammar
  * ============================================================================ */
 
 .ukb-card {
@@ -183,10 +223,40 @@ dialog.ukb-drawer-dialog::backdrop {
   box-shadow: var(--shadow-card);
 }
 
+.ukb-card-interactive {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.ukb-card-interactive:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-float);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ukb-card-interactive:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+}
+
 .ukb-float-island {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-float);
+}
+
+.ukb-composer-island {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-float);
+}
+
+.ukb-composer-island:focus-within {
+  border-color: color-mix(in oklab, var(--border-strong) 62%, var(--accent) 38%);
+  box-shadow:
+    var(--shadow-float),
+    0 0 0 3px var(--accent-glow);
 }
 
 .ukb-glass {
@@ -195,34 +265,141 @@ dialog.ukb-drawer-dialog::backdrop {
   -webkit-backdrop-filter: blur(14px);
 }
 
+/* Unified Restrained Button Variants (4%-8% oklab color-mix hover softening) */
 .ukb-brand-btn {
-  background: var(--brand-gradient);
+  background: linear-gradient(180deg, var(--brand-btn-top), var(--brand-btn-bottom));
   color: #ffffff;
-  box-shadow: 0 8px 20px -8px var(--accent-glow);
-  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-brand-btn);
 }
 
 .ukb-brand-btn:hover:not(:disabled) {
-  background: var(--brand-gradient-hover);
-  box-shadow: 0 12px 26px -8px var(--accent-glow);
+  background: linear-gradient(180deg, var(--brand-btn-top-hover), var(--brand-btn-bottom-hover));
+  box-shadow: var(--shadow-brand-btn-hover);
 }
 
 .ukb-brand-btn:active:not(:disabled) {
-  transform: scale(0.985);
+  background: linear-gradient(180deg, var(--brand-btn-top-active), var(--brand-btn-bottom-active));
 }
 
+.ukb-brand-mark {
+  background: linear-gradient(180deg, var(--brand-btn-top), var(--brand-btn-bottom));
+  color: #ffffff;
+  box-shadow: var(--shadow-brand-btn);
+}
+
+.ukb-btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.ukb-btn-secondary:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--bg-surface) 95%, var(--accent) 5%);
+  border-color: var(--border-strong);
+}
+
+.ukb-btn-subtle {
+  background-color: var(--accent-soft);
+  color: var(--accent-text-soft);
+  border: 1px solid transparent;
+}
+
+.ukb-btn-subtle:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--accent-soft) 92%, var(--accent) 8%);
+}
+
+.ukb-btn-ghost {
+  background-color: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+}
+
+.ukb-btn-ghost:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--bg-hover) 85%, transparent);
+  color: var(--text-primary);
+}
+
+.ukb-btn-danger {
+  background-color: var(--bg-surface);
+  color: var(--status-error);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.ukb-btn-danger:hover:not(:disabled) {
+  background-color: color-mix(in oklab, var(--bg-surface) 93%, var(--status-error) 7%);
+  border-color: var(--status-error-border);
+}
+
+/* Unified Neutral Semantic Cards — Pure White Surface + 2.5px Left Low-Chroma Strip */
+.ukb-semantic-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xs);
+}
+
+.ukb-semantic-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 2.5px;
+  border-radius: 0 999px 999px 0;
+  background-color: var(--semantic-tone, var(--border-strong));
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .ukb-semantic-card {
+    border-left: 3px solid CanvasText;
+  }
+}
+
+.ukb-semantic-repaired {
+  --semantic-tone: var(--status-repaired);
+}
+
+.ukb-semantic-warning {
+  --semantic-tone: var(--status-warning);
+}
+
+.ukb-semantic-deferred {
+  --semantic-tone: var(--status-deferred);
+}
+
+.ukb-semantic-error {
+  --semantic-tone: var(--status-error);
+}
+
+.ukb-semantic-accent {
+  --semantic-tone: var(--accent);
+}
+
+/* Serene Porcelain Glass Hero Emblem (replaces loud solid cobalt square) */
 .ukb-hero-orb {
-  background:
-    radial-gradient(circle at 30% 25%, #60a5fa 0%, #2563eb 58%, #1d4ed8 100%);
+  background: linear-gradient(
+    180deg,
+    var(--bg-surface) 0%,
+    color-mix(in oklab, var(--bg-surface) 84%, var(--accent-soft) 16%) 100%
+  );
+  border: 1px solid var(--border-subtle);
+  color: var(--accent);
   box-shadow:
-    0 18px 42px -10px oklch(0.56 0.21 258 / 0.48),
-    inset 0 1px 1px oklch(1 0 0 / 0.45);
+    inset 0 1px 0 var(--border-inner),
+    inset 0 -10px 20px -12px color-mix(in oklab, var(--accent) 16%, transparent),
+    0 10px 26px -14px oklch(0.32 0.035 252 / 0.14),
+    0 2px 6px -2px oklch(0.25 0.02 250 / 0.05);
 }
 
 .ukb-hero-backdrop {
   background: radial-gradient(
-    ellipse 68% 44% at 50% 0%,
-    color-mix(in oklab, var(--accent-soft) 72%, transparent),
+    ellipse 64% 40% at 50% 0%,
+    color-mix(in oklab, var(--accent-soft) 36%, transparent),
     transparent 74%
   );
 }
@@ -231,8 +408,8 @@ dialog.ukb-drawer-dialog::backdrop {
   background-color: var(--bg-canvas);
   background-image: radial-gradient(
     circle,
-    color-mix(in oklab, var(--accent) 20%, var(--border-subtle)) 1.15px,
-    transparent 1.15px
+    color-mix(in oklab, var(--border-strong) 55%, transparent) 1px,
+    transparent 1px
   );
   background-size: 24px 24px;
 }
