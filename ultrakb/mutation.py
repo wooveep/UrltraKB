@@ -39,8 +39,79 @@ class RecoveryRequired(RuntimeError):
     """The KB needs explicit repair before normal reads or writes can resume."""
 
 
+class DocumentRollbackIsolatedError(RuntimeError):
+    """A single-document rollback failed and was isolated without locking the whole KB."""
+
+
+_KB_METADATA_FILES = frozenset({"wiki/index.md", "index.md"})
+_SINGLE_DOC_OP_PREFIXES = ("add", "import", "doc", "compile", "save-answer")
+
+
 def repair_marker(kb_dir: Path) -> Path:
     return kb_dir / ".ultrakb" / "needs-repair.json"
+
+
+def isolated_journals_dir(kb_dir: Path) -> Path:
+    return kb_dir / ".ultrakb" / "isolated-journals"
+
+
+def _touches_kb_metadata(kb_dir: Path, entries: dict[Path, Path | None]) -> bool:
+    root = kb_dir.resolve()
+    for target in entries:
+        try:
+            rel = target.resolve().relative_to(root).as_posix()
+        except ValueError:
+            return True
+        if rel == ".ultrakb" or rel.startswith(".ultrakb/") or rel in _KB_METADATA_FILES:
+            return True
+        if rel in {"wiki", "raw"}:
+            return True
+    return False
+
+
+def _is_single_document_operation(
+    kb_dir: Path, operation: str, entries: dict[Path, Path | None]
+) -> bool:
+    if not entries or _touches_kb_metadata(kb_dir, entries):
+        return False
+    op = operation.strip().lower()
+    return any(op == prefix or op.startswith(prefix) for prefix in _SINGLE_DOC_OP_PREFIXES)
+
+
+def isolate_failed_journal(
+    kb_dir: Path, snapshot: MutationSnapshot, error: BaseException | None = None
+) -> Path:
+    """Quarantine one failed document journal so the rest of the KB stays writable."""
+    from ultrakb.compilation_report import report_diagnostic
+    from ultrakb.validation_policy import DiagnosticItem, PipelineStage, ValidationSeverity
+
+    target_dir = isolated_journals_dir(kb_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    record = snapshot._journal_data("isolated")
+    if error is not None:
+        record["error_type"] = type(error).__name__
+        record["error_message"] = str(error)
+    dest = target_dir / snapshot.journal_path.name
+    try:
+        atomic_write_json(dest, record)
+        snapshot.journal_path.unlink(missing_ok=True)
+    except Exception:
+        logger.warning("Could not move isolated journal %s", snapshot.journal_path.name)
+    report_diagnostic(
+        DiagnosticItem(
+            code="document_rollback_isolated",
+            severity=ValidationSeverity.SOFT_WARNING,
+            stage=PipelineStage.PUBLISHING.value,
+            message=(
+                f"单文档操作 {snapshot.operation} 回滚失败，"
+                f"已隔离日志 {snapshot.journal_path.name}，未锁定整库写入"
+            ),
+            target_path=str(dest),
+            repair_action="isolated_document_journal",
+            recoverable=True,
+        )
+    )
+    return dest
 
 
 def mark_needs_repair(kb_dir: Path, journal_path: Path, error: BaseException | None = None) -> None:
@@ -509,17 +580,13 @@ def mutation_scope(
     delegated_lease: DelegatedWriteLease | None = None,
     hardlink_dirs: set[Path] | None = None,
     checkpoint: bool = False,
+    kb_wide: bool = False,
 ):
     """Commit a protected multi-file change, retaining evidence if rollback fails.
 
-    The caller holds the KB write lease for the entire scope, or the explicit
-    shared-state lock when transacting global settings. Journal paths and
-    recovery targets remain contained within the supplied root. Post-commit
-    cleanup is best effort; it can never undo a committed result.
-    A computation checkpoint commits independently, only on private paths that
-    cannot be restored by an enclosing publication transaction.
-    SDK child tasks may receive an explicit revocable lease from that owner;
-    copied contexts alone never confer general lock reentrancy.
+    Single-document rollback failures are isolated to ``.ultrakb/isolated-journals/``
+    so they do not lock the whole KB read-only. Only whole-KB metadata corruption
+    (or explicit ``kb_wide=True``) writes ``needs-repair.json``.
     """
     from ultrakb.locks import file_write_lock_held
 
@@ -536,9 +603,16 @@ def mutation_scope(
         if snapshot.committed_on_disk():
             snapshot.discard_best_effort()
             raise
-        if snapshot.rollback_best_effort() is not None:
-            mark_needs_repair(kb_dir, snapshot.journal_path)
-            raise RecoveryRequired(f"Knowledge base needs repair: {kb_dir}")
+        rollback_err = snapshot.rollback_best_effort()
+        if rollback_err is not None:
+            if not kb_wide and _is_single_document_operation(kb_dir, operation, snapshot.entries):
+                isolate_failed_journal(kb_dir, snapshot, rollback_err)
+                raise DocumentRollbackIsolatedError(
+                    "Single-document rollback failed and was isolated "
+                    f"({snapshot.journal_path.name})"
+                ) from rollback_err
+            mark_needs_repair(kb_dir, snapshot.journal_path, rollback_err)
+            raise RecoveryRequired(f"Knowledge base needs repair: {kb_dir}") from rollback_err
         snapshot.discard_best_effort()
         raise
     snapshot.discard_best_effort()

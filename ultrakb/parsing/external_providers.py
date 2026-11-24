@@ -2,8 +2,9 @@
 
 Implements :class:`MinerUApiParser`, :class:`DoclingServeParser`, and
 :class:`VlmOcrParser` against configurable endpoints/API keys/timeouts with
-health probing and automatic fallback to :class:`BuiltinLightParser` so no
-external failure ever blocks an ingest batch.
+health probing. Providers surface explicit failures on unavailability or
+remote errors so :class:`~ultrakb.parsing.registry.ParserRegistry` can advance
+through the candidate chain and handle fallback uniformly.
 """
 
 from __future__ import annotations
@@ -13,13 +14,11 @@ import hashlib
 import logging
 import mimetypes
 import time
-from dataclasses import replace
 from pathlib import Path
 
 import httpx
 import pymupdf
 
-from ultrakb.parsing.builtin_light import BuiltinLightParser
 from ultrakb.parsing.contracts import (
     ExtractedAsset,
     LayoutMode,
@@ -54,7 +53,7 @@ def _normalize_base_url(endpoint: str | None) -> str | None:
 
 
 class _HttpExternalParser:
-    """Shared HTTP lifecycle, health probing, and light-fallback wrapper."""
+    """Shared HTTP lifecycle and health probing for external document parsers."""
 
     capabilities: ParserCapabilities
     health_paths: tuple[str, ...] = ("/health",)
@@ -63,11 +62,9 @@ class _HttpExternalParser:
         self,
         *,
         config: ParserConfig | None = None,
-        fallback: BuiltinLightParser | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._config = config or ParserConfig(provider_id=self.capabilities.provider_id)
-        self._fallback = fallback or BuiltinLightParser()
         self._transport = transport
 
     def _client(self, timeout: float) -> httpx.Client:
@@ -140,49 +137,6 @@ class _HttpExternalParser:
             latency_ms=latency_ms,
         )
 
-    def _fallback_parse(
-        self,
-        source_path: Path,
-        options: ParseOptions,
-        reason: str,
-    ) -> ParsedDocument:
-        diag = DiagnosticItem(
-            code="parser_fallback_builtin_light",
-            severity=ValidationSeverity.AUTO_REPAIRED,
-            stage=PipelineStage.PARSING.value,
-            message=(
-                f"外部解析器 {self.capabilities.provider_id} 不可用或请求失败（{reason}），"
-                "已自动降级回内置轻量解析器"
-            ),
-            target_path=str(source_path),
-            repair_action="fallback_to_builtin_light",
-            recoverable=True,
-            suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
-        )
-        if self._fallback.capabilities.supports_extension(source_path.suffix):
-            fallback_doc = self._fallback.parse(source_path, options=options)
-            return replace(
-                fallback_doc,
-                diagnostics=(diag, *fallback_doc.diagnostics),
-                metadata={
-                    **dict(fallback_doc.metadata),
-                    "fallback_from": self.capabilities.provider_id,
-                    "fallback_reason": reason,
-                },
-            )
-        return ParsedDocument(
-            markdown="",
-            pages=(),
-            assets=(),
-            layout_mode=LayoutMode.RETAINED_ONLY,
-            provider_id=self._fallback.capabilities.provider_id,
-            diagnostics=(diag,),
-            metadata={
-                "fallback_from": self.capabilities.provider_id,
-                "fallback_reason": reason,
-            },
-        )
-
     def _parse_remote(
         self, source_path: Path, *, base_url: str, options: ParseOptions
     ) -> ParsedDocument:
@@ -194,11 +148,13 @@ class _HttpExternalParser:
             raise FileNotFoundError(f"Source file not found: {path}")
         ok, reason = self.is_available(self._config)
         if not ok:
-            return self._fallback_parse(path, options, reason or "provider unavailable")
+            raise RuntimeError(reason or f"{self.capabilities.provider_id} unavailable")
         base_url = _normalize_base_url(self._config.endpoint)
         assert base_url is not None
         try:
             return self._parse_remote(path, base_url=base_url, options=options)
+        except RuntimeError:
+            raise
         except Exception as exc:
             logger.warning(
                 "External parser %s failed on %s: %s",
@@ -206,7 +162,9 @@ class _HttpExternalParser:
                 path.name,
                 exc,
             )
-            return self._fallback_parse(path, options, str(exc))
+            raise RuntimeError(
+                f"External parser {self.capabilities.provider_id} failed: {exc}"
+            ) from exc
 
 
 class MinerUApiParser(_HttpExternalParser):

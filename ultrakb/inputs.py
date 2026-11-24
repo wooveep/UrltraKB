@@ -6,13 +6,21 @@ import hashlib
 import json
 import shutil
 import tempfile
+import time
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
+from ultrakb.compilation_report import report_diagnostic
 from ultrakb.file_digest import hash_file
+from ultrakb.validation_policy import (
+    DEFAULT_INPUT_CHANGED_RETRIES,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationSeverity,
+)
 
 TEXT_SOURCE_EXTENSIONS = {".md", ".markdown", ".txt", ".csv", ".xml", ".html", ".htm"}
 IMAGE_SOURCE_EXTENSIONS = {".md", ".markdown", ".html", ".htm"}
@@ -94,22 +102,50 @@ def validate_source_root(source: Path, root: Path | None) -> None:
         raise ValueError("Watched input moved outside its original raw directory")
 
 
-def copy_stable(source: Path, target: Path) -> str:
-    """Copy bytes and verify their version before using them for any processing."""
-    before = source.stat()
-    shutil.copy2(source, target)
-    digest = hash_file(target)
-    current = hash_file(source)
-    after = source.stat()
-    if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
-        after.st_dev,
-        after.st_ino,
-        after.st_size,
-        after.st_mtime_ns,
-    ) or digest != current:
+_COPY_STABLE_RETRY_DELAY = 0.05
+
+
+def copy_stable(
+    source: Path,
+    target: Path,
+    *,
+    max_retries: int = DEFAULT_INPUT_CHANGED_RETRIES,
+    retry_delay: float | None = None,
+) -> str:
+    """Copy bytes and verify their version, retrying briefly if mtime/ino changes."""
+    delay = _COPY_STABLE_RETRY_DELAY if retry_delay is None else retry_delay
+    attempts = max(0, max_retries)
+    for attempt in range(attempts + 1):
+        before = source.stat()
+        shutil.copy2(source, target)
+        digest = hash_file(target)
+        current = hash_file(source)
+        after = source.stat()
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) == (
+            after.st_dev,
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+        ) and digest == current:
+            if attempt > 0:
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="input_changed_retry_succeeded",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.ACQUIRING.value,
+                        message=f"输入文件 {source.name} 在第 {attempt} 次重试后读取稳定",
+                        target_path=str(source),
+                        repair_action=f"retried_copy_stable_{attempt}",
+                    )
+                )
+            return digest
         target.unlink(missing_ok=True)
+        if attempt < attempts:
+            if delay > 0:
+                time.sleep(delay * (attempt + 1))
+            continue
         raise InputChanged(f"Input changed while preparing: {source.name}")
-    return digest
+    raise InputChanged(f"Input changed while preparing: {source.name}")
 
 
 @dataclass(frozen=True)

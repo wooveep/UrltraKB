@@ -191,7 +191,15 @@ def test_libreoffice_provider_fallback_when_unavailable(
     ok, reason = provider.is_available(ParserConfig(provider_id="local_libreoffice"))
     assert ok is False and reason
 
-    result = provider.parse(docx_path, options=ParseOptions())
+    # Direct provider call surfaces explicit failure instead of silently falling back
+    with pytest.raises(RuntimeError):
+        provider.parse(docx_path, options=ParseOptions())
+
+    # ParserRegistry handles unified fallback along the candidate chain
+    registry = ParserRegistry(preferred_provider="local_libreoffice")
+    registry.register(BuiltinLightParser())
+    registry.register(provider)
+    result = registry.parse(docx_path, options=ParseOptions(preferred_provider="local_libreoffice"))
     assert result.provider_id == "builtin_light"
     assert "Hello from DOCX Parser Test" in result.markdown
     assert any(
@@ -279,13 +287,20 @@ def test_external_http_providers_parse_probe_and_fallback(tmp_path: Path):
     assert v_doc.pages[0].ocr_applied is True
     assert "OCR Transcribed Text" in v_doc.markdown
 
-    # Failure auto-degrades to builtin_light without raising
+    # Direct external failure raises; ParserRegistry chains & auto-degrades to builtin_light
+    failing_vlm_cfg = ParserConfig(provider_id="vlm_ocr", endpoint="http://127.0.0.1:18083")
     failing_vlm = VlmOcrParser(
-        config=ParserConfig(provider_id="vlm_ocr", endpoint="http://127.0.0.1:18083"),
+        config=failing_vlm_cfg,
         transport=httpx.MockTransport(lambda _req: httpx.Response(503, text="overloaded")),
     )
     assert failing_vlm.probe().available is False
-    fb_doc = failing_vlm.parse(pdf, options=ParseOptions())
+    with pytest.raises(RuntimeError):
+        failing_vlm.parse(pdf, options=ParseOptions())
+
+    reg = ParserRegistry(preferred_provider="vlm_ocr")
+    reg.register(BuiltinLightParser())
+    reg.register(failing_vlm, failing_vlm_cfg)
+    fb_doc = reg.parse(pdf, options=ParseOptions(preferred_provider="vlm_ocr"))
     assert fb_doc.provider_id == "builtin_light"
     assert any(
         d.code == "parser_fallback_builtin_light" and d.severity is ValidationSeverity.AUTO_REPAIRED

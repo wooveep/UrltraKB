@@ -3,8 +3,10 @@
 import asyncio
 import logging
 import time
+from collections.abc import Mapping
 from contextlib import ExitStack
 from dataclasses import replace
+from typing import Any
 
 from ultrakb.compilation_report import CompilationIncomplete, compilation_attempt
 from ultrakb.context.workers import run_blocking
@@ -21,7 +23,15 @@ from ultrakb.storage.diagnostics_store import DiagnosticsStore
 from ultrakb.storage.knowledge_store import KnowledgeStore, PublicationConflict
 from ultrakb.storage.pending_store import PendingStore
 from ultrakb.storage.wiki_projection import ProjectionConflict
-from ultrakb.validation_policy import DEFAULT_VALIDATION_MODE, parse_validation_mode
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationPolicy,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 from .connection_failures import operation_error_message
 from .publications import sync_publication
@@ -29,6 +39,29 @@ from .recompilation import RecompileResult
 from .task_stages import task_stage
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_snapshot_policy(config: Mapping[str, Any]) -> ValidationPolicy:
+    mode = parse_validation_mode(config.get("validation_mode"), default=DEFAULT_VALIDATION_MODE)
+    base = ValidationPolicy.for_mode(mode)
+    overrides = config.get("validation_policy")
+    if not isinstance(overrides, Mapping):
+        return base
+    return ValidationPolicy(
+        mode=base.mode,
+        allow_partial_publish=bool(
+            overrides.get("allow_partial_publish", base.allow_partial_publish)
+        ),
+        enable_llm_link_disambiguation=bool(
+            overrides.get("enable_llm_link_disambiguation", base.enable_llm_link_disambiguation)
+        ),
+        conservative_context_window=int(
+            overrides.get("conservative_context_window", base.conservative_context_window)
+        ),
+        input_changed_retries=int(
+            overrides.get("input_changed_retries", base.input_changed_retries)
+        ),
+    )
 
 
 def _import_root(scope, context, source_revision_id):
@@ -212,9 +245,8 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
     base = scope.knowledge
     execution = context.storage_execution
     config = context.snapshot.values()["effective"]
-    validation_mode = parse_validation_mode(
-        config.get("validation_mode"), default=DEFAULT_VALIDATION_MODE
-    )
+    validation_policy = _resolve_snapshot_policy(config)
+    validation_mode = validation_policy.mode
     store = KnowledgeStore(base.root, base.identity)
     pending = PendingStore(base.root, base.identity)
     work = pending.enqueue(
@@ -308,7 +340,7 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                     compile_binding(
                         checkpoints, view_id=scope.view_id, document=target.doc_name, inputs=inputs
                     ),
-                    compilation_attempt(policy=validation_mode) as report,
+                    compilation_attempt(policy=validation_policy) as report,
                 ):
                     options = {
                         "max_concurrency": max_concurrency or config.get("compile_concurrency", 4),
@@ -387,19 +419,96 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                             diag_store.resolve_all_deferred_pages(target.source_id)
                     except Exception:
                         logger.warning("Could not persist compilation diagnostics", exc_info=True)
+        rebased_once = False
         if (
             candidate is not None
             and candidate["status"] != "accepted"
             and (candidate["conflicts"] or candidate["status"] == "superseded")
         ):
-            context._storage_result = "completed"
-            return RecompileResult(
-                "blocked",
-                target.doc_name,
-                proposal_id=candidate["proposal_id"],
-                message="Compiled changes retained; review before replacing human content",
-                unfinished=("import_review",),
+            baseline_advanced = (
+                "knowledge_baseline_changed" in candidate["conflicts"]
+                or candidate["status"] == "superseded"
             )
+            if validation_mode is ValidationMode.LENIENT and baseline_advanced:
+                rebase_result = candidates.rebase_or_split(
+                    candidate,
+                    execution,
+                    allow_partial_publish=validation_policy.allow_partial_publish,
+                )
+                rebased_once = True
+                if rebase_result["action"] == "rebased":
+                    candidate = rebase_result["candidate"]
+                    prepared = candidate["prepared"]
+                    try:
+                        DiagnosticsStore(base.root, base.identity).record_diagnostics(
+                            target.source_id,
+                            [
+                                DiagnosticItem(
+                                    code="import_rebased_on_head",
+                                    severity=ValidationSeverity.AUTO_REPAIRED,
+                                    stage=PipelineStage.PUBLISHING.value,
+                                    message=(
+                                        "基线并发推进且无人工冲突页，"
+                                        "已在最新 head 自动执行增量 rebase 发布"
+                                    ),
+                                    repair_action="rebased_on_latest_head",
+                                )
+                            ],
+                            source_revision_id=target.source_revision_id,
+                            unit_id=target.unit_id,
+                            unit_revision_id=target.unit_revision_id,
+                            execution_id=execution.execution_id,
+                        )
+                    except Exception:
+                        logger.warning("Could not persist rebase diagnostic", exc_info=True)
+                elif rebase_result["action"] == "split":
+                    candidate = rebase_result["candidate"]
+                    published_pages = rebase_result["published_pages"]
+                    if rebase_result.get("published_prepared") is not None:
+                        try:
+                            sync_publication(
+                                base.root, base.identity, rebase_result["published_prepared"]
+                            )
+                        except Exception:
+                            logger.warning(
+                                "Could not sync non-conflicted published pages", exc_info=True
+                            )
+                    try:
+                        DiagnosticsStore(base.root, base.identity).record_diagnostics(
+                            target.source_id,
+                            [
+                                DiagnosticItem(
+                                    code="import_partial_conflict_isolated",
+                                    severity=ValidationSeverity.SOFT_WARNING,
+                                    stage=PipelineStage.PUBLISHING.value,
+                                    message=(
+                                        f"已照常发布 {len(published_pages)} 个无冲突页，"
+                                        f"仅 {len(rebase_result['conflicts'])} 个真正冲突页转入待审"
+                                    ),
+                                    repair_action="published_clean_pages_isolated_conflicts",
+                                    recoverable=True,
+                                )
+                            ],
+                            source_revision_id=target.source_revision_id,
+                            unit_id=target.unit_id,
+                            unit_revision_id=target.unit_revision_id,
+                            execution_id=execution.execution_id,
+                        )
+                    except Exception:
+                        logger.warning(
+                            "Could not persist partial conflict diagnostic", exc_info=True
+                        )
+            if candidate["status"] != "accepted" and (
+                candidate["conflicts"] or candidate["status"] == "superseded"
+            ):
+                context._storage_result = "completed"
+                return RecompileResult(
+                    "blocked",
+                    target.doc_name,
+                    proposal_id=candidate["proposal_id"],
+                    message="Compiled changes retained; review before replacing human content",
+                    unfinished=("import_review",),
+                )
         with task_stage(context, "knowledge.publish.v1", unit_revision_id=target.unit_revision_id):
             try:
                 publication = store.publish(
@@ -407,6 +516,40 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                     check_cancelled=context.check_stop,
                     execution_id=execution.execution_id,
                 )
+            except PublicationConflict:
+                publication = store.committed_publication(prepared)
+                if (
+                    publication is None
+                    and not rebased_once
+                    and candidate is not None
+                    and validation_mode is ValidationMode.LENIENT
+                ):
+                    retry_rebase = candidates.rebase_or_split(
+                        candidate,
+                        execution,
+                        allow_partial_publish=validation_policy.allow_partial_publish,
+                    )
+                    if retry_rebase["action"] == "rebased":
+                        candidate = retry_rebase["candidate"]
+                        prepared = candidate["prepared"]
+                        publication = store.publish(
+                            prepared,
+                            check_cancelled=context.check_stop,
+                            execution_id=execution.execution_id,
+                        )
+                    elif retry_rebase["action"] == "split":
+                        context._storage_result = "completed"
+                        return RecompileResult(
+                            "blocked",
+                            target.doc_name,
+                            proposal_id=retry_rebase["candidate"]["proposal_id"],
+                            message=(
+                                "Compiled changes retained; review before replacing human content"
+                            ),
+                            unfinished=("import_review",),
+                        )
+                if publication is None:
+                    raise
             except Exception:
                 publication = store.committed_publication(prepared)
                 if publication is None:

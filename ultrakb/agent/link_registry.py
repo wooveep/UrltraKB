@@ -10,6 +10,7 @@ from pathlib import Path
 from ultrakb import frontmatter
 from ultrakb.agent.page_response import PageResponseError, load_protocol_json
 from ultrakb.compilation_report import (
+    active_enable_llm_link_disambiguation,
     active_validation_mode,
     report_compile_issue,
     report_diagnostic,
@@ -19,6 +20,7 @@ from ultrakb.validation_policy import (
     DiagnosticItem,
     PipelineStage,
     ValidationMode,
+    ValidationPolicy,
     ValidationSeverity,
     parse_validation_mode,
 )
@@ -198,19 +200,34 @@ class FrozenLinkRegistry:
         *,
         field="content",
         resolutions=None,
-        policy: ValidationMode | str | None = None,
+        policy: ValidationPolicy | ValidationMode | str | None = None,
         enable_llm_disambiguation: bool | None = None,
+        enable_llm_link_disambiguation: bool | None = None,
     ):
-        mode = (
-            parse_validation_mode(policy)
-            if policy is not None
-            else active_validation_mode(ValidationMode.LENIENT)
-        )
-        disambiguate = (
-            mode is ValidationMode.STRICT
-            if enable_llm_disambiguation is None
+        explicit_flag = (
+            enable_llm_link_disambiguation
+            if enable_llm_link_disambiguation is not None
             else enable_llm_disambiguation
         )
+        if isinstance(policy, ValidationPolicy):
+            mode = policy.mode
+            disambiguate = (
+                policy.enable_llm_link_disambiguation if explicit_flag is None else explicit_flag
+            )
+        elif policy is not None:
+            mode = parse_validation_mode(policy)
+            disambiguate = (
+                ValidationPolicy.for_mode(mode).enable_llm_link_disambiguation
+                if explicit_flag is None
+                else explicit_flag
+            )
+        else:
+            mode = active_validation_mode(ValidationMode.LENIENT)
+            disambiguate = (
+                active_enable_llm_link_disambiguation(default=(mode is ValidationMode.STRICT))
+                if explicit_flag is None
+                else explicit_flag
+            )
         chunks: list[str] = []
         cursor = 0
         errors: list[dict] = []
@@ -287,8 +304,9 @@ class FrozenLinkRegistry:
         raw,
         *,
         resolutions=None,
-        policy: ValidationMode | str | None = None,
+        policy: ValidationPolicy | ValidationMode | str | None = None,
         enable_llm_disambiguation: bool | None = None,
+        enable_llm_link_disambiguation: bool | None = None,
     ):
         try:
             value = load_protocol_json(raw)
@@ -306,6 +324,7 @@ class FrozenLinkRegistry:
                     resolutions=resolutions,
                     policy=policy,
                     enable_llm_disambiguation=enable_llm_disambiguation,
+                    enable_llm_link_disambiguation=enable_llm_link_disambiguation,
                 )
             except PageResponseError as error:
                 if error.code not in {"page_link_ambiguous", "page_link_unresolved"}:

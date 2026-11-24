@@ -13,18 +13,38 @@ from typing import Callable
 
 import pymupdf
 
-from ultrakb.config import resolve_effective_config
+from ultrakb.compilation_report import report_diagnostic
+from ultrakb.config import (
+    resolve_effective_config,
+    resolve_parser_configs,
+    resolve_validation_mode,
+)
 from ultrakb.images import convert_pdf_with_images, extract_base64_images
 from ultrakb.inputs import PreparedInput
 from ultrakb.locks import (
+    LockCancelled,
     PrivateMaterialization,
+    atomic_write_bytes,
     atomic_write_json,
     atomic_write_text,
 )
-from ultrakb.processing_policy import ProcessingDecision, classify_pdf
+from ultrakb.mutation import RecoveryRequired
+from ultrakb.parsing.contracts import ParsedDocument, ParseOptions
+from ultrakb.parsing.registry import create_default_parser_registry
+from ultrakb.processing_policy import ProcessingDecision, classify_markdown_tokens, classify_pdf
 from ultrakb.source_records import TextDecoding
+from ultrakb.text_measurement import measure_markdown
+from ultrakb.validation_policy import (
+    DiagnosticItem,
+    PipelineStage,
+    SuggestedAction,
+    ValidationMode,
+    ValidationSeverity,
+)
 
 logger = logging.getLogger(__name__)
+
+_EXTERNAL_PARSER_PROVIDERS = frozenset({"mineru_api", "docling_serve", "vlm_ocr"})
 
 
 @dataclass
@@ -42,6 +62,8 @@ class ConvertResult:
     pdf_path: Path | None = None
     office_path: Path | None = None
     cnki_path: Path | None = None
+    diagnostics: tuple[DiagnosticItem, ...] = ()
+    parser_provider: str | None = None
 
 
 def _portable_path(resolved_path: Path, resolved_kb: Path) -> str:
@@ -64,6 +86,142 @@ def get_pdf_page_count(path: Path) -> int:
     """Return the number of pages in the PDF at *path* using pymupdf."""
     with pymupdf.open(str(path)) as doc:
         return doc.page_count
+
+
+def _materialize_parsed_document(
+    parsed: ParsedDocument,
+    *,
+    doc_name: str,
+    sources_dir: Path,
+    images_dir: Path,
+    config: dict,
+    source_ext: str,
+) -> tuple[str, Path, ProcessingDecision]:
+    """Persist a ``ParsedDocument`` into standard wiki source markdown, JSON, and image assets."""
+    image_refs_by_page: dict[int | None, list[dict[str, str]]] = {}
+    markdown = parsed.markdown
+    for asset in parsed.assets:
+        target_path = images_dir / asset.filename
+        if asset.storage_path is not None and asset.storage_path.is_file():
+            if asset.storage_path.resolve() != target_path.resolve():
+                shutil.copy2(asset.storage_path, target_path)
+        elif asset.data is not None:
+            atomic_write_bytes(target_path, asset.data)
+        rel_path = f"sources/images/{doc_name}/{asset.filename}"
+        image_refs_by_page.setdefault(asset.page_number, []).append({"path": rel_path})
+        markdown = markdown.replace(
+            f"]({asset.filename})", f"](images/{doc_name}/{asset.filename})"
+        )
+
+    if parsed.pages:
+        page_records: list[dict] = []
+        for page in parsed.pages:
+            page_md = page.markdown
+            for asset in parsed.assets:
+                if asset.page_number == page.page_number:
+                    page_md = page_md.replace(
+                        f"]({asset.filename})", f"](images/{doc_name}/{asset.filename})"
+                    )
+            page_records.append(
+                {
+                    "page": page.page_number,
+                    "content": page_md,
+                    "images": image_refs_by_page.get(page.page_number, []),
+                }
+            )
+    else:
+        all_images = [img for imgs in image_refs_by_page.values() for img in imgs]
+        page_records = [{"page": 1, "content": markdown, "images": all_images}]
+
+    atomic_write_json(sources_dir / f"{doc_name}.json", page_records, ensure_ascii=False)
+    dest_md = sources_dir / f"{doc_name}.md"
+    atomic_write_text(dest_md, markdown)
+
+    if parsed.pages and source_ext == ".pdf":
+        processing = classify_pdf(len(parsed.pages), config)
+    else:
+        processing = classify_markdown_tokens(measure_markdown(markdown))
+    return markdown, dest_md, processing
+
+
+def _convert_with_parser_registry(
+    prepared: Path,
+    src: Path,
+    kb_dir: Path,
+    *,
+    doc_name: str,
+    raw_dest: Path,
+    file_hash: str,
+    source_identity: str,
+    sources_dir: Path,
+    images_dir: Path,
+    config: dict,
+    validation_mode: ValidationMode,
+    preferred_provider: str,
+    parser_configs: dict,
+    fallback_reason: str | None = None,
+) -> ConvertResult:
+    registry = create_default_parser_registry(
+        configs=parser_configs,
+        preferred_provider=preferred_provider,
+    )
+    parsed = registry.parse(
+        prepared,
+        options=ParseOptions(
+            validation_mode=validation_mode,
+            preferred_provider=preferred_provider,
+            asset_output_dir=images_dir,
+        ),
+        preferred_provider=preferred_provider,
+    )
+    if (
+        validation_mode is ValidationMode.STRICT
+        and preferred_provider != "builtin_light"
+        and parsed.provider_id != preferred_provider
+    ):
+        raise RuntimeError(
+            f"Configured parser provider {preferred_provider!r} failed in strict mode "
+            f"(fell back to {parsed.provider_id!r})"
+        )
+    diagnostics = list(parsed.diagnostics)
+    if fallback_reason and not any(d.code == "parser_fallback_builtin_light" for d in diagnostics):
+        diagnostics.insert(
+            0,
+            DiagnosticItem(
+                code="parser_fallback_builtin_light",
+                severity=ValidationSeverity.AUTO_REPAIRED,
+                stage=PipelineStage.PARSING.value,
+                message=(
+                    f"Office/LibreOffice 转换不可用或失败（{fallback_reason}），"
+                    "已自动降级内置轻量解析器继续导入"
+                ),
+                target_path=str(src),
+                repair_action="fallback_to_builtin_light",
+                recoverable=True,
+                suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
+            ),
+        )
+    for item in diagnostics:
+        report_diagnostic(item)
+    _, dest_md, processing = _materialize_parsed_document(
+        parsed,
+        doc_name=doc_name,
+        sources_dir=sources_dir,
+        images_dir=images_dir,
+        config=config,
+        source_ext=src.suffix.lower(),
+    )
+    return ConvertResult(
+        raw_path=raw_dest,
+        source_path=dest_md,
+        file_hash=file_hash,
+        doc_name=doc_name,
+        source_identity=source_identity,
+        processing=processing,
+        is_long_doc=processing.execution_mode == "segmented",
+        diagnostics=tuple(diagnostics),
+        parser_provider=parsed.provider_id,
+    )
 
 
 def convert_document(
@@ -150,6 +308,8 @@ def _convert_prepared_document(
         # Load config & state
         # ------------------------------------------------------------------
         config = resolve_effective_config(kb_dir)[0]
+        validation_mode = resolve_validation_mode(config)
+        active_provider, parser_configs = resolve_parser_configs(kb_dir)
         processing = None
         artifact_root = staging_dir if staging_dir is not None else kb_dir
         if not isinstance(doc_name, str) or _sanitize_stem(doc_name) != doc_name:
@@ -168,27 +328,92 @@ def _convert_prepared_document(
             shutil.copy2(prepared, raw_dest)
 
         # ------------------------------------------------------------------
-        # 3. PDF long-doc detection
+        # 3. External parser provider / Office / CNKI / PDF routing
         # ------------------------------------------------------------------
-        from ultrakb.inputs import CNKI_SOURCE_EXTENSIONS, OFFICE_SOURCE_EXTENSIONS
+        from ultrakb.inputs import (
+            CNKI_SOURCE_EXTENSIONS,
+            OFFICE_SOURCE_EXTENSIONS,
+            TEXT_SOURCE_EXTENSIONS,
+        )
 
-        pdf_input = prepared if src.suffix.lower() == ".pdf" else None
+        ext = src.suffix.lower()
+        sources_dir = artifact_root / "wiki" / "sources"
+        images_dir = artifact_root / "wiki" / "sources" / "images" / doc_name
+
+        if (
+            active_provider in _EXTERNAL_PARSER_PROVIDERS
+            and ext not in CNKI_SOURCE_EXTENSIONS
+            and ext not in TEXT_SOURCE_EXTENSIONS
+        ):
+            sources_dir.mkdir(parents=True, exist_ok=True)
+            images_dir.mkdir(parents=True, exist_ok=True)
+            return _convert_with_parser_registry(
+                prepared,
+                src,
+                kb_dir,
+                doc_name=doc_name,
+                raw_dest=raw_dest,
+                file_hash=file_hash,
+                source_identity=source_identity,
+                sources_dir=sources_dir,
+                images_dir=images_dir,
+                config=config,
+                validation_mode=validation_mode,
+                preferred_provider=active_provider,
+                parser_configs=parser_configs,
+            )
+
+        pdf_input = prepared if ext == ".pdf" else None
         internal_pdf = office_path = cnki_path = None
-        if src.suffix.lower() in OFFICE_SOURCE_EXTENSIONS:
+        if ext in OFFICE_SOURCE_EXTENSIONS:
             from ultrakb.office.convert import convert_office
 
             internal_pdf = raw_dir / f"{doc_name}.pdf"
-            office_path = convert_office(
-                kb_dir,
-                prepared,
-                internal_pdf,
-                check_stop=check_stop,
-                expected_identity=office_identity,
-            )
-            pdf_input = internal_pdf
-        elif src.suffix.lower() in CNKI_SOURCE_EXTENSIONS:
+            try:
+                office_path = convert_office(
+                    kb_dir,
+                    prepared,
+                    internal_pdf,
+                    check_stop=check_stop,
+                    expected_identity=office_identity,
+                    validation_mode=validation_mode,
+                )
+                pdf_input = internal_pdf
+            except (LockCancelled, RecoveryRequired):
+                raise
+            except Exception as exc:
+                if validation_mode is ValidationMode.STRICT:
+                    raise
+                logger.warning(
+                    "Office conversion failed for %s (%s); falling back via ParserRegistry",
+                    src.name,
+                    exc,
+                )
+                sources_dir.mkdir(parents=True, exist_ok=True)
+                images_dir.mkdir(parents=True, exist_ok=True)
+                fallback_provider = (
+                    "local_libreoffice"
+                    if active_provider == "local_libreoffice"
+                    else "builtin_light"
+                )
+                return _convert_with_parser_registry(
+                    prepared,
+                    src,
+                    kb_dir,
+                    doc_name=doc_name,
+                    raw_dest=raw_dest,
+                    file_hash=file_hash,
+                    source_identity=source_identity,
+                    sources_dir=sources_dir,
+                    images_dir=images_dir,
+                    config=config,
+                    validation_mode=validation_mode,
+                    preferred_provider=fallback_provider,
+                    parser_configs=parser_configs,
+                    fallback_reason=str(exc),
+                )
+        elif ext in CNKI_SOURCE_EXTENSIONS:
             from ultrakb.cnki.convert import prepare_cnki
-            from ultrakb.locks import atomic_write_bytes
 
             pdf, record = prepare_cnki(
                 kb_dir, ready, check_stop=check_stop, expected_identity=cnki_identity
@@ -222,14 +447,10 @@ def _convert_prepared_document(
         # ------------------------------------------------------------------
         # 4/5. Convert to Markdown
         # ------------------------------------------------------------------
-        sources_dir = artifact_root / "wiki" / "sources"
         sources_dir.mkdir(parents=True, exist_ok=True)
-        images_dir = artifact_root / "wiki" / "sources" / "images" / doc_name
         images_dir.mkdir(parents=True, exist_ok=True)
 
-        from ultrakb.inputs import TEXT_SOURCE_EXTENSIONS
-
-        if src.suffix.lower() in TEXT_SOURCE_EXTENSIONS:
+        if ext in TEXT_SOURCE_EXTENSIONS:
             from ultrakb.processing_policy import classify_markdown_tokens
             from ultrakb.text_formats import normalize_text_document
 

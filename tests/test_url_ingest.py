@@ -313,15 +313,17 @@ def test_fetch_html_warns_on_short_extraction(tmp_path, capsys):
 
 
 def test_fetch_html_aborts_when_trafilatura_extracts_nothing(tmp_path):
-    """trafilatura.extract returning None means the page is essentially
-    empty (JS-only, paywall HTML, etc.). We error out rather than save
-    an empty .md."""
+    """When both trafilatura and BeautifulSoup extract no readable text
+    (e.g. a pure JS shell), we error out rather than save an empty .md."""
     sniff_head = b"<html>"
     resp = _fake_response(body=sniff_head, headers={"Content-Type": "text/html"})
 
     with (
         patch("urllib.request.urlopen", return_value=resp),
-        patch("trafilatura.fetch_url", return_value="<html>empty</html>"),
+        patch(
+            "trafilatura.fetch_url",
+            return_value="<html><body><script>window.__APP__=1;</script></body></html>",
+        ),
         patch("trafilatura.extract", return_value=None),
     ):
         result = fetch_url_to_raw("https://js-only.example.com", tmp_path)

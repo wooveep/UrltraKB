@@ -307,6 +307,260 @@ class ImportCandidates:
         )
         return self.retain(prepared, base, execution, original_id=candidate["original_id"])
 
+    def _load_candidate_metadata(self, proposal_id):
+        with storage_stage(self.root, self.identity, read_only=True) as db:
+            claim = db.connection.execute(
+                "SELECT intent_id FROM ukb_revision_import WHERE revision_id = ?",
+                (proposal_id,),
+            ).fetchone()
+            work = PendingStore._job(db.connection, claim[0])
+            inputs = db.connection.execute(
+                "SELECT unit_revision_id, index_revision_id FROM ukb_revision_inputs "
+                "WHERE revision_id = ? ORDER BY unit_revision_id",
+                (proposal_id,),
+            ).fetchall()
+            page_inputs: dict[str, list[str]] = {}
+            for path, unit in db.connection.execute(
+                "SELECT path, unit_revision_id FROM ukb_revision_page_inputs "
+                "WHERE revision_id = ? ORDER BY path, unit_revision_id",
+                (proposal_id,),
+            ).fetchall():
+                page_inputs.setdefault(path, []).append(unit)
+            generated = dict(
+                db.connection.execute(
+                    "SELECT path, digest FROM ukb_revision_generated WHERE revision_id = ?",
+                    (proposal_id,),
+                ).fetchall()
+            )
+        return work, inputs, page_inputs, generated
+
+    @staticmethod
+    def _merge_index_bytes(
+        old_bytes: bytes | None, head_bytes: bytes | None, cand_bytes: bytes
+    ) -> bytes:
+        if head_bytes is None:
+            return cand_bytes
+        try:
+            old_lines = (old_bytes or b"").decode("utf-8").splitlines()
+            head_text = head_bytes.decode("utf-8")
+            head_lines = head_text.splitlines()
+            cand_lines = cand_bytes.decode("utf-8").splitlines()
+        except UnicodeDecodeError:
+            return cand_bytes
+        added = [line for line in cand_lines if line.strip() and line not in old_lines]
+        merged = list(head_lines)
+        for line in added:
+            if line not in merged:
+                merged.append(line)
+        trailing = "\n" if head_text.endswith("\n") or not merged else "\n"
+        return ("\n".join(merged) + trailing).encode("utf-8")
+
+    def rebase_or_split(
+        self,
+        candidate,
+        execution,
+        *,
+        allow_partial_publish: bool = True,
+    ) -> dict:
+        """Rebase onto latest head; publish clean pages and hold only true conflicts."""
+        proposal_id = candidate["proposal_id"]
+        view_id = candidate["view_id"]
+        store = KnowledgeStore(self.root, self.identity)
+        old_base = store.bind(candidate["prepared"].expected_publication, view_id=view_id)
+        head = store.bind(view_id=view_id)
+        work, inputs, page_inputs, generated = self._load_candidate_metadata(proposal_id)
+
+        old_files = old_base.files()
+        head_files = head.files()
+        cand_files = self.files(proposal_id)
+        delta_paths = [
+            path
+            for path in sorted(old_files.keys() | cand_files.keys())
+            if old_files.get(path) != cand_files.get(path)
+        ]
+        delta_bytes: dict[str, bytes | None] = {}
+        for path in delta_paths:
+            if path in cand_files:
+                raw = self.read_file(proposal_id, path)
+                if path == "index.md" and old_files.get(path) != head_files.get(path):
+                    raw = self._merge_index_bytes(
+                        old_base.read(path) if path in old_files else None,
+                        head.read(path) if path in head_files else None,
+                        raw,
+                    )
+                delta_bytes[path] = raw
+            else:
+                delta_bytes[path] = None
+
+        merged_digests = dict(head_files)
+        for path in delta_paths:
+            if path in cand_files:
+                merged_digests[path] = cand_files[path]
+            else:
+                merged_digests.pop(path, None)
+
+        with storage_stage(self.root, self.identity, read_only=True) as db:
+            from .import_review_assets import only_image_relocations
+
+            real_conflicts = {
+                path
+                for path in protected_knowledge_pages(
+                    head_files, merged_digests, head.generated_baselines()
+                )
+                if not only_image_relocations(db, path, head_files, merged_digests)
+            }
+        if head.publication_id != old_base.publication_id:
+            for path in delta_paths:
+                if path == "index.md":
+                    continue
+                if head_files.get(path) != old_files.get(path) and head_files.get(
+                    path
+                ) != cand_files.get(path):
+                    real_conflicts.add(path)
+
+        prior_generated = head.generated_baselines()
+        compile_outcome = store.compilation_outcome(proposal_id)
+        unit_revs = tuple(dict.fromkeys((*head.unit_revisions(), *(unit for unit, _ in inputs))))
+        index_revs = tuple(
+            dict.fromkeys((*head.index_revisions(), *(idx for _, idx in inputs if idx is not None)))
+        )
+        head_page_inputs = head.page_input_revisions()
+
+        if not real_conflicts:
+            rebased_page_inputs = {
+                **{
+                    path: rev
+                    for path, rev in head_page_inputs.items()
+                    if delta_bytes.get(path, b"") is not None
+                },
+                **{
+                    path: tuple(units)
+                    for path, units in page_inputs.items()
+                    if path in delta_bytes and delta_bytes[path] is not None
+                },
+            }
+            rebased_prepared = store._prepare_revision(
+                delta_bytes,
+                expected=head.publication_id,
+                view_id=view_id,
+                base=head,
+                import_work=work,
+                unit_revisions=unit_revs,
+                index_revisions=index_revs,
+                page_inputs=rebased_page_inputs,
+                generated_paths=tuple(
+                    path
+                    for path, value in generated.items()
+                    if path in cand_files and value != prior_generated.get(path)
+                ),
+                compile_outcome=compile_outcome,
+            )
+            rebased = self.retain(
+                rebased_prepared, head, execution, original_id=candidate["original_id"]
+            )
+            return {
+                "action": "rebased",
+                "candidate": rebased,
+                "conflicts": (),
+                "published_pages": (),
+            }
+
+        clean_substantive = [
+            path for path in delta_paths if path not in real_conflicts and path != "index.md"
+        ]
+        if allow_partial_publish and clean_substantive:
+            clean_changes = {
+                path: content for path, content in delta_bytes.items() if path not in real_conflicts
+            }
+            clean_page_inputs = {
+                **{
+                    path: rev
+                    for path, rev in head_page_inputs.items()
+                    if clean_changes.get(path, b"") is not None
+                },
+                **{
+                    path: tuple(units)
+                    for path, units in page_inputs.items()
+                    if path not in real_conflicts
+                    and path in clean_changes
+                    and clean_changes[path] is not None
+                },
+            }
+            clean_prepared = store._prepare_revision(
+                clean_changes,
+                expected=head.publication_id,
+                view_id=view_id,
+                base=head,
+                unit_revisions=unit_revs,
+                index_revisions=index_revs,
+                page_inputs=clean_page_inputs,
+                generated_paths=tuple(
+                    path
+                    for path, value in generated.items()
+                    if path not in real_conflicts
+                    and path in cand_files
+                    and value != prior_generated.get(path)
+                ),
+            )
+            clean_pub = store.publish(clean_prepared, execution_id=execution.execution_id)
+            after_clean = store.bind(clean_pub.publication_id, view_id=view_id)
+            conflict_changes = {
+                path: delta_bytes[path] for path in sorted(real_conflicts) if path in delta_bytes
+            }
+            after_page_inputs = after_clean.page_input_revisions()
+            conflict_page_inputs = {
+                **{
+                    path: rev
+                    for path, rev in after_page_inputs.items()
+                    if conflict_changes.get(path, b"") is not None
+                },
+                **{
+                    path: tuple(units)
+                    for path, units in page_inputs.items()
+                    if path in real_conflicts
+                    and path in conflict_changes
+                    and conflict_changes[path] is not None
+                },
+            }
+            conflict_prepared = store._prepare_revision(
+                conflict_changes,
+                expected=after_clean.publication_id,
+                view_id=view_id,
+                base=after_clean,
+                import_work=work,
+                unit_revisions=unit_revs,
+                index_revisions=index_revs,
+                page_inputs=conflict_page_inputs,
+                generated_paths=tuple(
+                    path
+                    for path, value in generated.items()
+                    if path in real_conflicts
+                    and path in cand_files
+                    and value != after_clean.generated_baselines().get(path)
+                ),
+                compile_outcome=compile_outcome,
+            )
+            conflict_candidate = self.retain(
+                conflict_prepared,
+                after_clean,
+                execution,
+                original_id=candidate["original_id"],
+            )
+            return {
+                "action": "split",
+                "candidate": conflict_candidate,
+                "conflicts": tuple(sorted(real_conflicts)),
+                "published_pages": tuple(clean_substantive),
+                "published_prepared": clean_prepared,
+            }
+
+        return {
+            "action": "blocked",
+            "candidate": candidate,
+            "conflicts": tuple(sorted(real_conflicts)),
+            "published_pages": (),
+        }
+
     def files(self, proposal_id):
         with storage_stage(self.root, self.identity, read_only=True) as db:
             return dict(

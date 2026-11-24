@@ -5,9 +5,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ultrakb.agent.page_response import PageResponseError
+from ultrakb.compilation_report import active_validation_mode, report_diagnostic
 from ultrakb.compile_checkpoints import digest
 from ultrakb.figure_assets import FigureOccurrence, relative_figure, verify_figure
 from ultrakb.markdown_images import apply_image_edits, image_references
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 START = "<!-- ultrakb-figures:start -->"
 END = "<!-- ultrakb-figures:end -->"
@@ -92,7 +101,18 @@ def render_gallery(wiki: Path, page: str, body: str, entries: list[dict]) -> str
     return "\n".join([*lines, END, ""])
 
 
-def validate_ranges(value: dict, ranges: tuple[str, ...]) -> list[str]:
+def validate_ranges(
+    value: dict,
+    ranges: tuple[str, ...],
+    *,
+    policy: ValidationMode | str | None = None,
+    page: str | None = None,
+) -> list[str]:
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(DEFAULT_VALIDATION_MODE)
+    )
     selected = value.get("source_ranges")
     if (
         not isinstance(selected, list)
@@ -100,6 +120,24 @@ def validate_ranges(value: dict, ranges: tuple[str, ...]) -> list[str]:
         or any(not isinstance(r, str) or r not in ranges for r in selected)
         or len(selected) != len(set(selected))
     ):
+        if mode is ValidationMode.LENIENT:
+            valid_selected = (
+                list(dict.fromkeys(r for r in selected if isinstance(r, str) and r in ranges))
+                if isinstance(selected, list)
+                else []
+            )
+            repaired = valid_selected or list(ranges)
+            report_diagnostic(
+                DiagnosticItem(
+                    code="figure_source_ranges_repaired",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message="页面图片 source_ranges 缺失或含无效 ID，宽松模式已自动修正",
+                    target_path=page,
+                    repair_action="repaired_figure_source_ranges",
+                )
+            )
+            return repaired
         raise PageResponseError(
             "page_invalid_source_ranges",
             "source_ranges must be a nonempty JSON array of unique ID strings, not objects. "
@@ -171,10 +209,24 @@ class PageFigures:
         }
 
     def decorate(
-        self, page: str, value: dict, *, previous: str = "", replaced: bool = False
+        self,
+        page: str,
+        value: dict,
+        *,
+        previous: str = "",
+        replaced: bool = False,
+        policy: ValidationMode | str | None = None,
     ) -> dict:
+        mode = (
+            parse_validation_mode(policy)
+            if policy is not None
+            else active_validation_mode(DEFAULT_VALIDATION_MODE)
+        )
+        lenient = mode is ValidationMode.LENIENT
         chosen = (
-            validate_ranges(value, self.ids) if self.figures else value.get("source_ranges", [])
+            validate_ranges(value, self.ids, policy=mode, page=page)
+            if self.figures
+            else value.get("source_ranges", [])
         )
         selected_ids = {f for r in self.ranges if r["id"] in chosen for f in r["figures"]}
         current = [f for f in self.figures if f.occurrence_id in selected_ids]
@@ -216,13 +268,45 @@ class PageFigures:
                 }
             ]
             if not matches:
+                if lenient:
+                    placeholder = f"[未登记图片: {ref.source}]"
+                    edits.append((ref.start, ref.end, placeholder))
+                    report_diagnostic(
+                        DiagnosticItem(
+                            code="figure_unregistered_reference_degraded",
+                            severity=ValidationSeverity.SOFT_WARNING,
+                            stage=PipelineStage.COMPILING_PAGES.value,
+                            message=(
+                                f"页面 {page} 正文引用了未登记图片路径 {ref.source}，"
+                                "宽松模式已安全降级为占位文本不中断页面"
+                            ),
+                            target_path=page,
+                            repair_action="replaced_unregistered_image_with_placeholder",
+                        )
+                    )
+                    continue
                 raise PageResponseError(
                     "figure_invalid_reference", f"Unverified generated image: {ref.source}"
                 )
             if len({f.asset_digest for f in matches}) != 1:
-                raise PageResponseError(
-                    "figure_ambiguous_reference", f"Ambiguous generated image: {ref.source}"
-                )
+                if lenient:
+                    report_diagnostic(
+                        DiagnosticItem(
+                            code="figure_ambiguous_reference_repaired",
+                            severity=ValidationSeverity.SOFT_WARNING,
+                            stage=PipelineStage.COMPILING_PAGES.value,
+                            message=(
+                                f"页面 {page} 图片引用 {ref.source} 匹配多个原图，"
+                                "宽松模式已选择首个匹配项"
+                            ),
+                            target_path=page,
+                            repair_action="selected_first_ambiguous_figure",
+                        )
+                    )
+                else:
+                    raise PageResponseError(
+                        "figure_ambiguous_reference", f"Ambiguous generated image: {ref.source}"
+                    )
             edits.append(
                 (
                     ref.start,

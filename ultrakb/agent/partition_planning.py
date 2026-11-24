@@ -7,9 +7,21 @@ from ultrakb.agent.compile_plan import CompilePlan, CompilePlanError, PlanGroup
 from ultrakb.agent.planning_capacity import capacity_error
 from ultrakb.agent.planning_work import PROTOCOL, json_message, request_json_work
 from ultrakb.agent.source_windows import validate_reading_locations
-from ultrakb.compilation_report import report_compile_work
+from ultrakb.compilation_report import (
+    active_validation_mode,
+    report_compile_work,
+    report_diagnostic,
+)
 from ultrakb.compile_checkpoints import digest
 from ultrakb.model_tokenizer import ContextCapacityError
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 PARTITION_INSTRUCTION = """Plan candidate knowledge pages from this bounded source partition.
 Navigation labels locate originals; they are not evidence. Keep all necessary concepts,
@@ -37,34 +49,100 @@ def partition_messages(system: dict, work: list[dict], context: list[dict], type
     ]
 
 
-def _coverage(value, work, *, types, sanitize, known_node_ids):
-    if not isinstance(value, dict) or set(value) != {"coverage", "candidates"}:
+def _coverage(
+    value,
+    work,
+    *,
+    types,
+    sanitize,
+    known_node_ids,
+    policy: ValidationMode | str | None = None,
+):
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(DEFAULT_VALIDATION_MODE)
+    )
+    lenient = mode is ValidationMode.LENIENT
+    if (
+        not isinstance(value, dict)
+        or (not lenient and set(value) != {"coverage", "candidates"})
+        or (lenient and not {"coverage", "candidates"} <= set(value))
+    ):
         raise ValueError("Expected coverage and candidates arrays")
     receipts, candidates = value["coverage"], value["candidates"]
     if not isinstance(receipts, list) or not isinstance(candidates, list):
         raise ValueError("Expected coverage and candidates arrays")
     expected = {item["node_id"] for item in work}
-    seen, referenced = set(), set()
+    seen: set[str] = set()
+    referenced: set[str] = set()
+    clean_receipts: list[dict] = []
     for item in receipts:
         if not isinstance(item, dict):
+            if lenient:
+                continue
             raise ValueError("Invalid coverage receipt")
         identity = item.get("id")
         if not isinstance(identity, str) or identity not in expected or identity in seen:
+            if lenient:
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="partition_coverage_unexpected_id_skipped",
+                        severity=ValidationSeverity.SOFT_WARNING,
+                        stage=PipelineStage.COMPILING_PAGES.value,
+                        message=f"分区规划包含意外或重复的节点 ID {identity!r}，宽松模式已忽略",
+                        repair_action="skipped_unexpected_coverage_id",
+                    )
+                )
+                continue
             raise ValueError("Coverage contains an unexpected or duplicate native ID")
         seen.add(identity)
-        ids = item.get("candidates")
-        if not isinstance(ids, list) or any(not isinstance(i, str) for i in ids):
-            raise ValueError(f"Invalid candidate references for {identity}")
-        if not isinstance(item.get("reason"), str) or not item["reason"].strip():
-            raise ValueError(f"A coverage decision requires a reason for {identity}")
-        referenced.update(ids)
+        raw_ids = item.get("candidates")
+        if not isinstance(raw_ids, list) or any(not isinstance(i, str) for i in raw_ids):
+            if lenient:
+                raw_ids = (
+                    [i for i in raw_ids if isinstance(i, str)] if isinstance(raw_ids, list) else []
+                )
+            else:
+                raise ValueError(f"Invalid candidate references for {identity}")
+        reason = item.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            if lenient:
+                reason = "lenient_auto_placeholder: missing reason"
+            else:
+                raise ValueError(f"A coverage decision requires a reason for {identity}")
+        referenced.update(raw_ids)
+        clean_receipts.append({"id": identity, "candidates": list(raw_ids), "reason": reason})
     if seen != expected:
-        missing = next(iter(expected - seen), "unexpected")
-        raise ValueError(f"Missing coverage conclusion for native ID {missing}")
+        missing_ids = sorted(expected - seen)
+        if not lenient:
+            raise ValueError(f"Missing coverage conclusion for native ID {missing_ids[0]}")
+        for missing_id in missing_ids:
+            clean_receipts.append(
+                {
+                    "id": missing_id,
+                    "candidates": [],
+                    "reason": "lenient_auto_placeholder: omitted by planner",
+                }
+            )
+        report_diagnostic(
+            DiagnosticItem(
+                code="partition_coverage_missing_placeholder",
+                severity=ValidationSeverity.SOFT_WARNING,
+                stage=PipelineStage.COMPILING_PAGES.value,
+                message=(
+                    f"分区规划缺少 {len(missing_ids)} 个节点覆盖结论"
+                    f"（{', '.join(missing_ids[:5])}），已自动占位继续"
+                ),
+                repair_action="synthesized_coverage_placeholder",
+            )
+        )
     result = []
-    ids = set()
+    ids: set[str] = set()
     for candidate in candidates:
         if not isinstance(candidate, dict):
+            if lenient:
+                continue
             raise ValueError("Invalid candidate object")
         cid, kind = candidate.get("id"), candidate.get("kind")
         if (
@@ -73,41 +151,138 @@ def _coverage(value, work, *, types, sanitize, known_node_ids):
             or cid in ids
             or kind not in {"concepts", "entities"}
         ):
+            if lenient:
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="partition_candidate_discarded",
+                        severity=ValidationSeverity.SOFT_WARNING,
+                        stage=PipelineStage.COMPILING_PAGES.value,
+                        message=f"丢弃分区规划中畸形候选项 {cid!r}",
+                        repair_action="discarded_malformed_candidate",
+                    )
+                )
+                continue
             raise ValueError("Candidate IDs must be unique; kind must be concepts or entities")
-        ids.add(cid)
-        for key in ("name", "title", "brief"):
-            if not isinstance(candidate.get(key), str) or not candidate[key].strip():
-                raise ValueError(f"Candidate {cid} requires {key}")
-        if kind == "entities" and candidate.get("type") not in types:
-            raise ValueError(f"Candidate {cid} requires a supported entity type")
+        missing_text = [
+            key
+            for key in ("name", "title", "brief")
+            if not isinstance(candidate.get(key), str) or not candidate[key].strip()
+        ]
+        if missing_text:
+            if lenient:
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="partition_candidate_discarded",
+                        severity=ValidationSeverity.SOFT_WARNING,
+                        stage=PipelineStage.COMPILING_PAGES.value,
+                        message=f"候选项 {cid} 缺少必填字段 {', '.join(missing_text)}，已跳过",
+                        repair_action="discarded_incomplete_candidate",
+                    )
+                )
+                continue
+            raise ValueError(f"Candidate {cid} requires {missing_text[0]}")
+        entity_type = candidate.get("type")
+        if kind == "entities" and entity_type not in types:
+            if not lenient:
+                raise ValueError(f"Candidate {cid} requires a supported entity type")
+            entity_type = "other" if (not types or "other" in types) else types[0]
+            candidate = {**candidate, "type": entity_type}
+            report_diagnostic(
+                DiagnosticItem(
+                    code="partition_entity_type_fallback",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message=f"分区候选实体 {cid} 类型非法，已回退为 {entity_type!r}",
+                    repair_action=f"entity_type_to_{entity_type}",
+                )
+            )
         location = candidate.get("reading_locations")
         if location is None:
             if all("original" in item for item in work):
                 location = work[0]["reading_locations"]
             else:
-                location = {"node_ids": [r["id"] for r in receipts if cid in r["candidates"]]}
+                location = {"node_ids": [r["id"] for r in clean_receipts if cid in r["candidates"]]}
+        try:
+            validated_location = validate_reading_locations(location)
+        except ValueError:
+            if not lenient:
+                raise
+            validated_location = (
+                work[0]["reading_locations"]
+                if all("original" in item for item in work)
+                else {
+                    "node_ids": [
+                        item["node_id"] for item in work if item["node_id"] in known_node_ids
+                    ][:1]
+                }
+            )
+            report_diagnostic(
+                DiagnosticItem(
+                    code="partition_location_repaired",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message=f"候选项 {cid} 的 reading_locations 无效，已回退默认定位",
+                    repair_action="fallback_reading_locations",
+                )
+            )
+        if any(node not in known_node_ids for node in validated_location.get("node_ids", [])):
+            if not lenient:
+                raise ValueError(f"Candidate {cid} uses an unknown native node ID")
+            kept_nodes = [n for n in validated_location.get("node_ids", []) if n in known_node_ids]
+            if not kept_nodes:
+                kept_nodes = [
+                    item["node_id"] for item in work if item["node_id"] in known_node_ids
+                ][:1]
+            validated_location = {**validated_location, "node_ids": kept_nodes}
+            report_diagnostic(
+                DiagnosticItem(
+                    code="partition_unknown_node_filtered",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message=f"候选项 {cid} 包含未知节点 ID，已过滤为有效节点",
+                    repair_action="filtered_unknown_node_ids",
+                )
+            )
+        sanitized_name = sanitize(candidate["name"])
+        if not sanitized_name:
+            if lenient:
+                continue
+            raise ValueError(f"Candidate {cid} has no usable page name")
+        aliases_payload: dict = {}
+        if "aliases" in candidate:
+            try:
+                aliases_payload = {"aliases": frontmatter.alias_values(candidate["aliases"])}
+            except ValueError:
+                if not lenient:
+                    raise
+        ids.add(cid)
         result.append(
             {
                 **candidate,
-                "name": sanitize(candidate["name"]),
-                "reading_locations": validate_reading_locations(location),
-                **(
-                    {"aliases": frontmatter.alias_values(candidate["aliases"])}
-                    if "aliases" in candidate
-                    else {}
-                ),
+                "name": sanitized_name,
+                "reading_locations": validated_location,
+                **aliases_payload,
             }
         )
-        if not result[-1]["name"]:
-            raise ValueError(f"Candidate {cid} has no usable page name")
-        if any(
-            node not in known_node_ids
-            for node in result[-1]["reading_locations"].get("node_ids", [])
-        ):
-            raise ValueError(f"Candidate {cid} uses an unknown native node ID")
     if ids != referenced:
-        raise ValueError("Coverage candidate references must match every candidate ID exactly")
-    return {"coverage": receipts, "candidates": result}
+        if not lenient:
+            raise ValueError("Coverage candidate references must match every candidate ID exactly")
+        for receipt in clean_receipts:
+            receipt["candidates"] = [c for c in receipt["candidates"] if c in ids]
+        still_referenced = {c for r in clean_receipts for c in r["candidates"]}
+        unreferenced = sorted(ids - still_referenced)
+        if unreferenced and clean_receipts:
+            clean_receipts[0]["candidates"].extend(unreferenced)
+        report_diagnostic(
+            DiagnosticItem(
+                code="partition_coverage_refs_reconciled",
+                severity=ValidationSeverity.SOFT_WARNING,
+                stage=PipelineStage.COMPILING_PAGES.value,
+                message="分区规划 coverage 与候选项引用不完全一致，宽松模式已自动对齐",
+                repair_action="reconciled_coverage_candidate_refs",
+            )
+        )
+    return {"coverage": clean_receipts, "candidates": result}
 
 
 def _context(work: list[dict], nodes: list[dict]) -> list[dict]:

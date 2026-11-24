@@ -6,6 +6,7 @@ import re
 
 from json_repair import repair_json
 
+from ultrakb.agent._fences import strip_code_fences as _strip_code_fences
 from ultrakb.compilation_report import active_validation_mode, report_diagnostic
 from ultrakb.validation_policy import (
     DiagnosticItem,
@@ -226,19 +227,6 @@ def page_repair_message(
             "If truncated, retain all necessary new information in complete edits or statements."
         ),
     }
-
-
-def _strip_code_fences(text: str) -> tuple[str, bool]:
-    cleaned = text.strip()
-    if cleaned.startswith("```"):
-        body = cleaned.partition("\n")[2]
-        if body.rstrip().endswith("```"):
-            body = body.rstrip()[:-3]
-        return body.strip(), True
-    match = re.search(r"```(?:json)?\s*\n([\s\S]*?)\n```", cleaned)
-    if match:
-        return match.group(1).strip(), True
-    return cleaned, False
 
 
 def _derive_description(text: str) -> str:

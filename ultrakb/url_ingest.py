@@ -20,7 +20,9 @@ chrome into the LLM and produce noisy summaries.
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -28,12 +30,44 @@ from urllib.parse import unquote, urlparse
 
 import click
 
+from ultrakb.compilation_report import report_diagnostic
+from ultrakb.config import resolve_effective_config, resolve_validation_mode
+from ultrakb.inputs import SUPPORTED_EXTENSIONS
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
+
+logger = logging.getLogger(__name__)
+
 _USER_AGENT = "ultrakb/url-fetcher (+https://github.com/wooveep/UrltraKB)"
 _TIMEOUT_SECONDS = 30
 _CHUNK_BYTES = 64 * 1024
 _SNIFF_BYTES = 512
 _HTML_MIN_EXTRACT_CHARS = 300
 _MAX_FILENAME_STEM = 80
+_RETRY_MAX_ATTEMPTS = 3
+_RETRY_BASE_DELAY = 0.5
+
+_MIME_EXTENSION_MAP: dict[str, str] = {
+    "text/plain": ".txt",
+    "text/markdown": ".md",
+    "text/x-markdown": ".md",
+    "text/csv": ".csv",
+    "application/csv": ".csv",
+    "application/xml": ".xml",
+    "text/xml": ".xml",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+    "application/vnd.ms-powerpoint": ".ppt",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.ms-excel": ".xls",
+}
 
 
 def looks_like_url(s: str) -> bool:
@@ -113,18 +147,101 @@ def _parse_content_disposition_filename(header: str | None) -> str | None:
     return None
 
 
-def _pdf_filename(url: str, content_disposition: str | None) -> str:
-    """Derive a ``.pdf`` filename for a downloaded PDF.
-
-    Priority: ``Content-Disposition: filename=`` header → URL basename →
-    URL host. The result is run through :func:`_sanitize_filename`.
-    """
+def _derived_filename(url: str, content_disposition: str | None, ext: str) -> str:
+    """Derive a sanitized filename ending in ``ext`` from header or URL."""
     cd_name = _parse_content_disposition_filename(content_disposition)
     if cd_name:
-        return _sanitize_filename(cd_name, ".pdf")
+        return _sanitize_filename(cd_name, ext)
     parsed = urlparse(url)
     last = (parsed.path.rsplit("/", 1)[-1] or parsed.netloc).strip()
-    return _sanitize_filename(last or "document", ".pdf")
+    return _sanitize_filename(last or "document", ext)
+
+
+def _pdf_filename(url: str, content_disposition: str | None) -> str:
+    """Derive a ``.pdf`` filename for a downloaded PDF."""
+    return _derived_filename(url, content_disposition, ".pdf")
+
+
+def _detect_download_extension(
+    declared: str,
+    url: str,
+    content_disposition: str | None,
+) -> str | None:
+    """Determine a supported local file extension for non-PDF/non-HTML URL responses."""
+    cd_name = _parse_content_disposition_filename(content_disposition)
+    for candidate in (cd_name, urlparse(url).path.rsplit("/", 1)[-1]):
+        if not candidate:
+            continue
+        suffix = Path(unquote(candidate)).suffix.lower()
+        if suffix in SUPPORTED_EXTENSIONS and suffix not in {".html", ".htm"}:
+            return suffix
+    declared_main = declared.split(";")[0].strip().lower()
+    if declared_main in _MIME_EXTENSION_MAP:
+        return _MIME_EXTENSION_MAP[declared_main]
+    if declared_main.startswith("text/") and not declared_main.startswith("text/html"):
+        return ".txt"
+    return None
+
+
+def _is_retryable_url_error(exc: Exception) -> bool:
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code == 429 or exc.code >= 500
+    return isinstance(exc, (urllib.error.URLError, TimeoutError, OSError))
+
+
+def _urlopen_with_retry(
+    request: urllib.request.Request,
+    *,
+    timeout: float = _TIMEOUT_SECONDS,
+    max_retries: int | None = None,
+    base_delay: float | None = None,
+    cancelled=None,
+):
+    """Open ``request`` with exponential backoff retries on transient network/timeout errors."""
+    retries = _RETRY_MAX_ATTEMPTS if max_retries is None else max_retries
+    delay_base = _RETRY_BASE_DELAY if base_delay is None else base_delay
+    last_exc: Exception | None = None
+    for attempt in range(retries + 1):
+        _check_stop(cancelled)
+        try:
+            return urllib.request.urlopen(request, timeout=timeout)
+        except Exception as exc:
+            last_exc = exc
+            if attempt >= retries or not _is_retryable_url_error(exc):
+                raise
+            delay = delay_base * (2**attempt)
+            logger.warning(
+                "URL fetch attempt %d/%d failed (%s); retrying in %.2fs",
+                attempt + 1,
+                retries + 1,
+                exc,
+                delay,
+            )
+            if delay > 0:
+                time.sleep(delay)
+    assert last_exc is not None
+    raise last_exc
+
+
+def _fallback_html_with_bs4(raw_html: str) -> tuple[str | None, str | None]:
+    """Fallback HTML正文提取 when trafilatura yields empty content."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(raw_html, "html.parser")
+    title = soup.title.string.strip() if soup.title and soup.title.string else None
+    for tag in soup(["script", "style", "noscript", "iframe", "svg"]):
+        tag.decompose()
+    body = soup.body if soup.body is not None else soup
+    text = ""
+    try:
+        from markdownify import markdownify
+
+        text = markdownify(str(body), heading_style="ATX").strip()
+    except Exception:
+        text = ""
+    if not text:
+        text = body.get_text("\n", strip=True)
+    return (text if text.strip() else None), title
 
 
 def _unique_path(target: Path) -> Path:
@@ -147,11 +264,18 @@ def _unique_path(target: Path) -> Path:
     raise RuntimeError(f"Could not find a free filename for {target} after 10k attempts")
 
 
-def _download_pdf_chunked(response, head_bytes: bytes, target: Path, *, cancelled=None) -> None:
-    """Write the already-read ``head_bytes`` plus the remaining streamed
-    body to ``target``. Chunked so very large PDFs (50+ MB) don't sit in
-    RAM.
-    """
+def _download_stream_chunked(
+    response,
+    head_bytes: bytes,
+    target: Path,
+    *,
+    cancelled=None,
+    validation_mode: ValidationMode | str = DEFAULT_VALIDATION_MODE,
+    on_quality=None,
+    report=None,
+) -> None:
+    """Write ``head_bytes`` plus the remaining streamed body to ``target``."""
+    mode = parse_validation_mode(validation_mode)
     received = len(head_bytes)
     with open(target, "wb") as fh:
         if head_bytes:
@@ -164,9 +288,56 @@ def _download_pdf_chunked(response, head_bytes: bytes, target: Path, *, cancelle
             fh.write(chunk)
             received += len(chunk)
     length = response.headers.get("Content-Length")
-    if length is not None and received != int(length):
-        target.unlink(missing_ok=True)
-        raise OSError("PDF transfer ended before its declared length was received")
+    if length is not None:
+        try:
+            expected = int(length)
+        except (TypeError, ValueError):
+            expected = None
+        if expected is not None and received != expected:
+            if mode is ValidationMode.STRICT:
+                target.unlink(missing_ok=True)
+                raise OSError("Transfer ended before its declared length was received")
+            msg = (
+                f"下载字节数（{received}）与 Content-Length（{expected}）不一致，"
+                "宽松模式已保留文件并继续导入"
+            )
+            logger.warning("%s (%s)", msg, target.name)
+            report_diagnostic(
+                DiagnosticItem(
+                    code="url_content_length_mismatch",
+                    severity=ValidationSeverity.SOFT_WARNING,
+                    stage=PipelineStage.ACQUIRING.value,
+                    message=msg,
+                    target_path=str(target),
+                    recoverable=False,
+                )
+            )
+            if on_quality:
+                on_quality("content_length_mismatch")
+            if report is not None:
+                report(f"  [WARN] {msg}", err=True)
+
+
+def _download_pdf_chunked(
+    response,
+    head_bytes: bytes,
+    target: Path,
+    *,
+    cancelled=None,
+    validation_mode: ValidationMode | str = DEFAULT_VALIDATION_MODE,
+    on_quality=None,
+    report=None,
+) -> None:
+    """Stream a PDF response to ``target``."""
+    _download_stream_chunked(
+        response,
+        head_bytes,
+        target,
+        cancelled=cancelled,
+        validation_mode=validation_mode,
+        on_quality=on_quality,
+        report=report,
+    )
 
 
 def _extract_html(
@@ -177,17 +348,12 @@ def _extract_html(
     cancelled=None,
     on_quality=None,
     announce_saved=True,
+    validation_mode: ValidationMode | str = DEFAULT_VALIDATION_MODE,
 ) -> Path | None:
-    """Fetch the URL through trafilatura, extract the main content as
-    Markdown, and write it to ``raw/<title-slug>.md``.
-
-    Returns the saved path, or None if extraction failed entirely. A
-    short extraction (< 300 chars) is saved anyway but flagged on
-    stderr — pages that are JS-rendered or paywalled often produce
-    near-empty extractions.
-    """
+    """Fetch the URL through trafilatura (with BeautifulSoup fallback) and save ``.md``."""
     import trafilatura
 
+    mode = parse_validation_mode(validation_mode)
     _check_stop(cancelled)
     raw_html = trafilatura.fetch_url(url)
     _check_stop(cancelled)
@@ -200,6 +366,23 @@ def _extract_html(
         output_format="markdown",
         include_links=True,
     )
+    bs4_title: str | None = None
+    if not markdown and mode is ValidationMode.LENIENT:
+        markdown, bs4_title = _fallback_html_with_bs4(raw_html)
+        if markdown:
+            report_diagnostic(
+                DiagnosticItem(
+                    code="url_html_bs4_fallback",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.ACQUIRING.value,
+                    message="trafilatura 正文抽取为空，已自动回退 BeautifulSoup 正文提取",
+                    target_path=url,
+                    repair_action="beautifulsoup_fallback",
+                    recoverable=False,
+                )
+            )
+            if on_quality:
+                on_quality("bs4_fallback")
     if not markdown:
         report(
             "  [ERROR] No main content extracted — page may be empty, JS-rendered, or paywalled.",
@@ -218,11 +401,8 @@ def _extract_html(
         )
 
     metadata = trafilatura.extract_metadata(raw_html)
-    title = (metadata.title if metadata else None) or url
+    title = (metadata.title if metadata else None) or bs4_title or url
     filename = _sanitize_filename(title, ".md")
-    # Pick a non-colliding name — two blog posts titled "Introduction"
-    # would otherwise overwrite each other in raw/ and leave the hash
-    # registry pointing at stale bytes.
     target = _unique_path(raw_dir / filename)
     target.write_text(markdown, encoding="utf-8")
     report(f"  Extracted: {title!r}")
@@ -239,23 +419,19 @@ def fetch_url_to_raw(
     cancelled=None,
     on_quality=None,
     announce_saved=True,
+    validation_mode: ValidationMode | str | None = None,
 ) -> Path | None:
-    """Fetch ``url`` into ``<kb>/raw/`` and return the local path.
-
-    Routing is decided by HTTP ``Content-Type`` validated against magic
-    bytes (in case the server lies):
-
-    - PDF  → urllib chunked download → ``raw/<sanitized>.pdf``
-    - HTML → trafilatura main-content extract → ``raw/<title-slug>.md``
-    - anything else → error, returns None
-
-    The caller then hands the saved path to ``add_single_file``, so the
-    existing PageIndex / markitdown routing by file extension and page
-    count takes over from there.
-    """
+    """Fetch ``url`` into ``<kb>/raw/`` and return the local path."""
     _check_stop(cancelled)
     raw_dir = kb_dir / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
+    if validation_mode is not None:
+        mode = parse_validation_mode(validation_mode)
+    else:
+        try:
+            mode = resolve_validation_mode(resolve_effective_config(kb_dir)[0])
+        except Exception:
+            mode = DEFAULT_VALIDATION_MODE
 
     report(f"Downloading: {url}")
 
@@ -264,7 +440,7 @@ def fetch_url_to_raw(
         headers={"User-Agent": _USER_AGENT, "Accept": "*/*"},
     )
     try:
-        response = urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS)
+        response = _urlopen_with_retry(request, timeout=_TIMEOUT_SECONDS, cancelled=cancelled)
     except urllib.error.HTTPError as exc:
         report(f"  [ERROR] HTTP {exc.code} {exc.reason}", err=True)
         return None
@@ -277,27 +453,46 @@ def fetch_url_to_raw(
 
     with response:
         declared = response.headers.get("Content-Type", "") or ""
+        content_disposition = response.headers.get("Content-Disposition")
         head_bytes = response.read(_SNIFF_BYTES)
         actual = _sniff_content_type(head_bytes, declared)
+        final_url = response.geturl() or url
 
         if actual == "pdf":
-            # Derive the filename from the *post-redirect* URL — urllib
-            # follows redirects by default, so the user-typed URL may
-            # not be the URL that actually served the bytes (DOI / short
-            # link resolvers, mirror redirects, etc.). Falls back to the
-            # original input when the response doesn't expose a final
-            # URL.
-            final_url = response.geturl() or url
-            filename = _pdf_filename(
-                final_url,
-                response.headers.get("Content-Disposition"),
-            )
+            filename = _pdf_filename(final_url, content_disposition)
             target = _unique_path(raw_dir / filename)
-            _download_pdf_chunked(response, head_bytes, target, cancelled=cancelled)
+            _download_pdf_chunked(
+                response,
+                head_bytes,
+                target,
+                cancelled=cancelled,
+                validation_mode=mode,
+                on_quality=on_quality,
+                report=report,
+            )
             size_mb = target.stat().st_size / (1024 * 1024)
             if announce_saved:
                 report(f"  Saved: raw/{target.name} ({size_mb:.1f} MB PDF)")
             return target
+
+        if actual != "html":
+            ext = _detect_download_extension(declared, final_url, content_disposition)
+            if ext is not None:
+                filename = _derived_filename(final_url, content_disposition, ext)
+                target = _unique_path(raw_dir / filename)
+                _download_stream_chunked(
+                    response,
+                    head_bytes,
+                    target,
+                    cancelled=cancelled,
+                    validation_mode=mode,
+                    on_quality=on_quality,
+                    report=report,
+                )
+                size_kb = target.stat().st_size // 1024 or 1
+                if announce_saved:
+                    report(f"  Saved: raw/{target.name} ({size_kb} KB {ext})")
+                return target
 
     if actual == "html":
         return _extract_html(
@@ -307,6 +502,7 @@ def fetch_url_to_raw(
             cancelled=cancelled,
             on_quality=on_quality,
             announce_saved=announce_saved,
+            validation_mode=mode,
         )
 
     report(
