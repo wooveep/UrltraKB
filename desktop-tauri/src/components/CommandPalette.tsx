@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   BookOpen,
   Check,
   Database,
   FolderUp,
   Globe,
   Laptop,
-  LayoutDashboard,
   MessageSquare,
+  MessageSquarePlus,
   Moon,
   Network,
   PanelLeft,
@@ -26,11 +27,10 @@ import { Kbd, Modal } from "./ui";
 
 export interface CommandItem {
   id: string;
-  group: "导航页面" | "切换知识库" | "快捷操作" | "外观与校验策略";
+  group: "导航空间" | "切换知识库" | "快捷操作" | "外观与校验策略";
   label: string;
   subtitle?: string;
   keywords?: string[];
-  shortcut?: string;
   active?: boolean;
   icon: React.ReactNode;
   onSelect: () => void;
@@ -54,58 +54,51 @@ const NAV_COMMANDS: Array<{
   icon: React.ReactNode;
 }> = [
   {
-    id: "overview",
-    label: "概览仪表盘",
-    subtitle: "KPI 指标、系统健康与待补衍生页",
-    keywords: ["overview", "dashboard", "home", "概览", "首页"],
-    icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" />,
+    id: "chat",
+    label: "AI 对话工作区",
+    subtitle: "流式问答、思考检索轨迹与右侧原文核对抽屉",
+    keywords: ["chat", "qa", "ask", "home", "对话", "问答", "首页"],
+    icon: <MessageSquare className="h-4 w-4" aria-hidden="true" />,
   },
   {
     id: "import",
-    label: "导入中心",
-    subtitle: "拖放文件、批量 URL、6 阶段进度与诊断",
-    keywords: ["import", "ingest", "upload", "watch", "导入", "诊断"],
+    label: "知识空间 · 资料与导入",
+    subtitle: "已入库文档卡片、拖放直导、批量 URL 与移除预览",
+    keywords: ["library", "import", "ingest", "sources", "资料", "导入", "知识空间"],
     icon: <UploadCloud className="h-4 w-4" aria-hidden="true" />,
   },
   {
     id: "wiki",
-    label: "知识库 (Wiki)",
-    subtitle: "三栏阅读、分屏 Markdown / KaTeX / Mermaid 编辑",
-    keywords: ["wiki", "pages", "markdown", "editor", "知识库", "阅读"],
+    label: "知识空间 · Wiki 笔记",
+    subtitle: "专注阅读、分屏 Markdown / KaTeX / Mermaid 编辑与反链",
+    keywords: ["wiki", "pages", "notes", "markdown", "笔记", "阅读"],
     icon: <BookOpen className="h-4 w-4" aria-hidden="true" />,
   },
   {
-    id: "chat",
-    label: "问答工作台",
-    subtitle: "基于 PageIndex 树索引流式问答与原文核对",
-    keywords: ["chat", "qa", "ask", "问答", "对话", "原文"],
-    icon: <MessageSquare className="h-4 w-4" aria-hidden="true" />,
-  },
-  {
     id: "graph",
-    label: "知识图谱",
+    label: "知识空间 · 知识图谱",
     subtitle: "交互式概念与实体关系网络可视化",
     keywords: ["graph", "network", "nodes", "图谱", "关系"],
     icon: <Network className="h-4 w-4" aria-hidden="true" />,
   },
   {
     id: "lint",
-    label: "健康检查 (Lint)",
-    subtitle: "扫描断链、孤儿页与语义一致性修复",
+    label: "知识空间 · 健康检查",
+    subtitle: "断链、孤儿页与语义一致性体检与修复预览",
     keywords: ["lint", "health", "check", "健康", "检查", "修复"],
     icon: <ShieldCheck className="h-4 w-4" aria-hidden="true" />,
   },
   {
     id: "studio",
-    label: "创作工坊",
-    subtitle: "编译 HTML 幻灯片 Deck 与可导出 Skill 包",
+    label: "创作工坊 (Studio)",
+    subtitle: "编译 HTML 幻灯片 Deck 与导出标准化 Skill 包",
     keywords: ["studio", "deck", "skill", "创作", "幻灯片"],
     icon: <Sparkles className="h-4 w-4" aria-hidden="true" />,
   },
   {
     id: "settings",
-    label: "设置中心",
-    subtitle: "模型连接、校验严格度与解析器 Provider 配置",
+    label: "配置中心",
+    subtitle: "主流模型供应商、智能容错、文档解析器与外观",
     keywords: ["settings", "config", "model", "parser", "设置", "配置"],
     icon: <Settings className="h-4 w-4" aria-hidden="true" />,
   },
@@ -128,6 +121,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     setActiveKb,
     setThemeMode,
     toggleSidebar,
+    startNewChat,
+    setTaskDrawerOpen,
+    setQuickImportOpen,
     pushToast,
   } = useAppStore();
 
@@ -135,7 +131,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Global ⌘K / Ctrl+K shortcut
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -164,7 +159,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const items: CommandItem[] = [
       ...NAV_COMMANDS.map((nav) => ({
         id: `nav:${nav.id}`,
-        group: "导航页面" as const,
+        group: "导航空间" as const,
         label: nav.label,
         subtitle: nav.subtitle,
         keywords: nav.keywords,
@@ -176,7 +171,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: `kb:${kb.name}`,
         group: "切换知识库" as const,
         label: kb.name,
-        subtitle: `${kb.path} · ${kb.document_count} 篇文档`,
+        subtitle: `${kb.path} · ${kb.document_count} 篇资料`,
         keywords: ["kb", "workspace", "知识库", kb.name, kb.path],
         active: activeKb === kb.name,
         icon: <Database className="h-4 w-4" aria-hidden="true" />,
@@ -186,15 +181,33 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         }),
       })),
       {
+        id: "action:new-chat",
+        group: "快捷操作",
+        label: "新建 AI 对话",
+        subtitle: "回到纯净问答首页并开启新会话",
+        keywords: ["new", "chat", "ask", "新建对话"],
+        icon: <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => startNewChat()),
+      },
+      {
+        id: "action:task-drawer",
+        group: "快捷操作",
+        label: "打开任务与容错诊断抽屉",
+        subtitle: "查看实时 6 阶段编译进度、心跳、Token 与单页补跑",
+        keywords: ["task", "progress", "diagnostic", "drawer", "任务", "诊断", "抽屉"],
+        icon: <Activity className="h-4 w-4" aria-hidden="true" />,
+        onSelect: closeAnd(() => setTaskDrawerOpen(true)),
+      },
+      {
         id: "action:import-files",
         group: "快捷操作",
         label: "快速导入本地文件",
-        subtitle: "打开原生文件选择器零拷贝导入",
+        subtitle: "打开原生选择器零拷贝导入 PDF / Office / Markdown",
         keywords: ["import", "file", "pdf", "导入文件"],
         icon: <UploadCloud className="h-4 w-4" aria-hidden="true" />,
         onSelect: closeAnd(() => {
           if (onQuickImportFiles) onQuickImportFiles();
-          else setActiveNav("import");
+          else setQuickImportOpen(true);
         }),
       },
       {
@@ -206,17 +219,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <FolderUp className="h-4 w-4" aria-hidden="true" />,
         onSelect: closeAnd(() => {
           if (onQuickImportFolder) onQuickImportFolder();
-          else setActiveNav("import");
+          else setQuickImportOpen(true);
         }),
       },
       {
         id: "action:import-url",
         group: "快捷操作",
         label: "批量导入网页 / PDF URL",
-        subtitle: "跳转到导入中心的批量 URL 面板",
+        subtitle: "打开快速导入窗口并粘贴网页链接",
         keywords: ["url", "web", "link", "网址", "导入"],
         icon: <Globe className="h-4 w-4" aria-hidden="true" />,
-        onSelect: closeAnd(() => setActiveNav("import")),
+        onSelect: closeAnd(() => setQuickImportOpen(true)),
       },
       {
         id: "action:create-kb",
@@ -230,49 +243,51 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: "action:toggle-sidebar",
         group: "快捷操作",
-        label: "折叠 / 展开左侧导航栏",
-        subtitle: "获得更宽敞的阅读与图谱视野",
+        label: "折叠 / 展开左侧边栏",
+        subtitle: "进入更宽敞的阅读、对话或图谱视野",
         keywords: ["sidebar", "collapse", "expand", "侧边栏"],
         icon: <PanelLeft className="h-4 w-4" aria-hidden="true" />,
         onSelect: closeAnd(() => toggleSidebar()),
       },
-      ...([
-        {
-          mode: "light" as ThemeMode,
-          label: "切换为浅色主题（温润纸感）",
-          icon: <Sun className="h-4 w-4" aria-hidden="true" />,
-          kw: ["theme", "light", "浅色", "日间"],
-        },
-        {
-          mode: "dark" as ThemeMode,
-          label: "切换为深色主题（曜石板岩）",
-          icon: <Moon className="h-4 w-4" aria-hidden="true" />,
-          kw: ["theme", "dark", "深色", "夜间"],
-        },
-        {
-          mode: "system" as ThemeMode,
-          label: "主题跟随系统外观",
-          icon: <Laptop className="h-4 w-4" aria-hidden="true" />,
-          kw: ["theme", "system", "auto", "系统"],
-        },
-      ].map((t) => ({
+      ...(
+        [
+          {
+            mode: "light" as ThemeMode,
+            label: "切换为浅色主题（晨雾蓝白）",
+            icon: <Sun className="h-4 w-4" aria-hidden="true" />,
+            kw: ["theme", "light", "蓝白", "浅色", "日间"],
+          },
+          {
+            mode: "dark" as ThemeMode,
+            label: "切换为深色主题（深邃午夜蓝）",
+            icon: <Moon className="h-4 w-4" aria-hidden="true" />,
+            kw: ["theme", "dark", "午夜蓝", "深色", "夜间"],
+          },
+          {
+            mode: "system" as ThemeMode,
+            label: "主题跟随系统外观",
+            icon: <Laptop className="h-4 w-4" aria-hidden="true" />,
+            kw: ["theme", "system", "auto", "系统"],
+          },
+        ] as const
+      ).map((t) => ({
         id: `theme:${t.mode}`,
         group: "外观与校验策略" as const,
         label: t.label,
-        keywords: t.kw,
+        keywords: [...t.kw],
         active: themeMode === t.mode,
         icon: t.icon,
         onSelect: closeAnd(() => {
           setThemeMode(t.mode);
           pushToast({ title: t.label, tone: "info" });
         }),
-      }))),
+      })),
       {
         id: "validation:lenient",
         group: "外观与校验策略",
-        label: "切换校验模式：宽松容错 (lenient · 推荐)",
+        label: "切换校验模式：智能容错 (lenient · 推荐)",
         subtitle: "自动修复格式偏差，局部失败转待补队列",
-        keywords: ["validation", "lenient", "容错", "宽松"],
+        keywords: ["validation", "lenient", "容错", "宽松", "智能"],
         icon: <ShieldCheck className="h-4 w-4" aria-hidden="true" />,
         onSelect: closeAnd(() => onSwitchValidationMode?.("lenient")),
       },
@@ -300,7 +315,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     pushToast,
     setActiveKb,
     setActiveNav,
+    setQuickImportOpen,
+    setTaskDrawerOpen,
     setThemeMode,
+    startNewChat,
     themeMode,
     toggleSidebar,
   ]);
@@ -353,28 +371,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       size="command"
       hideHeader
     >
-      <div className="flex flex-col" data-testid="command-palette">
-        {/* Search bar */}
-        <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+      <div className="ukb-glass flex flex-col" data-testid="command-palette">
+        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3.5">
+          <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           <input
             ref={inputRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="输入命令、页面、知识库名称或设置..."
+            placeholder="搜索命令、空间、知识库或切换主题..."
             aria-label="搜索命令、页面或知识库"
             className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-none"
           />
           <Kbd>Esc</Kbd>
         </div>
 
-        {/* Results */}
         <div
           role="listbox"
           aria-label="命令结果列表"
-          className="max-h-[380px] overflow-y-auto p-2"
+          className="max-h-[400px] overflow-y-auto p-2"
         >
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--text-muted)]">
@@ -382,8 +398,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             </div>
           ) : (
             grouped.map(([groupName, items]) => (
-              <div key={groupName} className="mb-2 last:mb-0">
-                <div className="px-2.5 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+              <div key={groupName} className="mb-2.5 last:mb-0">
+                <div className="px-3 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                   {groupName}
                 </div>
                 <div className="space-y-0.5">
@@ -399,15 +415,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         aria-selected={selected}
                         onMouseEnter={() => setActiveIndex(idx)}
                         onClick={item.onSelect}
-                        className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
                           selected
-                            ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                            ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                             : "text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                         }`}
                       >
                         <span
                           className={
-                            selected ? "text-[var(--accent)]" : "text-[var(--text-muted)]"
+                            selected ? "text-[var(--accent-text-soft)]" : "text-[var(--text-muted)]"
                           }
                         >
                           {item.icon}
@@ -435,8 +451,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        {/* Footer hints */}
-        <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-4 py-2 text-[11px] text-[var(--text-muted)]">
+        <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-4 py-2.5 text-[11px] text-[var(--text-muted)]">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <Kbd>↑</Kbd>

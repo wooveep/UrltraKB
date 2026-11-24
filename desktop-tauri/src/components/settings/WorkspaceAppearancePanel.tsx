@@ -1,0 +1,266 @@
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  CheckCircle2,
+  Database,
+  Keyboard,
+  Laptop,
+  Moon,
+  Palette,
+  Radar,
+  Sun,
+  Wrench,
+} from "lucide-react";
+import { apiClient } from "../../api/client";
+import { useAppStore, type ThemeMode } from "../../store/useAppStore";
+import { Badge, Button, Card, CardHeader, Kbd } from "../ui";
+
+const SHORTCUTS = [
+  { keys: ["⌘", "K"], desc: "唤起全局命令面板（跳转空间、切库、切主题）" },
+  { keys: ["⌘", "S"], desc: "在 Wiki 笔记编辑模式中安全保存当前页面" },
+  { keys: ["↵"], desc: "在 AI 输入浮岛中直接发送问题" },
+  { keys: ["⇧", "↵"], desc: "在 AI 输入浮岛中插入换行" },
+  { keys: ["Esc"], desc: "快速关闭抽屉、命令面板或对话框" },
+];
+
+export const WorkspaceAppearancePanel: React.FC = () => {
+  const { activeKb, themeMode, setThemeMode, setKbRepairOpen, pushToast } = useAppStore();
+
+  const watchQuery = useQuery({
+    queryKey: ["watch-status", activeKb],
+    queryFn: () => apiClient.getWatchStatus(activeKb),
+    enabled: Boolean(activeKb),
+    retry: false,
+  });
+
+  const osPrefersDark =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+
+  const handleToggleWatch = async () => {
+    if (!activeKb) return;
+    try {
+      if (watchQuery.data?.active) {
+        await apiClient.stopWatch(activeKb);
+        pushToast({ title: "已停止目录自动监听", tone: "info" });
+      } else {
+        await apiClient.startWatch(activeKb);
+        pushToast({ title: "已开启 raw/ 目录自动监听", tone: "success" });
+      }
+      void watchQuery.refetch();
+    } catch (err) {
+      pushToast({
+        title: "切换监听状态失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    }
+  };
+
+  const themeCards: Array<{
+    mode: ThemeMode;
+    title: string;
+    subtitle: string;
+    icon: React.ComponentType<{ className?: string }>;
+    previewBg: string;
+    previewSidebar: string;
+    previewCard: string;
+    previewAccent: string;
+  }> = [
+    {
+      mode: "light",
+      title: "晨雾蓝白（默认）",
+      subtitle: "极净冰雾蓝白画布与纯白浮岛",
+      icon: Sun,
+      previewBg: "#F5F8FF",
+      previewSidebar: "#EDF3FF",
+      previewCard: "#FFFFFF",
+      previewAccent: "#2563EB",
+    },
+    {
+      mode: "dark",
+      title: "深邃午夜蓝",
+      subtitle: "低眩光深海靛蓝与通透天蓝高亮",
+      icon: Moon,
+      previewBg: "#0A1224",
+      previewSidebar: "#070D1B",
+      previewCard: "#121E36",
+      previewAccent: "#60A5FA",
+    },
+    {
+      mode: "system",
+      title: "跟随系统",
+      subtitle: `当前系统外观：${osPrefersDark ? "深色" : "浅色"}`,
+      icon: Laptop,
+      previewBg: osPrefersDark ? "#0A1224" : "#F5F8FF",
+      previewSidebar: osPrefersDark ? "#070D1B" : "#EDF3FF",
+      previewCard: osPrefersDark ? "#121E36" : "#FFFFFF",
+      previewAccent: "#38BDF8",
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {/* 3-State Visual Theme Preview Cards */}
+      <Card padding="lg" className="space-y-4">
+        <CardHeader
+          title="主题与视觉外观"
+          subtitle="默认采用纯粹晨雾蓝白主视觉，可随时切换深邃午夜蓝或跟随系统"
+          icon={<Palette className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+        />
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          {themeCards.map((card) => {
+            const Icon = card.icon;
+            const selected = themeMode === card.mode;
+            return (
+              <button
+                key={card.mode}
+                type="button"
+                onClick={() => setThemeMode(card.mode)}
+                aria-pressed={selected}
+                className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${
+                  selected
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)]/35 shadow-2xs"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent-border)]"
+                }`}
+              >
+                {/* Mini Client Preview Thumbnail */}
+                <div
+                  className="flex h-20 w-full gap-1.5 p-2.5"
+                  style={{ backgroundColor: card.previewBg }}
+                  aria-hidden="true"
+                >
+                  <div
+                    className="flex w-10 flex-col gap-1 rounded-lg p-1.5"
+                    style={{ backgroundColor: card.previewSidebar }}
+                  >
+                    <span
+                      className="h-2 w-full rounded-full"
+                      style={{ backgroundColor: card.previewAccent }}
+                    />
+                    <span className="h-1.5 w-3/4 rounded-full bg-current opacity-15" />
+                    <span className="h-1.5 w-2/3 rounded-full bg-current opacity-10" />
+                  </div>
+                  <div
+                    className="flex flex-1 flex-col justify-between rounded-lg p-2 shadow-2xs"
+                    style={{ backgroundColor: card.previewCard }}
+                  >
+                    <div className="space-y-1">
+                      <span className="block h-1.5 w-1/2 rounded-full bg-current opacity-20" />
+                      <span className="block h-1.5 w-3/4 rounded-full bg-current opacity-10" />
+                    </div>
+                    <span
+                      className="ml-auto h-2.5 w-8 rounded-full"
+                      style={{ backgroundColor: card.previewAccent }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex w-full items-start justify-between gap-2 p-3.5">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                      <Icon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                      <span>{card.title}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">{card.subtitle}</p>
+                  </div>
+                  {selected && (
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0 text-[var(--accent)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* KB Storage Integrity & Directory Watch */}
+      <Card padding="lg" className="space-y-4">
+        <CardHeader
+          title="知识库存储体检与目录监听"
+          subtitle={activeKb ? `当前工作区：${activeKb}` : "请先选择一个知识库"}
+          icon={<Database className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+        />
+
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                <Wrench className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <span>SQLite 无打开诊断与一键恢复</span>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                检测网盘同步或异常断电导致的 -wal/-shm 缺失与修复标记，执行无损一致性恢复。
+              </p>
+            </div>
+            <div>
+              <Button
+                variant="subtle"
+                size="xs"
+                disabled={!activeKb}
+                icon={<Wrench className="h-3 w-3" aria-hidden="true" />}
+                onClick={() => setKbRepairOpen(true)}
+              >
+                立即体检 / 修复
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-4">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                  <Radar className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                  <span>raw/ 目录自动监听</span>
+                </div>
+                <Badge tone={watchQuery.data?.active ? "repaired" : "neutral"} dot>
+                  {watchQuery.data?.active ? "监听中" : "已停止"}
+                </Badge>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                自动感知知识库 raw/ 文件夹中的新增和变更文档，防抖后自动增量编译。
+              </p>
+            </div>
+            <div>
+              <Button
+                variant={watchQuery.data?.active ? "danger" : "secondary"}
+                size="xs"
+                disabled={!activeKb}
+                onClick={() => void handleToggleWatch()}
+              >
+                {watchQuery.data?.active ? "停止监听" : "开启自动监听"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Keyboard Shortcuts Cheat Sheet */}
+      <Card padding="lg" className="space-y-3">
+        <CardHeader
+          title="快捷键盘操作"
+          icon={<Keyboard className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+        />
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {SHORTCUTS.map((row) => (
+            <div
+              key={row.desc}
+              className="flex items-center justify-between gap-3 py-2.5 text-xs"
+            >
+              <span className="text-[var(--text-secondary)]">{row.desc}</span>
+              <span className="inline-flex shrink-0 items-center gap-1">
+                {row.keys.map((k) => (
+                  <Kbd key={k}>{k}</Kbd>
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+};

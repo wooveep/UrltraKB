@@ -9,10 +9,12 @@ import type {
   RuntimeTaskDetail,
   SidecarConnection,
   SourceDiagnosticsResponse,
+  ValidationMode,
 } from "../api/types";
 
 export type ThemeMode = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
+export type LibraryTab = "import" | "wiki" | "graph" | "lint";
 
 export type ToastTone = "info" | "success" | "warning" | "error";
 
@@ -22,6 +24,12 @@ export interface ToastItem {
   description?: string;
   tone: ToastTone;
   durationMs?: number;
+}
+
+export interface ChatFocusContext {
+  id: string;
+  label: string;
+  kind: "document" | "wiki";
 }
 
 export interface TaskStatusCapsule {
@@ -35,13 +43,22 @@ export interface TaskStatusCapsule {
 interface AppState {
   /** Effective resolved theme ("light" | "dark") */
   theme: ResolvedTheme;
-  /** User preference ("system" | "light" | "dark") */
+  /** User preference ("light" default | "dark" | "system") */
   themeMode: ThemeMode;
   sidebarCollapsed: boolean;
   commandPaletteOpen: boolean;
+  taskDrawerOpen: boolean;
+  quickImportOpen: boolean;
+  kbRepairOpen: boolean;
   activeNav: NavSection;
+  lastLibraryTab: LibraryTab;
   activeKb: string;
   selectedWikiPath: string | null;
+  activeChatSessionId: string | null;
+  chatNewSessionNonce: number;
+  chatFocusContext: ChatFocusContext | null;
+  chatDraftPrompt: string;
+  preferredValidationMode: ValidationMode;
   connection: SidecarConnection | null;
   runtimeEnv: RuntimeEnvironmentInfo | null;
   sseState: StreamConnectionState;
@@ -60,9 +77,18 @@ interface AppState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
+  setTaskDrawerOpen: (open: boolean) => void;
+  setQuickImportOpen: (open: boolean) => void;
+  setKbRepairOpen: (open: boolean) => void;
   setActiveNav: (nav: NavSection) => void;
+  openLibrarySpace: (tab?: LibraryTab) => void;
   setActiveKb: (kb: string) => void;
   navigateToWikiPage: (pagePath: string) => void;
+  setActiveChatSessionId: (sessionId: string | null) => void;
+  startNewChat: () => void;
+  focusContextInChat: (ctx: ChatFocusContext | null, presetPrompt?: string) => void;
+  setChatDraftPrompt: (draft: string) => void;
+  setPreferredValidationMode: (mode: ValidationMode) => void;
   setConnection: (conn: SidecarConnection | null) => void;
   setRuntimeEnv: (env: RuntimeEnvironmentInfo) => void;
   setSseState: (state: StreamConnectionState) => void;
@@ -82,14 +108,14 @@ function getSystemTheme(): ResolvedTheme {
 }
 
 function getInitialThemeMode(): ThemeMode {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return "light";
   try {
     const saved = window.localStorage.getItem("ultrakb-theme");
-    if (saved === "light" || saved === "dark") return saved;
+    if (saved === "light" || saved === "dark" || saved === "system") return saved;
   } catch {
     // Ignore storage access errors
   }
-  return "system";
+  return "light";
 }
 
 function resolveTheme(mode: ThemeMode): ResolvedTheme {
@@ -110,16 +136,16 @@ function applyThemeToDom(mode: ThemeMode): ResolvedTheme {
   }
   if (typeof window !== "undefined") {
     try {
-      if (mode === "system") {
-        window.localStorage.removeItem("ultrakb-theme");
-      } else {
-        window.localStorage.setItem("ultrakb-theme", mode);
-      }
+      window.localStorage.setItem("ultrakb-theme", mode);
     } catch {
       // Ignore storage persistence errors
     }
   }
   return resolved;
+}
+
+function isLibraryNav(nav: NavSection): nav is LibraryTab {
+  return nav === "import" || nav === "wiki" || nav === "graph" || nav === "lint";
 }
 
 let toastSeq = 0;
@@ -133,9 +159,18 @@ export const useAppStore = create<AppState>((set, get) => {
     themeMode: initialMode,
     sidebarCollapsed: false,
     commandPaletteOpen: false,
-    activeNav: "overview",
+    taskDrawerOpen: false,
+    quickImportOpen: false,
+    kbRepairOpen: false,
+    activeNav: "chat",
+    lastLibraryTab: "import",
     activeKb: "",
     selectedWikiPath: null,
+    activeChatSessionId: null,
+    chatNewSessionNonce: 0,
+    chatFocusContext: null,
+    chatDraftPrompt: "",
+    preferredValidationMode: "lenient",
     connection: null,
     runtimeEnv: null,
     sseState: "idle",
@@ -160,10 +195,8 @@ export const useAppStore = create<AppState>((set, get) => {
     toggleTheme: () => {
       const currentResolved = get().theme;
       const target: ResolvedTheme = currentResolved === "dark" ? "light" : "dark";
-      const system = getSystemTheme();
-      const nextMode: ThemeMode = target === system ? "system" : target;
-      const resolved = applyThemeToDom(nextMode);
-      set({ theme: resolved, themeMode: nextMode });
+      const resolved = applyThemeToDom(target);
+      set({ theme: resolved, themeMode: target });
     },
 
     syncSystemTheme: () => {
@@ -178,14 +211,58 @@ export const useAppStore = create<AppState>((set, get) => {
 
     setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
 
-    setActiveNav: (activeNav) => set({ activeNav }),
+    setTaskDrawerOpen: (taskDrawerOpen) => set({ taskDrawerOpen }),
 
-    setActiveKb: (activeKb) => set({ activeKb, selectedWikiPath: null }),
+    setQuickImportOpen: (quickImportOpen) => set({ quickImportOpen }),
+
+    setKbRepairOpen: (kbRepairOpen) => set({ kbRepairOpen }),
+
+    setActiveNav: (activeNav) =>
+      set((s) => ({
+        activeNav: activeNav === "overview" ? "chat" : activeNav,
+        lastLibraryTab: isLibraryNav(activeNav) ? activeNav : s.lastLibraryTab,
+      })),
+
+    openLibrarySpace: (tab) =>
+      set((s) => {
+        const target = tab ?? s.lastLibraryTab;
+        return { activeNav: target, lastLibraryTab: target };
+      }),
+
+    setActiveKb: (activeKb) =>
+      set({
+        activeKb,
+        selectedWikiPath: null,
+        activeChatSessionId: null,
+        chatFocusContext: null,
+      }),
 
     navigateToWikiPage: (pagePath) => {
       const normalized = pagePath.replace(/\.md$/i, "");
-      set({ activeNav: "wiki", selectedWikiPath: normalized });
+      set({ activeNav: "wiki", lastLibraryTab: "wiki", selectedWikiPath: normalized });
     },
+
+    setActiveChatSessionId: (activeChatSessionId) => set({ activeChatSessionId }),
+
+    startNewChat: () =>
+      set((s) => ({
+        activeNav: "chat",
+        activeChatSessionId: null,
+        chatFocusContext: null,
+        chatDraftPrompt: "",
+        chatNewSessionNonce: s.chatNewSessionNonce + 1,
+      })),
+
+    focusContextInChat: (ctx, presetPrompt) =>
+      set((s) => ({
+        activeNav: "chat",
+        chatFocusContext: ctx,
+        chatDraftPrompt: presetPrompt !== undefined ? presetPrompt : s.chatDraftPrompt,
+      })),
+
+    setChatDraftPrompt: (chatDraftPrompt) => set({ chatDraftPrompt }),
+
+    setPreferredValidationMode: (preferredValidationMode) => set({ preferredValidationMode }),
 
     setConnection: (connection) => set({ connection }),
 
