@@ -4,7 +4,22 @@ import { apiClient } from "../api/client";
 import { pickImportPaths } from "../api/tauriBridge";
 import type { ValidationMode } from "../api/types";
 import { useAppStore } from "../store/useAppStore";
-import { Button, Modal } from "./ui";
+import { Button, Modal, Select, type SelectOption } from "./ui";
+
+const VALIDATION_MODE_OPTIONS: SelectOption[] = [
+  {
+    value: "lenient",
+    label: "智能容错 (lenient · 推荐)",
+    description: "自动修复格式偏差，局部失败转待补队列",
+    group: "导入校验策略",
+  },
+  {
+    value: "strict",
+    label: "严格审计 (strict)",
+    description: "全量 Schema 与双链白名单强校验",
+    group: "导入校验策略",
+  },
+];
 
 export interface QuickImportModalProps {
   open: boolean;
@@ -97,12 +112,12 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
       size="lg"
     >
       <div className="space-y-4">
-        {/* Mode Switcher + Validation Mode */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Mode Switcher + Unified Validation Mode Select */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div
             role="tablist"
             aria-label="导入方式"
-            className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-xs"
+            className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-sm"
           >
             <button
               type="button"
@@ -111,14 +126,14 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
               onClick={() => setModeTab("local")}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1 font-medium transition-colors ${
                 modeTab === "local"
-                  ? "bg-[var(--bg-surface)] text-[var(--accent-text-soft)] shadow-2xs"
+                  ? "bg-[var(--bg-surface)] text-[var(--accent-text-soft)] shadow-[var(--shadow-xs)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+              <UploadCloud className="h-4 w-4" aria-hidden="true" />
               本地文件 / 目录
               {pendingPaths.length > 0 && (
-                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 text-[10px] font-semibold text-[var(--accent-text-soft)] tabular-nums">
+                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
                   {pendingPaths.length}
                 </span>
               )}
@@ -134,27 +149,25 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <Globe className="h-4 w-4" aria-hidden="true" />
               批量 URL
               {parsedUrls.length > 0 && (
-                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 text-[10px] font-semibold text-[var(--accent-text-soft)] tabular-nums">
+                <span className="rounded-full bg-[var(--accent-soft)] px-1.5 text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
                   {parsedUrls.length}
                 </span>
               )}
             </button>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 text-xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-            <select
-              aria-label="本次导入校验模式"
+          <div className="w-60">
+            <Select
+              ariaLabel="本次导入校验模式"
+              size="sm"
+              leadingIcon={<ShieldCheck className="h-4 w-4" />}
               value={preferredValidationMode}
-              onChange={(e) => setPreferredValidationMode(e.target.value as ValidationMode)}
-              className="h-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-primary)]"
-            >
-              <option value="lenient">智能容错 (lenient · 推荐)</option>
-              <option value="strict">严格审计 (strict)</option>
-            </select>
+              onValueChange={(next) => setPreferredValidationMode(next as ValidationMode)}
+              options={VALIDATION_MODE_OPTIONS}
+            />
           </div>
         </div>
 
@@ -180,31 +193,31 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
             className={`ukb-surface-transition rounded-2xl border border-dashed p-6 text-center ${
               dragOver
                 ? "border-[var(--accent)] bg-[var(--accent-soft)]/55"
-                : "border-[var(--border-strong)]/80 bg-[var(--bg-elevated)]/45"
+                : "border-[var(--border-strong)] bg-[var(--bg-elevated)]/45"
             }`}
           >
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--bg-surface)] text-[var(--accent)] shadow-[var(--shadow-card)]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-surface)] text-[var(--accent)] shadow-[var(--shadow-card)]">
               <UploadCloud className="h-5 w-5" aria-hidden="true" />
             </div>
-            <p className="mt-3 text-xs font-semibold text-[var(--text-primary)]">
+            <p className="mt-3 text-sm font-semibold text-[var(--text-primary)]">
               拖放 PDF / Office / Markdown 或文件夹到此
             </p>
-            <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+            <p className="mt-1 text-[0.8125rem] leading-normal text-[var(--text-muted)]">
               零拷贝直导 · 提交后自动在右侧滑出进度与容错诊断抽屉
             </p>
             <div className="mt-4 flex justify-center gap-2">
               <Button
                 variant="secondary"
-                size="xs"
-                icon={<FileText className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
+                size="sm"
+                icon={<FileText className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
                 onClick={() => void handlePick(false)}
               >
                 选择本地文件
               </Button>
               <Button
                 variant="secondary"
-                size="xs"
-                icon={<FolderOpen className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
+                size="sm"
+                icon={<FolderOpen className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
                 onClick={() => void handlePick(true)}
               >
                 选择整个目录
@@ -212,20 +225,20 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
             </div>
 
             {pendingPaths.length > 0 && (
-              <ul className="mt-4 max-h-36 space-y-1.5 overflow-y-auto border-t border-[var(--border-subtle)] pt-3 text-left">
+              <ul className="mt-4 max-h-36 space-y-1.5 overflow-y-auto border-t border-[var(--border-divider)] pt-3 text-left">
                 {pendingPaths.map((p) => (
                   <li
                     key={p}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-[11px] text-[var(--text-primary)]"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 font-mono text-[0.8125rem] text-[var(--text-primary)]"
                   >
                     <span className="truncate">{p}</span>
                     <button
                       type="button"
                       onClick={() => setPendingPaths((prev) => prev.filter((x) => x !== p))}
                       aria-label={`移除 ${p}`}
-                      className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--status-error-soft)] hover:text-[var(--status-error)]"
+                      className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--status-error-soft)] hover:text-[var(--status-error)]"
                     >
-                      <X className="h-3 w-3" aria-hidden="true" />
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -236,7 +249,7 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
           <div>
             <label
               htmlFor="quick-import-urls"
-              className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+              className="mb-1.5 block text-sm font-medium text-[var(--text-secondary)]"
             >
               粘贴网页文章或远端 PDF 链接（每行一条）
             </label>
@@ -246,7 +259,7 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               placeholder={"https://arxiv.org/pdf/2401.00001.pdf\nhttps://example.com/engineering-blog"}
-              className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3.5 font-mono text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="ukb-field w-full rounded-2xl p-3.5 font-mono text-[0.84375rem] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
         )}
@@ -260,7 +273,7 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
             size="sm"
             loading={submitting}
             disabled={!activeKb || (pendingPaths.length === 0 && parsedUrls.length === 0)}
-            icon={<Play className="h-3.5 w-3.5" aria-hidden="true" />}
+            icon={<Play className="h-4 w-4" aria-hidden="true" />}
             onClick={() => void handleSubmit()}
           >
             {submitting ? "正在入队..." : "开始零拷贝导入"}

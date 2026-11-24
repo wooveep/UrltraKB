@@ -107,27 +107,27 @@ export const StudioPage: React.FC = () => {
         <Tabs.Root defaultValue="deck" className="flex min-h-0 flex-1 flex-col space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
+              <h1 className="text-[1.375rem] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                 创作工坊
               </h1>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
+              <p className="mt-1 text-sm font-normal text-[var(--text-muted)]">
                 将知识库沉淀一键编排为交互式 HTML 幻灯片 Deck 或可复用 Agent Skill 技能包
               </p>
             </div>
 
-            <Tabs.List className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 text-xs shadow-2xs">
+            <Tabs.List className="ukb-frosted inline-flex rounded-full p-1 text-sm">
               <Tabs.Trigger
                 value="deck"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:font-semibold data-[state=active]:text-[var(--accent-text-soft)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent-text-soft)]"
               >
-                <Presentation className="h-3.5 w-3.5" aria-hidden="true" />
+                <Presentation className="h-4 w-4" aria-hidden="true" />
                 Deck 幻灯片
               </Tabs.Trigger>
               <Tabs.Trigger
                 value="skill"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:font-semibold data-[state=active]:text-[var(--accent-text-soft)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent-text-soft)]"
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
                 Skill 技能画廊
               </Tabs.Trigger>
             </Tabs.List>
@@ -135,12 +135,12 @@ export const StudioPage: React.FC = () => {
 
           {/* Deck Studio */}
           <Tabs.Content value="deck" className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
-            <div className="flex w-full shrink-0 flex-col gap-4 lg:w-76">
+            <div className="flex w-full shrink-0 flex-col gap-4 lg:w-80">
               <Card padding="md">
-                <form onSubmit={(e) => void handleCreateDeck(e)} className="space-y-3 text-xs">
+                <form onSubmit={(e) => void handleCreateDeck(e)} className="space-y-3.5 text-sm">
                   <CardHeader title="生成新 Deck" subtitle="描述演示主题与目标受众" />
                   <div>
-                    <label htmlFor="deck-name-input" className="mb-1 block text-[11px] font-medium">
+                    <label htmlFor="deck-name-input" className="mb-1.5 block text-sm font-medium">
                       Deck 名称
                     </label>
                     <input
@@ -150,13 +150,13 @@ export const StudioPage: React.FC = () => {
                       value={deckName}
                       onChange={(e) => setDeckName(e.target.value)}
                       placeholder="如 architecture-review"
-                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                      className="ukb-field min-h-9 w-full rounded-[10px] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="deck-intent-input"
-                      className="mb-1 block text-[11px] font-medium"
+                      className="mb-1.5 block text-sm font-medium"
                     >
                       演示意图与大纲
                     </label>
@@ -167,7 +167,7 @@ export const StudioPage: React.FC = () => {
                       value={deckIntent}
                       onChange={(e) => setDeckIntent(e.target.value)}
                       placeholder="说明受众背景、重点结论与页数节奏..."
-                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 p-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                      className="ukb-field w-full rounded-[10px] p-3 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                     />
                   </div>
                   <Button
@@ -184,13 +184,13 @@ export const StudioPage: React.FC = () => {
               </Card>
 
               <Card padding="sm" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold text-[var(--text-primary)]">
+                <div className="mb-2 flex items-center justify-between px-1 text-sm font-semibold text-[var(--text-primary)]">
                   <span>Deck 画廊</span>
                   <Badge tone="accent">{decksQuery.data?.decks.length ?? 0}</Badge>
                 </div>
                 <div className="flex-1 overflow-y-auto">
                   {(decksQuery.data?.decks ?? []).length === 0 ? (
-                    <p className="p-2 text-xs text-[var(--text-muted)]">暂无已生成的幻灯片</p>
+                    <p className="p-2 text-sm text-[var(--text-muted)]">暂无已生成的幻灯片</p>
                   ) : (
                     <div className="space-y-1">
                       {decksQuery.data?.decks.map((d) => {
@@ -200,14 +200,14 @@ export const StudioPage: React.FC = () => {
                             key={d.name}
                             type="button"
                             onClick={() => setSelectedDeck(d.name)}
-                            className={`flex w-full cursor-pointer items-center gap-2 truncate rounded-xl px-3 py-2 text-left text-xs transition-colors ${
+                            className={`flex min-h-9 w-full cursor-pointer items-center gap-2 truncate rounded-xl px-3 py-2 text-left text-sm transition-colors ${
                               active
-                                ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
-                                : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                                ? "bg-[var(--accent-soft)] font-medium text-[var(--accent-text-soft)]"
+                                : "font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                             }`}
                           >
                             <Presentation
-                              className="h-3.5 w-3.5 shrink-0 opacity-75"
+                              className="h-4 w-4 shrink-0 opacity-75"
                               aria-hidden="true"
                             />
                             <span className="truncate">{d.name}</span>
@@ -224,8 +224,8 @@ export const StudioPage: React.FC = () => {
               padding="none"
               className="flex min-h-[420px] min-w-0 flex-1 flex-col overflow-hidden"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 px-4 py-2.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] bg-[var(--bg-elevated)]/35 px-4 py-2.5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                   <span>实时沙箱预览</span>
                   {previewDeckName && <Badge tone="accent">{previewDeckName}</Badge>}
                 </div>
@@ -234,32 +234,32 @@ export const StudioPage: React.FC = () => {
                   <div
                     role="group"
                     aria-label="预览视口尺寸"
-                    className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[11px]"
+                    className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[0.8125rem]"
                   >
                     <button
                       type="button"
                       onClick={() => setViewport("desktop")}
                       aria-pressed={viewport === "desktop"}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 font-medium transition-colors ${
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 font-medium transition-colors ${
                         viewport === "desktop"
                           ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                           : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      <Monitor className="h-3 w-3" aria-hidden="true" />
+                      <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
                       桌面端
                     </button>
                     <button
                       type="button"
                       onClick={() => setViewport("tablet")}
                       aria-pressed={viewport === "tablet"}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 font-medium transition-colors ${
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 font-medium transition-colors ${
                         viewport === "tablet"
                           ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                           : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      <Tablet className="h-3 w-3" aria-hidden="true" />
+                      <Tablet className="h-3.5 w-3.5" aria-hidden="true" />
                       平板
                     </button>
                   </div>
@@ -269,15 +269,15 @@ export const StudioPage: React.FC = () => {
                       type="button"
                       onClick={() => setIframeKey((k) => k + 1)}
                       aria-label="刷新幻灯片预览"
-                      className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="flex flex-1 items-stretch justify-center overflow-auto bg-[var(--bg-elevated)]/40 p-4">
+              <div className="flex flex-1 items-stretch justify-center overflow-auto bg-[var(--bg-elevated)]/35 p-4">
                 {deckIframeUrl ? (
                   <div
                     className={`flex h-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-white shadow-sm transition-[width] duration-200 ${
@@ -312,7 +312,7 @@ export const StudioPage: React.FC = () => {
             className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto lg:grid-cols-5"
           >
             <Card padding="lg" className="h-fit lg:col-span-2">
-              <form onSubmit={(e) => void handleCreateSkill(e)} className="space-y-3.5 text-xs">
+              <form onSubmit={(e) => void handleCreateSkill(e)} className="space-y-4 text-sm">
                 <CardHeader
                   title="构建新 Agent Skill"
                   subtitle="把知识库沉淀封装为标准可复用技能包"
@@ -329,7 +329,7 @@ export const StudioPage: React.FC = () => {
                     value={skillName}
                     onChange={(e) => setSkillName(e.target.value)}
                     placeholder="如 paper-reviewer"
-                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="ukb-field min-h-9 w-full rounded-[10px] px-3 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
                 <div>
@@ -343,7 +343,7 @@ export const StudioPage: React.FC = () => {
                     value={skillIntent}
                     onChange={(e) => setSkillIntent(e.target.value)}
                     placeholder="描述该 Skill 面向的任务、输出规范与知识引用要求..."
-                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 p-3 text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                    className="ukb-field w-full rounded-[10px] p-3 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
                 <Button
@@ -375,7 +375,7 @@ export const StudioPage: React.FC = () => {
                   description="在左侧填写名称与意图后即可基于当前知识库编译标准化 Skill 归档包。"
                 />
               ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   {skillsQuery.data?.skills.map((s) => (
                     <div
                       key={s.name}
@@ -383,12 +383,12 @@ export const StudioPage: React.FC = () => {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono text-xs font-semibold text-[var(--text-primary)]">
+                          <span className="truncate font-mono text-sm font-semibold text-[var(--text-primary)]">
                             {s.name}
                           </span>
                           <Badge tone="repaired">ZIP</Badge>
                         </div>
-                        <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                        <p className="mt-1 text-[0.8125rem] text-[var(--text-muted)]">
                           来源工作区：{activeKb}
                         </p>
                       </div>
@@ -399,9 +399,9 @@ export const StudioPage: React.FC = () => {
                           connection?.baseUrl,
                         )}
                         download={`${s.name}.zip`}
-                        className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-8.5 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium"
+                        className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-medium"
                       >
-                        <Download className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                        <Download className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                         导出归档包
                       </a>
                     </div>

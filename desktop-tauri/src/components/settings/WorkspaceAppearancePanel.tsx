@@ -70,32 +70,32 @@ export const WorkspaceAppearancePanel: React.FC = () => {
     {
       mode: "light",
       title: "晨雾蓝白（默认）",
-      subtitle: "静谧微冷瓷白画布与雾霾蓝点缀",
+      subtitle: "清透亮白瓷感画布与晴空蓝点缀",
       icon: Sun,
-      previewBg: "#FAFBFD",
-      previewSidebar: "#F5F7FA",
+      previewBg: "#FDFEFF",
+      previewSidebar: "#F6F8FC",
       previewCard: "#FFFFFF",
-      previewAccent: "#486896",
+      previewAccent: "#4E7FC4",
     },
     {
       mode: "dark",
       title: "深邃午夜蓝",
-      subtitle: "低饱和静谧暗岩蓝与柔和雾蓝点缀",
+      subtitle: "通透深蓝玻璃感与微光银蓝描边",
       icon: Moon,
-      previewBg: "#161B24",
-      previewSidebar: "#12161E",
-      previewCard: "#1F2633",
-      previewAccent: "#7E9CC4",
+      previewBg: "#141923",
+      previewSidebar: "#171D29",
+      previewCard: "#1F2737",
+      previewAccent: "#7CA6DB",
     },
     {
       mode: "system",
       title: "跟随系统",
       subtitle: `当前系统外观：${osPrefersDark ? "深色" : "浅色"}`,
       icon: Laptop,
-      previewBg: osPrefersDark ? "#161B24" : "#FAFBFD",
-      previewSidebar: osPrefersDark ? "#12161E" : "#F5F7FA",
-      previewCard: osPrefersDark ? "#1F2633" : "#FFFFFF",
-      previewAccent: osPrefersDark ? "#7E9CC4" : "#486896",
+      previewBg: osPrefersDark ? "#141923" : "#FDFEFF",
+      previewSidebar: osPrefersDark ? "#171D29" : "#F6F8FC",
+      previewCard: osPrefersDark ? "#1F2737" : "#FFFFFF",
+      previewAccent: osPrefersDark ? "#7CA6DB" : "#4E7FC4",
     },
   ];
 
@@ -157,13 +157,15 @@ export const WorkspaceAppearancePanel: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex w-full items-start justify-between gap-2 p-3.5">
+                <div className="flex w-full items-start justify-between gap-2 p-4">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                      <Icon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                      <Icon className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                       <span>{card.title}</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">{card.subtitle}</p>
+                    <p className="mt-1 text-[0.8125rem] leading-normal text-[var(--text-muted)]">
+                      {card.subtitle}
+                    </p>
                   </div>
                   {selected && (
                     <CheckCircle2
@@ -187,22 +189,22 @@ export const WorkspaceAppearancePanel: React.FC = () => {
         />
 
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-4">
+          <div className="flex flex-col justify-between gap-3.5 rounded-2xl bg-[var(--bg-elevated)]/55 p-4.5">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                 <Wrench className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                 <span>SQLite 无打开诊断与一键恢复</span>
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              <p className="mt-1.5 text-[0.8125rem] leading-normal text-[var(--text-muted)]">
                 检测网盘同步或异常断电导致的 -wal/-shm 缺失与修复标记，执行无损一致性恢复。
               </p>
             </div>
             <div>
               <Button
                 variant="subtle"
-                size="xs"
+                size="sm"
                 disabled={!activeKb}
-                icon={<Wrench className="h-3 w-3" aria-hidden="true" />}
+                icon={<Wrench className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={() => setKbRepairOpen(true)}
               >
                 立即体检 / 修复
@@ -210,10 +212,10 @@ export const WorkspaceAppearancePanel: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-4">
+          <div className="flex flex-col justify-between gap-3.5 rounded-2xl bg-[var(--bg-elevated)]/55 p-4.5">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
                   <Radar className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                   <span>raw/ 目录自动监听</span>
                 </div>
@@ -221,14 +223,14 @@ export const WorkspaceAppearancePanel: React.FC = () => {
                   {watchQuery.data?.active ? "监听中" : "已停止"}
                 </Badge>
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              <p className="mt-1.5 text-[0.8125rem] leading-normal text-[var(--text-muted)]">
                 自动感知知识库 raw/ 文件夹中的新增和变更文档，防抖后自动增量编译。
               </p>
             </div>
             <div>
               <Button
                 variant={watchQuery.data?.active ? "danger" : "secondary"}
-                size="xs"
+                size="sm"
                 disabled={!activeKb}
                 onClick={() => void handleToggleWatch()}
               >
@@ -245,11 +247,11 @@ export const WorkspaceAppearancePanel: React.FC = () => {
           title="快捷键盘操作"
           icon={<Keyboard className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
         />
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="divide-y divide-[var(--border-divider)]">
           {SHORTCUTS.map((row) => (
             <div
               key={row.desc}
-              className="flex items-center justify-between gap-3 py-2.5 text-xs"
+              className="flex items-center justify-between gap-3 py-3 text-sm"
             >
               <span className="text-[var(--text-secondary)]">{row.desc}</span>
               <span className="inline-flex shrink-0 items-center gap-1">

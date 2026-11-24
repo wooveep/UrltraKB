@@ -18,8 +18,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className = "",
 }) => (
   <div
-    className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 text-center ${
-      compact ? "px-5 py-8" : "px-8 py-14"
+    className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)]/45 text-center ${
+      compact ? "px-6 py-9" : "px-8 py-14"
     } ${className}`}
   >
     {icon && (
@@ -27,9 +27,11 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         {icon}
       </div>
     )}
-    <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
+    <h3 className="text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+      {title}
+    </h3>
     {description && (
-      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
+      <p className="mt-1.5 max-w-md text-[0.8125rem] leading-normal text-[var(--text-muted)]">
         {description}
       </p>
     )}

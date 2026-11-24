@@ -9,18 +9,15 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral:
-    "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]/75",
-  accent:
-    "bg-[var(--accent-soft)] text-[var(--accent-text-soft)] border-transparent",
+  neutral: "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
+  accent: "bg-[var(--accent-soft)] text-[var(--accent-text-soft)] border-transparent",
   repaired:
     "bg-[var(--status-repaired-soft)] text-[var(--status-repaired)] border-transparent",
   warning:
     "bg-[var(--status-warning-soft)] text-[var(--status-warning)] border-transparent",
   deferred:
     "bg-[var(--status-deferred-soft)] text-[var(--status-deferred)] border-transparent",
-  error:
-    "bg-[var(--status-error-soft)] text-[var(--status-error)] border-transparent",
+  error: "bg-[var(--status-error-soft)] text-[var(--status-error)] border-transparent",
 };
 
 const DOT_CLASSES: Record<BadgeTone, string> = {
@@ -41,7 +38,7 @@ export const Badge: React.FC<BadgeProps> = ({
   ...rest
 }) => (
   <span
-    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-tight tabular-nums ${TONE_CLASSES[tone]} ${className}`}
+    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-tight tabular-nums ${TONE_CLASSES[tone]} ${className}`}
     {...rest}
   >
     {dot && (

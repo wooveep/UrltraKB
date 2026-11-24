@@ -20,9 +20,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: "min-h-7.5 px-2.5 py-1 text-[11px] gap-1.5 rounded-xl",
-  sm: "min-h-8.5 px-3.5 py-1.5 text-xs gap-1.5 rounded-xl",
-  md: "min-h-10 px-4 py-2 text-xs gap-2 rounded-xl",
+  xs: "min-h-8 px-3 py-1 text-[0.8125rem] gap-1.5 rounded-[10px]",
+  sm: "min-h-9 px-3.5 py-1.5 text-sm gap-1.5 rounded-[10px]",
+  md: "min-h-10 px-4 py-2 text-sm gap-2 rounded-[10px]",
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -48,7 +48,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         className={`ukb-btn ukb-interactive inline-flex shrink-0 cursor-pointer items-center justify-center font-medium disabled:cursor-not-allowed disabled:opacity-45 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
         {...rest}
       >
-        {loading ? <Loader2 className="h-3.5 w-3.5 ukb-motion-spin" aria-hidden="true" /> : icon}
+        {loading ? <Loader2 className="h-4 w-4 ukb-motion-spin" aria-hidden="true" /> : icon}
         {children}
       </button>
     );

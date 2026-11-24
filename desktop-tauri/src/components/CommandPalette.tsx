@@ -372,7 +372,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       hideHeader
     >
       <div className="ukb-glass flex flex-col" data-testid="command-palette">
-        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3.5">
+        <div className="flex items-center gap-3 border-b border-[var(--border-divider)] px-4 py-3.5">
           <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -382,7 +382,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             onKeyDown={handleInputKeyDown}
             placeholder="搜索命令、空间、知识库或切换主题..."
             aria-label="搜索命令、页面或知识库"
-            className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-none"
+            className="w-full bg-transparent text-[0.9375rem] font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-none"
           />
           <Kbd>Esc</Kbd>
         </div>
@@ -390,16 +390,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div
           role="listbox"
           aria-label="命令结果列表"
-          className="max-h-[400px] overflow-y-auto p-2"
+          className="max-h-[420px] overflow-y-auto p-2"
         >
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+            <div className="py-10 text-center text-sm text-[var(--text-muted)]">
               未找到匹配“{query}”的命令或知识库
             </div>
           ) : (
             grouped.map(([groupName, items]) => (
               <div key={groupName} className="mb-2.5 last:mb-0">
-                <div className="px-3 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                <div className="px-3 py-1.5 text-xs font-medium tracking-wide text-[var(--text-muted)]">
                   {groupName}
                 </div>
                 <div className="space-y-0.5">
@@ -415,7 +415,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         aria-selected={selected}
                         onMouseEnter={() => setActiveIndex(idx)}
                         onClick={item.onSelect}
-                        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                        className={`flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors ${
                           selected
                             ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                             : "text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
@@ -429,16 +429,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           {item.icon}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-medium">{item.label}</div>
+                          <div className="truncate text-sm font-medium">{item.label}</div>
                           {item.subtitle && (
-                            <div className="truncate text-[11px] text-[var(--text-muted)]">
+                            <div className="truncate text-[0.8125rem] font-normal text-[var(--text-muted)]">
                               {item.subtitle}
                             </div>
                           )}
                         </div>
                         {item.active && (
                           <Check
-                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+                            className="h-4 w-4 shrink-0 stroke-[2.2] text-[var(--accent)]"
                             aria-hidden="true"
                           />
                         )}
@@ -451,7 +451,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-4 py-2.5 text-[11px] text-[var(--text-muted)]">
+        <div className="flex items-center justify-between border-t border-[var(--border-divider)] bg-[var(--bg-elevated)]/45 px-4 py-2.5 text-xs font-medium text-[var(--text-muted)]">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <Kbd>↑</Kbd>

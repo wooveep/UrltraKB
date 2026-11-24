@@ -271,23 +271,23 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
       {...({ closedby: "any" } as Record<string, string>)}
       aria-labelledby={titleId}
       data-testid="task-diagnostics-drawer"
-      className="ukb-drawer-dialog fixed inset-y-3 right-3 left-auto m-0 flex h-[calc(100vh-1.5rem)] max-h-none w-[min(560px,calc(100vw-1.5rem))] max-w-none flex-col overflow-hidden rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-modal)]"
+      className="ukb-drawer-dialog ukb-frosted fixed inset-y-3 right-3 left-auto m-0 flex h-[calc(100vh-1.5rem)] max-h-none w-[min(580px,calc(100vw-1.5rem))] max-w-none flex-col overflow-hidden rounded-[20px] text-[var(--text-primary)] shadow-[var(--shadow-modal)]"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-5 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-divider)] px-5 py-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
               <Activity className="h-4 w-4" aria-hidden="true" />
             </span>
             <h1
               id={titleId}
-              className="truncate text-sm font-semibold tracking-tight text-[var(--text-primary)]"
+              className="truncate text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
             >
               任务与容错诊断抽屉
             </h1>
           </div>
-          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+          <p className="mt-1 text-[0.8125rem] leading-normal text-[var(--text-muted)]">
             随时追踪 6 阶段编译进度、自动修复明细与一键补跑单页，无需离开当前工作区
           </p>
         </div>
@@ -304,10 +304,10 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
       </div>
 
       {/* Live Telemetry Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-2.5 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] px-5 py-2.5 text-[0.8125rem]">
         <div className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
           <HeartPulse
-            className="h-3.5 w-3.5 text-[var(--status-repaired)]"
+            className="h-4 w-4 text-[var(--status-repaired)]"
             aria-hidden="true"
           />
           <span>
@@ -315,12 +315,12 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
             {lastHeartbeatAt ? new Date(lastHeartbeatAt).toLocaleTimeString() : "等待实时流"}
           </span>
         </div>
-        <div className="flex items-center gap-2 font-mono text-[var(--text-muted)] tabular-nums">
+        <div className="flex items-center gap-2 font-mono text-xs text-[var(--text-muted)] tabular-nums">
           <span>
             {effectiveUsage.prompt_tokens.toLocaleString()} in ·{" "}
             {effectiveUsage.completion_tokens.toLocaleString()} out
           </span>
-          <span className="rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px]">
+          <span className="rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-xs font-medium">
             {effectiveUsage.calls} calls
           </span>
         </div>
@@ -328,7 +328,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
 
       {/* Task Switcher & Actions */}
       {(allTasks.length > 0 || currentTask) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] px-5 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {allTasks.slice(0, 5).map((t) => {
               const active = currentTask?.task_id === t.task_id;
@@ -337,14 +337,14 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                   key={t.task_id}
                   type="button"
                   onClick={() => setActiveTaskId(t.task_id)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs font-medium ${
                     active
-                      ? "border-transparent bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                      ? "border-transparent bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span>{t.task_id}</span>
-                  <Badge tone={getTaskStatusTone(t.status)} className="px-1.5 py-0 text-[9px]">
+                  <Badge tone={getTaskStatusTone(t.status)} className="px-2 py-0 text-xs">
                     {t.status}
                   </Badge>
                 </button>
@@ -358,7 +358,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                 variant="primary"
                 size="xs"
                 loading={retryingKey === "batch"}
-                icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
+                icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={() => void handleRetrySelectedSources()}
               >
                 补跑已选 ({selectedCount})
@@ -368,7 +368,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
               <Button
                 variant="danger"
                 size="xs"
-                icon={<Square className="h-3 w-3" aria-hidden="true" />}
+                icon={<Square className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={() => void handleStopTask(currentTask.task_id)}
               >
                 停止批次
@@ -379,7 +379,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
       )}
 
       {/* Scrollable Units + 6-Stage Progress + Diagnostic Inspector */}
-      <div className="flex-1 space-y-3.5 overflow-y-auto p-5">
+      <div className="flex-1 space-y-4 overflow-y-auto p-5">
         {!currentTask || currentTask.units.length === 0 ? (
           <EmptyState
             compact
@@ -404,7 +404,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
             return (
               <div
                 key={unit.source_id}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4"
+                className="ukb-card rounded-2xl p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
@@ -419,17 +419,17 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                             [unit.source_id]: e.target.checked,
                           }))
                         }
-                        className="h-3.5 w-3.5 cursor-pointer rounded"
+                        className="h-4 w-4 cursor-pointer rounded"
                       />
                     )}
-                    <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    <span className="truncate text-sm font-medium text-[var(--text-primary)]">
                       {unit.name}
                     </span>
                     <Badge tone={getUnitStatusTone(unit.status)} dot>
                       {unit.status}
                     </Badge>
                     {unit.progress && (
-                      <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                      <span className="font-mono text-xs font-medium text-[var(--text-muted)] tabular-nums">
                         {unit.progress.current}
                         {unit.progress.total ? `/${unit.progress.total}` : ""} {unit.progress.unit}
                       </span>
@@ -444,7 +444,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                       );
                       void handleRefreshDiag(unit.source_id);
                     }}
-                    className="cursor-pointer text-[11px] font-medium text-[var(--accent)] hover:underline"
+                    className="cursor-pointer text-[0.8125rem] font-medium text-[var(--accent)] hover:underline"
                   >
                     {expanded ? "收起诊断" : "查看诊断"}
                   </button>
@@ -452,7 +452,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
 
                 {/* 6-Stage Visual Stepper */}
                 <div
-                  className="mt-3 grid grid-cols-6 gap-1.5"
+                  className="mt-3.5 grid grid-cols-6 gap-1.5"
                   role="list"
                   aria-label={`${unit.name} 6 阶段进度`}
                 >
@@ -461,20 +461,20 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                     const current = idx === stageIdx && unit.status === "RUNNING";
                     const failedHere = failed && idx === Math.max(0, stageIdx);
                     return (
-                      <div key={st} role="listitem" className="space-y-1">
+                      <div key={st} role="listitem" className="space-y-1.5">
                         <div className="flex items-center gap-1">
                           <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold tabular-nums ${
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums ${
                               failedHere
                                 ? "bg-[var(--status-error)] text-white"
                                 : done
                                   ? "bg-[var(--status-repaired)] text-white"
                                   : current
                                     ? "bg-[var(--accent)] text-white ukb-motion-progress"
-                                    : "bg-[var(--border-subtle)] text-[var(--text-muted)]"
+                                    : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
                             }`}
                           >
-                            {done ? <Check className="h-2.5 w-2.5" aria-hidden="true" /> : idx + 1}
+                            {done ? <Check className="h-3 w-3" aria-hidden="true" /> : idx + 1}
                           </span>
                           <div
                             className={`h-1 flex-1 rounded-full ${
@@ -489,7 +489,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                           />
                         </div>
                         <div
-                          className={`text-[10px] font-medium ${
+                          className={`text-xs font-medium ${
                             current
                               ? "text-[var(--accent-text-soft)]"
                               : done
@@ -529,8 +529,8 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
       </div>
 
       {/* Footer Shortcut */}
-      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 px-5 py-3">
-        <span className="text-[11px] text-[var(--text-muted)]">
+      <div className="flex items-center justify-between border-t border-[var(--border-divider)] bg-[var(--bg-elevated)]/40 px-5 py-3">
+        <span className="text-[0.8125rem] text-[var(--text-muted)]">
           所有诊断均已持久化至本地 SQLite，断线重连自动对账
         </span>
         <Button

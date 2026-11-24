@@ -55,10 +55,10 @@ export const LintPage: React.FC = () => {
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+          <h1 className="text-[1.375rem] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
             知识库健康检查
           </h1>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
+          <p className="mt-1 text-sm font-normal text-[var(--text-muted)]">
             扫描断链、孤儿页、索引同步偏差与语义冲突，支持预览修复计划后一键安全修复。
           </p>
         </div>
@@ -100,7 +100,7 @@ export const LintPage: React.FC = () => {
       {error && (
         <div
           role="alert"
-          className="ukb-semantic-card ukb-semantic-error rounded-2xl px-4 py-3 text-xs text-[var(--status-error)]"
+          className="ukb-semantic-card ukb-semantic-error rounded-2xl px-4 py-3 text-sm text-[var(--status-error)]"
         >
           {error}
         </div>
@@ -116,7 +116,7 @@ export const LintPage: React.FC = () => {
               variant="primary"
               size="sm"
               disabled={!activeKb || running}
-              icon={<Play className="h-3.5 w-3.5" aria-hidden="true" />}
+              icon={<Play className="h-4 w-4" aria-hidden="true" />}
               onClick={() => void executeLint(false)}
             >
               立即开始扫描
@@ -129,36 +129,44 @@ export const LintPage: React.FC = () => {
             {/* Health Score Overview Strip */}
             <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
               <Card padding="sm">
-                <div className="text-[11px] text-[var(--text-muted)]">健康综合评分</div>
+                <div className="text-[0.8125rem] font-medium text-[var(--text-muted)]">
+                  健康综合评分
+                </div>
                 <div className="mt-1.5 flex items-baseline gap-1.5">
-                  <span className="font-mono text-2xl font-bold text-[var(--accent)] tabular-nums">
+                  <span className="font-mono text-2xl font-semibold text-[var(--accent)] tabular-nums">
                     {healthScore}
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">/ 100</span>
+                  <span className="text-[0.8125rem] text-[var(--text-muted)]">/ 100</span>
                 </div>
               </Card>
               <Card padding="sm">
-                <div className="text-[11px] text-[var(--text-muted)]">变更 / 修复文件</div>
-                <div className="mt-1.5 font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                <div className="text-[0.8125rem] font-medium text-[var(--text-muted)]">
+                  变更 / 修复文件
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold text-[var(--text-primary)] tabular-nums">
                   {changedCount}
                 </div>
               </Card>
               <Card padding="sm">
-                <div className="text-[11px] text-[var(--text-muted)]">幽灵双链清理</div>
-                <div className="mt-1.5 font-mono text-2xl font-bold text-[var(--status-warning)] tabular-nums">
+                <div className="text-[0.8125rem] font-medium text-[var(--text-muted)]">
+                  幽灵双链清理
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold text-[var(--status-warning)] tabular-nums">
                   {ghostsCount}
                 </div>
               </Card>
               <Card padding="sm">
-                <div className="text-[11px] text-[var(--text-muted)]">待优化条目</div>
-                <div className="mt-1.5 font-mono text-2xl font-bold text-[var(--status-deferred)] tabular-nums">
+                <div className="text-[0.8125rem] font-medium text-[var(--text-muted)]">
+                  待优化条目
+                </div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold text-[var(--status-deferred)] tabular-nums">
                   {qualityCount + unfinishedCount}
                 </div>
               </Card>
             </div>
 
             <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
                 <CheckCircle2
                   className="h-4 w-4 shrink-0 text-[var(--status-repaired)]"
                   aria-hidden="true"
@@ -182,7 +190,7 @@ export const LintPage: React.FC = () => {
                       }
                       actions={<Badge tone="warning">{qualityCount}</Badge>}
                     />
-                    <ul className="mt-3 space-y-2 text-xs text-[var(--text-secondary)]">
+                    <ul className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
                       {result.quality!.map((q, idx) => (
                         <li
                           key={idx}
@@ -207,11 +215,11 @@ export const LintPage: React.FC = () => {
                       }
                       actions={<Badge tone="deferred">{unfinishedCount}</Badge>}
                     />
-                    <ul className="mt-3 space-y-2 text-xs text-[var(--text-secondary)]">
+                    <ul className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
                       {result.unfinished!.map((u, idx) => (
                         <li
                           key={idx}
-                          className="ukb-semantic-card ukb-semantic-deferred rounded-xl px-3.5 py-2.5 font-mono text-[11px]"
+                          className="ukb-semantic-card ukb-semantic-deferred rounded-xl px-3.5 py-2.5 font-mono text-[0.8125rem]"
                         >
                           {u}
                         </li>
@@ -228,7 +236,7 @@ export const LintPage: React.FC = () => {
                   title="结构完整性报告"
                   subtitle="断链、孤儿页与目录索引同步检测"
                   icon={<Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
-                  className="mb-3 border-b border-[var(--border-subtle)] pb-3"
+                  className="mb-3 border-b border-[var(--border-divider)] pb-3"
                 />
                 <div className="max-w-[74ch]">
                   <MarkdownRenderer
@@ -246,7 +254,7 @@ export const LintPage: React.FC = () => {
                 <CardHeader
                   title="语义一致性审计"
                   subtitle="观点冲突、过时描述与知识缺口分析"
-                  className="mb-3 border-b border-[var(--border-subtle)] pb-3"
+                  className="mb-3 border-b border-[var(--border-divider)] pb-3"
                 />
                 <div className="max-w-[74ch]">
                   <MarkdownRenderer
@@ -263,10 +271,10 @@ export const LintPage: React.FC = () => {
           {diffDrawerOpen && (
             <aside
               aria-label="修复计划预览抽屉"
-              className="ukb-card flex w-full shrink-0 flex-col overflow-hidden rounded-[20px] lg:w-88"
+              className="ukb-frosted flex w-full shrink-0 flex-col overflow-hidden rounded-[20px] lg:w-92"
             >
-              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-4 py-3">
-                <div className="flex items-center gap-2 text-xs font-semibold">
+              <div className="flex items-center justify-between border-b border-[var(--border-divider)] px-4 py-3.5">
+                <div className="flex items-center gap-2 text-sm font-semibold">
                   <FileDiff className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                   <span>修复计划 Diff 预览</span>
                 </div>
@@ -274,14 +282,14 @@ export const LintPage: React.FC = () => {
                   type="button"
                   onClick={() => setDiffDrawerOpen(false)}
                   aria-label="关闭修复计划抽屉"
-                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3.5 font-mono text-[11px] leading-relaxed">
+              <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
+                <div className="rounded-xl bg-[var(--bg-elevated)]/65 p-3.5 font-mono text-[0.8125rem] leading-relaxed">
                   <div className="text-[var(--text-muted)]">--- 计划应用变更 ---</div>
                   <div className="mt-1.5 text-[var(--status-repaired)]">
                     + 同步 index.md 与目录结构投影
@@ -294,19 +302,19 @@ export const LintPage: React.FC = () => {
                   </div>
                 </div>
                 {result.structural_report && (
-                  <pre className="max-h-64 overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
+                  <pre className="max-h-64 overflow-auto rounded-xl bg-[var(--bg-canvas)]/70 p-3 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
                     {result.structural_report}
                   </pre>
                 )}
               </div>
 
-              <div className="border-t border-[var(--border-subtle)] p-3.5">
+              <div className="border-t border-[var(--border-divider)] p-4">
                 <Button
                   variant="primary"
                   size="sm"
                   className="w-full"
                   loading={running}
-                  icon={<Wrench className="h-3.5 w-3.5" aria-hidden="true" />}
+                  icon={<Wrench className="h-4 w-4" aria-hidden="true" />}
                   onClick={() => void executeLint(true)}
                 >
                   确认并执行修复

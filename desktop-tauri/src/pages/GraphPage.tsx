@@ -164,10 +164,10 @@ export const GraphPage: React.FC = () => {
 
   return (
     <div className="ukb-card ukb-dot-grid relative flex h-full min-h-0 w-full overflow-hidden rounded-[20px]">
-      {/* Subtle Top-Left Counter Pill */}
-      <div className="ukb-glass absolute left-4 top-4 z-20 flex items-center gap-2 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 shadow-[var(--shadow-xs)]">
-        <Network className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-        <span className="text-xs font-semibold text-[var(--text-primary)]">知识关系网络</span>
+      {/* Subtle Top-Left Frosted Counter Pill */}
+      <div className="ukb-frosted absolute left-4 top-4 z-20 flex items-center gap-2 rounded-full px-4 py-1.5">
+        <Network className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+        <span className="text-sm font-semibold text-[var(--text-primary)]">知识关系网络</span>
         <Badge tone="neutral">
           {nodes.length} 节点 · {edges.length} 连线
         </Badge>
@@ -258,11 +258,11 @@ export const GraphPage: React.FC = () => {
                     filter={isSelected || isHovered ? "url(#ukb-node-glow)" : undefined}
                   />
                   <text
-                    y={node.r + 15}
+                    y={node.r + 16}
                     textAnchor="middle"
                     fill={labelFill}
-                    fontSize={10.5}
-                    fontWeight={isSelected || isHovered ? 650 : 500}
+                    fontSize={12}
+                    fontWeight={isSelected || isHovered ? 600 : 500}
                     className="pointer-events-none"
                   >
                     {node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label}
@@ -275,10 +275,10 @@ export const GraphPage: React.FC = () => {
       )}
 
       {/* Bottom Floating Frosted-Glass Filter & Zoom Control Island */}
-      <div className="ukb-glass absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--border-subtle)] px-3 py-1.5 shadow-[var(--shadow-float)]">
+      <div className="ukb-frosted absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full px-3.5 py-2">
         <div className="relative shrink-0">
           <Search
-            className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]"
+            className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-[var(--text-muted)]"
             aria-hidden="true"
           />
           <input
@@ -287,7 +287,7 @@ export const GraphPage: React.FC = () => {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="搜索节点..."
             aria-label="搜索图谱节点"
-            className="h-7 w-32 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 pl-7.5 pr-2 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="min-h-8 w-36 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 pl-8 pr-2.5 text-[0.8125rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
 
@@ -301,7 +301,7 @@ export const GraphPage: React.FC = () => {
                   type="button"
                   onClick={() => toggleType(t)}
                   aria-pressed={!hidden}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-opacity ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-opacity ${
                     hidden
                       ? "border-transparent opacity-35"
                       : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
@@ -326,18 +326,18 @@ export const GraphPage: React.FC = () => {
             type="button"
             onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))))}
             aria-label="缩小图谱"
-            className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
           >
             <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-          <span className="min-w-10 text-center font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+          <span className="min-w-11 text-center font-mono text-xs font-medium text-[var(--text-muted)] tabular-nums">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(2.4, Number((z + 0.15).toFixed(2))))}
             aria-label="放大图谱"
-            className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
           >
             <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -351,7 +351,7 @@ export const GraphPage: React.FC = () => {
           }}
           aria-label="适应画布"
           title="适应画布"
-          className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
         >
           <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -364,7 +364,7 @@ export const GraphPage: React.FC = () => {
           }}
           aria-label="重置视图"
           title="重置缩放与位置"
-          className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -374,7 +374,7 @@ export const GraphPage: React.FC = () => {
           onClick={() => void graphQuery.refetch()}
           aria-label="刷新图谱"
           title="刷新图谱"
-          className="inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -384,22 +384,22 @@ export const GraphPage: React.FC = () => {
       {selectedNode && (
         <aside
           aria-label="节点详情摘要"
-          className="ukb-float-island absolute bottom-20 right-4 top-4 z-20 flex w-76 flex-col overflow-hidden rounded-[20px]"
+          className="ukb-float-island absolute bottom-20 right-4 top-4 z-20 flex w-80 flex-col overflow-hidden rounded-[20px]"
         >
-          <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-4">
+          <div className="flex items-start justify-between gap-2 border-b border-[var(--border-divider)] p-4">
             <div className="min-w-0">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                 <span
-                  className="h-1.5 w-1.5 rounded-full"
+                  className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: selectedNode.color }}
                   aria-hidden="true"
                 />
                 {selectedNode.type}
               </span>
-              <h2 className="mt-2 truncate text-sm font-semibold text-[var(--text-primary)]">
+              <h2 className="mt-2 truncate text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                 {selectedNode.label}
               </h2>
-              <div className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+              <div className="truncate font-mono text-xs text-[var(--text-muted)]">
                 {selectedNode.id}
               </div>
             </div>
@@ -407,13 +407,13 @@ export const GraphPage: React.FC = () => {
               type="button"
               onClick={() => setSelectedId(null)}
               aria-label="关闭节点详情"
-              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+          <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
             {selectedNode.description && (
               <p className="leading-relaxed text-[var(--text-secondary)]">
                 {selectedNode.description}
@@ -421,15 +421,15 @@ export const GraphPage: React.FC = () => {
             )}
 
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-3 py-2.5">
-                <div className="text-[10px] text-[var(--text-muted)]">入链引用</div>
-                <div className="mt-0.5 font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+              <div className="rounded-xl bg-[var(--bg-elevated)]/70 px-3.5 py-2.5">
+                <div className="text-xs font-medium text-[var(--text-muted)]">入链引用</div>
+                <div className="mt-0.5 font-mono text-lg font-semibold text-[var(--text-primary)] tabular-nums">
                   {selectedNode.in}
                 </div>
               </div>
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-3 py-2.5">
-                <div className="text-[10px] text-[var(--text-muted)]">出链指向</div>
-                <div className="mt-0.5 font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+              <div className="rounded-xl bg-[var(--bg-elevated)]/70 px-3.5 py-2.5">
+                <div className="text-xs font-medium text-[var(--text-muted)]">出链指向</div>
+                <div className="mt-0.5 font-mono text-lg font-semibold text-[var(--text-primary)] tabular-nums">
                   {selectedNode.out}
                 </div>
               </div>
@@ -437,14 +437,14 @@ export const GraphPage: React.FC = () => {
 
             {selectedNode.sources.length > 0 && (
               <div>
-                <div className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                <div className="mb-1.5 text-xs font-medium text-[var(--text-muted)]">
                   关联来源 ({selectedNode.sources.length})
                 </div>
-                <ul className="space-y-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                <ul className="space-y-1.5 font-mono text-xs text-[var(--text-secondary)]">
                   {selectedNode.sources.map((s) => (
                     <li
                       key={s}
-                      className="truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 px-2.5 py-1.5"
+                      className="truncate rounded-xl bg-[var(--bg-elevated)]/65 px-3 py-1.5"
                     >
                       {s}
                     </li>
@@ -454,11 +454,11 @@ export const GraphPage: React.FC = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] p-3">
+          <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-divider)] p-3.5">
             <Button
               variant="subtle"
-              size="xs"
-              icon={<MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+              size="sm"
+              icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
               onClick={() =>
                 focusContextInChat(
                   { id: selectedNode.id, label: selectedNode.label, kind: "wiki" },
@@ -470,8 +470,8 @@ export const GraphPage: React.FC = () => {
             </Button>
             <Button
               variant="primary"
-              size="xs"
-              icon={<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />}
+              size="sm"
+              icon={<ExternalLink className="h-4 w-4" aria-hidden="true" />}
               onClick={() => navigateToWikiPage(selectedNode.id)}
             >
               直达 Wiki

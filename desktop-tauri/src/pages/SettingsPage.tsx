@@ -201,10 +201,10 @@ export const SettingsPage: React.FC = () => {
         {/* Clean Modern Header + Global/KB Scope Pill */}
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
+            <h1 className="text-[1.375rem] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
               配置中心
             </h1>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-1 text-sm font-normal text-[var(--text-muted)]">
               清晰管理模型接入、导入容错策略、可插拔文档解析器与工作区外观体验
             </p>
           </div>
@@ -213,15 +213,15 @@ export const SettingsPage: React.FC = () => {
             <div
               role="group"
               aria-label="配置作用域"
-              className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 text-xs shadow-2xs"
+              className="ukb-frosted inline-flex rounded-full p-1 text-sm"
             >
               <button
                 type="button"
                 onClick={() => setScope("global")}
                 aria-pressed={scope === "global"}
-                className={`cursor-pointer rounded-full px-3.5 py-1 font-medium transition-colors ${
+                className={`cursor-pointer rounded-full px-4 py-1 font-medium transition-colors ${
                   scope === "global"
-                    ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -232,9 +232,9 @@ export const SettingsPage: React.FC = () => {
                 disabled={!activeKb}
                 onClick={() => setScope("kb")}
                 aria-pressed={scope === "kb"}
-                className={`cursor-pointer rounded-full px-3.5 py-1 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                className={`cursor-pointer rounded-full px-4 py-1 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                   scope === "kb"
-                    ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -247,7 +247,7 @@ export const SettingsPage: React.FC = () => {
                 variant="primary"
                 size="sm"
                 loading={saving}
-                icon={<Save className="h-3.5 w-3.5" aria-hidden="true" />}
+                icon={<Save className="h-4 w-4" aria-hidden="true" />}
                 onClick={() => void handleSaveConfig()}
               >
                 保存设置
@@ -269,12 +269,12 @@ export const SettingsPage: React.FC = () => {
                   aria-current={active ? "true" : undefined}
                   className={`ukb-interactive flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-left ${
                     active
-                      ? "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-card)]"
+                      ? "border-[var(--border-subtle)] bg-[var(--bg-frosted)] text-[var(--text-primary)] shadow-[var(--shadow-card)] backdrop-blur-md"
                       : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                       active
                         ? "bg-[var(--accent-soft)] text-[var(--accent)]"
                         : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
@@ -283,8 +283,8 @@ export const SettingsPage: React.FC = () => {
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold">{label}</div>
-                    <div className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+                    <div className="text-sm font-medium">{label}</div>
+                    <div className="mt-0.5 truncate text-[0.8125rem] font-normal text-[var(--text-muted)]">
                       {desc}
                     </div>
                   </div>

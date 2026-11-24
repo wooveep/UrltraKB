@@ -183,45 +183,45 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   return (
     <aside
       aria-label="主侧边栏"
-      className={`ukb-panel-transition flex shrink-0 flex-col border-r border-[var(--border-divider)] bg-[var(--bg-sidebar)] ${
-        collapsed ? "w-16" : "w-64"
+      className={`ukb-sidebar-glass ukb-panel-transition flex shrink-0 flex-col border-r border-[var(--border-divider)] ${
+        collapsed ? "w-16" : "w-68"
       }`}
     >
       {/* Top Brand + Collapse + KB Workspace Selector */}
-      <div className={`space-y-3 p-3 ${collapsed ? "px-2" : "px-3.5"}`}>
+      <div className={`space-y-3 p-3.5 ${collapsed ? "px-2" : "px-4"}`}>
         <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between gap-2"}`}>
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="ukb-brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold tracking-tight">
+            <div className="ukb-brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-semibold tracking-tight">
               U
             </div>
             {!collapsed && (
               <div className="min-w-0 leading-tight">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)]">
+                  <span className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                     UltraKB
                   </span>
-                  <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[9px] font-medium text-[var(--text-muted)] shadow-[var(--shadow-xs)]">
+                  <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-xs font-medium text-[var(--accent-text-soft)]">
                     2.0
                   </span>
                 </div>
-                <div className="truncate text-[10px] text-[var(--text-muted)]">
-                  AI Knowledge Studio
+                <div className="truncate text-xs font-normal text-[var(--text-muted)]">
+                  Knowledge Studio
                 </div>
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {!collapsed && (
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
                 aria-label="打开全局命令面板"
                 title="命令面板 (⌘K)"
-                className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 px-2 text-[11px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className="ukb-field inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
-                <Search className="h-3 w-3" aria-hidden="true" />
-                <Kbd className="border-0 bg-transparent px-0 py-0 text-[10px] shadow-none">⌘K</Kbd>
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <Kbd className="border-0 bg-transparent px-0 py-0 shadow-none">⌘K</Kbd>
               </button>
             )}
             <button
@@ -229,7 +229,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               onClick={onToggleCollapsed}
               aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
               aria-expanded={!collapsed}
-              className="inline-flex h-7.5 w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               {collapsed ? (
                 <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
@@ -240,7 +240,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </div>
         </div>
 
-        {/* Compact KB Workspace Selector Pill */}
+        {/* Unified KB Workspace Selector */}
         <KbSwitcherDropdown
           open={kbMenuOpen}
           onToggle={() => setKbMenuOpen((prev) => !prev)}
@@ -255,17 +255,17 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           onOpenDiagnose={onOpenDiagnose}
         />
 
-        {/* Restrained Unified Dual Actions: Porcelain Elevated New Chat + Seamless Ghost Import */}
+        {/* Airy Dual Actions: Frosted New Chat + Seamless Ghost Import */}
         <div className={collapsed ? "flex flex-col gap-1.5" : "grid grid-cols-2 gap-1.5"}>
           <button
             type="button"
             onClick={startNewChat}
             title={collapsed ? "新建对话" : undefined}
-            className={`ukb-btn ukb-btn-secondary ukb-interactive inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-medium ${
+            className={`ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] text-sm font-medium ${
               collapsed ? "w-full px-0" : "px-3"
             }`}
           >
-            <Plus className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+            <Plus className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
             {!collapsed && <span className="truncate">新建对话</span>}
           </button>
 
@@ -273,18 +273,18 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             type="button"
             onClick={() => setQuickImportOpen(true)}
             title={collapsed ? "导入资料" : undefined}
-            className={`ukb-btn ukb-btn-ghost ukb-interactive inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-medium ${
+            className={`ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] text-sm font-medium ${
               collapsed ? "w-full px-0" : "px-3"
             }`}
           >
-            <UploadCloud className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <UploadCloud className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
             {!collapsed && <span className="truncate">导入资料</span>}
           </button>
         </div>
       </div>
 
       {/* 3 Core Spaces */}
-      <nav aria-label="核心空间导航" className={`space-y-0.5 ${collapsed ? "px-2" : "px-3"}`}>
+      <nav aria-label="核心空间导航" className={`space-y-1 ${collapsed ? "px-2" : "px-3"}`}>
         {(
           [
             {
@@ -319,11 +319,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               onClick={item.onClick}
               aria-current={item.active ? "page" : undefined}
               title={collapsed ? item.label : undefined}
-              className={`ukb-interactive flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium ${
+              className={`ukb-interactive flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium ${
                 collapsed ? "justify-center px-0" : ""
               } ${
                 item.active
-                  ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
@@ -333,7 +333,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               />
               {!collapsed && <span className="truncate">{item.label}</span>}
               {!collapsed && "badge" in item && item.badge ? (
-                <span className="ml-auto rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-text-soft)] tabular-nums">
+                <span className="ml-auto rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
                   {item.badge}
                 </span>
               ) : null}
@@ -346,17 +346,17 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden">
         {!collapsed && (
           <>
-            <div className="flex items-center justify-between px-4 pb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            <div className="flex items-center justify-between px-4 pb-2 text-xs font-medium tracking-wide text-[var(--text-muted)]">
               <span>近期对话</span>
               <span className="font-mono tabular-nums">{sessions.length}</span>
             </div>
-            <div className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-2">
+            <div className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
               {!activeKb ? (
-                <p className="px-2.5 py-3 text-[11px] text-[var(--text-muted)]">
+                <p className="px-2.5 py-3 text-[0.8125rem] text-[var(--text-muted)]">
                   选择知识库后显示对话记录
                 </p>
               ) : sessions.length === 0 ? (
-                <p className="px-2.5 py-3 text-[11px] text-[var(--text-muted)]">
+                <p className="px-2.5 py-3 text-[0.8125rem] text-[var(--text-muted)]">
                   暂无历史对话，开始你的第一个提问吧
                 </p>
               ) : (
@@ -365,10 +365,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   return (
                     <div
                       key={s.id}
-                      className={`ukb-interactive group flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs ${
+                      className={`ukb-interactive group flex items-center gap-1 rounded-xl px-2.5 py-2 text-sm ${
                         selected
                           ? "bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
-                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                          : "font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                       }`}
                     >
                       <button
@@ -379,8 +379,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                         }}
                         className="min-w-0 flex-1 cursor-pointer text-left"
                       >
-                        <div className="truncate text-[12px]">{s.title || s.id}</div>
-                        <div className="mt-0.5 text-[10px] text-[var(--text-muted)] tabular-nums">
+                        <div className="truncate text-sm">{s.title || s.id}</div>
+                        <div className="mt-0.5 text-xs font-normal text-[var(--text-muted)] tabular-nums">
                           {s.turn_count} 轮对话
                         </div>
                       </button>
@@ -391,18 +391,18 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                           onClick={() => void handleExportSession(s.id, s.title || s.id)}
                           aria-label={`导出对话 ${s.title || s.id}`}
                           title="导出为 Markdown"
-                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text-soft)]"
+                          className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text-soft)]"
                         >
-                          <Download className="h-3 w-3" aria-hidden="true" />
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDeleteSession(s.id, s.version)}
                           aria-label={`删除对话 ${s.title || s.id}`}
                           title="删除对话"
-                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--status-error-soft)] hover:text-[var(--status-error)]"
+                          className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--status-error-soft)] hover:text-[var(--status-error)]"
                         >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -414,16 +414,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         )}
       </div>
 
-      {/* Bottom Area: Live Task Capsule + Config Center + Sidecar + Theme Quick Switch */}
-      <div className={`space-y-2 border-t border-[var(--border-divider)] p-2.5 ${collapsed ? "px-2" : "px-3"}`}>
+      {/* Bottom Area: Clean Borderless Footer with Soft Translucent Task Capsule */}
+      <div className={`space-y-1.5 border-t border-[var(--border-divider)] p-3 ${collapsed ? "px-2" : "px-3.5"}`}>
         {/* Live Task Progress Capsule -> Opens Global Right TaskDiagnosticsDrawer */}
         <button
           type="button"
           onClick={() => setTaskDrawerOpen(true)}
           data-testid="task-status-capsule"
           title="打开全局任务与容错诊断抽屉"
-          className={`ukb-interactive relative w-full cursor-pointer overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-left shadow-[var(--shadow-xs)] hover:border-[var(--border-strong)] ${
-            collapsed ? "flex h-9 items-center justify-center p-0" : "px-3 py-2"
+          className={`ukb-interactive relative w-full cursor-pointer overflow-hidden rounded-xl bg-[var(--bg-surface)]/80 text-left shadow-[var(--shadow-xs)] hover:bg-[var(--bg-surface)] ${
+            collapsed ? "flex min-h-9 items-center justify-center p-0" : "px-3 py-2"
           }`}
         >
           {capsule.running > 0 && (
@@ -444,7 +444,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 aria-hidden="true"
               />
               {(capsule.running > 0 || alertCount > 0) && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent)] px-0.5 text-[9px] font-bold text-white tabular-nums">
+                <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-xs font-medium text-white tabular-nums">
                   {capsule.running > 0 ? capsule.running : alertCount}
                 </span>
               )}
@@ -453,30 +453,30 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <Activity
-                  className={`h-3.5 w-3.5 shrink-0 ${
+                  className={`h-4 w-4 shrink-0 ${
                     capsule.running > 0
                       ? "text-[var(--accent)] ukb-motion-pulse"
                       : "text-[var(--text-muted)]"
                   }`}
                   aria-hidden="true"
                 />
-                <span className="truncate text-[11px] font-medium text-[var(--text-primary)] tabular-nums">
+                <span className="truncate text-[0.8125rem] font-medium text-[var(--text-primary)] tabular-nums">
                   {capsule.running > 0 ? `正在编译 ${capsule.running} 项` : "任务与诊断"}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {capsule.deferredPages > 0 && (
-                  <span className="rounded-full bg-[var(--status-deferred-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--status-deferred)] tabular-nums">
+                  <span className="rounded-full bg-[var(--status-deferred-soft)] px-2 py-0.5 text-xs font-medium text-[var(--status-deferred)] tabular-nums">
                     待补 {capsule.deferredPages}
                   </span>
                 )}
                 {capsule.failed > 0 && (
-                  <span className="rounded-full bg-[var(--status-error-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--status-error)] tabular-nums">
+                  <span className="rounded-full bg-[var(--status-error-soft)] px-2 py-0.5 text-xs font-medium text-[var(--status-error)] tabular-nums">
                     {capsule.failed}
                   </span>
                 )}
                 {capsule.running === 0 && alertCount === 0 && (
-                  <span className="text-[10px] text-[var(--text-muted)]">空闲</span>
+                  <span className="text-xs font-medium text-[var(--text-muted)]">空闲</span>
                 )}
               </div>
             </div>
@@ -494,11 +494,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             onClick={() => setActiveNav("settings")}
             aria-current={isSettingsActive ? "page" : undefined}
             title={collapsed ? "配置中心" : undefined}
-            className={`ukb-interactive flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium ${
-              collapsed ? "h-9 w-full justify-center px-0" : "flex-1"
+            className={`ukb-interactive flex min-h-9 cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ${
+              collapsed ? "w-full justify-center px-0" : "flex-1"
             } ${
               isSettingsActive
-                ? "bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
                 : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             }`}
           >
@@ -522,7 +522,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               {restartingSidecar ? (
-                <RefreshCw className="h-3.5 w-3.5 ukb-motion-spin text-[var(--accent)]" aria-hidden="true" />
+                <RefreshCw className="h-4 w-4 ukb-motion-spin text-[var(--accent)]" aria-hidden="true" />
               ) : (
                 <span
                   className={`h-2 w-2 rounded-full ring-3 ${sseStatusMeta.dot} ${sseStatusMeta.ring} ${

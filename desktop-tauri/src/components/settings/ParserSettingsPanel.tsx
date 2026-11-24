@@ -120,7 +120,7 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
           return (
             <div
               key={p.provider_id}
-              className={`ukb-surface-transition flex flex-col justify-between gap-3 rounded-2xl border p-4 text-xs ${
+              className={`ukb-surface-transition flex flex-col justify-between gap-3.5 rounded-2xl border p-4.5 text-sm ${
                 isActive
                   ? "border-[var(--accent-border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-2 ring-[var(--accent-soft)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40"
@@ -129,10 +129,10 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-semibold text-[var(--text-primary)]">
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">
                       {p.capabilities.display_name || p.provider_id}
                     </div>
-                    <div className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                    <div className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
                       {p.provider_id}
                       {p.latency_ms != null ? ` · ${p.latency_ms} ms` : ""}
                     </div>
@@ -146,14 +146,14 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
                   {p.capabilities.requires_network ? (
                     <Badge
                       tone="neutral"
-                      icon={<Globe className="h-2.5 w-2.5" aria-hidden="true" />}
+                      icon={<Globe className="h-3 w-3" aria-hidden="true" />}
                     >
                       远端服务
                     </Badge>
                   ) : (
                     <Badge
                       tone="repaired"
-                      icon={<HardDrive className="h-2.5 w-2.5" aria-hidden="true" />}
+                      icon={<HardDrive className="h-3 w-3" aria-hidden="true" />}
                     >
                       本机运行
                     </Badge>
@@ -162,18 +162,18 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
                   {p.capabilities.supports_layout_pdf && <Badge tone="accent">版面坐标</Badge>}
                 </div>
 
-                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                <p className="text-[0.8125rem] leading-normal text-[var(--text-muted)]">
                   支持：{p.capabilities.extensions.join(" ")} · {p.reason || "就绪"}
                 </p>
               </div>
 
-              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+              <div className="space-y-2 border-t border-[var(--border-divider)] pt-3">
                 <div className="flex items-center justify-between gap-2">
                   {p.capabilities.requires_network ? (
                     <details className="min-w-0 flex-1">
-                      <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] font-medium text-[var(--accent-text-soft)] hover:underline">
+                      <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[0.8125rem] font-medium text-[var(--accent-text-soft)] hover:underline">
                         <span>端点设置</span>
-                        <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                       </summary>
                       <input
                         type="text"
@@ -181,18 +181,18 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
                         onChange={(e) => onEndpointChange(p.provider_id, e.target.value)}
                         placeholder="https://parser-endpoint/api"
                         aria-label={`${p.provider_id} 服务端点 URL`}
-                        className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                        className="ukb-field mt-2 min-h-8.5 w-full rounded-[10px] px-3 py-1.5 font-mono text-[0.8125rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                       />
                     </details>
                   ) : (
-                    <span className="text-[11px] text-[var(--text-muted)]">免配置即用</span>
+                    <span className="text-[0.8125rem] text-[var(--text-muted)]">免配置即用</span>
                   )}
 
                   <Button
                     variant="subtle"
                     size="xs"
                     loading={probingParserId === p.provider_id}
-                    icon={<Radar className="h-3 w-3" aria-hidden="true" />}
+                    icon={<Radar className="h-3.5 w-3.5" aria-hidden="true" />}
                     onClick={() => onProbeParser(p.provider_id)}
                   >
                     探活测试
