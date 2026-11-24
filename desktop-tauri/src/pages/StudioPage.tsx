@@ -1,20 +1,30 @@
 import React, { useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Presentation, Sparkles } from "lucide-react";
+import {
+  Download,
+  Monitor,
+  Package,
+  Presentation,
+  RefreshCw,
+  Sparkles,
+  Tablet,
+} from "lucide-react";
 import { apiClient } from "../api/client";
 import { buildAssetUrl } from "../api/tauriBridge";
+import { Badge, Button, Card, CardHeader, EmptyState } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 
 export const StudioPage: React.FC = () => {
-  const { activeKb, connection } = useAppStore();
+  const { activeKb, connection, pushToast } = useAppStore();
   const [selectedDeck, setSelectedDeck] = useState<string | null>(null);
+  const [viewport, setViewport] = useState<"desktop" | "tablet">("desktop");
+  const [iframeKey, setIframeKey] = useState(0);
   const [deckName, setDeckName] = useState("");
   const [deckIntent, setDeckIntent] = useState("");
   const [skillName, setSkillName] = useState("");
   const [skillIntent, setSkillIntent] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const decksQuery = useQuery({
     queryKey: ["decks", activeKb],
@@ -34,7 +44,6 @@ export const StudioPage: React.FC = () => {
     e.preventDefault();
     if (!activeKb || !deckName.trim() || !deckIntent.trim()) return;
     setBusy(true);
-    setNotice(null);
     try {
       const res = await apiClient.createDeck({
         kb: activeKb,
@@ -44,10 +53,14 @@ export const StudioPage: React.FC = () => {
       setSelectedDeck(res.name);
       setDeckName("");
       setDeckIntent("");
-      setNotice(`已生成幻灯片 Deck：${res.name}`);
+      pushToast({ title: `已生成幻灯片 Deck：${res.name}`, tone: "success" });
       void decksQuery.refetch();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "生成 Deck 失败");
+      pushToast({
+        title: "生成 Deck 失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
     } finally {
       setBusy(false);
     }
@@ -57,7 +70,6 @@ export const StudioPage: React.FC = () => {
     e.preventDefault();
     if (!activeKb || !skillName.trim() || !skillIntent.trim()) return;
     setBusy(true);
-    setNotice(null);
     try {
       const res = await apiClient.createSkill({
         kb: activeKb,
@@ -66,10 +78,14 @@ export const StudioPage: React.FC = () => {
       });
       setSkillName("");
       setSkillIntent("");
-      setNotice(`已生成 Skill：${res.name}`);
+      pushToast({ title: `已构建 Skill：${res.name}`, tone: "success" });
       void skillsQuery.refetch();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "生成 Skill 失败");
+      pushToast({
+        title: "构建 Skill 失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
     } finally {
       setBusy(false);
     }
@@ -88,170 +104,294 @@ export const StudioPage: React.FC = () => {
   return (
     <div className="mx-auto flex h-full max-w-6xl flex-col space-y-4">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">创作工坊（Deck &amp; Skill）</h1>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          基于当前知识库编译可视化 HTML 幻灯片（沙箱实时预览）与可复用 Agent Skill 包。
+        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">创作工坊</h1>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
+          将知识库内容编译为可交互 HTML 幻灯片（支持桌面/平板沙箱视口预览）或标准化 Agent Skill 技能包。
         </p>
       </div>
 
-      {notice && (
-        <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3.5 py-2 text-xs text-sky-700 dark:text-sky-300">
-          {notice}
-        </div>
-      )}
-
-      <Tabs.Root defaultValue="deck" className="flex min-h-0 flex-1 flex-col space-y-3">
-        <Tabs.List className="inline-flex w-fit rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs dark:border-slate-800 dark:bg-slate-900">
+      <Tabs.Root defaultValue="deck" className="flex min-h-0 flex-1 flex-col space-y-3.5">
+        <Tabs.List className="inline-flex w-fit rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-xs">
           <Tabs.Trigger
             value="deck"
-            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium text-slate-600 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:text-slate-400 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--bg-surface)] data-[state=active]:text-[var(--text-primary)] data-[state=active]:shadow-2xs"
           >
-            <Presentation className="h-3.5 w-3.5" />
+            <Presentation className="h-3.5 w-3.5" aria-hidden="true" />
             Deck 幻灯片预览
           </Tabs.Trigger>
           <Tabs.Trigger
             value="skill"
-            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium text-slate-600 data-[state=active]:bg-white data-[state=active]:text-slate-900 dark:text-slate-400 dark:data-[state=active]:bg-slate-800 dark:data-[state=active]:text-white"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--bg-surface)] data-[state=active]:text-[var(--text-primary)] data-[state=active]:shadow-2xs"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             Skill 工厂与导出
           </Tabs.Trigger>
         </Tabs.List>
 
-        <Tabs.Content value="deck" className="flex min-h-0 flex-1 gap-4">
-          <div className="flex w-72 shrink-0 flex-col gap-3">
-            <form
-              onSubmit={(e) => void handleCreateDeck(e)}
-              className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/70"
-            >
-              <div className="font-semibold">新建 Deck</div>
-              <input
-                type="text"
-                required
-                value={deckName}
-                onChange={(e) => setDeckName(e.target.value)}
-                placeholder="名称（如 architecture-review）"
-                className="w-full rounded-lg border border-slate-300 bg-transparent px-2.5 py-1.5 outline-none focus:border-sky-500 dark:border-slate-700"
-              />
-              <textarea
-                rows={3}
-                required
-                value={deckIntent}
-                onChange={(e) => setDeckIntent(e.target.value)}
-                placeholder="说明受众与演示目标..."
-                className="w-full rounded-lg border border-slate-300 bg-transparent p-2.5 outline-none focus:border-sky-500 dark:border-slate-700"
-              />
-              <button
-                type="submit"
-                disabled={!activeKb || busy}
-                className="w-full rounded-lg bg-sky-600 py-1.5 font-medium text-white hover:bg-sky-500 disabled:opacity-40"
-              >
-                {busy ? "生成中..." : "生成幻灯片"}
-              </button>
-            </form>
+        {/* Deck Studio Tab */}
+        <Tabs.Content value="deck" className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
+          <div className="flex w-full shrink-0 flex-col gap-3 lg:w-74">
+            <Card padding="md">
+              <form onSubmit={(e) => void handleCreateDeck(e)} className="space-y-3 text-xs">
+                <CardHeader title="新建 Deck" subtitle="指定主题与受众意图" />
+                <div>
+                  <label htmlFor="deck-name-input" className="mb-1 block text-[11px] font-medium">
+                    Deck 名称
+                  </label>
+                  <input
+                    id="deck-name-input"
+                    type="text"
+                    required
+                    value={deckName}
+                    onChange={(e) => setDeckName(e.target.value)}
+                    placeholder="如 architecture-review"
+                    className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="deck-intent-input" className="mb-1 block text-[11px] font-medium">
+                    演示意图与大纲要求
+                  </label>
+                  <textarea
+                    id="deck-intent-input"
+                    rows={3}
+                    required
+                    value={deckIntent}
+                    onChange={(e) => setDeckIntent(e.target.value)}
+                    placeholder="说明目标受众、重点结论与页数节奏..."
+                    className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  className="w-full"
+                  loading={busy}
+                  disabled={!activeKb}
+                >
+                  {busy ? "编译生成中..." : "生成幻灯片"}
+                </Button>
+              </form>
+            </Card>
 
-            <div className="flex-1 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900/70">
-              <div className="mb-2 font-semibold">已有 Decks</div>
-              {(decksQuery.data?.decks ?? []).length === 0 ? (
-                <p className="text-slate-400">暂无生成的幻灯片</p>
+            <Card padding="sm" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold text-[var(--text-primary)]">
+                <span>已有 Decks</span>
+                <Badge tone="neutral">{decksQuery.data?.decks.length ?? 0}</Badge>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                {(decksQuery.data?.decks ?? []).length === 0 ? (
+                  <p className="p-2 text-xs text-[var(--text-muted)]">暂无已生成的幻灯片</p>
+                ) : (
+                  <div className="space-y-1">
+                    {decksQuery.data?.decks.map((d) => {
+                      const active = previewDeckName === d.name;
+                      return (
+                        <button
+                          key={d.name}
+                          type="button"
+                          onClick={() => setSelectedDeck(d.name)}
+                          className={`flex w-full cursor-pointer items-center gap-2 truncate rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                            active
+                              ? "bg-[var(--accent-soft)] font-medium text-[var(--accent)]"
+                              : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          <Presentation className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                          <span className="truncate">{d.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </Card>
+          </div>
+
+          {/* Sandbox Preview with Desktop / Tablet Viewport Switcher */}
+          <Card padding="none" className="flex min-h-[420px] min-w-0 flex-1 flex-col overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-4 py-2">
+              <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
+                <span>沙箱实时预览</span>
+                {previewDeckName && <Badge tone="accent">{previewDeckName}</Badge>}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="预览视口尺寸"
+                  className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[11px]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewport("desktop")}
+                    aria-pressed={viewport === "desktop"}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors ${
+                      viewport === "desktop"
+                        ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Monitor className="h-3 w-3" aria-hidden="true" />
+                    桌面端
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewport("tablet")}
+                    aria-pressed={viewport === "tablet"}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors ${
+                      viewport === "tablet"
+                        ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Tablet className="h-3 w-3" aria-hidden="true" />
+                    平板 (768px)
+                  </button>
+                </div>
+
+                {deckIframeUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setIframeKey((k) => k + 1)}
+                    aria-label="刷新幻灯片预览"
+                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-1 items-stretch justify-center overflow-auto bg-[var(--bg-elevated)]/45 p-3">
+              {deckIframeUrl ? (
+                <div
+                  className={`flex h-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-white shadow-sm transition-[width] duration-200 ${
+                    viewport === "tablet" ? "w-[768px] max-w-full" : "w-full"
+                  }`}
+                >
+                  <iframe
+                    key={iframeKey}
+                    title={`Deck 幻灯片沙箱预览：${previewDeckName}`}
+                    src={deckIframeUrl}
+                    sandbox="allow-scripts allow-same-origin"
+                    className="h-full w-full border-0 bg-white"
+                  />
+                </div>
               ) : (
-                <div className="space-y-1">
-                  {decksQuery.data?.decks.map((d) => (
-                    <button
-                      key={d.name}
-                      type="button"
-                      onClick={() => setSelectedDeck(d.name)}
-                      className={`block w-full truncate rounded-lg px-2.5 py-1.5 text-left ${
-                        previewDeckName === d.name
-                          ? "bg-sky-500/15 font-medium text-sky-700 dark:text-sky-300"
-                          : "hover:bg-slate-100 dark:hover:bg-slate-800"
-                      }`}
-                    >
-                      {d.name}
-                    </button>
-                  ))}
+                <div className="flex flex-1 items-center justify-center">
+                  <EmptyState
+                    compact
+                    icon={<Presentation className="h-5 w-5" aria-hidden="true" />}
+                    title="选择或生成一个 Deck"
+                    description="生成的独立 HTML 幻灯片将通过 ultrakb-asset:// 安全沙箱直接渲染预览。"
+                  />
                 </div>
               )}
             </div>
-          </div>
-
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/70">
-            <div className="border-b border-slate-200 px-3.5 py-2 text-xs font-medium dark:border-slate-800">
-              沙箱实时预览 {previewDeckName ? `· ${previewDeckName}` : ""}
-            </div>
-            {deckIframeUrl ? (
-              <iframe
-                title={`Deck preview ${previewDeckName}`}
-                src={deckIframeUrl}
-                sandbox="allow-scripts allow-same-origin"
-                className="h-full w-full flex-1 border-0 bg-white"
-              />
-            ) : (
-              <div className="flex flex-1 items-center justify-center text-xs text-slate-400">
-                选择或生成一个 Deck 以在安全沙箱中预览。
-              </div>
-            )}
-          </div>
+          </Card>
         </Tabs.Content>
 
-        <Tabs.Content value="skill" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <form
-            onSubmit={(e) => void handleCreateSkill(e)}
-            className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900/70"
-          >
-            <h2 className="text-sm font-semibold">生成新 Skill</h2>
-            <input
-              type="text"
-              required
-              value={skillName}
-              onChange={(e) => setSkillName(e.target.value)}
-              placeholder="Skill 名称（如 paper-reviewer）"
-              className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 outline-none focus:border-sky-500 dark:border-slate-700"
-            />
-            <textarea
-              rows={4}
-              required
-              value={skillIntent}
-              onChange={(e) => setSkillIntent(e.target.value)}
-              placeholder="描述该 Skill 的触发场景、工作流与约束..."
-              className="w-full rounded-lg border border-slate-300 bg-transparent p-3 outline-none focus:border-sky-500 dark:border-slate-700"
-            />
-            <button
-              type="submit"
-              disabled={!activeKb || busy}
-              className="rounded-lg bg-sky-600 px-4 py-2 font-medium text-white hover:bg-sky-500 disabled:opacity-40"
-            >
-              {busy ? "构建中..." : "构建 Skill"}
-            </button>
-          </form>
+        {/* Skill Factory Tab */}
+        <Tabs.Content value="skill" className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+          <Card padding="md" className="lg:col-span-2">
+            <form onSubmit={(e) => void handleCreateSkill(e)} className="space-y-3.5 text-xs">
+              <CardHeader
+                title="构建新 Agent Skill"
+                subtitle="将当前知识库提炼为可复用规范与工作流包"
+                icon={<Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+              />
+              <div>
+                <label htmlFor="skill-name-input" className="mb-1.5 block font-medium">
+                  Skill 名称
+                </label>
+                <input
+                  id="skill-name-input"
+                  type="text"
+                  required
+                  value={skillName}
+                  onChange={(e) => setSkillName(e.target.value)}
+                  placeholder="例如：paper-reviewer"
+                  className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                />
+              </div>
+              <div>
+                <label htmlFor="skill-intent-input" className="mb-1.5 block font-medium">
+                  触发场景、流程与约束
+                </label>
+                <textarea
+                  id="skill-intent-input"
+                  rows={5}
+                  required
+                  value={skillIntent}
+                  onChange={(e) => setSkillIntent(e.target.value)}
+                  placeholder="描述该 Skill 面向的任务、输出规范与知识引用要求..."
+                  className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3 text-xs leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                loading={busy}
+                disabled={!activeKb}
+              >
+                {busy ? "构建中..." : "构建 Skill 包"}
+              </Button>
+            </form>
+          </Card>
 
-          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900/70">
-            <h2 className="text-sm font-semibold">已生成 Skills</h2>
+          <Card padding="md" className="space-y-3.5 lg:col-span-3">
+            <CardHeader
+              title="Skill 清单与导出"
+              subtitle="可直接导出标准 ZIP 归档用于外部 Agent 运行时"
+              icon={<Package className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+              actions={<Badge tone="neutral">{skillsQuery.data?.skills.length ?? 0} 项</Badge>}
+            />
+
             {(skillsQuery.data?.skills ?? []).length === 0 ? (
-              <p className="text-slate-400">暂无已生成的 Skill。</p>
+              <EmptyState
+                compact
+                icon={<Package className="h-5 w-5" aria-hidden="true" />}
+                title="暂无已生成的 Skill"
+                description="在左侧填写名称与意图后即可基于当前知识库构建标准化 Skill 技能包。"
+              />
             ) : (
-              skillsQuery.data?.skills.map((s) => (
-                <div
-                  key={s.name}
-                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2.5 dark:border-slate-800"
-                >
-                  <span className="font-mono font-medium">{s.name}</span>
-                  <a
-                    href={buildAssetUrl(
-                      `/api/v1/skill/${encodeURIComponent(s.name)}/archive`,
-                      { kb: activeKb },
-                      connection?.baseUrl,
-                    )}
-                    download={`${s.name}.zip`}
-                    className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white dark:bg-sky-600"
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {skillsQuery.data?.skills.map((s) => (
+                  <div
+                    key={s.name}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-3.5"
                   >
-                    <Download className="h-3 w-3" />
-                    导出 ZIP
-                  </a>
-                </div>
-              ))
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-mono text-xs font-semibold text-[var(--text-primary)]">
+                          {s.name}
+                        </span>
+                        <Badge tone="repaired">ZIP</Badge>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                        关联知识库：{activeKb}
+                      </p>
+                    </div>
+                    <a
+                      href={buildAssetUrl(
+                        `/api/v1/skill/${encodeURIComponent(s.name)}/archive`,
+                        { kb: activeKb },
+                        connection?.baseUrl,
+                      )}
+                      download={`${s.name}.zip`}
+                      className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                      导出归档包
+                    </a>
+                  </div>
+                ))}
+              </div>
             )}
-          </div>
+          </Card>
         </Tabs.Content>
       </Tabs.Root>
     </div>

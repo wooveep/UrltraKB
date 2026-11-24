@@ -11,7 +11,20 @@ import type {
   SourceDiagnosticsResponse,
 } from "../api/types";
 
-interface TaskStatusCapsule {
+export type ThemeMode = "system" | "light" | "dark";
+export type ResolvedTheme = "light" | "dark";
+
+export type ToastTone = "info" | "success" | "warning" | "error";
+
+export interface ToastItem {
+  id: string;
+  title: string;
+  description?: string;
+  tone: ToastTone;
+  durationMs?: number;
+}
+
+export interface TaskStatusCapsule {
   running: number;
   autoRepaired: number;
   softWarnings: number;
@@ -20,7 +33,12 @@ interface TaskStatusCapsule {
 }
 
 interface AppState {
-  theme: "dark" | "light";
+  /** Effective resolved theme ("light" | "dark") */
+  theme: ResolvedTheme;
+  /** User preference ("system" | "light" | "dark") */
+  themeMode: ThemeMode;
+  sidebarCollapsed: boolean;
+  commandPaletteOpen: boolean;
   activeNav: NavSection;
   activeKb: string;
   selectedWikiPath: string | null;
@@ -33,9 +51,15 @@ interface AppState {
   diagnosticsBySource: Record<string, SourceDiagnosticsResponse>;
   recentEvents: RuntimeEvent[];
   liveUsage: EventUsage;
+  toasts: ToastItem[];
 
-  setTheme: (theme: "dark" | "light") => void;
+  setTheme: (theme: ResolvedTheme) => void;
+  setThemeMode: (mode: ThemeMode) => void;
   toggleTheme: () => void;
+  syncSystemTheme: () => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleSidebar: () => void;
+  setCommandPaletteOpen: (open: boolean) => void;
   setActiveNav: (nav: NavSection) => void;
   setActiveKb: (kb: string) => void;
   navigateToWikiPage: (pagePath: string) => void;
@@ -48,29 +72,67 @@ interface AppState {
   upsertSourceDiagnostics: (diag: SourceDiagnosticsResponse) => void;
   applyRuntimeEvent: (event: RuntimeEvent) => void;
   getTaskCapsule: () => TaskStatusCapsule;
+  pushToast: (toast: Omit<ToastItem, "id">) => string;
+  dismissToast: (id: string) => void;
 }
 
-function getInitialTheme(): "dark" | "light" {
-  if (typeof window === "undefined") return "dark";
-  const saved = window.localStorage.getItem("ultrakb-theme");
-  if (saved === "light" || saved === "dark") return saved;
-  return "dark";
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === "undefined" || !window.matchMedia) return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function applyThemeClass(theme: "dark" | "light"): void {
-  if (typeof document === "undefined") return;
-  document.documentElement.classList.toggle("dark", theme === "dark");
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem("ultrakb-theme", theme);
+function getInitialThemeMode(): ThemeMode {
+  if (typeof window === "undefined") return "system";
+  try {
+    const saved = window.localStorage.getItem("ultrakb-theme");
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // Ignore storage access errors
   }
+  return "system";
 }
+
+function resolveTheme(mode: ThemeMode): ResolvedTheme {
+  return mode === "system" ? getSystemTheme() : mode;
+}
+
+function applyThemeToDom(mode: ThemeMode): ResolvedTheme {
+  const resolved = resolveTheme(mode);
+  if (typeof document !== "undefined") {
+    document.documentElement.classList.toggle("dark", resolved === "dark");
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "color-scheme";
+      document.head.appendChild(meta);
+    }
+    meta.content = mode === "system" ? "light dark" : mode;
+  }
+  if (typeof window !== "undefined") {
+    try {
+      if (mode === "system") {
+        window.localStorage.removeItem("ultrakb-theme");
+      } else {
+        window.localStorage.setItem("ultrakb-theme", mode);
+      }
+    } catch {
+      // Ignore storage persistence errors
+    }
+  }
+  return resolved;
+}
+
+let toastSeq = 0;
 
 export const useAppStore = create<AppState>((set, get) => {
-  const initialTheme = getInitialTheme();
-  applyThemeClass(initialTheme);
+  const initialMode = getInitialThemeMode();
+  const initialResolved = applyThemeToDom(initialMode);
 
   return {
-    theme: initialTheme,
+    theme: initialResolved,
+    themeMode: initialMode,
+    sidebarCollapsed: false,
+    commandPaletteOpen: false,
     activeNav: "overview",
     activeKb: "",
     selectedWikiPath: null,
@@ -83,17 +145,38 @@ export const useAppStore = create<AppState>((set, get) => {
     diagnosticsBySource: {},
     recentEvents: [],
     liveUsage: { prompt_tokens: 0, completion_tokens: 0, calls: 0 },
+    toasts: [],
 
     setTheme: (theme) => {
-      applyThemeClass(theme);
-      set({ theme });
+      const resolved = applyThemeToDom(theme);
+      set({ theme: resolved, themeMode: theme });
+    },
+
+    setThemeMode: (mode) => {
+      const resolved = applyThemeToDom(mode);
+      set({ theme: resolved, themeMode: mode });
     },
 
     toggleTheme: () => {
-      const next = get().theme === "dark" ? "light" : "dark";
-      applyThemeClass(next);
-      set({ theme: next });
+      const currentResolved = get().theme;
+      const target: ResolvedTheme = currentResolved === "dark" ? "light" : "dark";
+      const system = getSystemTheme();
+      const nextMode: ThemeMode = target === system ? "system" : target;
+      const resolved = applyThemeToDom(nextMode);
+      set({ theme: resolved, themeMode: nextMode });
     },
+
+    syncSystemTheme: () => {
+      const mode = get().themeMode;
+      const resolved = applyThemeToDom(mode);
+      set({ theme: resolved });
+    },
+
+    setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+
+    toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+
+    setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
 
     setActiveNav: (activeNav) => set({ activeNav }),
 
@@ -252,5 +335,20 @@ export const useAppStore = create<AppState>((set, get) => {
 
       return { running, autoRepaired, softWarnings, deferredPages, failed };
     },
+
+    pushToast: (toast) => {
+      const id = `toast-${++toastSeq}`;
+      set((s) => ({ toasts: [...s.toasts.slice(-4), { ...toast, id }] }));
+      const ttl = toast.durationMs ?? 4200;
+      if (ttl > 0 && typeof window !== "undefined") {
+        window.setTimeout(() => {
+          get().dismissToast(id);
+        }, ttl);
+      }
+      return id;
+    },
+
+    dismissToast: (id) =>
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   };
 });

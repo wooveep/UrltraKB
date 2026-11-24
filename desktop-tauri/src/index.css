@@ -1,0 +1,814 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+ * UltraKB 2.0 Design System — OKLCH Semantic Palette & Modern Web Foundations
+ * Light: Warm Paper Canvas + Pure White Elevation + 1px Warm Hairline Borders
+ * Dark: Deep Obsidian Slate + Inner Highlight Layering + Soft Chalk Ink
+ * ============================================================================ */
+
+:root {
+  /* Color-scheme baseline follows system preference unless overridden by <meta> */
+  color-scheme: light dark;
+
+  /* --- Raw Light Tokens (Warm Paper) --- */
+  --canvas-light: oklch(0.984 0.004 82);
+  --surface-light: oklch(1 0 0);
+  --surface-subtle-light: oklch(0.966 0.005 82);
+  --surface-hover-light: oklch(0.946 0.006 82);
+  --surface-active-light: oklch(0.928 0.009 258);
+  --glass-light: oklch(0.992 0.003 82 / 0.86);
+
+  --border-subtle-light: oklch(0.905 0.007 82);
+  --border-strong-light: oklch(0.835 0.01 82);
+  --border-inner-light: oklch(1 0 0 / 0.8);
+
+  --ink-primary-light: oklch(0.205 0.014 260);
+  --ink-secondary-light: oklch(0.415 0.015 260);
+  --ink-muted-light: oklch(0.535 0.014 260);
+
+  /* Calm Deep Cobalt / Indigo Brand Accent */
+  --accent-light: oklch(0.475 0.175 262);
+  --accent-hover-light: oklch(0.425 0.185 262);
+  --accent-soft-light: oklch(0.945 0.028 262);
+  --accent-border-light: oklch(0.78 0.08 262);
+  --accent-ink-light: oklch(0.99 0.003 262);
+
+  /* Semantic Diagnostic & Status Tokens (Light) */
+  --repaired-light: oklch(0.45 0.125 166);
+  --repaired-soft-light: oklch(0.955 0.032 166);
+  --repaired-border-light: oklch(0.82 0.075 166);
+
+  --warning-light: oklch(0.52 0.14 64);
+  --warning-soft-light: oklch(0.96 0.036 74);
+  --warning-border-light: oklch(0.84 0.085 72);
+
+  --deferred-light: oklch(0.48 0.14 234);
+  --deferred-soft-light: oklch(0.955 0.03 234);
+  --deferred-border-light: oklch(0.82 0.075 234);
+
+  --error-light: oklch(0.5 0.18 22);
+  --error-soft-light: oklch(0.96 0.028 20);
+  --error-border-light: oklch(0.83 0.08 22);
+
+  --scrollbar-thumb-light: oklch(0.68 0.008 82);
+  --scrollbar-track-light: oklch(0.96 0.004 82);
+
+  /* --- Raw Dark Tokens (Deep Obsidian Slate) --- */
+  --canvas-dark: oklch(0.155 0.014 264);
+  --surface-dark: oklch(0.194 0.015 264);
+  --surface-subtle-dark: oklch(0.228 0.016 264);
+  --surface-hover-dark: oklch(0.264 0.018 264);
+  --surface-active-dark: oklch(0.295 0.042 260);
+  --glass-dark: oklch(0.185 0.016 264 / 0.84);
+
+  --border-subtle-dark: oklch(0.292 0.016 264);
+  --border-strong-dark: oklch(0.365 0.018 264);
+  --border-inner-dark: oklch(1 0 0 / 0.055);
+
+  --ink-primary-dark: oklch(0.945 0.006 264);
+  --ink-secondary-dark: oklch(0.775 0.012 264);
+  --ink-muted-dark: oklch(0.625 0.014 264);
+
+  --accent-dark: oklch(0.675 0.155 258);
+  --accent-hover-dark: oklch(0.73 0.145 258);
+  --accent-soft-dark: oklch(0.275 0.055 260);
+  --accent-border-dark: oklch(0.45 0.11 258);
+  --accent-ink-dark: oklch(0.15 0.02 264);
+
+  /* Semantic Diagnostic & Status Tokens (Dark) */
+  --repaired-dark: oklch(0.73 0.13 166);
+  --repaired-soft-dark: oklch(0.24 0.042 166);
+  --repaired-border-dark: oklch(0.42 0.085 166);
+
+  --warning-dark: oklch(0.79 0.135 74);
+  --warning-soft-dark: oklch(0.25 0.045 68);
+  --warning-border-dark: oklch(0.46 0.095 70);
+
+  --deferred-dark: oklch(0.74 0.13 230);
+  --deferred-soft-dark: oklch(0.24 0.045 232);
+  --deferred-border-dark: oklch(0.44 0.09 232);
+
+  --error-dark: oklch(0.72 0.16 22);
+  --error-soft-dark: oklch(0.245 0.048 22);
+  --error-border-dark: oklch(0.45 0.105 22);
+
+  --scrollbar-thumb-dark: oklch(0.44 0.016 264);
+  --scrollbar-track-dark: oklch(0.175 0.014 264);
+
+  /* --- Resolved Semantic Tokens (Light baseline + media fallback) --- */
+  --bg-canvas: var(--canvas-light);
+  --bg-surface: var(--surface-light);
+  --bg-elevated: var(--surface-subtle-light);
+  --bg-hover: var(--surface-hover-light);
+  --bg-active: var(--surface-active-light);
+  --bg-glass: var(--glass-light);
+
+  --border-subtle: var(--border-subtle-light);
+  --border-strong: var(--border-strong-light);
+  --border-inner: var(--border-inner-light);
+
+  --text-primary: var(--ink-primary-light);
+  --text-secondary: var(--ink-secondary-light);
+  --text-muted: var(--ink-muted-light);
+
+  --accent: var(--accent-light);
+  --accent-hover: var(--accent-hover-light);
+  --accent-soft: var(--accent-soft-light);
+  --accent-border: var(--accent-border-light);
+  --accent-ink: var(--accent-ink-light);
+
+  --status-repaired: var(--repaired-light);
+  --status-repaired-soft: var(--repaired-soft-light);
+  --status-repaired-border: var(--repaired-border-light);
+
+  --status-warning: var(--warning-light);
+  --status-warning-soft: var(--warning-soft-light);
+  --status-warning-border: var(--warning-border-light);
+
+  --status-deferred: var(--deferred-light);
+  --status-deferred-soft: var(--deferred-soft-light);
+  --status-deferred-border: var(--deferred-border-light);
+
+  --status-error: var(--error-light);
+  --status-error-soft: var(--error-soft-light);
+  --status-error-border: var(--error-border-light);
+
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+
+  --shadow-card: 0 1px 2px oklch(0.2 0.01 260 / 0.04), 0 0 0 1px var(--border-subtle);
+  --shadow-popover:
+    0 12px 32px -8px oklch(0.18 0.02 260 / 0.14), 0 4px 12px -4px oklch(0.18 0.02 260 / 0.06);
+  --shadow-modal:
+    0 24px 60px -12px oklch(0.14 0.02 260 / 0.28), 0 8px 20px -8px oklch(0.14 0.02 260 / 0.12);
+
+  /* Typography */
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono:
+    "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Reflect <meta name="color-scheme"> override back onto CSS color-scheme */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: var(--canvas-dark);
+    --bg-surface: var(--surface-dark);
+    --bg-elevated: var(--surface-subtle-dark);
+    --bg-hover: var(--surface-hover-dark);
+    --bg-active: var(--surface-active-dark);
+    --bg-glass: var(--glass-dark);
+    --border-subtle: var(--border-subtle-dark);
+    --border-strong: var(--border-strong-dark);
+    --border-inner: var(--border-inner-dark);
+    --text-primary: var(--ink-primary-dark);
+    --text-secondary: var(--ink-secondary-dark);
+    --text-muted: var(--ink-muted-dark);
+    --accent: var(--accent-dark);
+    --accent-hover: var(--accent-hover-dark);
+    --accent-soft: var(--accent-soft-dark);
+    --accent-border: var(--accent-border-dark);
+    --accent-ink: var(--accent-ink-dark);
+    --status-repaired: var(--repaired-dark);
+    --status-repaired-soft: var(--repaired-soft-dark);
+    --status-repaired-border: var(--repaired-border-dark);
+    --status-warning: var(--warning-dark);
+    --status-warning-soft: var(--warning-soft-dark);
+    --status-warning-border: var(--warning-border-dark);
+    --status-deferred: var(--deferred-dark);
+    --status-deferred-soft: var(--deferred-soft-dark);
+    --status-deferred-border: var(--deferred-border-dark);
+    --status-error: var(--error-dark);
+    --status-error-soft: var(--error-soft-dark);
+    --status-error-border: var(--error-border-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+  }
+
+  /* Modern light-dark() automatically tracks color-scheme overrides */
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(var(--canvas-light), var(--canvas-dark));
+    --bg-surface: light-dark(var(--surface-light), var(--surface-dark));
+    --bg-elevated: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
+    --bg-hover: light-dark(var(--surface-hover-light), var(--surface-hover-dark));
+    --bg-active: light-dark(var(--surface-active-light), var(--surface-active-dark));
+    --bg-glass: light-dark(var(--glass-light), var(--glass-dark));
+    --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+    --border-inner: light-dark(var(--border-inner-light), var(--border-inner-dark));
+    --text-primary: light-dark(var(--ink-primary-light), var(--ink-primary-dark));
+    --text-secondary: light-dark(var(--ink-secondary-light), var(--ink-secondary-dark));
+    --text-muted: light-dark(var(--ink-muted-light), var(--ink-muted-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+    --accent-border: light-dark(var(--accent-border-light), var(--accent-border-dark));
+    --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+    --status-repaired: light-dark(var(--repaired-light), var(--repaired-dark));
+    --status-repaired-soft: light-dark(var(--repaired-soft-light), var(--repaired-soft-dark));
+    --status-repaired-border: light-dark(var(--repaired-border-light), var(--repaired-border-dark));
+    --status-warning: light-dark(var(--warning-light), var(--warning-dark));
+    --status-warning-soft: light-dark(var(--warning-soft-light), var(--warning-soft-dark));
+    --status-warning-border: light-dark(var(--warning-border-light), var(--warning-border-dark));
+    --status-deferred: light-dark(var(--deferred-light), var(--deferred-dark));
+    --status-deferred-soft: light-dark(var(--deferred-soft-light), var(--deferred-soft-dark));
+    --status-deferred-border: light-dark(var(--deferred-border-light), var(--deferred-border-dark));
+    --status-error: light-dark(var(--error-light), var(--error-dark));
+    --status-error-soft: light-dark(var(--error-soft-light), var(--error-soft-dark));
+    --status-error-border: light-dark(var(--error-border-light), var(--error-border-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+  }
+
+  accent-color: var(--accent);
+}
+
+/* Explicit .dark class fallback for environments without :has() / light-dark() */
+.dark {
+  color-scheme: dark;
+  --shadow-card:
+    inset 0 1px 0 var(--border-inner-dark), 0 1px 3px oklch(0.05 0.01 264 / 0.35),
+    0 0 0 1px var(--border-subtle);
+  --shadow-popover:
+    inset 0 1px 0 var(--border-inner-dark), 0 16px 40px -8px oklch(0.04 0.01 264 / 0.65);
+  --shadow-modal:
+    inset 0 1px 0 var(--border-inner-dark), 0 28px 64px -12px oklch(0.03 0.01 264 / 0.78);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --bg-canvas: Canvas;
+    --bg-surface: Canvas;
+    --bg-elevated: Canvas;
+    --border-subtle: ButtonBorder;
+    --border-strong: ButtonText;
+    --text-primary: CanvasText;
+    --text-secondary: CanvasText;
+    --text-muted: GrayText;
+    --accent: Highlight;
+  }
+}
+
+/* ============================================================================
+ * Base Layout, Focus & Scrollbar Architecture
+ * ============================================================================ */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+/* Accessible :focus-visible ring (never suppresses focus without replacement) */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Visually hidden utility (accessible to screen readers; visible on focus) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Standard thin scrollbars — do NOT transition scrollbar-color (WebKit flicker bug) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+/* Native <dialog> modal scroll containment & styling (dialog guidance) */
+@layer base {
+  dialog {
+    color: var(--text-primary);
+    background: transparent;
+    padding: 0;
+    border: 0;
+  }
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: oklch(0.12 0.015 264 / 0.52);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: ukb-dialog-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  dialog[open]::backdrop {
+    animation: ukb-fade-in 150ms ease-out;
+  }
+}
+
+@keyframes ukb-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ukb-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ukb-pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes ukb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ukb-motion-pulse {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ukb-pulse-soft 2s ease-in-out infinite;
+  }
+}
+
+.ukb-motion-spin {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ukb-spin 0.9s linear infinite;
+  }
+}
+
+.ukb-motion-progress {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ukb-pulse-soft 1.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: ukb-pulse-soft 6s ease-in-out infinite;
+  }
+}
+
+/* ============================================================================
+ * Container Query Wrappers (size-aware-styling)
+ * ============================================================================ */
+
+.ukb-cq-workspace {
+  container-type: inline-size;
+  container-name: workspace;
+}
+
+.ukb-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .ukb-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .ukb-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@supports (container-type: inline-size) {
+  .ukb-kpi-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  @container workspace (min-width: 520px) {
+    .ukb-kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container workspace (min-width: 900px) {
+    .ukb-kpi-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+}
+
+.ukb-parser-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+@supports (container-type: inline-size) {
+  @container workspace (min-width: 720px) {
+    .ukb-parser-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+/* ============================================================================
+ * Surface & Utility Classes
+ * ============================================================================ */
+
+.ukb-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 var(--border-inner);
+}
+
+.ukb-glass {
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.ukb-dot-grid {
+  background-image: radial-gradient(circle, var(--border-strong) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* ============================================================================
+ * Editorial Markdown Typography (.ukb-markdown)
+ * ============================================================================ */
+
+.ukb-markdown {
+  line-height: 1.75;
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+  word-wrap: break-word;
+}
+
+.ukb-markdown > :first-child {
+  margin-top: 0;
+}
+
+.ukb-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.ukb-markdown h1 {
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  margin: 1.75rem 0 0.85rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.ukb-markdown h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.018em;
+  line-height: 1.35;
+  margin: 1.5rem 0 0.65rem;
+  color: var(--text-primary);
+}
+
+.ukb-markdown h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 1.25rem 0 0.5rem;
+  color: var(--text-primary);
+}
+
+.ukb-markdown h4 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 1rem 0 0.4rem;
+  color: var(--text-secondary);
+}
+
+.ukb-markdown p {
+  margin: 0.7rem 0;
+  color: var(--text-primary);
+}
+
+.ukb-markdown strong {
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.ukb-markdown a:not(.ukb-wikilink):not(.ukb-citation-badge) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent-border);
+  transition: color 120ms ease;
+}
+
+.ukb-markdown a:not(.ukb-wikilink):not(.ukb-citation-badge):hover {
+  color: var(--accent-hover);
+}
+
+.ukb-markdown ul,
+.ukb-markdown ol {
+  margin: 0.7rem 0;
+  padding-left: 1.5rem;
+}
+
+.ukb-markdown li {
+  margin: 0.25rem 0;
+}
+
+.ukb-markdown ul {
+  list-style-type: disc;
+}
+
+.ukb-markdown ol {
+  list-style-type: decimal;
+}
+
+.ukb-markdown hr {
+  margin: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ukb-markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  padding: 0.1rem 0.36rem;
+  border-radius: 0.32rem;
+  color: var(--text-primary);
+}
+
+/* Enhanced Code Block with Language Label & Copy Action */
+.ukb-code-block {
+  margin: 1rem 0;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  background: oklch(0.165 0.014 264);
+  color: oklch(0.92 0.008 264);
+  color-scheme: dark;
+}
+
+.ukb-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.75rem;
+  background: oklch(0.205 0.015 264);
+  border-bottom: 1px solid oklch(0.28 0.016 264);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: oklch(0.72 0.014 264);
+}
+
+.ukb-code-lang {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+
+.ukb-code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: 0.35rem;
+  border: 1px solid oklch(0.34 0.018 264);
+  background: oklch(0.24 0.016 264);
+  color: oklch(0.86 0.01 264);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ukb-code-copy:hover {
+  background: oklch(0.31 0.02 264);
+  color: oklch(0.98 0.004 264);
+}
+
+.ukb-markdown pre {
+  margin: 0;
+  padding: 0.9rem 1.05rem;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  background: oklch(0.165 0.014 264);
+  color: oklch(0.92 0.008 264);
+}
+
+.ukb-markdown :not(.ukb-code-block) > pre {
+  margin: 0.9rem 0;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border-subtle);
+}
+
+.ukb-markdown pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.ukb-markdown blockquote {
+  margin: 0.9rem 0;
+  padding: 0.55rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-elevated);
+  border-radius: 0 0.5rem 0.5rem 0;
+  color: var(--text-secondary);
+}
+
+.ukb-markdown table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 1rem 0;
+  font-size: 0.85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.55rem;
+  overflow: hidden;
+}
+
+.ukb-markdown th,
+.ukb-markdown td {
+  border-bottom: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.ukb-markdown th:last-child,
+.ukb-markdown td:last-child {
+  border-right: 0;
+}
+
+.ukb-markdown tr:last-child td {
+  border-bottom: 0;
+}
+
+.ukb-markdown th {
+  background: var(--bg-elevated);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ukb-markdown tbody tr:nth-child(even) td {
+  background: color-mix(in oklab, var(--bg-elevated) 55%, transparent);
+}
+
+.ukb-markdown img {
+  max-width: 100%;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border-subtle);
+  margin: 0.85rem 0;
+}
+
+.ukb-wikilink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.04rem 0.45rem;
+  margin: 0 0.05rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ukb-wikilink:hover {
+  background: color-mix(in oklab, var(--accent-soft) 72%, var(--accent) 28%);
+}
+
+.ukb-citation-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  margin: 0 0.1rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  vertical-align: super;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.ukb-citation-badge:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.ukb-mermaid-container {
+  margin: 1rem 0;
+  padding: 1.1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.65rem;
+  background: var(--bg-surface);
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.ukb-mermaid-container svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.katex-display {
+  margin: 1rem 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--bg-elevated) 55%, transparent);
+}

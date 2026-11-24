@@ -2,10 +2,12 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Clock,
   RefreshCw,
   Settings2,
   Sparkles,
+  Wrench,
   XCircle,
 } from "lucide-react";
 import type {
@@ -14,6 +16,7 @@ import type {
   PipelineStage,
   SuggestedAction,
 } from "../api/types";
+import { Badge, Button, type BadgeTone } from "./ui";
 
 export type DiagnosticCategory =
   | "all"
@@ -28,6 +31,8 @@ export interface DiagnosticInspectorProps {
   diagnostics: DiagnosticItem[];
   deferredPages?: DeferredPageItem[];
   retryingKey?: string | null;
+  collapsible?: boolean;
+  defaultCollapsed?: boolean;
   onRetryPage?: (sourceId: string, pagePath: string) => void;
   onRetrySource?: (sourceId: string) => void;
   onNavigateSettings?: () => void;
@@ -44,7 +49,7 @@ const STAGE_LABELS: Record<PipelineStage, string> = {
 
 const ACTION_LABELS: Record<SuggestedAction, string> = {
   none: "无需额外操作",
-  retry_page: "建议重试单页",
+  retry_page: "建议补跑单页",
   retry_item: "建议重试文档",
   configure_parser: "建议配置增强解析器",
   configure_capacity: "建议调整上下文容量",
@@ -56,11 +61,14 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
   diagnostics,
   deferredPages = [],
   retryingKey = null,
+  collapsible = false,
+  defaultCollapsed = false,
   onRetryPage,
   onRetrySource,
   onNavigateSettings,
 }) => {
   const [category, setCategory] = useState<DiagnosticCategory>("all");
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
   const counts = useMemo(() => {
     let autoRepaired = 0;
@@ -92,266 +100,278 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
     key: DiagnosticCategory;
     label: string;
     count: number;
-    tone: string;
+    tone: BadgeTone;
   }> = [
-    { key: "all", label: "全部", count: counts.all, tone: "text-slate-600 dark:text-slate-300" },
-    {
-      key: "auto_repaired",
-      label: "已自动修复",
-      count: counts.auto_repaired,
-      tone: "text-emerald-600 dark:text-emerald-400",
-    },
-    {
-      key: "soft_warning",
-      label: "软警告",
-      count: counts.soft_warning,
-      tone: "text-amber-600 dark:text-amber-400",
-    },
-    {
-      key: "deferred_pages",
-      label: "待补衍生页",
-      count: counts.deferred_pages,
-      tone: "text-sky-600 dark:text-sky-400",
-    },
-    {
-      key: "hard_error",
-      label: "硬错误",
-      count: counts.hard_error,
-      tone: "text-rose-600 dark:text-rose-400",
-    },
+    { key: "all", label: "全部", count: counts.all, tone: "neutral" },
+    { key: "auto_repaired", label: "已自动修复", count: counts.auto_repaired, tone: "repaired" },
+    { key: "soft_warning", label: "软警告", count: counts.soft_warning, tone: "warning" },
+    { key: "deferred_pages", label: "待补衍生页", count: counts.deferred_pages, tone: "deferred" },
+    { key: "hard_error", label: "硬错误", count: counts.hard_error, tone: "error" },
   ];
 
   return (
     <div
-      className="rounded-xl border border-slate-200 bg-white/90 p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70"
+      className="ukb-card rounded-xl p-4"
       data-testid="diagnostic-inspector"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-sky-500" />
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            诊断与自动修复检视器
-          </h3>
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {collapsible ? (
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-expanded={!collapsed}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-left text-xs font-semibold text-[var(--text-primary)]"
+            >
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-[var(--text-muted)] transition-transform ${
+                  collapsed ? "-rotate-90" : ""
+                }`}
+                aria-hidden="true"
+              />
+              <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+              <span>容错诊断检视器</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+              <h3 className="text-xs font-semibold tracking-tight text-[var(--text-primary)]">
+                诊断与自动修复检视器
+              </h3>
+            </div>
+          )}
           {sourceName && (
-            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="truncate rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
               {sourceName}
             </span>
           )}
         </div>
 
-        {sourceId && onRetrySource && (counts.hard_error > 0 || counts.deferred_pages > 0) && (
-          <button
-            type="button"
-            onClick={() => onRetrySource(sourceId)}
-            disabled={retryingKey === `source:${sourceId}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-500/20 disabled:opacity-50 dark:text-sky-300"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${retryingKey === `source:${sourceId}` ? "animate-spin" : ""}`}
-            />
-            重试文档
-          </button>
-        )}
-      </div>
-
-      {/* Category Filter Pills */}
-      <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="诊断分类筛选">
-        {tabs.map((tab) => {
-          const active = category === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setCategory(tab.key)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                active
-                  ? "bg-slate-900 text-white dark:bg-sky-500 dark:text-slate-950"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800"
-              }`}
+        <div className="flex items-center gap-2">
+          {sourceId && onRetrySource && (counts.hard_error > 0 || counts.deferred_pages > 0) && (
+            <Button
+              variant="subtle"
+              size="xs"
+              loading={retryingKey === `source:${sourceId}`}
+              icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
+              onClick={() => onRetrySource(sourceId)}
             >
-              <span>{tab.label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[11px] ${
-                  active
-                    ? "bg-white/20 text-inherit"
-                    : `bg-white dark:bg-slate-900 ${tab.tone}`
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
+              重试文档
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Empty State */}
-      {filteredDiagnostics.length === 0 && (!showDeferred || deferredPages.length === 0) ? (
-        <div className="flex items-center gap-2 rounded-lg border border-dashed border-slate-200 px-3 py-5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          <span>当前筛选条件下没有诊断告警或待补衍生页。</span>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {/* Deferred pages list */}
-          {showDeferred &&
-            deferredPages.map((page) => {
-              const busy = retryingKey === `page:${sourceId}:${page.page_path}`;
+      {!collapsed && (
+        <div className="mt-3 space-y-3">
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="诊断分类筛选">
+            {tabs.map((tab) => {
+              const active = category === tab.key;
               return (
-                <div
-                  key={`deferred-${page.page_path}`}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-sky-500/30 bg-sky-500/5 p-3"
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategory(tab.key)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  }`}
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                        <Clock className="h-3 w-3" />
-                        待补衍生页
-                      </span>
-                      <code className="truncate font-mono text-xs text-slate-800 dark:text-slate-200">
-                        {page.page_path}
-                      </code>
-                      {page.stage && (
-                        <span className="text-[11px] text-slate-500">
-                          阶段：{STAGE_LABELS[page.stage]}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-700 dark:text-slate-300">
-                      {page.reason_message || page.reason || "衍生页生成失败，等待补跑"}
-                    </p>
-                  </div>
-
-                  {sourceId && onRetryPage && (
-                    <button
-                      type="button"
-                      onClick={() => onRetryPage(sourceId, page.page_path)}
-                      disabled={busy}
-                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-                      重试单页
-                    </button>
-                  )}
-                </div>
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold tabular-nums ${
+                      active
+                        ? "bg-white/20 text-inherit"
+                        : "bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
               );
             })}
+          </div>
 
-          {/* Diagnostic items */}
-          {filteredDiagnostics.map((item, index) => {
-            const isAuto = item.severity === "auto_repaired";
-            const isSoft = item.severity === "soft_warning";
-            const borderTone = isAuto
-              ? "border-emerald-500/30 bg-emerald-500/5"
-              : isSoft
-                ? "border-amber-500/30 bg-amber-500/5"
-                : "border-rose-500/35 bg-rose-500/5";
-            const badgeTone = isAuto
-              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-              : isSoft
-                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                : "bg-rose-500/15 text-rose-700 dark:text-rose-300";
-
-            const pageBusy =
-              Boolean(item.target_path) &&
-              retryingKey === `page:${sourceId}:${item.target_path}`;
-            const sourceBusy = retryingKey === `source:${sourceId}`;
-
-            return (
-              <div
-                key={`${item.code}-${item.target_path ?? index}-${index}`}
-                className={`flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3 ${borderTone}`}
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeTone}`}
+          {/* Empty State */}
+          {filteredDiagnostics.length === 0 && (!showDeferred || deferredPages.length === 0) ? (
+            <div className="flex items-center gap-2 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-3.5 py-4 text-xs text-[var(--text-muted)]">
+              <CheckCircle2
+                className="h-4 w-4 shrink-0 text-[var(--status-repaired)]"
+                aria-hidden="true"
+              />
+              <span>当前筛选条件下没有诊断告警或待补衍生页。</span>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {/* Deferred pages cards */}
+              {showDeferred &&
+                deferredPages.map((page) => {
+                  const busy = retryingKey === `page:${sourceId}:${page.page_path}`;
+                  return (
+                    <div
+                      key={`deferred-${page.page_path}`}
+                      className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[var(--status-deferred-border)] bg-[var(--status-deferred-soft)]/60 p-3"
                     >
-                      {isAuto ? (
-                        <CheckCircle2 className="h-3 w-3" />
-                      ) : isSoft ? (
-                        <AlertTriangle className="h-3 w-3" />
-                      ) : (
-                        <XCircle className="h-3 w-3" />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            tone="deferred"
+                            icon={<Clock className="h-3 w-3" aria-hidden="true" />}
+                          >
+                            待补衍生页
+                          </Badge>
+                          <code className="truncate font-mono text-xs font-medium text-[var(--text-primary)]">
+                            {page.page_path}
+                          </code>
+                          {page.stage && (
+                            <span className="rounded-md bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                              {STAGE_LABELS[page.stage]}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                          {page.reason_message || page.reason || "衍生页生成失败，等待断点补跑"}
+                        </p>
+                      </div>
+
+                      {sourceId && onRetryPage && (
+                        <Button
+                          variant="primary"
+                          size="xs"
+                          loading={busy}
+                          icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
+                          onClick={() => onRetryPage(sourceId, page.page_path)}
+                        >
+                          重试单页
+                        </Button>
                       )}
-                      {isAuto ? "已自动修复" : isSoft ? "软警告" : "硬错误"}
-                    </span>
-                    <code className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                      {item.code}
-                    </code>
-                    <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                      {STAGE_LABELS[item.stage] ?? item.stage}
-                    </span>
-                    {item.target_path && (
-                      <code className="truncate font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                        {item.target_path}
-                      </code>
-                    )}
-                  </div>
+                    </div>
+                  );
+                })}
 
-                  <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200">
-                    {item.message}
-                  </p>
+              {/* Diagnostic item cards */}
+              {filteredDiagnostics.map((item, index) => {
+                const isAuto = item.severity === "auto_repaired";
+                const isSoft = item.severity === "soft_warning";
+                const tone: BadgeTone = isAuto ? "repaired" : isSoft ? "warning" : "error";
+                const cardSurface = isAuto
+                  ? "border-[var(--status-repaired-border)] bg-[var(--status-repaired-soft)]/50"
+                  : isSoft
+                    ? "border-[var(--status-warning-border)] bg-[var(--status-warning-soft)]/50"
+                    : "border-[var(--status-error-border)] bg-[var(--status-error-soft)]/50";
 
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
-                    {item.repair_action && (
-                      <span>
-                        修复动作：
-                        <code className="ml-1 font-mono text-emerald-700 dark:text-emerald-300">
-                          {item.repair_action}
+                const pageBusy =
+                  Boolean(item.target_path) &&
+                  retryingKey === `page:${sourceId}:${item.target_path}`;
+                const sourceBusy = retryingKey === `source:${sourceId}`;
+
+                return (
+                  <div
+                    key={`${item.code}-${item.target_path ?? index}-${index}`}
+                    className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3 ${cardSurface}`}
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          tone={tone}
+                          icon={
+                            isAuto ? (
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            ) : isSoft ? (
+                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <XCircle className="h-3 w-3" aria-hidden="true" />
+                            )
+                          }
+                        >
+                          {isAuto ? "已自动修复" : isSoft ? "软警告" : "硬错误"}
+                        </Badge>
+                        <code className="font-mono text-[11px] text-[var(--text-muted)]">
+                          {item.code}
                         </code>
-                      </span>
-                    )}
-                    <span>建议：{ACTION_LABELS[item.suggested_action]}</span>
+                        <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                          {STAGE_LABELS[item.stage] ?? item.stage}
+                        </span>
+                        {item.target_path && (
+                          <code className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                            {item.target_path}
+                          </code>
+                        )}
+                      </div>
+
+                      <p className="text-xs leading-relaxed text-[var(--text-primary)]">
+                        {item.message}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-muted)]">
+                        {item.repair_action && (
+                          <span className="inline-flex items-center gap-1">
+                            <Wrench
+                              className="h-3 w-3 text-[var(--status-repaired)]"
+                              aria-hidden="true"
+                            />
+                            <span>修复动作：</span>
+                            <code className="rounded bg-[var(--bg-surface)] px-1.5 py-0.2 font-mono text-[10px] text-[var(--status-repaired)]">
+                              {item.repair_action}
+                            </code>
+                          </span>
+                        )}
+                        <span>{ACTION_LABELS[item.suggested_action]}</span>
+                      </div>
+                    </div>
+
+                    {/* Action buttons driven by suggested_action */}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {item.suggested_action === "retry_page" &&
+                        item.target_path &&
+                        sourceId &&
+                        onRetryPage && (
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            loading={pageBusy}
+                            icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
+                            onClick={() => onRetryPage(sourceId, item.target_path!)}
+                          >
+                            重试单页
+                          </Button>
+                        )}
+
+                      {item.suggested_action === "retry_item" && sourceId && onRetrySource && (
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          loading={sourceBusy}
+                          icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
+                          onClick={() => onRetrySource(sourceId)}
+                        >
+                          重试文档
+                        </Button>
+                      )}
+
+                      {(item.suggested_action === "configure_parser" ||
+                        item.suggested_action === "configure_capacity") &&
+                        onNavigateSettings && (
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            icon={<Settings2 className="h-3 w-3" aria-hidden="true" />}
+                            onClick={onNavigateSettings}
+                          >
+                            前往设置
+                          </Button>
+                        )}
+                    </div>
                   </div>
-                </div>
-
-                {/* Action buttons driven by suggested_action */}
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {item.suggested_action === "retry_page" &&
-                    item.target_path &&
-                    sourceId &&
-                    onRetryPage && (
-                      <button
-                        type="button"
-                        onClick={() => onRetryPage(sourceId, item.target_path!)}
-                        disabled={pageBusy}
-                        className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
-                      >
-                        <RefreshCw className={`h-3.5 w-3.5 ${pageBusy ? "animate-spin" : ""}`} />
-                        重试单页
-                      </button>
-                    )}
-
-                  {item.suggested_action === "retry_item" && sourceId && onRetrySource && (
-                    <button
-                      type="button"
-                      onClick={() => onRetrySource(sourceId)}
-                      disabled={sourceBusy}
-                      className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-rose-500 disabled:opacity-50"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${sourceBusy ? "animate-spin" : ""}`} />
-                      重试文档
-                    </button>
-                  )}
-
-                  {(item.suggested_action === "configure_parser" ||
-                    item.suggested_action === "configure_capacity") &&
-                    onNavigateSettings && (
-                      <button
-                        type="button"
-                        onClick={onNavigateSettings}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        <Settings2 className="h-3.5 w-3.5" />
-                        前往设置
-                      </button>
-                    )}
-                </div>
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

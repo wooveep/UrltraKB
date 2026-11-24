@@ -3,6 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("ultrakb-theme");
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (saved === "light" || saved === "dark") {
+            if (meta) meta.content = saved;
+            document.documentElement.classList.toggle("dark", saved === "dark");
+          } else {
+            if (meta) meta.content = "light dark";
+            var prefersDark =
+              window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+            document.documentElement.classList.toggle("dark", prefersDark);
+          }
+        } catch (_e) {
+          // Storage blocked; fall back to CSS color-scheme: light dark
+        }
+      })();
+    </script>
     <title>UltraKB — Knowledge Workbench</title>
   </head>
   <body class="antialiased">
