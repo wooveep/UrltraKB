@@ -51,3 +51,9 @@
 !pdf-recognition.md
 !validation/issue-165-development.md
 !validation/issue-165-development.json
+!release2.0.0/
+!release2.0.0/**
+!adr/
+!adr/0022-tauri-v2-sidecar-desktop.md
+!adr/0023-tiered-validation-and-partial-publish.md
+!adr/0024-pluggable-document-parsers.md
