@@ -1,0 +1,103 @@
+import type { RuntimeEnvironmentInfo, SidecarConnection } from "./types";
+
+declare global {
+  interface Window {
+    __TAURI_INTERNALS__?: unknown;
+  }
+}
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
+}
+
+async function tauriInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(command, args);
+}
+
+/**
+ * Resolve Sidecar connection details:
+ * - Inside Tauri: calls Rust IPC `get_sidecar_connection()`.
+ * - Outside Tauri (browser dev / tests): reads `VITE_API_BASE` & `VITE_API_TOKEN`.
+ */
+export async function resolveSidecarConnection(): Promise<SidecarConnection> {
+  if (isTauriRuntime()) {
+    return tauriInvoke<SidecarConnection>("get_sidecar_connection");
+  }
+
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+  const baseUrl = (env.VITE_API_BASE || "http://127.0.0.1:8765").replace(/\/+$/, "");
+  const token = env.VITE_API_TOKEN || "";
+  const portMatch = baseUrl.match(/:(\d+)$/);
+
+  return {
+    baseUrl,
+    token,
+    port: portMatch ? Number(portMatch[1]) : 8765,
+    pid: 0,
+    version: "browser-dev",
+    devMode: true,
+    online: true,
+    statusMessage: null,
+  };
+}
+
+export async function restartSidecarHost(): Promise<SidecarConnection> {
+  if (isTauriRuntime()) {
+    return tauriInvoke<SidecarConnection>("restart_sidecar");
+  }
+  return resolveSidecarConnection();
+}
+
+export async function pickImportPaths(directories = false): Promise<string[]> {
+  if (isTauriRuntime()) {
+    return tauriInvoke<string[]>("pick_import_paths", { directories });
+  }
+  return [];
+}
+
+export async function pickDirectory(title?: string): Promise<string | null> {
+  if (isTauriRuntime()) {
+    return tauriInvoke<string | null>("pick_directory", { title: title ?? null });
+  }
+  return null;
+}
+
+export async function getRuntimeEnvironment(): Promise<RuntimeEnvironmentInfo> {
+  if (isTauriRuntime()) {
+    return tauriInvoke<RuntimeEnvironmentInfo>("get_runtime_environment");
+  }
+  return {
+    os: "web",
+    arch: "unknown",
+    webkitDmabufDisabled: false,
+    webkitDmabufHint: null,
+    webview2Hint: null,
+  };
+}
+
+/**
+ * Build a secure asset URL routed through Rust custom protocol `ultrakb-asset://`
+ * when inside Tauri (so the Bearer token is injected by Rust and never leaks into URLs).
+ */
+export function buildAssetUrl(
+  apiPath: string,
+  params: Record<string, string | undefined | null>,
+  fallbackBaseUrl?: string,
+): string {
+  const normalizedPath = apiPath.startsWith("/") ? apiPath : `/${apiPath}`;
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "") {
+      search.set(k, v);
+    }
+  }
+  const qs = search.toString();
+  const suffix = qs ? `${normalizedPath}?${qs}` : normalizedPath;
+
+  if (isTauriRuntime()) {
+    return `ultrakb-asset://localhost${suffix}`;
+  }
+  const base = (fallbackBaseUrl || "http://127.0.0.1:8765").replace(/\/+$/, "");
+  return `${base}${suffix}`;
+}
