@@ -89,6 +89,11 @@ def import_stored_document(
                         ready, temporary_input_id=input_observation.temporary_input_id
                     ),
                 ):
+                    snapshot_mode = (
+                        context.snapshot.values().get("effective", {}).get("validation_mode")
+                        if context.snapshot is not None
+                        else None
+                    )
                     if ready.source.suffix.lower() == ".pdf":
                         from .recognition import preflight_pdf
 
@@ -96,10 +101,15 @@ def import_stored_document(
                     assessment = (
                         None
                         if ready.source.suffix.lower() == ".pdf"
-                        else preflight_import_text(root, ready, check_stop=context.check_stop)
+                        else preflight_import_text(
+                            root,
+                            ready,
+                            check_stop=context.check_stop,
+                            validation_mode=snapshot_mode,
+                        )
                     )
                     if assessment is not None:
-                        validate_text_preflight(ready, assessment)
+                        validate_text_preflight(ready, assessment, policy=snapshot_mode)
             except ImportTextRejected as error:
                 result = (
                     _import_body(
@@ -440,6 +450,7 @@ def process_admitted(
                         context,
                         bundle,
                         policy=policy.values,
+                        revision=revision,
                     )
                     files = {
                         name: path for name, path in files.items() if path not in {body, native}

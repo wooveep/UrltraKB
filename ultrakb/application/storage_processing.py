@@ -16,25 +16,36 @@ from ultrakb.storage.diagnostics_store import DiagnosticsStore
 logger = logging.getLogger(__name__)
 
 
-def _persist_conversion_diagnostics(scope, ready, context, diagnostics) -> None:
+def _persist_conversion_diagnostics(scope, ready, context, diagnostics, *, revision=None) -> None:
     if not diagnostics:
         return
     for item in diagnostics:
         report_diagnostic(item)
     try:
-        with storage_stage(scope.kb_dir, scope.knowledge.identity, read_only=True) as db:
-            row = db.connection.execute(
-                "SELECT source_id, target_revision_id FROM ukb_sources WHERE identity = ?",
-                (str(ready.identity),),
-            ).fetchone()
-        if row is None:
-            return
-        source_id, target_revision_id = row[0], row[1]
+        if revision is not None:
+            source_id = revision.source_id
+            source_revision_id = revision.revision_id
+        else:
+            with storage_stage(scope.kb_dir, scope.knowledge.identity, read_only=True) as db:
+                row = db.connection.execute(
+                    """
+                    SELECT s.source_id,
+                           (SELECT r.revision_id FROM ukb_source_revisions r
+                            WHERE r.source_id = s.source_id
+                            ORDER BY r.ordinal DESC LIMIT 1)
+                    FROM ukb_sources s
+                    WHERE s.source_key = ?
+                    """,
+                    (str(ready.identity),),
+                ).fetchone()
+            if row is None:
+                return
+            source_id, source_revision_id = row[0], row[1]
         execution = getattr(context, "storage_execution", None)
         DiagnosticsStore(scope.kb_dir, scope.knowledge.identity).record_diagnostics(
             source_id,
             diagnostics,
-            source_revision_id=target_revision_id,
+            source_revision_id=source_revision_id,
             execution_id=execution.execution_id if execution is not None else None,
         )
     except Exception:
@@ -42,8 +53,14 @@ def _persist_conversion_diagnostics(scope, ready, context, diagnostics) -> None:
 
 
 def convert_native_input(
-    scope, ready, baseline, private, doc_name, context, bundle, *, policy=None
+    scope, ready, baseline, private, doc_name, context, bundle, *, policy=None, revision=None
 ):
+    snapshot = getattr(context, "snapshot", None)
+    snapshot_mode = (
+        snapshot.values().get("effective", {}).get("validation_mode")
+        if snapshot is not None
+        else None
+    )
     converted = convert_document(
         ready.source,
         scope.kb_dir,
@@ -54,8 +71,9 @@ def convert_native_input(
         check_stop=context.check_stop,
         office_identity=(policy or {}).get("office"),
         cnki_identity=(policy or {}).get("cnki"),
+        validation_mode=snapshot_mode,
     )
-    _persist_conversion_diagnostics(scope, ready, context, converted.diagnostics)
+    _persist_conversion_diagnostics(scope, ready, context, converted.diagnostics, revision=revision)
     wiki = baseline.directory / "wiki"
     body = wiki / f"sources/{doc_name}.md"
     native = body.with_suffix(".json")

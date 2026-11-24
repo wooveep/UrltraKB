@@ -236,6 +236,7 @@ def preflight_import_text(
     check_stop: Callable[[], None] = lambda: None,
     workbook: WorkbookSnapshot | None = None,
     cnki_identity: dict | None = None,
+    validation_mode: ValidationMode | str | None = None,
 ) -> ImportTextAssessment:
     """Extract frozen bytes in temporary space; write no raw/wiki/catalog artifacts."""
     check_stop()
@@ -243,9 +244,13 @@ def preflight_import_text(
         raise ValueError("Text preflight input failed its frozen digest check")
     if workbook is not None and workbook.digest != prepared.digest:
         raise ValueError("Text preflight workbook belongs to another original")
-    validation_mode = resolve_validation_mode(resolve_effective_config(kb_dir)[0])
+    resolved_mode = (
+        parse_validation_mode(validation_mode)
+        if validation_mode is not None
+        else resolve_validation_mode(resolve_effective_config(kb_dir)[0])
+    )
     extension = prepared.source.suffix.lower()
-    cache_key = f"{TEXT_CHECK_POLICY}:{validation_mode.value}"
+    cache_key = f"{TEXT_CHECK_POLICY}:{resolved_mode.value}"
     if extension in OFFICE_SOURCE_EXTENSIONS:
         import json
 
@@ -282,7 +287,13 @@ def preflight_import_text(
 
                 extraction = "Office conversion/extraction result"
                 pdf = directory / "converted.pdf"
-                provenance = convert_office(kb_dir, prepared.path, pdf, check_stop=check_stop)
+                provenance = convert_office(
+                    kb_dir,
+                    prepared.path,
+                    pdf,
+                    check_stop=check_stop,
+                    validation_mode=resolved_mode,
+                )
                 # A derived slide PDF may be image-only while original notes
                 # carry navigation text. The Office contract checks both domains.
                 parts = pdf_text_parts(pdf, allow_empty=True)
@@ -343,7 +354,7 @@ def preflight_import_text(
             prepared.digest,
             extraction,
             unavailable=exc.reason if isinstance(exc, PdfRecognitionError) else type(exc).__name__,
-            validation_mode=validation_mode,
+            validation_mode=resolved_mode,
         )
         prepared.text_checks[cache_key] = assessment
         return assessment
@@ -357,7 +368,7 @@ def preflight_import_text(
         if extension not in {".xlsx", ".xls"} and not any(text.strip() for _, text in parts)
         else None,
         empty_html=empty_html,
-        validation_mode=validation_mode,
+        validation_mode=resolved_mode,
     )
     prepared.text_checks[cache_key] = assessment
     return assessment

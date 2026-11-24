@@ -40,6 +40,7 @@ from ultrakb.validation_policy import (
     SuggestedAction,
     ValidationMode,
     ValidationSeverity,
+    parse_validation_mode,
 )
 
 logger = logging.getLogger(__name__)
@@ -237,6 +238,7 @@ def convert_document(
     office_identity=None,
     cnki_identity=None,
     private_workspace: PrivateMaterialization | None = None,
+    validation_mode: ValidationMode | str | None = None,
 ) -> ConvertResult:
     """Convert a fixed input version while retaining its original identity."""
     if (
@@ -263,6 +265,7 @@ def convert_document(
             office_identity=office_identity,
             cnki_identity=cnki_identity,
             private_workspace=private_workspace,
+            validation_mode=validation_mode,
         )
     with prepared_input(src) as ready:
         return _convert_prepared_document(
@@ -277,6 +280,7 @@ def convert_document(
             office_identity=office_identity,
             cnki_identity=cnki_identity,
             private_workspace=private_workspace,
+            validation_mode=validation_mode,
         )
 
 
@@ -293,22 +297,35 @@ def _convert_prepared_document(
     office_identity=None,
     cnki_identity=None,
     private_workspace: PrivateMaterialization | None = None,
+    validation_mode: ValidationMode | str | None = None,
 ) -> ConvertResult:
     """Convert retained input bytes into an owned private materialization."""
     prepared, file_hash = ready.path, ready.digest
+    config = resolve_effective_config(kb_dir)[0]
+    resolved_mode = (
+        parse_validation_mode(validation_mode)
+        if validation_mode is not None
+        else resolve_validation_mode(config)
+    )
     from ultrakb.import_text import preflight_import_text, validate_text_preflight
 
     validate_text_preflight(
         ready,
-        preflight_import_text(kb_dir, ready, check_stop=check_stop, cnki_identity=cnki_identity),
+        preflight_import_text(
+            kb_dir,
+            ready,
+            check_stop=check_stop,
+            cnki_identity=cnki_identity,
+            validation_mode=resolved_mode,
+        ),
+        policy=resolved_mode,
     )
     source_identity = _portable_path(ready.identity, kb_dir.resolve())
     with nullcontext():
         # ------------------------------------------------------------------
         # Load config & state
         # ------------------------------------------------------------------
-        config = resolve_effective_config(kb_dir)[0]
-        validation_mode = resolve_validation_mode(config)
+        validation_mode = resolved_mode
         active_provider, parser_configs = resolve_parser_configs(kb_dir)
         processing = None
         artifact_root = staging_dir if staging_dir is not None else kb_dir
