@@ -1831,23 +1831,15 @@ def skill_eval(ctx, name, save_flag, eval_set_path, count):
     the description should activate the skill for each prompt. Prints pass
     rate + miss list.
     """
-    from ultrakb.skill.evaluator import (
-        run_eval,
-        save_eval_set,
-        load_eval_set,
-        EvalPrompt,
+    from ultrakb.application.skill_eval import (
+        evaluate_skill_sync,
+        format_skill_eval_lines,
+        load_skill_eval_prompts,
     )
-
-    from ultrakb.skill import skill_dir as _skill_dir
 
     kb_dir = _find_kb_dir(ctx.obj.get("kb_dir_override"))
     if kb_dir is None:
         click.echo("No knowledge base found. Run `ultrakb init` first.", err=True)
-        ctx.exit(1)
-
-    skill_dir = _skill_dir(kb_dir, name)
-    if not skill_dir.is_dir():
-        click.echo(f"[ERROR] Skill '{name}' not found.", err=True)
         ctx.exit(1)
 
     try:
@@ -1855,88 +1847,28 @@ def skill_eval(ctx, name, save_flag, eval_set_path, count):
     except RuntimeError as exc:
         click.echo(f"[ERROR] {exc}", err=True)
         ctx.exit(1)
-    config = resolve_effective_config(kb_dir)[0]
-    model = config.get("model", DEFAULT_CONFIG["model"])
 
-    eval_set: list[EvalPrompt] | None = None
+    eval_set = None
     if eval_set_path:
-        eval_set = load_eval_set(Path(eval_set_path))
+        eval_set = load_skill_eval_prompts(Path(eval_set_path))
         click.echo(f"Loaded eval set from {eval_set_path} ({len(eval_set)} prompts).")
     else:
         click.echo(f"Generating eval set for '{name}' (count={count} per side)...")
 
     try:
-        result = asyncio.run(
-            run_eval(
-                skill_dir,
-                model=model,
-                eval_set=eval_set,
-                count=count,
-            )
+        outcome = evaluate_skill_sync(
+            kb_dir,
+            name,
+            eval_set=eval_set,
+            count=count,
+            save_eval=save_flag,
         )
-    except RuntimeError as exc:
+    except (FileNotFoundError, RuntimeError) as exc:
         click.echo(f"[ERROR] {exc}", err=True)
         ctx.exit(1)
 
-    click.echo(f"\nEval set: {result.total} prompts")
-    click.echo(
-        f"Trigger accuracy: {result.passed}/{result.trigger_scored} "
-        f"({result.pass_rate * 100:.0f}%)  "
-        f"— does the description fire on the right questions?"
-    )
-    coverage_scored = (
-        result.trigger_questions - len(result.coverage_ambiguous) - len(result.coverage_errors)
-    )
-    click.echo(
-        f"Body coverage:    {result.coverage_passed}/{coverage_scored} "
-        f"({result.coverage_rate * 100:.0f}%)  "
-        f"— does SKILL.md actually support what the description promises?"
-    )
-
-    if result.misses:
-        click.echo(f"\nTrigger misses ({len(result.misses)}):")
-        for miss in result.misses:
-            click.echo(f"  - {miss.label} {miss.prompt.question}")
-
-    if result.coverage_misses:
-        click.echo(f"\nCoverage gaps ({len(result.coverage_misses)}):")
-        for gap in result.coverage_misses:
-            tail = f" — {gap.reason}" if gap.reason else ""
-            click.echo(f"  - {gap.prompt.question}{tail}")
-
-    if result.coverage_ambiguous:
-        click.echo(
-            f"\n[WARN] Coverage grader returned unparseable output on "
-            f"{len(result.coverage_ambiguous)} prompt(s) — excluded from "
-            f"the body-coverage score. Try a more capable model:"
-        )
-        for amb in result.coverage_ambiguous:
-            tail = f" — {amb.reason}" if amb.reason else ""
-            click.echo(f"  - {amb.prompt.question}{tail}")
-
-    if result.trigger_errors or result.coverage_errors:
-        click.echo(
-            f"\n[WARN] {len(result.trigger_errors)} trigger and "
-            f"{len(result.coverage_errors)} coverage grader call(s) "
-            f"failed and are excluded from the scores above:"
-        )
-        for err in result.trigger_errors:
-            click.echo(f"  - trigger:  {err.prompt.question} — {err.reason}")
-        for err in result.coverage_errors:
-            click.echo(f"  - coverage: {err.prompt.question} — {err.reason}")
-
-    if (
-        not result.misses
-        and not result.coverage_misses
-        and not result.coverage_ambiguous
-        and not result.trigger_errors
-        and not result.coverage_errors
-    ):
-        click.echo("\nAll prompts graded correctly with full body support.")
-
-    if save_flag and eval_set is None:
-        path = save_eval_set(kb_dir, name, result.prompts)
-        click.echo(f"\nEval set persisted to {path}")
+    for line in format_skill_eval_lines(outcome):
+        click.echo(line)
 
 
 # ---------------------------------------------------------------------------

@@ -28,9 +28,10 @@ from ultrakb.api_graph import graph_router
 from ultrakb.api_helpers import (
     _configure_cors,
     _init_kb_for_api,
-    _resolve_kb,
     require_bearer_token,
+    resolve_kb,
 )
+from ultrakb.api_helpers import _resolve_kb as _resolve_kb
 from ultrakb.api_ingest_router import build_ingest_router
 from ultrakb.api_kbs import _list_knowledge_bases
 from ultrakb.api_kbs_router import kbs_router
@@ -50,12 +51,13 @@ from ultrakb.api_pending import pending_router
 from ultrakb.api_recognition import recognition_router
 from ultrakb.api_recompile import iter_recompile as iter_recompile
 from ultrakb.api_runtime_router import build_runtime_router
-from ultrakb.api_watch_router import build_watch_router
+from ultrakb.api_watch_router import SidecarWatchCoordinator, build_watch_router
 from ultrakb.application.removal import run_remove_for_api as run_remove_for_api
 from ultrakb.config import resolve_init_kb_dir, validate_kb_name
+from ultrakb.runtime.chat_outbox import ChatOutbox
 from ultrakb.runtime.event_bus import RuntimeEventBus
+from ultrakb.runtime.pending_control import PendingDispatcher
 from ultrakb.runtime.tasks import TaskManager
-from ultrakb.watch_service import WatchRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +66,8 @@ def create_app(
     *,
     task_manager: TaskManager | None = None,
     event_bus: RuntimeEventBus | None = None,
+    pending_dispatcher: PendingDispatcher | None = None,
+    chat_outbox: ChatOutbox | None = None,
     shutdown_callback: Callable[[str], None] | None = None,
     on_startup: Callable[[], None] | None = None,
     task_history_dir: Path | None = None,
@@ -73,10 +77,10 @@ def create_app(
     litellm.suppress_debug_info = True
     load_dotenv()
 
-    registry = WatchRegistry()
     bus = event_bus or RuntimeEventBus()
     managed_tasks: list[TaskManager | None] = [task_manager]
     owns_task_manager = task_manager is None
+    managed_outbox: list[ChatOutbox | None] = [chat_outbox]
 
     def _get_task_manager() -> TaskManager:
         current = managed_tasks[0]
@@ -88,6 +92,30 @@ def create_app(
             managed_tasks[0] = current
         return current
 
+    def _get_chat_outbox() -> ChatOutbox:
+        current = managed_outbox[0]
+        if current is None:
+            from ultrakb import config as cfg
+
+            outbox_dir = (
+                task_history_dir.parent / "chat-outbox"
+                if task_history_dir is not None
+                else cfg.GLOBAL_CONFIG_DIR / "desktop" / "chat-outbox"
+            )
+            current = ChatOutbox(outbox_dir)
+            managed_outbox[0] = current
+        return current
+
+    dispatcher = pending_dispatcher or PendingDispatcher(
+        _get_task_manager,
+        chat_outbox=_get_chat_outbox,
+    )
+    watch_coordinator = SidecarWatchCoordinator(
+        _get_task_manager,
+        event_bus=bus,
+        pending_dispatcher=dispatcher,
+    )
+
     kb_mutation_locks: dict[str, asyncio.Lock] = {}
 
     def _kb_mutation_lock(kb: str) -> asyncio.Lock:
@@ -97,6 +125,15 @@ def create_app(
             kb_mutation_locks[kb] = lock
         return lock
 
+    def _is_kb_busy(kb: str, kb_dir: Path) -> bool:
+        lock = kb_mutation_locks.get(kb)
+        if lock is not None and lock.locked():
+            return True
+        current_tm = managed_tasks[0]
+        if current_tm is not None and current_tm.has_work(kb_dir):
+            return True
+        return False
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if not os.environ.get("ULTRAKB_API_TOKEN"):
@@ -105,12 +142,14 @@ def create_app(
                 "This is fine for local use; set ULTRAKB_API_TOKEN to require a "
                 "bearer token before exposing the server on a reachable interface."
             )
+        dispatcher.start()
         if on_startup is not None:
             on_startup()
         try:
             yield
         finally:
-            await asyncio.to_thread(registry.stop_all)
+            await asyncio.to_thread(dispatcher.stop)
+            await asyncio.to_thread(watch_coordinator.stop_all)
             if owns_task_manager and managed_tasks[0] is not None:
                 tm = managed_tasks[0]
                 await asyncio.to_thread(tm.shutdown, stop=True)
@@ -119,6 +158,12 @@ def create_app(
     app = FastAPI(title="UltraKB API", lifespan=lifespan)
     app.state.event_bus = bus
     app.state.get_task_manager = _get_task_manager
+    app.state.get_chat_outbox = _get_chat_outbox
+    app.state.pending_dispatcher = dispatcher
+    app.state.watch_registry = watch_coordinator.native_registry
+    app.state.watch_coordinator = watch_coordinator
+    app.state.kb_mutation_lock = _kb_mutation_lock
+    app.state.is_kb_busy = _is_kb_busy
 
     from ultrakb.api_distribution import install_distribution_routes
 
@@ -147,11 +192,12 @@ def create_app(
     app.include_router(storage_router)
     app.include_router(chat_router)
     app.include_router(build_ingest_router(_kb_mutation_lock))
-    app.include_router(build_watch_router(registry))
+    app.include_router(build_watch_router(watch_coordinator))
     app.include_router(
         build_runtime_router(
             _get_task_manager,
             bus,
+            pending_dispatcher=dispatcher,
             shutdown_callback=shutdown_callback,
         )
     )
@@ -177,14 +223,14 @@ def create_app(
         kb: str = Query(...),
         _: None = Depends(require_bearer_token),
     ) -> KbConfigResponse:
-        return await run_in_threadpool(read_kb_config, (await asyncio.to_thread(_resolve_kb, kb)))
+        return await run_in_threadpool(read_kb_config, (await asyncio.to_thread(resolve_kb, kb)))
 
     @app.patch("/api/v1/kb/config", response_model=KbConfigResponse)
     async def kb_config_patch_endpoint(
         request: KbConfigPatchRequest,
         _: None = Depends(require_bearer_token),
     ) -> KbConfigResponse:
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         async with _kb_mutation_lock(request.kb):
             await run_in_threadpool(apply_kb_config_patch, kb_dir, request)
         return await run_in_threadpool(read_kb_config, kb_dir)

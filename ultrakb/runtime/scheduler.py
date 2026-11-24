@@ -2,6 +2,7 @@
 
 Extracted from :mod:`ultrakb.runtime.tasks` so ``tasks.py`` stays compact and
 readable while preserving the exact spawn-worker protocol and durability rules.
+Collaborates strictly through :class:`TaskManager`'s public collaborator API.
 """
 
 from __future__ import annotations
@@ -10,7 +11,6 @@ import json
 import logging
 import queue
 import time
-from collections import deque
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,13 +21,12 @@ from ultrakb.locks import atomic_write_json
 from ultrakb.runtime.events import EventProgress, EventUsage, RuntimeEventType
 from ultrakb.runtime.recognition_batch import prepare_batch
 from ultrakb.runtime.records import (
-    TERMINAL,
     TaskView,
     UnitIdentity,
     UnitResult,
     read_receipt,
 )
-from ultrakb.runtime.requests import RecompileDocument, RunPendingJob, UnitRequest
+from ultrakb.runtime.requests import RecompileDocument, UnitRequest
 from ultrakb.validation_policy import PipelineStage
 
 if TYPE_CHECKING:
@@ -47,6 +46,7 @@ _STAGE_MAP: dict[str, PipelineStage] = {
     "compiling_pages": PipelineStage.COMPILING_PAGES,
     "committed": PipelineStage.PUBLISHING,
     "publishing": PipelineStage.PUBLISHING,
+    "saving": PipelineStage.PUBLISHING,
 }
 
 
@@ -61,6 +61,7 @@ class _Task:
     require_verified_connection: bool = False
     config_location: tuple[Path, Path] | None = None
     recognition_batch: Any = field(default=None, repr=False)
+    validation_mode: str | None = None
 
 
 @dataclass
@@ -79,6 +80,27 @@ class _Attempt:
     terminal_sequence: int | None = None
 
 
+def apply_validation_mode_override(
+    snapshot: ConfigSnapshot, validation_mode: str
+) -> ConfigSnapshot:
+    """Return a copy of ``snapshot`` with ``effective.validation_mode`` overridden."""
+    from ultrakb.validation_policy import parse_validation_mode
+
+    resolved = parse_validation_mode(validation_mode).value
+    values = snapshot.values()
+    effective = dict(values.get("effective", {}))
+    effective["validation_mode"] = resolved
+    sources = dict(values.get("sources", {}))
+    sources["validation_mode"] = "task"
+    values["effective"] = effective
+    values["sources"] = sources
+    return ConfigSnapshot(
+        kb_dir=snapshot.kb_dir,
+        id=snapshot.id,
+        _payload=json.dumps(values, ensure_ascii=False),
+    )
+
+
 def _kb_id_for_view(view: TaskView) -> str:
     return Path(view.kb_dir).name or view.kb_dir
 
@@ -86,15 +108,45 @@ def _kb_id_for_view(view: TaskView) -> str:
 def _usage_from_dict(raw: dict[str, Any] | None) -> EventUsage | None:
     if not isinstance(raw, dict):
         return None
-    prompt = raw.get("prompt_tokens") or raw.get("input_tokens") or 0
-    completion = raw.get("completion_tokens") or raw.get("output_tokens") or 0
-    calls = raw.get("calls") or raw.get("requests") or 0
-    if not all(
-        isinstance(v, int) and not isinstance(v, bool) and v >= 0
-        for v in (prompt, completion, calls)
-    ):
+    from ultrakb.runtime.event_bus import extract_usage_counts
+
+    counts = extract_usage_counts(raw)
+    if counts is None:
         return None
-    return EventUsage(prompt_tokens=prompt, completion_tokens=completion, calls=calls)
+    return EventUsage(
+        prompt_tokens=counts.get("prompt_tokens", 0),
+        completion_tokens=counts.get("completion_tokens", 0),
+        calls=counts.get("calls", 0),
+    )
+
+
+def _progress_from_dict(raw: dict[str, Any] | None) -> EventProgress | None:
+    if not isinstance(raw, dict):
+        return None
+    current = raw.get("current")
+    if type(current) is not int or current < 0:
+        return None
+    total = raw.get("total")
+    if total is not None and (type(total) is not int or total < current):
+        total = current
+    unit = raw.get("unit") if isinstance(raw.get("unit"), str) and raw.get("unit") else "pages"
+    percent = raw.get("percent")
+    if percent is None and total is not None and total > 0:
+        percent = round((current / total) * 100.0, 2)
+    return EventProgress(current=current, total=total, unit=unit, percent=percent)
+
+
+def _stage_from_value(raw: Any) -> PipelineStage | None:
+    if isinstance(raw, PipelineStage):
+        return raw
+    if not isinstance(raw, str):
+        return None
+    if raw in _STAGE_MAP:
+        return _STAGE_MAP[raw]
+    try:
+        return PipelineStage(raw)
+    except ValueError:
+        return None
 
 
 def emit_task_updated(event_bus: RuntimeEventBus | None, view: TaskView) -> None:
@@ -203,49 +255,38 @@ def start_attempt(manager: TaskManager, task: _Task) -> None:
     """Spawn a fresh worker process for the next uncompleted unit of ``task``."""
     import ultrakb.runtime.tasks as tasks_module
 
-    if not prepare_batch(task, manager._update):
+    if not prepare_batch(task, manager.update_task):
         return
     index = len(task.view.results)
     identity = task.identities[index]
-    parent, child = manager._context.Pipe()
-    events = manager._context.Queue(maxsize=128)
-    prepared_dir = Path(manager._preparations.name) / identity.task_id / identity.unit_id
-    process = manager._context.Process(
-        target=tasks_module.run_unit,
-        args=(
-            task.requests[index],
-            identity,
-            task.snapshot,
-            manager.receipt_dir,
-            child,
-            events,
-            prepared_dir,
-            task.view.retry_of,
-            task.require_verified_connection,
-            task.config_location,
-            task.recognition_batch.owner if task.recognition_batch else None,
-        ),
-        name=f"ultrakb-unit-{identity.task_id[:8]}-{identity.unit_id}",
-    )
-    try:
-        prepared_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        process.start()
-    except Exception:
-        parent.close()
-        events.close()
-        manager._update(task, state="failed", stage="failed", error="Worker could not start")
-        manager._discard_inputs(task.view.id)
-        return
-    finally:
-        child.close()
-    manager._active[task.view.id] = _Attempt(process, parent, events, identity)
     request = task.requests[index]
-    manager._update(
+    try:
+        process, parent, events = manager.spawn_worker_process(
+            identity,
+            target=tasks_module.run_unit,
+            args_factory=lambda child, queue_obj, prepared_dir: (
+                request,
+                identity,
+                task.snapshot,
+                manager.receipt_dir,
+                child,
+                queue_obj,
+                prepared_dir,
+                task.view.retry_of,
+                task.require_verified_connection,
+                task.config_location,
+                task.recognition_batch.owner if task.recognition_batch else None,
+                task.validation_mode,
+            ),
+        )
+    except Exception:
+        manager.update_task(task, state="failed", stage="failed", error="Worker could not start")
+        manager.discard_task_inputs(task.view.id)
+        return
+    manager.register_active_attempt(
         task,
-        state="running",
-        stage="preparing",
-        processes_reaped=False,
-        current_source=manager._request_source(request),
+        _Attempt(process, parent, events, identity),
+        request=request,
     )
 
 
@@ -256,7 +297,7 @@ def send_stop(manager: TaskManager, task: _Task, attempt: _Attempt) -> None:
         except (OSError, EOFError):
             pass
         attempt.stop_sent = True
-        manager._update(task, state="stopping", stage="stopping")
+        manager.update_task(task, state="stopping", stage="stopping")
 
 
 def poll_control(manager: TaskManager, task: _Task, attempt: _Attempt) -> None:
@@ -282,7 +323,7 @@ def poll_control(manager: TaskManager, task: _Task, attempt: _Attempt) -> None:
                 attempt.eof = True
                 continue
             task.snapshot = snapshot
-            manager._update(
+            manager.update_task(
                 task, started_at=task.view.started_at or datetime.now(timezone.utc).isoformat()
             )
             try:
@@ -297,7 +338,7 @@ def poll_control(manager: TaskManager, task: _Task, attempt: _Attempt) -> None:
             attempt.terminal_sequence = message.get("sequence")
             attempt.unconfirmed = kind == "unconfirmed"
             if message.get("truncated"):
-                manager._update(task, persist=False, text_truncated=True)
+                manager.update_task(task, persist=False, text_truncated=True)
 
 
 def _forward_progress_event(
@@ -320,12 +361,43 @@ def _forward_progress_event(
                     message=text,
                 )
         elif kind == "diagnostic" and isinstance(data.get("data"), dict):
+            diag = data["data"]
             event_bus.publish(
                 RuntimeEventType.UNIT_DIAGNOSTIC,
                 kb_id=kb_id,
                 task_id=view.id,
                 source_id=data.get("source_id"),
-                diagnostic=data["data"],
+                stage=_stage_from_value(data.get("stage") or diag.get("stage")),
+                message=diag.get("message") if isinstance(diag.get("message"), str) else None,
+                diagnostic=diag,
+            )
+        elif kind == "page_completed":
+            detail = data.get("data") if isinstance(data.get("data"), dict) else {}
+            progress = _progress_from_dict(
+                data.get("progress") if isinstance(data.get("progress"), dict) else detail
+            )
+            event_bus.publish(
+                RuntimeEventType.UNIT_PAGE_COMPLETED,
+                kb_id=kb_id,
+                task_id=view.id,
+                source_id=data.get("source_id"),
+                stage=_stage_from_value(data.get("stage")) or PipelineStage.COMPILING_PAGES,
+                message=data.get("message") if isinstance(data.get("message"), str) else None,
+                progress=progress,
+                payload=detail or None,
+            )
+        elif kind == "heartbeat":
+            detail = data.get("data") if isinstance(data.get("data"), dict) else {}
+            usage = _usage_from_dict(data.get("usage") or view.usage)
+            event_bus.publish(
+                RuntimeEventType.UNIT_HEARTBEAT,
+                kb_id=kb_id,
+                task_id=view.id,
+                source_id=data.get("source_id"),
+                stage=_stage_from_value(data.get("stage") or view.stage),
+                status=view.state,
+                usage=usage,
+                payload=detail or None,
             )
         elif "stage" in data and data["stage"] in _STAGE_MAP:
             event_bus.publish(
@@ -355,12 +427,16 @@ def drain_progress(manager: TaskManager, task: _Task, attempt: _Attempt) -> dict
         data = event["data"]
         _forward_progress_event(manager.event_bus, task.view, data)
         if data.get("event") == "compile_work":
-            manager._update(task, persist=False, compile_work=data["data"])
+            manager.update_task(task, persist=False, compile_work=data["data"])
             continue
         if data.get("event") in {"model_usage", "model_usage_progress"}:
             latest_usage = data["data"]
             if truncated != task.view.text_truncated:
-                manager._update(task, persist=False, text_truncated=truncated)
+                manager.update_task(task, persist=False, text_truncated=truncated)
+            continue
+        if data.get("event") in {"diagnostic", "page_completed", "heartbeat"}:
+            if truncated != task.view.text_truncated:
+                manager.update_task(task, persist=False, text_truncated=truncated)
             continue
         stage = data.get("stage", task.view.stage)
         text = task.view.text
@@ -394,7 +470,7 @@ def drain_progress(manager: TaskManager, task: _Task, attempt: _Attempt) -> dict
             text += data["data"]["text"]
             if len(text) > 1_000_000:
                 text, truncated = text[-1_000_000:], True
-        manager._update(
+        manager.update_task(
             task,
             persist=False,
             stage=stage,
@@ -424,26 +500,26 @@ def finish_attempt(
     attempt.events.close()
     attempt.events.join_thread()
     attempt.process.close()
-    del manager._active[task.view.id]
-    manager._update(task, processes_reaped=True, activities=())
+    manager.release_active_attempt(task.view.id)
+    manager.update_task(task, processes_reaped=True, activities=())
     if attempt.deferred and exitcode == 0:
         if task.view.stop_requested:
-            manager._update(task, state="stopped", stage="stopped")
-            manager._discard_inputs(task.view.id)
+            manager.update_task(task, state="stopped", stage="stopped")
+            manager.discard_task_inputs(task.view.id)
         else:
             task.ready_at = time.monotonic() + task.wait_delay
             task.wait_delay = min(2, task.wait_delay * 2)
-            manager._update(
+            manager.update_task(
                 task,
                 state="waiting",
                 stage="waiting-input" if attempt.deferred_reason == "input" else "waiting",
             )
-            manager._pending.append(task.view.id)
+            manager.enqueue_task(task.view.id)
         return
-    manager._discard_inputs(task.view.id, attempt.identity.unit_id)
+    manager.discard_task_inputs(task.view.id, attempt.identity.unit_id)
     receipt = read_receipt(manager.receipt_dir, attempt.identity)
     if receipt is None or attempt.unconfirmed:
-        manager._update(
+        manager.update_task(
             task,
             state="interrupted",
             stage="unconfirmed",
@@ -467,7 +543,7 @@ def finish_attempt(
             for i, request in enumerate(task.requests)
         )
     results = (*task.view.results, result)
-    manager._update(
+    manager.update_task(
         task,
         results=results,
         completed_stages=tuple(
@@ -489,18 +565,18 @@ def finish_attempt(
     )
     emit_unit_finished(manager.event_bus, task.view, result)
     if exitcode != 0:
-        manager._update(
+        manager.update_task(
             task,
             state="interrupted",
             stage="interrupted",
             error="Business result retained; worker exited abnormally",
         )
     elif task.view.stop_requested or result.status == "stopped":
-        manager._update(task, state="stopped", stage="stopped")
+        manager.update_task(task, state="stopped", stage="stopped")
     elif result.halt:
-        manager._update(task, state="blocked", stage="blocked", error=result.error)
+        manager.update_task(task, state="blocked", stage="blocked", error=result.error)
     elif result.output_state == "unavailable":
-        manager._update(
+        manager.update_task(
             task,
             state="partial",
             stage="output-unavailable",
@@ -522,13 +598,13 @@ def finish_attempt(
             state = "partial"
         if result.status == "stopped":
             state = "stopped"
-        manager._update(task, state=state, stage=state)
+        manager.update_task(task, state=state, stage=state)
     elif task.view.stop_requested or result.status == "stopped":
-        manager._update(task, state="stopped", stage="stopped")
+        manager.update_task(task, state="stopped", stage="stopped")
     else:
         task.wait_delay = 0.25
-        manager._update(task, state="queued", stage="queued", text="")
-        manager._pending.append(task.view.id)
+        manager.update_task(task, state="queued", stage="queued", text="")
+        manager.enqueue_task(task.view.id)
 
 
 def scheduler_loop(manager: TaskManager) -> None:
@@ -536,49 +612,9 @@ def scheduler_loop(manager: TaskManager) -> None:
     from ultrakb.mutation import RecoveryRequired
 
     while True:
-        usage_updates = []
-        finished = []
-        with manager._condition:
-            for task_id, attempt in list(manager._active.items()):
-                task = manager._tasks[task_id]
-                manager._control(task, attempt)
-                latest_usage = manager._progress(task, attempt)
-                if not attempt.process.is_alive():
-                    manager._control(task, attempt)
-                    final_usage = manager._progress(task, attempt)
-                    if final_usage is not None:
-                        latest_usage = final_usage
-                    if latest_usage is None:
-                        finished.append((task, attempt))
-                if latest_usage is not None:
-                    usage_updates.append((task, attempt, latest_usage))
-            for _ in range(len(manager._pending)):
-                if len(manager._active) >= manager.max_workers:
-                    break
-                manager._pending = deque(
-                    sorted(
-                        manager._pending,
-                        key=lambda identity: bool(
-                            manager._tasks[identity].requests
-                            and isinstance(manager._tasks[identity].requests[0], RunPendingJob)
-                        ),
-                    )
-                )
-                task_id = manager._pending.popleft()
-                task = manager._tasks[task_id]
-                if task.view.state in TERMINAL:
-                    continue
-                busy = any(a.identity.kb_dir == task.view.kb_dir for a in manager._active.values())
-                if busy or time.monotonic() < task.ready_at:
-                    manager._pending.append(task_id)
-                    continue
-                manager._start(task)
-            if manager._closing and not manager._active and not manager._pending:
-                try:
-                    manager._preparations.cleanup()
-                except OSError:
-                    logger.warning("Temporary task directory cleanup failed")
-                return
+        usage_updates, finished, should_exit = manager.poll_scheduler_tick()
+        if should_exit:
+            return
         for task, attempt, latest_usage in usage_updates:
             from ultrakb.lifecycle import expected_generation, read_lifecycle
             from ultrakb.llm_usage import merge_usage_receipts
@@ -595,9 +631,7 @@ def scheduler_loop(manager: TaskManager) -> None:
                     )
             except (FileNotFoundError, ValueError, RecoveryRequired):
                 continue
-            with manager._condition:
-                if manager._active.get(task.view.id) is attempt:
-                    manager._update(task, persist=False, model_usage=model_usage)
+            manager.apply_usage_update(task, attempt, model_usage)
         for task, attempt in finished:
             from ultrakb.application.task_usage import task_usage_receipt
             from ultrakb.lifecycle import expected_generation, read_lifecycle
@@ -619,11 +653,8 @@ def scheduler_loop(manager: TaskManager) -> None:
             except (FileNotFoundError, ValueError, RecoveryRequired):
                 model_usage = None
             model_usage = model_usage or task.view.model_usage
-            with manager._condition:
-                if manager._active.get(task.view.id) is attempt:
-                    manager._finish(task, attempt, model_usage=model_usage)
-        with manager._condition:
-            manager._condition.wait(0.025)
+            manager.complete_attempt(task, attempt, model_usage)
+        manager.wait_scheduler_tick(0.025)
 
 
 __all__ = [

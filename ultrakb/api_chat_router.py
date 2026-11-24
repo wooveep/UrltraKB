@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+import uuid
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from threading import Event
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from ultrakb.api_helpers import (
     _answer_error_response,
+    _sse,
     _stream_chat,
     _stream_query,
     require_bearer_token,
+    resolve_kb,
 )
 from ultrakb.api_models import (
     ChatRequest,
@@ -29,14 +33,9 @@ from ultrakb.api_models import (
     QueryResponse,
 )
 from ultrakb.api_views import resolve_api_scope
+from ultrakb.runtime.events import RuntimeEventType
 
 chat_router = APIRouter()
-
-
-def _resolve_kb(kb: str):
-    import ultrakb.api as api_module
-
-    return api_module._resolve_kb(kb)
 
 
 async def _session_operation(operation: Callable[[Any], Any]) -> Any:
@@ -48,13 +47,86 @@ async def _session_operation(operation: Callable[[Any], Any]) -> Any:
     return await run_blocking(lambda: operation(context), on_cancel=stopped.set)
 
 
+def _is_kb_busy(fastapi_request: Request, kb: str, kb_dir: Path) -> bool:
+    checker = getattr(fastapi_request.app.state, "is_kb_busy", None)
+    if callable(checker):
+        return bool(checker(kb, kb_dir))
+    return False
+
+
+async def _queue_chat_when_busy(
+    request: ChatRequest,
+    fastapi_request: Request,
+    kb_dir: Path,
+    *,
+    view_id: str,
+    after_turn: int,
+    database_identity: Any,
+) -> Any:
+    get_outbox = getattr(fastapi_request.app.state, "get_chat_outbox", None)
+    if not callable(get_outbox):
+        return None
+    outbox = get_outbox()
+    is_new = request.session_id is None
+    target_session_id = request.session_id or uuid.uuid4().hex
+    submission = await asyncio.to_thread(
+        outbox.accept,
+        kb_dir,
+        target_session_id,
+        request.message,
+        new=is_new,
+        after_turn=after_turn,
+        view_id=view_id,
+        database_identity=database_identity,
+    )
+    dispatcher = getattr(fastapi_request.app.state, "pending_dispatcher", None)
+    if dispatcher is not None:
+        dispatcher.watch(kb_dir)
+    event_bus = getattr(fastapi_request.app.state, "event_bus", None)
+    if event_bus is not None:
+        event_bus.publish(
+            RuntimeEventType.LOG_ENTRY,
+            kb_id=kb_dir.name or str(kb_dir),
+            session_id=target_session_id,
+            level="info",
+            status="queued",
+            message="Chat message queued in ChatOutbox while knowledge base is busy.",
+            payload={"submission_id": submission.id, "submission_order": submission.order},
+        )
+    receipt: dict[str, Any] = {
+        "status": "queued",
+        "queued": True,
+        "session_id": target_session_id,
+        "submission_id": submission.id,
+        "submission_order": submission.order,
+        "answer": "",
+        "turn_count": after_turn,
+        "message": "Knowledge base is busy; message queued in ChatOutbox.",
+    }
+    if request.stream:
+
+        async def _queued_stream() -> AsyncIterator[str]:
+            yield _sse(
+                "start", {"endpoint": "chat", "session_id": target_session_id, "queued": True}
+            )
+            yield _sse("queued", receipt)
+            yield _sse("done", {})
+
+        return StreamingResponse(
+            _queued_stream(),
+            status_code=status.HTTP_202_ACCEPTED,
+            media_type="text/event-stream",
+        )
+    return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=receipt)
+
+
 @chat_router.post("/api/v1/query", response_model=QueryResponse)
 async def query_endpoint(
     request: QueryRequest,
     fastapi_request: Request,
     _: None = Depends(require_bearer_token),
 ) -> Any:
-    kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+    kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
     selected = await resolve_api_scope(kb_dir, request.view_id)
     if request.stream:
         return StreamingResponse(
@@ -84,14 +156,15 @@ async def chat_endpoint(
     fastapi_request: Request,
     _: None = Depends(require_bearer_token),
 ) -> Any:
-    kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+    kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
     selected = await resolve_api_scope(kb_dir, request.view_id)
     from ultrakb.application.conversations import continue_conversation, read_conversation
 
     session_id = request.session_id
+    after_turn = 0
     if session_id is not None:
         try:
-            await _session_operation(
+            existing = await _session_operation(
                 lambda context: read_conversation(
                     kb_dir,
                     session_id,
@@ -101,10 +174,26 @@ async def chat_endpoint(
                     context=context,
                 )
             )
+            after_turn = existing.total_turns
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    if await asyncio.to_thread(_is_kb_busy, fastapi_request, request.kb, kb_dir):
+        queued = await _queue_chat_when_busy(
+            request,
+            fastapi_request,
+            kb_dir,
+            view_id=selected.view_id if selected else "legacy",
+            after_turn=after_turn,
+            database_identity=(
+                selected.knowledge.identity if (selected and selected.knowledge) else None
+            ),
+        )
+        if queued is not None:
+            return queued
+
     if request.stream:
         return StreamingResponse(
             _stream_chat(request, kb_dir, fastapi_request), media_type="text/event-stream"
@@ -138,7 +227,7 @@ async def chat_sessions_endpoint(
     request: ChatSessionListRequest,
     _: None = Depends(require_bearer_token),
 ) -> ChatSessionListResponse:
-    kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+    kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
     from ultrakb.application.sessions import list_conversations
 
     selected = await resolve_api_scope(kb_dir, request.view_id)
@@ -175,7 +264,7 @@ async def chat_session_load_endpoint(
     request: ChatSessionLoadRequest,
     _: None = Depends(require_bearer_token),
 ) -> ChatSessionLoadResponse:
-    kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+    kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
     from ultrakb.application.conversations import read_conversation
 
     selected = await resolve_api_scope(kb_dir, request.view_id)
@@ -225,7 +314,7 @@ async def chat_session_delete_endpoint(
     request: ChatSessionDeleteRequest,
     _: None = Depends(require_bearer_token),
 ) -> ChatSessionDeleteResponse:
-    kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+    kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
     from ultrakb.application.sessions import delete_conversation
 
     selected = await resolve_api_scope(kb_dir, request.view_id)

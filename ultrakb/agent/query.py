@@ -464,6 +464,8 @@ async def run_query(
     run_config: Any = None,
     bundle: LlmCredentialBundle | None = None,
     scope: KnowledgeScope | None = None,
+    on_event: Any = None,
+    renderer: Any = None,
 ) -> str:
     """Run a Q&A query against the knowledge base.
 
@@ -471,22 +473,31 @@ async def run_query(
         question: The user's question.
         kb_dir: Root of the knowledge base.
         model: LLM model name.
-        stream: If True, print response tokens to stdout as they arrive.
-        raw: If True, write raw markdown source instead of rendering it
-            (still keeps tool-call line styling).
+        stream: If True, stream response events via ``on_event``/``renderer`` or stdout.
+        raw: Preserved for legacy streaming callers.
+        on_event: Optional event callback invoked for streamed events (no stdout side effects).
+        renderer: Optional renderer object/callable (supports context manager and ``.finish()``).
 
     Returns:
         The agent's final answer as a string.
     """
+    del raw  # Rendering format is controlled by the caller-supplied renderer/callback.
+    callback = on_event if on_event is not None else renderer
     selection = resolve_query_views(kb_dir, question, scope=scope)
     if not selection.has_evidence:
         answer = evidence_answer("", selection)
         if stream:
-            print(answer)
+            if callback is not None:
+                callback({"event": "final", "data": {"answer": answer}})
+            else:
+                import sys
+
+                sys.stdout.write(answer + "\n")
+                sys.stdout.flush()
         return answer
     scope = resolve_scope(kb_dir, scope)
-    import sys
 
+    from ultrakb.agent.answer_text import visible_answer
     from ultrakb.config import resolve_effective_config
 
     config = (await asyncio.to_thread(resolve_effective_config, kb_dir))[0]
@@ -496,27 +507,41 @@ async def run_query(
 
     agent = build_query_agent(wiki_root, model, language=language, bundle=bundle)
     if not stream:
-        from ultrakb.agent.answer_text import visible_answer
-
         agent = restrict_query_agent(agent, selection)
         result = await Runner.run(agent, question, max_turns=MAX_TURNS, run_config=run_config)
         return visible_answer(result.final_output or "")
 
-    import os
-    from contextlib import aclosing
-
-    from ultrakb.terminal_answers import AnswerRenderer
+    from contextlib import aclosing, nullcontext
 
     events = iter_agent_response_events(agent, question, run_config=run_config, selection=selection)
-    with AnswerRenderer(
-        use_color=sys.stdout.isatty() and not os.environ.get("NO_COLOR"), raw=raw
-    ) as render:
-        async with aclosing(events):
-            async for event in events:
-                if event["event"] == "final":
-                    render.finish(event["data"]["answer"])
-                    return event["data"]["answer"]
-                render(event)
+    if callback is not None:
+        cm = (
+            callback
+            if hasattr(callback, "__enter__") and hasattr(callback, "__exit__")
+            else nullcontext(callback)
+        )
+        with cm as active_callback:
+            async with aclosing(events):
+                async for event in events:
+                    if event["event"] == "final":
+                        answer = visible_answer(event["data"]["answer"])
+                        if hasattr(active_callback, "finish"):
+                            active_callback.finish(answer)
+                        else:
+                            active_callback(event)
+                        return answer
+                    active_callback(event)
+        return ""
+
+    import sys
+
+    async with aclosing(events):
+        async for event in events:
+            if event["event"] == "final":
+                answer = visible_answer(event["data"]["answer"])
+                sys.stdout.write(answer + "\n")
+                sys.stdout.flush()
+                return answer
     return ""
 
 

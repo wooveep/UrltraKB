@@ -23,6 +23,7 @@ from ultrakb.api_helpers import (
     _stream_skill,
     _write_add_uploads,
     require_bearer_token,
+    resolve_kb,
 )
 from ultrakb.api_models import (
     AddResponse,
@@ -44,12 +45,6 @@ from ultrakb.api_views import resolve_api_read_scope, resolve_api_scope
 from ultrakb.application.knowledge_bases import get_kb_list, get_kb_status
 
 
-def _resolve_kb(kb: str):
-    import ultrakb.api as api_module
-
-    return api_module._resolve_kb(kb)
-
-
 def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIRouter:
     """Create the ingest/maintenance router bound to an app's per-KB mutation lock."""
     router = APIRouter()
@@ -62,7 +57,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
         download_remote_assets: bool | None = Form(None),
         _: None = Depends(require_bearer_token),
     ) -> Any:
-        resolved_kb_dir = await asyncio.to_thread(_resolve_kb, kb)
+        resolved_kb_dir = await asyncio.to_thread(resolve_kb, kb)
         if not files:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -95,7 +90,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
         request: KbRequest,
         _: None = Depends(require_bearer_token),
     ) -> ListResponse:
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         scope = await resolve_api_read_scope(kb_dir, request.view_id, request.publication_id)
         try:
             return ListResponse(**await run_in_threadpool(get_kb_list, kb_dir, scope=scope))
@@ -110,7 +105,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
         request: KbRequest,
         _: None = Depends(require_bearer_token),
     ) -> StatusResponse:
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         scope = await resolve_api_read_scope(kb_dir, request.view_id, request.publication_id)
         try:
             return StatusResponse(**await run_in_threadpool(get_kb_status, kb_dir, scope=scope))
@@ -127,7 +122,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
     ) -> LintResponse:
         import ultrakb.api as api_module
 
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         try:
             if request.fix:
                 async with kb_mutation_lock(request.kb):
@@ -158,7 +153,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
     ) -> Any:
         import ultrakb.api as api_module
 
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         if request.stream:
             return StreamingResponse(
                 _stream_remove(request, kb_dir),
@@ -197,7 +192,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
     ) -> Any:
         import ultrakb.api as api_module
 
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         if request.stream:
             lock = kb_mutation_lock(request.kb)
             return StreamingResponse(
@@ -253,7 +248,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
         fastapi_request: Request,
         _: None = Depends(require_bearer_token),
     ) -> Any:
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         if request.stream:
             lock = kb_mutation_lock(request.kb)
             return StreamingResponse(
@@ -271,7 +266,7 @@ def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIR
         fastapi_request: Request,
         _: None = Depends(require_bearer_token),
     ) -> Any:
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         if request.stream:
             lock = kb_mutation_lock(request.kb)
             return StreamingResponse(

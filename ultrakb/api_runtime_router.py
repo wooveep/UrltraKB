@@ -14,10 +14,17 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, s
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from ultrakb.api_helpers import _resolve_kb, require_bearer_token
+from ultrakb.api_helpers import require_bearer_token, resolve_kb
+from ultrakb.application.diagnostics import (
+    plan_source_page_retry,
+)
+from ultrakb.application.diagnostics import (
+    read_source_diagnostics as _read_source_diagnostics,
+)
 from ultrakb.inputs import SUPPORTED_EXTENSIONS
 from ultrakb.runtime.event_bus import RuntimeEventBus
 from ultrakb.runtime.events import RuntimeEventType
+from ultrakb.runtime.pending_control import PendingDispatcher
 from ultrakb.runtime.requests import (
     ImportFile,
     ImportUrl,
@@ -26,12 +33,7 @@ from ultrakb.runtime.requests import (
     UnitRequest,
 )
 from ultrakb.runtime.task_actions import preview_retry, retry_task
-from ultrakb.runtime.task_status import (
-    read_source_diagnostics as _read_source_diagnostics,
-)
-from ultrakb.runtime.task_status import (
-    serialize_task_view,
-)
+from ultrakb.runtime.task_status import serialize_task_view
 from ultrakb.runtime.tasks import TaskManager
 
 
@@ -60,21 +62,6 @@ class RetrySourcePagesRequest(BaseModel):
 
 class ShutdownRequest(BaseModel):
     mode: Literal["wait", "stop"] = "wait"
-
-
-def _pending_deferred_pages(kb_dir: Path, source_id: str) -> tuple[str, ...]:
-    """Read pending deferred derived pages for ``source_id`` from ``DiagnosticsStore``."""
-    from ultrakb.storage.database import open_database
-    from ultrakb.storage.diagnostics_store import DiagnosticsStore
-
-    try:
-        with open_database(kb_dir, read_only=True) as db:
-            identity = db.identity
-        store = DiagnosticsStore(kb_dir, identity)
-        records = store.list_deferred_pages(source_id, status="pending")
-        return tuple(record.page_path for record in records if record.page_path.strip())
-    except Exception:
-        return ()
 
 
 def _expand_local_paths(
@@ -118,6 +105,7 @@ def build_runtime_router(
     get_task_manager: Callable[[], TaskManager],
     event_bus: RuntimeEventBus,
     *,
+    pending_dispatcher: PendingDispatcher | None = None,
     shutdown_callback: Callable[[str], None] | None = None,
 ) -> APIRouter:
     """Create the Sidecar runtime router."""
@@ -138,7 +126,7 @@ def build_runtime_router(
     async def import_local_endpoint(
         request: ImportLocalRequest, _: None = Depends(require_bearer_token)
     ) -> dict[str, Any]:
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
         files, skipped = await asyncio.to_thread(
             _expand_local_paths, request.paths, recursive=request.recursive
         )
@@ -163,8 +151,15 @@ def build_runtime_router(
                 status.HTTP_400_BAD_REQUEST, "No valid local files or URLs to import."
             )
         manager = get_task_manager()
+        if pending_dispatcher is not None:
+            pending_dispatcher.watch(kb_dir)
         try:
-            task_id = await asyncio.to_thread(manager.submit, kb_dir, units)
+            task_id = await asyncio.to_thread(
+                manager.submit,
+                kb_dir,
+                units,
+                validation_mode=request.validation_mode,
+            )
             view = await asyncio.to_thread(manager.get, task_id)
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
@@ -172,6 +167,7 @@ def build_runtime_router(
             "task_id": task_id,
             "kb": request.kb,
             "kb_dir": str(kb_dir),
+            "validation_mode": request.validation_mode,
             "submitted_count": len(units),
             "skipped_paths": skipped,
             "task": serialize_task_view(view),
@@ -184,7 +180,7 @@ def build_runtime_router(
         limit: int = Query(default=100, ge=1, le=500),
         _: None = Depends(require_bearer_token),
     ) -> dict[str, Any]:
-        kb_filter = str(await asyncio.to_thread(_resolve_kb, kb)) if kb is not None else None
+        kb_filter = str(await asyncio.to_thread(resolve_kb, kb)) if kb is not None else None
         views = list(await asyncio.to_thread(get_task_manager().tasks))
         if kb_filter is not None:
             views = [v for v in views if v.kb_dir == kb_filter]
@@ -259,32 +255,30 @@ def build_runtime_router(
         request: RetrySourcePagesRequest,
         _: None = Depends(require_bearer_token),
     ) -> dict[str, Any]:
-        kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
-        explicit_pages = tuple(p.strip() for p in (request.page_paths or []) if p and p.strip())
-        deferred_matched = 0
-        if explicit_pages:
-            page_paths = explicit_pages
-        elif request.page_paths is None and not request.full_source:
-            page_paths = await asyncio.to_thread(_pending_deferred_pages, kb_dir, source_id)
-            deferred_matched = len(page_paths)
-        else:
-            page_paths = ()
+        kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
+        plan = await asyncio.to_thread(
+            plan_source_page_retry,
+            kb_dir,
+            source_id,
+            page_paths=request.page_paths,
+            full_source=request.full_source,
+        )
         try:
-            if page_paths:
+            if plan.mode == "refresh_pages":
                 unit: UnitRequest = RefreshKnowledge(
-                    source_ids=(source_id,), page_paths=page_paths, view_id=request.view_id
+                    source_ids=(source_id,), page_paths=plan.page_paths, view_id=request.view_id
                 )
-                mode = "refresh_pages"
             else:
                 unit = RetrySource(
                     source_id=source_id,
                     view_id=request.view_id,
                     retry_failed_response=request.retry_failed_response,
                 )
-                mode = "retry_source"
         except ValueError as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
         manager = get_task_manager()
+        if pending_dispatcher is not None:
+            pending_dispatcher.watch(kb_dir)
         try:
             task_id = await asyncio.to_thread(manager.submit, kb_dir, [unit])
             view = await asyncio.to_thread(manager.get, task_id)
@@ -294,9 +288,9 @@ def build_runtime_router(
             "task_id": task_id,
             "source_id": source_id,
             "kb": request.kb,
-            "mode": mode,
-            "page_paths": list(page_paths),
-            "deferred_matched": deferred_matched,
+            "mode": plan.mode,
+            "page_paths": list(plan.page_paths),
+            "deferred_matched": plan.deferred_matched,
             "task": serialize_task_view(view),
         }
 
@@ -306,7 +300,7 @@ def build_runtime_router(
         kb: str = Query(..., min_length=1),
         _: None = Depends(require_bearer_token),
     ) -> dict[str, Any]:
-        kb_dir = await asyncio.to_thread(_resolve_kb, kb)
+        kb_dir = await asyncio.to_thread(resolve_kb, kb)
         return {"kb": kb, **(await asyncio.to_thread(_read_source_diagnostics, kb_dir, source_id))}
 
     @router.get("/api/v1/runtime/events")
@@ -362,6 +356,8 @@ def build_runtime_router(
             message=f"Sidecar shutdown requested (mode={mode})",
             payload={"mode": mode},
         )
+        if pending_dispatcher is not None:
+            await asyncio.to_thread(pending_dispatcher.stop)
         await asyncio.to_thread(get_task_manager().shutdown, stop=(mode == "stop"))
         if shutdown_callback is not None:
             shutdown_callback(mode)
@@ -370,4 +366,4 @@ def build_runtime_router(
     return router
 
 
-__all__ = ["build_runtime_router"]
+__all__ = ["_read_source_diagnostics", "build_runtime_router"]
