@@ -274,6 +274,7 @@ class SourceExcerpts:
         *,
         update=False,
         previous_description: str | None = None,
+        policy=None,
     ) -> str:
         self.resolutions.clear()
         if protocol == "markdown":
@@ -293,10 +294,11 @@ class SourceExcerpts:
                 raw,
                 expected_sections,
                 protocol=protocol if protocol == "summary-parts-json" else None,
+                policy=policy,
             )
             bodies = value["sections"]
         else:
-            value = parse_page(raw, strict=protocol == "summary-page-json")
+            value = parse_page(raw, strict=protocol == "summary-page-json", policy=policy)
             bodies = [value]
         for field in ("description", "type", "reason"):
             if isinstance(value.get(field), str) and _PREFIX in value[field]:

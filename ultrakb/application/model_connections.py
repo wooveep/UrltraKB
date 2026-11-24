@@ -224,6 +224,11 @@ def capture_connection(kb_dir: Path | None = None) -> Connection:
             for key in config.GLOBAL_SCALAR_KEYS:
                 if global_values.get(key) is not None:
                     effective[key], sources[key] = global_values[key], "global"
+            if global_values.get("validation_mode") is not None:
+                effective["validation_mode"] = global_values["validation_mode"]
+            if isinstance(global_values.get("validation_policy"), dict):
+                effective["validation_policy"] = dict(global_values["validation_policy"])
+            effective["validation_mode"] = config.resolve_validation_mode(effective).value
             bundle, origins = config.resolve_connection_credentials(model=effective["model"])
             environment = dict(os.environ)
             for key, value in dotenv_values(config.GLOBAL_CONFIG_DIR / ".env").items():

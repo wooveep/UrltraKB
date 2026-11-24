@@ -27,8 +27,18 @@ describe("UltraKbClient", () => {
         JSON.stringify({
           task_id: "task-99",
           kb: "research",
-          status: "queued",
-          accepted_count: 2,
+          kb_dir: "/tmp/research",
+          submitted_count: 2,
+          skipped_paths: [],
+          task: {
+            id: "task-99",
+            kb_dir: "/tmp/research",
+            operation: "ImportFile",
+            state: "queued",
+            stage: "queued",
+            total: 2,
+            results: [],
+          },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
@@ -46,6 +56,8 @@ describe("UltraKbClient", () => {
     });
 
     expect(res.task_id).toBe("task-99");
+    expect(res.submitted_count).toBe(2);
+    expect(res.task.status).toBe("queued");
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe("http://127.0.0.1:9123/api/v1/runtime/tasks/import-local");
     expect(calls[0].auth).toBe("Bearer test-secret-token");
@@ -126,5 +138,105 @@ describe("UltraKbClient", () => {
     expect(answer).toBe("Hello UltraKB");
     expect(tools).toEqual(["search_wiki"]);
     expect(finalSession).toBe("sess-1");
+  });
+
+  it("calls canonical Sidecar routes for validation settings, parsers, templates and KB recovery", async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({
+        url,
+        method: init?.method,
+        body: typeof init?.body === "string" ? init.body : undefined,
+      });
+      if (url.includes("/api/v1/settings/validation")) {
+        return new Response(
+          JSON.stringify({
+            kb: "demo",
+            mode: "strict",
+            source: "kb",
+            policy: {
+              mode: "strict",
+              allow_partial_publish: false,
+              enable_llm_link_disambiguation: true,
+              conservative_context_window: 65536,
+              input_changed_retries: 0,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/parsers/providers")) {
+        return new Response(
+          JSON.stringify({ kb: "demo", active_provider: "builtin_light", providers: [] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/parsers/probe")) {
+        return new Response(
+          JSON.stringify({
+            provider_id: "builtin_light",
+            available: true,
+            health: "available",
+            capabilities: {
+              provider_id: "builtin_light",
+              extensions: [".pdf"],
+              supports_layout_pdf: true,
+              supports_ocr: false,
+              requires_network: false,
+              display_name: "Built-in",
+              priority: 100,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/connections/templates")) {
+        return new Response(JSON.stringify({ templates: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/api/v1/admin/kb/recover")) {
+        return new Response(
+          JSON.stringify({
+            kb_dir: "/tmp/demo",
+            recovered: true,
+            wal_shm_rebuilt: true,
+            messages: ["ok"],
+            issues: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+
+    const client = new UltraKbClient({
+      connectionProvider: async () => mockConn,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const v = await client.updateValidationSettings({ kb: "demo", mode: "strict" });
+    expect(v.mode).toBe("strict");
+    expect(v.policy.allow_partial_publish).toBe(false);
+
+    const p = await client.listParserProviders("demo");
+    expect(p.active_provider).toBe("builtin_light");
+
+    const probed = await client.probeParser("builtin_light", { kb: "demo" });
+    expect(probed.available).toBe(true);
+
+    await client.listConnectionTemplates();
+    const rec = await client.recoverKb({ kb: "demo" });
+    expect(rec.recovered).toBe(true);
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "PUT http://127.0.0.1:9123/api/v1/settings/validation",
+      "GET http://127.0.0.1:9123/api/v1/parsers/providers?kb=demo",
+      "POST http://127.0.0.1:9123/api/v1/parsers/probe",
+      "GET http://127.0.0.1:9123/api/v1/connections/templates",
+      "POST http://127.0.0.1:9123/api/v1/admin/kb/recover",
+    ]);
   });
 });

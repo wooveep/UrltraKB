@@ -6,7 +6,6 @@ Qt/desktop coupling.
 
 from __future__ import annotations
 
-import importlib
 import json
 import sqlite3
 from pathlib import Path
@@ -162,36 +161,21 @@ def serialize_task_view(task: Any) -> dict[str, Any]:
 
 
 def read_source_diagnostics(kb_dir: Path, source_id: str) -> dict[str, Any]:
-    """Safely probe ``ultrakb.storage.diagnostics_store`` or SQLite tables if available."""
-    try:
-        mod = importlib.import_module("ultrakb.storage.diagnostics_store")
-    except ModuleNotFoundError:
-        mod = None
-    if mod is not None:
-        from ultrakb.storage.database import open_database
+    """Read structured diagnostics and deferred pages via :class:`DiagnosticsStore`."""
+    from ultrakb.storage.database import open_database
+    from ultrakb.storage.diagnostics_store import DiagnosticsStore
 
-        try:
-            with open_database(kb_dir, read_only=True) as db:
-                identity = db.identity
-            store_cls = getattr(mod, "DiagnosticsStore", None)
-            if store_cls is not None:
-                store = store_cls(kb_dir, identity)
-                diags_fn = getattr(store, "list_diagnostics", None) or getattr(
-                    store, "for_source", None
-                )
-                deferred_fn = getattr(store, "list_deferred_pages", None)
-                diags = list(diags_fn(source_id)) if callable(diags_fn) else []
-                deferred = list(deferred_fn(source_id)) if callable(deferred_fn) else []
-                return {
-                    "source_id": source_id,
-                    "diagnostics": [d.to_dict() if hasattr(d, "to_dict") else d for d in diags],
-                    "deferred_pages": [
-                        p.to_dict() if hasattr(p, "to_dict") else p for p in deferred
-                    ],
-                    "storage_available": True,
-                }
-        except Exception:
-            pass
+    try:
+        with open_database(kb_dir, read_only=True) as db:
+            identity = db.identity
+        store = DiagnosticsStore(kb_dir, identity)
+        summary = store.source_summary(source_id)
+        return {
+            **summary,
+            "storage_available": True,
+        }
+    except Exception:
+        pass
 
     db_path = kb_dir / ".ultrakb" / "kb.sqlite"
     diagnostics: list[dict[str, Any]] = []
@@ -233,6 +217,14 @@ def read_source_diagnostics(kb_dir: Path, source_id: str) -> dict[str, Any]:
         "source_id": source_id,
         "diagnostics": diagnostics,
         "deferred_pages": deferred_pages,
+        "counts": {
+            "hard_error": sum(1 for d in diagnostics if d.get("severity") == "hard_error"),
+            "auto_repaired": sum(1 for d in diagnostics if d.get("severity") == "auto_repaired"),
+            "soft_warning": sum(1 for d in diagnostics if d.get("severity") == "soft_warning"),
+            "deferred_pending": sum(
+                1 for p in deferred_pages if p.get("status", "pending") == "pending"
+            ),
+        },
         "storage_available": storage_available,
     }
 

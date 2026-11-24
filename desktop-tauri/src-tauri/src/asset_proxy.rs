@@ -18,6 +18,7 @@ const ALLOWED_PATH_PREFIXES: &[&str] = &[
     "/api/v1/output",
     "/api/v1/graph/html",
     "/api/v1/deck/",
+    "/api/v1/skill/",
 ];
 
 /// Validate and resolve a `ultrakb-asset://` URI into a Sidecar target URL.

@@ -18,6 +18,7 @@ from ultrakb.storage.compile_workspace import materialize_baseline
 from ultrakb.storage.index_store import IndexStore
 from ultrakb.storage.knowledge_store import KnowledgeStore
 from ultrakb.storage.knowledge_validity import publication_validity
+from ultrakb.validation_policy import DEFAULT_VALIDATION_MODE, parse_validation_mode
 
 from .task_stages import task_stage
 
@@ -158,6 +159,9 @@ async def _compile(scope, baseline, inputs, target, generation, context, bundle)
 
     base = scope.knowledge
     config = context.snapshot.values()["effective"]
+    validation_mode = parse_validation_mode(
+        config.get("validation_mode"), default=DEFAULT_VALIDATION_MODE
+    )
     processing = CatalogStore(base.root, base.identity).processing(target.processing_id)
     execution = context.storage_execution
     checkpoints = CompileCheckpointStore(base.root, base.identity).for_work(
@@ -171,6 +175,7 @@ async def _compile(scope, baseline, inputs, target, generation, context, bundle)
         },
         conditions={"fingerprint": context.executor.fingerprint, "compiler": 3},
         execution_id=execution.execution_id,
+        policy=validation_mode,
     )
     private = KnowledgeScope(
         base.root, baseline.directory, scope.view_id, private_workspace=baseline.private
@@ -186,7 +191,7 @@ async def _compile(scope, baseline, inputs, target, generation, context, bundle)
         compile_binding(
             checkpoints, view_id=scope.view_id, document=target.doc_name, inputs=inputs
         ),
-        compilation_attempt() as report,
+        compilation_attempt(policy=validation_mode) as report,
     ):
         options = {
             "max_concurrency": config.get("compile_concurrency", 4),

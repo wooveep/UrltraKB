@@ -101,7 +101,7 @@ def _is_kb_dir(kb_dir: Path) -> bool:
 
 def _root_child_names() -> set[str]:
     """Directory names of ``kb_root_dir()`` children that look like a KB."""
-    root = kb_root_dir()
+    root = _cfg().kb_root_dir()
     if not root.is_dir():
         return set()
     return {child.name for child in root.iterdir() if (child / ".ultrakb").exists()}
@@ -114,7 +114,7 @@ def resolve_init_kb_dir(kb_name: str, path: str | None = None) -> Path:
         if not candidate.is_absolute():
             raise ValueError("KB path must be an absolute directory")
         return candidate.resolve()
-    return (kb_root_dir() / kb_name).resolve()
+    return (_cfg().kb_root_dir() / kb_name).resolve()
 
 
 def validate_kb_name(name: str) -> str:
@@ -157,10 +157,10 @@ def resolve_kb_alias(name: str) -> Path:
         raw = aliases.get(alias)
         if isinstance(raw, str):
             return Path(raw).expanduser().resolve()
-    root_candidate = (kb_root_dir() / alias).resolve()
+    root_candidate = (cfg.kb_root_dir() / alias).resolve()
     if (root_candidate / ".ultrakb").exists():
         return root_candidate
-    for reg_name, reg_path in registered_kbs():
+    for reg_name, reg_path in cfg.registered_kbs():
         if reg_name == alias:
             return reg_path
     return root_candidate

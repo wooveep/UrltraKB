@@ -107,7 +107,10 @@ async def test_resume_revalidates_saved_third_summary_before_sending_the_fourth(
 
 @pytest.fixture
 def captured_summary(compile_work):
+    from ultrakb.validation_policy import ValidationMode
+
     checkpoint = compile_work({"document": "guide"}, {})
+    checkpoint.policy = ValidationMode.STRICT
     signature = digest("same-request")
     checkpoint.claim_repair("summary:3", signature)
     raw = '{"description":"Guide","sections":[{"id":"s1","content":"Retained fact"}]}'
@@ -182,6 +185,8 @@ def test_truncated_saved_output_is_not_reused_even_if_its_json_is_complete(captu
 def test_still_invalid_saved_output_does_not_reset_the_repair_gate(captured_summary):
     from ultrakb.agent.page_response import PageResponseError
     from ultrakb.agent.retained_summary import reuse_saved_summary
+    from ultrakb.compilation_report import collect_compile_report
+    from ultrakb.validation_policy import ValidationMode
 
     checkpoint, signature, _ = captured_summary
     checkpoint.record_invalid_response(
@@ -196,17 +201,18 @@ def test_still_invalid_saved_output_does_not_reset_the_repair_gate(captured_summ
         attempt=1,
     )
     before = work_records(checkpoint)
-    assert (
-        reuse_saved_summary(
-            checkpoint,
-            "summary:3",
-            signature,
-            {"content": "Retained fact", "supplementary_context": []},
-            protocol="summary-json",
-            section_ranges=[{"id": "s1", "start": 0, "end": 13}],
+    with collect_compile_report(policy=ValidationMode.STRICT):
+        assert (
+            reuse_saved_summary(
+                checkpoint,
+                "summary:3",
+                signature,
+                {"content": "Retained fact", "supplementary_context": []},
+                protocol="summary-json",
+                section_ranges=[{"id": "s1", "start": 0, "end": 13}],
+            )
+            is None
         )
-        is None
-    )
     with pytest.raises(PageResponseError, match="compile_repair_exhausted"):
         checkpoint.claim_generation("summary:3", signature, stage="compile.document-summary:3")
     assert work_records(checkpoint) == before

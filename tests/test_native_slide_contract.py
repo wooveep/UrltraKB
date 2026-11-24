@@ -222,6 +222,7 @@ def test_normal_compile_plan_preserves_the_slide_partition(kb_dir, tmp_path, par
 )
 def test_normal_compile_plan_rejects_unproved_part_coordinates(location):
     from ultrakb.agent.compile_plan import normalize_plan
+    from ultrakb.validation_policy import ValidationMode
 
     with pytest.raises(ValueError, match="reading_locations.part"):
         normalize_plan(
@@ -229,6 +230,7 @@ def test_normal_compile_plan_rejects_unproved_part_coordinates(location):
             existing={"concepts": set(), "entities": set()},
             entity_types=frozenset({"other"}),
             sanitize=str,
+            policy=ValidationMode.STRICT,
         )
 
 

@@ -43,6 +43,7 @@ class ImportLocalRequest(BaseModel):
     view_id: str | None = None
     download_remote_assets: bool | None = None
     recognition_permission: Literal["allowed", "deferred"] = "allowed"
+    validation_mode: Literal["lenient", "strict"] | None = None
 
 
 class RetryTaskRequest(BaseModel):
@@ -54,10 +55,26 @@ class RetrySourcePagesRequest(BaseModel):
     page_paths: list[str] | None = None
     view_id: str | None = None
     retry_failed_response: bool = False
+    full_source: bool = False
 
 
 class ShutdownRequest(BaseModel):
     mode: Literal["wait", "stop"] = "wait"
+
+
+def _pending_deferred_pages(kb_dir: Path, source_id: str) -> tuple[str, ...]:
+    """Read pending deferred derived pages for ``source_id`` from ``DiagnosticsStore``."""
+    from ultrakb.storage.database import open_database
+    from ultrakb.storage.diagnostics_store import DiagnosticsStore
+
+    try:
+        with open_database(kb_dir, read_only=True) as db:
+            identity = db.identity
+        store = DiagnosticsStore(kb_dir, identity)
+        records = store.list_deferred_pages(source_id, status="pending")
+        return tuple(record.page_path for record in records if record.page_path.strip())
+    except Exception:
+        return ()
 
 
 def _expand_local_paths(
@@ -243,7 +260,15 @@ def build_runtime_router(
         _: None = Depends(require_bearer_token),
     ) -> dict[str, Any]:
         kb_dir = await asyncio.to_thread(_resolve_kb, request.kb)
-        page_paths = tuple(p for p in (request.page_paths or []) if p and p.strip())
+        explicit_pages = tuple(p.strip() for p in (request.page_paths or []) if p and p.strip())
+        deferred_matched = 0
+        if explicit_pages:
+            page_paths = explicit_pages
+        elif request.page_paths is None and not request.full_source:
+            page_paths = await asyncio.to_thread(_pending_deferred_pages, kb_dir, source_id)
+            deferred_matched = len(page_paths)
+        else:
+            page_paths = ()
         try:
             if page_paths:
                 unit: UnitRequest = RefreshKnowledge(
@@ -271,6 +296,7 @@ def build_runtime_router(
             "kb": request.kb,
             "mode": mode,
             "page_paths": list(page_paths),
+            "deferred_matched": deferred_matched,
             "task": serialize_task_view(view),
         }
 

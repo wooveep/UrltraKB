@@ -115,19 +115,19 @@ export const SettingsPage: React.FC = () => {
 
   const policyQuery = useQuery({
     queryKey: ["validation-policy", scope === "kb" ? activeKb : "global"],
-    queryFn: () => apiClient.getValidationPolicy(scope === "kb" ? activeKb : undefined),
+    queryFn: () => apiClient.getValidationSettings(scope === "kb" ? activeKb : undefined),
     retry: false,
   });
 
-  const presetsQuery = useQuery({
-    queryKey: ["model-presets"],
-    queryFn: () => apiClient.listModelPresets(),
+  const templatesQuery = useQuery({
+    queryKey: ["connection-templates"],
+    queryFn: () => apiClient.listConnectionTemplates(),
     retry: false,
   });
 
   const parsersQuery = useQuery({
-    queryKey: ["parsers"],
-    queryFn: () => apiClient.listParsers(),
+    queryKey: ["parsers", scope === "kb" ? activeKb : "global"],
+    queryFn: () => apiClient.listParserProviders(scope === "kb" ? activeKb : undefined),
     retry: false,
   });
 
@@ -142,9 +142,9 @@ export const SettingsPage: React.FC = () => {
 
   useEffect(() => {
     if (policyQuery.data) {
-      setValidationMode(policyQuery.data.mode);
-      setAllowPartial(policyQuery.data.allow_partial_publish);
-      setLlmDisambig(policyQuery.data.enable_llm_link_disambiguation);
+      setValidationMode(policyQuery.data.policy.mode);
+      setAllowPartial(policyQuery.data.policy.allow_partial_publish);
+      setLlmDisambig(policyQuery.data.policy.enable_llm_link_disambiguation);
     }
   }, [policyQuery.data]);
 
@@ -166,7 +166,7 @@ export const SettingsPage: React.FC = () => {
         });
       }
       await apiClient
-        .updateValidationPolicy({
+        .updateValidationSettings({
           kb: scope === "kb" ? activeKb : undefined,
           mode: validationMode,
           allow_partial_publish: allowPartial,
@@ -178,6 +178,7 @@ export const SettingsPage: React.FC = () => {
       setSaveMessage("配置与校验严格度策略已保存。");
       void globalQuery.refetch();
       void kbQuery.refetch();
+      void policyQuery.refetch();
     } catch (err) {
       setSaveMessage(err instanceof Error ? err.message : "保存配置失败");
     }
@@ -187,14 +188,9 @@ export const SettingsPage: React.FC = () => {
     setProbeMessage("正在测试模型连通性...");
     try {
       const res = await apiClient.testModelConnection({
-        model,
-        openai_api_base: apiBase || null,
-        ...(apiKey ? { api_key: apiKey } : {}),
         kb: scope === "kb" ? activeKb : undefined,
       });
-      setProbeMessage(
-        `${res.ok ? "连通成功" : "连通失败"}：${res.message}${res.latency_ms != null ? ` (${Math.round(res.latency_ms)} ms)` : ""}`,
-      );
+      setProbeMessage(`${res.state === "passed" ? "连通成功" : "连通失败"}：${res.message}`);
     } catch (err) {
       setProbeMessage(err instanceof Error ? err.message : "模型连通测试失败");
     }
@@ -204,6 +200,7 @@ export const SettingsPage: React.FC = () => {
     setProbingParserId(providerId);
     try {
       const res = await apiClient.probeParser(providerId, {
+        kb: scope === "kb" ? activeKb : undefined,
         endpoint: parserEndpoints[providerId] || undefined,
       });
       setSaveMessage(
@@ -218,8 +215,8 @@ export const SettingsPage: React.FC = () => {
   };
 
   const parsers =
-    parsersQuery.data?.parsers && parsersQuery.data.parsers.length > 0
-      ? parsersQuery.data.parsers
+    parsersQuery.data?.providers && parsersQuery.data.providers.length > 0
+      ? parsersQuery.data.providers
       : DEFAULT_PARSERS;
 
   return (
@@ -279,21 +276,22 @@ export const SettingsPage: React.FC = () => {
           )}
         </div>
 
-        {(presetsQuery.data?.presets ?? []).length > 0 && (
+        {(templatesQuery.data?.templates ?? []).length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {presetsQuery.data?.presets.map((preset) => (
+            {templatesQuery.data?.templates.map((tpl) => (
               <button
-                key={preset.id}
+                key={tpl.name}
                 type="button"
+                title={tpl.explanation}
                 onClick={() => {
-                  setModel(preset.model);
-                  if (preset.openai_api_base !== undefined) {
-                    setApiBase(preset.openai_api_base ?? "");
+                  if (tpl.model) setModel(tpl.model);
+                  if (tpl.base_url !== undefined) {
+                    setApiBase(tpl.base_url ?? "");
                   }
                 }}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs hover:border-sky-400 dark:border-slate-700 dark:bg-slate-800"
               >
-                {preset.label}
+                {tpl.name}
               </button>
             ))}
           </div>

@@ -117,12 +117,20 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
       setIntegrityReport(report);
     } catch (err) {
       setIntegrityReport({
-        kb: activeKb,
+        kb_dir: activeKb,
         healthy: false,
+        needs_repair: true,
+        db_exists: false,
+        wal_exists: false,
+        shm_exists: false,
         missing_wal_shm: false,
-        needs_repair_flag: false,
+        recoverable_wal_shm: false,
+        symlink_violation: false,
+        repair_marker_present: false,
+        journals: [],
+        pages_count: 0,
         issues: [err instanceof Error ? err.message : "无法连接到诊断接口，请确认 Sidecar 已启动"],
-        recommended_action: "可尝试执行一键安全恢复或检查数据库文件权限。",
+        guidance: ["可尝试执行一键安全恢复或检查数据库文件权限。"],
       });
     } finally {
       setDiagnosing(false);
@@ -134,8 +142,18 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
     setRepairing(true);
     setRepairNotice(null);
     try {
-      const res = await apiClient.repairKb(activeKb);
-      setRepairNotice(res.message || "已完成一致性校验与协调文件安全恢复");
+      const res = await apiClient.recoverKb({
+        kb: activeKb,
+        rebuild_wal_shm: true,
+        run_repair: true,
+      });
+      const summary =
+        res.messages.length > 0
+          ? res.messages.join("；")
+          : res.recovered
+            ? "已完成一致性校验与协调文件安全恢复"
+            : "恢复未完全通过，请查看诊断详情";
+      setRepairNotice(summary);
       await handleRunDiagnose();
       onRefreshKbs();
     } catch (err) {
@@ -462,11 +480,17 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500">缺失 -wal/-shm 协调文件</span>
-                    <span>{integrityReport.missing_wal_shm ? "是（可安全重建）" : "否"}</span>
+                    <span>
+                      {integrityReport.missing_wal_shm
+                        ? integrityReport.recoverable_wal_shm
+                          ? "是（可安全重建）"
+                          : "是（主库校验未通过）"
+                        : "否"}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500">存在历史 needs-repair.json</span>
-                    <span>{integrityReport.needs_repair_flag ? "是" : "否"}</span>
+                    <span>{integrityReport.repair_marker_present ? "是" : "否"}</span>
                   </div>
                   {integrityReport.issues.length > 0 && (
                     <ul className="list-disc space-y-1 pl-4 text-amber-700 dark:text-amber-300">
@@ -475,9 +499,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
                       ))}
                     </ul>
                   )}
-                  {integrityReport.recommended_action && (
+                  {integrityReport.guidance.length > 0 && (
                     <p className="text-slate-600 dark:text-slate-400">
-                      建议：{integrityReport.recommended_action}
+                      建议：{integrityReport.guidance.join(" ")}
                     </p>
                   )}
                 </div>

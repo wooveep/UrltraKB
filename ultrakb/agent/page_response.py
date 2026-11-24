@@ -6,7 +6,7 @@ import re
 
 from json_repair import repair_json
 
-from ultrakb.compilation_report import report_diagnostic
+from ultrakb.compilation_report import active_validation_mode, report_diagnostic
 from ultrakb.validation_policy import (
     DiagnosticItem,
     PipelineStage,
@@ -288,10 +288,14 @@ def parse_summary(
     expected_sections: tuple[str, ...],
     *,
     protocol: str | None = None,
-    policy: ValidationMode | str = ValidationMode.LENIENT,
+    policy: ValidationMode | str | None = None,
 ) -> dict:
     """Parse a structured summary response under strict or lenient validation."""
-    mode = parse_validation_mode(policy)
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(ValidationMode.LENIENT)
+    )
     if mode is ValidationMode.STRICT:
         try:
             value = load_protocol_json(text)
@@ -402,7 +406,7 @@ def parse_page(
     mode = (
         parse_validation_mode(policy)
         if policy is not None
-        else (ValidationMode.STRICT if strict else ValidationMode.LENIENT)
+        else (ValidationMode.STRICT if strict else active_validation_mode(ValidationMode.LENIENT))
     )
     cleaned = text.strip()
     if not cleaned:

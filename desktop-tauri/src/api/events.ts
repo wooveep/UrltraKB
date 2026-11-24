@@ -266,7 +266,7 @@ export class RuntimeEventStream {
     if (taskId) {
       ops.push(
         this.client
-          .getRuntimeTask(taskId, kb)
+          .getRuntimeTask(taskId)
           .then((task) => {
             this.callbacks.onTaskReconciled?.(task);
           })
@@ -276,7 +276,7 @@ export class RuntimeEventStream {
       );
     }
 
-    if (sourceId) {
+    if (sourceId && kb) {
       ops.push(
         this.client
           .getSourceDiagnostics(sourceId, kb)
@@ -300,16 +300,18 @@ export class RuntimeEventStream {
     await Promise.all([
       ...taskIds.map((id) =>
         this.client
-          .getRuntimeTask(id, kb)
+          .getRuntimeTask(id)
           .then((task) => this.callbacks.onTaskReconciled?.(task))
           .catch(() => undefined),
       ),
-      ...sourceIds.map((id) =>
-        this.client
-          .getSourceDiagnostics(id, kb)
-          .then((diag) => this.callbacks.onSourceDiagnosticsReconciled?.(diag))
-          .catch(() => undefined),
-      ),
+      ...(kb
+        ? sourceIds.map((id) =>
+            this.client
+              .getSourceDiagnostics(id, kb)
+              .then((diag) => this.callbacks.onSourceDiagnosticsReconciled?.(diag))
+              .catch(() => undefined),
+          )
+        : []),
     ]);
   }
 

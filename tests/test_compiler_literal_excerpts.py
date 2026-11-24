@@ -130,12 +130,15 @@ def test_update_keeps_literal_syntax_visible_and_separate_from_existing_prose(
         )
 
     if initial == "hidden":
+        from ultrakb.validation_policy import ValidationMode
+
         with pytest.raises(PageResponseError):
             validate_page_delivery(
                 input_data(initial_content),
                 page_update=patch,
                 read_current=page.read_text,
                 original_excerpts=excerpts,
+                policy=ValidationMode.STRICT,
             )
     initial_content = "[[original:x1.1]]"
     result = json.loads(

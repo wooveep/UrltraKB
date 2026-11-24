@@ -20,6 +20,7 @@ from ultrakb.storage.compile_workspace import materialize_baseline
 from ultrakb.storage.coordination import storage_stage
 from ultrakb.storage.knowledge_inputs import source_paths
 from ultrakb.storage.knowledge_store import KnowledgeStore
+from ultrakb.validation_policy import DEFAULT_VALIDATION_MODE, parse_validation_mode
 
 from .task_stages import task_stage
 
@@ -108,6 +109,10 @@ async def _reconcile(
     scope, baseline, inputs, page, revisions, contributors, targets, context, bundle, registry
 ):
     base, execution = scope.knowledge, context.storage_execution
+    effective = context.snapshot.values()["effective"]
+    validation_mode = parse_validation_mode(
+        effective.get("validation_mode"), default=DEFAULT_VALIDATION_MODE
+    )
     revisions = tuple(
         sorted(
             revisions, key=lambda r: (contributors[r].unit.source_id not in targets.source_ids, r)
@@ -126,6 +131,7 @@ async def _reconcile(
         },
         conditions={"fingerprint": context.executor.fingerprint, "compiler": 3},
         execution_id=execution.execution_id,
+        policy=validation_mode,
     )
     generated = base.generated_baselines().get(page)
     manual_base = None
@@ -156,7 +162,7 @@ async def _reconcile(
             unit_revision_id=first.unit_revision_id,
         ),
         compile_binding(work, view_id=scope.view_id, document=first.doc_name, inputs=inputs),
-        compilation_attempt() as report,
+        compilation_attempt(policy=validation_mode) as report,
     ):
         evidence = [window for reader in readers for window in _full_windows(reader)]
         await reconcile_page(

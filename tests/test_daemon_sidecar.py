@@ -245,28 +245,36 @@ def test_sidecar_auth_runtime_routes_sse_and_shutdown(
         tm.shutdown(stop=True)
         tm.join(timeout=5.0)
 
-    # Verify diagnostics endpoint also reads ukb_ingest_diagnostics if present
-    db_path = kb_dir / ".ultrakb" / "kb.sqlite"
-    conn = sqlite3.connect(str(db_path))
-    try:
-        conn.execute(
-            "CREATE TABLE ukb_ingest_diagnostics "
-            "(source_id TEXT, code TEXT, severity TEXT, message TEXT)"
-        )
-        conn.execute(
-            "INSERT INTO ukb_ingest_diagnostics VALUES (?, ?, ?, ?)",
-            ("src-table", "ghost_wikilinks_stripped", "auto_repaired", "已修复"),
-        )
-        conn.commit()
-    finally:
-        conn.close()
-
+    # Verify diagnostics endpoint reads persisted DiagnosticsStore records on schema v41
     from ultrakb.api_runtime_router import _read_source_diagnostics
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.diagnostics_store import DiagnosticsStore
 
-    diag_data = _read_source_diagnostics(kb_dir, "src-table")
+    with open_database(kb_dir, read_only=True) as db:
+        identity = db.identity
+    doc_file = tmp_path / "diag-doc.md"
+    doc_file.write_text("# Diag Doc\nBody", encoding="utf-8")
+    rev = CatalogStore(kb_dir, identity).admit(doc_file, source_key="diag-doc")
+    store = DiagnosticsStore(kb_dir, identity)
+    store.record_diagnostic(
+        rev.source_id,
+        DiagnosticItem(
+            code="ghost_wikilinks_stripped",
+            severity=ValidationSeverity.AUTO_REPAIRED,
+            stage=PipelineStage.COMPILING_PAGES.value,
+            message="已修复",
+            repair_action="stripped_brackets",
+            recoverable=False,
+            suggested_action=SuggestedAction.NONE.value,
+        ),
+        source_revision_id=rev.revision_id,
+    )
+
+    diag_data = _read_source_diagnostics(kb_dir, rev.source_id)
     assert diag_data["storage_available"] is True
     assert len(diag_data["diagnostics"]) == 1
     assert diag_data["diagnostics"][0]["code"] == "ghost_wikilinks_stripped"
+    assert diag_data["counts"]["auto_repaired"] == 1
 
 
 @pytest.mark.integration

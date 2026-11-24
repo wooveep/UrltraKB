@@ -52,6 +52,7 @@ def main():
         {
             "model": "openai/gpt-4o-mini",
             "language": "en",
+            "validation_mode": "strict",
             "model_capacity": {"max_input_tokens": 65536, "tokenizer_model": "gpt-4o-mini"},
             "model_policy": {"max_calls": 4, "retries": 0},
         },

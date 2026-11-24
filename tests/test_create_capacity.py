@@ -126,10 +126,13 @@ def test_oversized_executable_excerpt_is_not_silently_split(kb_dir):
 def test_create_coverage_acknowledgement_is_exact():
     from ultrakb.agent.page_delivery import validate_page_delivery
     from ultrakb.agent.page_response import PageResponseError
+    from ultrakb.validation_policy import ValidationMode
 
     raw = json.dumps({"content": "Grounded statement.", "covered_ranges": ["first"]})
     with pytest.raises(PageResponseError, match="page_incomplete_coverage"):
-        validate_page_delivery(raw, expected_coverage=("first", "tail"))
+        validate_page_delivery(
+            raw, expected_coverage=("first", "tail"), policy=ValidationMode.STRICT
+        )
 
 
 @pytest.mark.asyncio
@@ -158,8 +161,12 @@ async def test_creation_repair_is_persisted_and_never_reopened_on_resume(kb_dir,
             {"description": "Rules.", "content": "Supported rules.", "covered_ranges": coverage}
         )
 
+    from ultrakb.compilation_report import collect_compile_report
+    from ultrakb.validation_policy import ValidationMode
+
     monkeypatch.setattr(compiler, "_llm_call_async", delivered)
-    await prepared.generate()
+    with collect_compile_report(policy=ValidationMode.STRICT):
+        await prepared.generate()
     first = prepared.batches[0]
     from compile_work_fixtures import checkpoint_record
 
@@ -167,7 +174,8 @@ async def test_creation_repair_is_persisted_and_never_reopened_on_resume(kb_dir,
     assert cp.load(first.key, first.signature) is not None and entry["repair_used"] is True
     assert len(calls) == len(prepared.batches) + 1
     calls.clear()
-    await prepare_page_creation(**options).generate()
+    with collect_compile_report(policy=ValidationMode.STRICT):
+        await prepare_page_creation(**options).generate()
     assert calls == []
 
 

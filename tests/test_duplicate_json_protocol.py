@@ -6,6 +6,14 @@ import pytest
 
 from ultrakb.agent.page_response import PageResponseError, parse_page, parse_summary
 from ultrakb.agent.page_updates import PageUpdate
+from ultrakb.compilation_report import collect_compile_report
+from ultrakb.validation_policy import ValidationMode
+
+
+@pytest.fixture(autouse=True)
+def _strict_protocol_mode():
+    with collect_compile_report(policy=ValidationMode.STRICT):
+        yield
 
 
 @pytest.mark.unit

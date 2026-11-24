@@ -479,6 +479,8 @@ def resolve_effective_config(kb_dir: Path) -> tuple[dict[str, Any], dict[str, st
             pid: dict(entry) if isinstance(entry, dict) else entry
             for pid, entry in global_config["parser_providers"].items()
         }
+    if isinstance(global_config.get("validation_policy"), dict):
+        effective["validation_policy"] = dict(global_config["validation_policy"])
 
     kb_path = kb_dir / ".ultrakb" / "config.yaml"
     kb_config: dict[str, Any] = {}
@@ -500,6 +502,12 @@ def resolve_effective_config(kb_dir: Path) -> tuple[dict[str, Any], dict[str, st
                     else:
                         merged[pid] = entry
                 effective["parser_providers"] = merged
+                continue
+            if key == "validation_policy" and isinstance(value, dict):
+                existing_vp = effective.get("validation_policy")
+                merged_vp = dict(existing_vp) if isinstance(existing_vp, dict) else {}
+                merged_vp.update(value)
+                effective["validation_policy"] = merged_vp
                 continue
             effective[key] = value
             if key in GLOBAL_SCALAR_KEYS:

@@ -64,6 +64,7 @@ def test_fresh_kb_blocks_model_work_without_capacity(
             openai_api_base=service.url,
             seed_environment=False,
         )
+        config.update_validation_mode("strict", kb_dir=kb)
         assert config.load_config(kb / ".ultrakb/config.yaml").get("model_capacity") is None
         state = read_connection_state(kb)
         assert state.state == "unverified"

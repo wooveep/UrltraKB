@@ -15,7 +15,6 @@ from ultrakb.api_helpers import (
     _iter_skill,
     _parse_stream_form,
     _reserve_add_uploads,
-    _resolve_kb,
     _run_add_uploads,
     _stream_add_uploads,
     _stream_deck,
@@ -43,6 +42,12 @@ from ultrakb.api_models import (
 )
 from ultrakb.api_views import resolve_api_read_scope, resolve_api_scope
 from ultrakb.application.knowledge_bases import get_kb_list, get_kb_status
+
+
+def _resolve_kb(kb: str):
+    import ultrakb.api as api_module
+
+    return api_module._resolve_kb(kb)
 
 
 def build_ingest_router(kb_mutation_lock: Callable[[str], asyncio.Lock]) -> APIRouter:

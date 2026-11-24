@@ -8,9 +8,15 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 
-from ultrakb.api_helpers import _resolve_kb, _stream_watch_events, require_bearer_token
+from ultrakb.api_helpers import _stream_watch_events, require_bearer_token
 from ultrakb.api_models import KbRequest, WatchStartRequest, WatchStatusResponse
 from ultrakb.watch_service import WatchRegistry
+
+
+def _resolve_kb(kb: str):
+    import ultrakb.api as api_module
+
+    return api_module._resolve_kb(kb)
 
 
 def build_watch_router(registry: WatchRegistry) -> APIRouter:

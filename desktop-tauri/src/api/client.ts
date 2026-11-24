@@ -3,6 +3,8 @@ import type {
   ChatResponse,
   ChatSessionListResponse,
   ChatSessionLoadResponse,
+  ConnectionStateResponse,
+  ConnectionTemplate,
   DeckListResponse,
   DeckResponse,
   DocumentSourceResponse,
@@ -15,25 +17,59 @@ import type {
   KbConfigResponse,
   KbIntegrityReport,
   KbListResponse,
+  KbRecoverResponse,
   LintResponse,
   ListResponse,
-  ModelPreset,
-  ModelProbeResult,
   PageEditResponse,
   PageLinksResponse,
   PageResponse,
   ParserConfig,
   ParserProviderStatus,
+  ParserProvidersResponse,
+  RetrySourcePagesResponse,
+  RetryTaskResponse,
   RuntimeTaskDetail,
+  RuntimeTaskUnit,
   SidecarConnection,
   SkillListResponse,
   SkillResponse,
   SourceDiagnosticsResponse,
   StatusResponse,
   ValidationMode,
-  ValidationPolicy,
+  ValidationSettingsResponse,
   WatchStatusResponse,
 } from "./types";
+
+function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskDetail {
+  const taskId = String(raw.task_id ?? raw.id ?? "");
+  const kbDir = typeof raw.kb_dir === "string" ? raw.kb_dir : "";
+  const kb =
+    typeof raw.kb === "string" && raw.kb
+      ? raw.kb
+      : kbDir.split(/[\\/]/).filter(Boolean).pop() ?? kbDir;
+  const kind = String(raw.kind ?? raw.operation ?? "import");
+  const status = String(raw.status ?? raw.state ?? "queued");
+  const units: RuntimeTaskUnit[] = Array.isArray(raw.units)
+    ? (raw.units as RuntimeTaskUnit[])
+    : [];
+  return {
+    task_id: taskId,
+    kb,
+    kind,
+    status,
+    created_at:
+      typeof raw.created_at === "string"
+        ? raw.created_at
+        : typeof raw.started_at === "string"
+          ? raw.started_at
+          : undefined,
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
+    progress: (raw.progress as RuntimeTaskDetail["progress"]) ?? null,
+    usage: (raw.usage as RuntimeTaskDetail["usage"]) ?? null,
+    units,
+    summary: (raw.summary as RuntimeTaskDetail["summary"]) ?? undefined,
+  };
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -188,61 +224,114 @@ export class UltraKbClient {
     });
   }
 
-  repairKb(kb: string): Promise<{ repaired: boolean; message: string }> {
-    return this.request("POST", "/api/v1/admin/kb/repair", { body: { kb } });
+  recoverKb(payload: {
+    kb?: string;
+    path?: string;
+    rebuild_wal_shm?: boolean;
+    run_repair?: boolean;
+  }): Promise<KbRecoverResponse> {
+    return this.request<KbRecoverResponse>("POST", "/api/v1/admin/kb/recover", {
+      body: {
+        rebuild_wal_shm: true,
+        run_repair: true,
+        ...payload,
+      },
+    });
   }
 
   /* ==================== Runtime Tasks & Resilient Ingest ==================== */
 
-  importLocal(payload: ImportLocalRequest): Promise<ImportLocalResponse> {
-    return this.request<ImportLocalResponse>("POST", "/api/v1/runtime/tasks/import-local", {
-      body: payload,
-    });
-  }
-
-  listRuntimeTasks(kb?: string): Promise<{ tasks: RuntimeTaskDetail[] }> {
-    return this.request<{ tasks: RuntimeTaskDetail[] }>("GET", "/api/v1/runtime/tasks", {
-      query: { kb },
-    });
-  }
-
-  getRuntimeTask(taskId: string, kb?: string): Promise<RuntimeTaskDetail> {
-    return this.request<RuntimeTaskDetail>(
-      "GET",
-      `/api/v1/runtime/tasks/${encodeURIComponent(taskId)}`,
-      { query: { kb } },
-    );
-  }
-
-  stopRuntimeTask(taskId: string): Promise<{ status: string }> {
-    return this.request("POST", `/api/v1/runtime/tasks/${encodeURIComponent(taskId)}/stop`, {
-      body: {},
-    });
-  }
-
-  retryRuntimeTask(
-    taskId: string,
-    payload: { kb: string; source_ids?: string[] },
-  ): Promise<ImportLocalResponse> {
-    return this.request<ImportLocalResponse>(
+  async importLocal(payload: ImportLocalRequest): Promise<ImportLocalResponse> {
+    const raw = await this.request<Record<string, unknown>>(
       "POST",
-      `/api/v1/runtime/tasks/${encodeURIComponent(taskId)}/retry`,
+      "/api/v1/runtime/tasks/import-local",
       { body: payload },
     );
+    const taskRaw = (raw.task as Record<string, unknown> | undefined) ?? {};
+    return {
+      task_id: String(raw.task_id ?? taskRaw.id ?? ""),
+      kb: String(raw.kb ?? payload.kb),
+      kb_dir: String(raw.kb_dir ?? taskRaw.kb_dir ?? ""),
+      submitted_count: Number(raw.submitted_count ?? 0),
+      skipped_paths: Array.isArray(raw.skipped_paths)
+        ? (raw.skipped_paths as Array<{ path: string; reason: string }>)
+        : [],
+      task: normalizeRuntimeTask(taskRaw),
+    };
   }
 
-  retrySourcePages(
+  async listRuntimeTasks(kb?: string): Promise<{ tasks: RuntimeTaskDetail[]; total: number }> {
+    const raw = await this.request<{ tasks: Array<Record<string, unknown>>; total?: number }>(
+      "GET",
+      "/api/v1/runtime/tasks",
+      { query: { kb } },
+    );
+    const tasks = (raw.tasks ?? []).map(normalizeRuntimeTask);
+    return { tasks, total: raw.total ?? tasks.length };
+  }
+
+  async getRuntimeTask(taskId: string): Promise<RuntimeTaskDetail> {
+    const raw = await this.request<Record<string, unknown>>(
+      "GET",
+      `/api/v1/runtime/tasks/${encodeURIComponent(taskId)}`,
+    );
+    return normalizeRuntimeTask(raw);
+  }
+
+  async stopRuntimeTask(taskId: string): Promise<RuntimeTaskDetail> {
+    const raw = await this.request<Record<string, unknown>>(
+      "POST",
+      `/api/v1/runtime/tasks/${encodeURIComponent(taskId)}/stop`,
+    );
+    return normalizeRuntimeTask(raw);
+  }
+
+  async retryRuntimeTask(
+    taskId: string,
+    payload?: { indices?: number[] },
+  ): Promise<RetryTaskResponse> {
+    const raw = await this.request<Record<string, unknown>>(
+      "POST",
+      `/api/v1/runtime/tasks/${encodeURIComponent(taskId)}/retry`,
+      { body: payload ?? {} },
+    );
+    const taskRaw = (raw.task as Record<string, unknown> | undefined) ?? {};
+    return {
+      task_id: String(raw.task_id ?? taskRaw.id ?? ""),
+      retry_of: String(raw.retry_of ?? taskId),
+      task: normalizeRuntimeTask(taskRaw),
+    };
+  }
+
+  async retrySourcePages(
     sourceId: string,
-    payload: { kb: string; page_paths?: string[] },
-  ): Promise<ImportLocalResponse> {
-    return this.request<ImportLocalResponse>(
+    payload: {
+      kb: string;
+      page_paths?: string[];
+      view_id?: string | null;
+      retry_failed_response?: boolean;
+      full_source?: boolean;
+    },
+  ): Promise<RetrySourcePagesResponse> {
+    const raw = await this.request<Record<string, unknown>>(
       "POST",
       `/api/v1/runtime/sources/${encodeURIComponent(sourceId)}/retry-pages`,
       { body: payload },
     );
+    const taskRaw = (raw.task as Record<string, unknown> | undefined) ?? {};
+    return {
+      task_id: String(raw.task_id ?? taskRaw.id ?? ""),
+      source_id: String(raw.source_id ?? sourceId),
+      kb: String(raw.kb ?? payload.kb),
+      mode: raw.mode === "refresh_pages" ? "refresh_pages" : "retry_source",
+      page_paths: Array.isArray(raw.page_paths) ? (raw.page_paths as string[]) : [],
+      deferred_matched:
+        typeof raw.deferred_matched === "number" ? raw.deferred_matched : undefined,
+      task: normalizeRuntimeTask(taskRaw),
+    };
   }
 
-  getSourceDiagnostics(sourceId: string, kb?: string): Promise<SourceDiagnosticsResponse> {
+  getSourceDiagnostics(sourceId: string, kb: string): Promise<SourceDiagnosticsResponse> {
     return this.request<SourceDiagnosticsResponse>(
       "GET",
       `/api/v1/runtime/sources/${encodeURIComponent(sourceId)}/diagnostics`,
@@ -498,56 +587,68 @@ export class UltraKbClient {
     return this.request<KbConfigResponse>("PATCH", "/api/v1/kb/config", { body: payload });
   }
 
-  getValidationPolicy(kb?: string): Promise<ValidationPolicy> {
-    return this.request<ValidationPolicy>("GET", "/api/v1/connections/validation-policy", {
+  getValidationSettings(kb?: string): Promise<ValidationSettingsResponse> {
+    return this.request<ValidationSettingsResponse>("GET", "/api/v1/settings/validation", {
       query: { kb },
     });
   }
 
-  updateValidationPolicy(payload: {
+  updateValidationSettings(payload: {
     kb?: string;
-    mode: ValidationMode;
+    mode?: ValidationMode;
     allow_partial_publish?: boolean;
     enable_llm_link_disambiguation?: boolean;
-  }): Promise<ValidationPolicy> {
-    return this.request<ValidationPolicy>("PATCH", "/api/v1/connections/validation-policy", {
+  }): Promise<ValidationSettingsResponse> {
+    return this.request<ValidationSettingsResponse>("PUT", "/api/v1/settings/validation", {
       body: payload,
     });
   }
 
-  listModelPresets(): Promise<{ presets: ModelPreset[] }> {
-    return this.request<{ presets: ModelPreset[] }>("GET", "/api/v1/connections/presets");
+  getConnectionStatus(kb?: string): Promise<ConnectionStateResponse> {
+    return this.request<ConnectionStateResponse>("GET", "/api/v1/connections/status", {
+      query: { kb },
+    });
   }
 
-  testModelConnection(payload: {
-    model: string;
-    api_key?: string;
-    openai_api_base?: string | null;
+  listConnectionTemplates(): Promise<{ templates: ConnectionTemplate[] }> {
+    return this.request<{ templates: ConnectionTemplate[] }>(
+      "GET",
+      "/api/v1/connections/templates",
+    );
+  }
+
+  testModelConnection(payload?: {
     kb?: string;
-  }): Promise<ModelProbeResult> {
-    return this.request<ModelProbeResult>("POST", "/api/v1/connections/test-model", {
-      body: payload,
+    timeout?: number;
+  }): Promise<ConnectionStateResponse> {
+    return this.request<ConnectionStateResponse>("POST", "/api/v1/connections/test", {
+      body: payload ?? {},
     });
   }
 
-  listParsers(): Promise<{ parsers: ParserProviderStatus[] }> {
-    return this.request<{ parsers: ParserProviderStatus[] }>("GET", "/api/v1/connections/parsers");
+  listParserProviders(kb?: string): Promise<ParserProvidersResponse> {
+    return this.request<ParserProvidersResponse>("GET", "/api/v1/parsers/providers", {
+      query: { kb },
+    });
   }
 
-  probeParser(providerId: string, config?: Partial<ParserConfig>): Promise<ParserProviderStatus> {
-    return this.request<ParserProviderStatus>(
-      "POST",
-      `/api/v1/connections/parsers/${encodeURIComponent(providerId)}/probe`,
-      { body: config ?? {} },
-    );
+  probeParser(
+    providerId: string,
+    config?: Partial<ParserConfig> & { kb?: string },
+  ): Promise<ParserProviderStatus> {
+    return this.request<ParserProviderStatus>("POST", "/api/v1/parsers/probe", {
+      body: { ...(config ?? {}), provider_id: providerId },
+    });
   }
 
-  updateParserConfig(providerId: string, config: Partial<ParserConfig>): Promise<ParserProviderStatus> {
-    return this.request<ParserProviderStatus>(
-      "PATCH",
-      `/api/v1/connections/parsers/${encodeURIComponent(providerId)}`,
-      { body: config },
-    );
+  updateParserProviders(payload: {
+    kb?: string;
+    parser_provider?: string;
+    providers?: Record<string, Partial<ParserConfig>>;
+  }): Promise<ParserProvidersResponse> {
+    return this.request<ParserProvidersResponse>("PUT", "/api/v1/parsers/providers", {
+      body: payload,
+    });
   }
 }
 

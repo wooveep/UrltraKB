@@ -339,10 +339,11 @@ def test_reprocessing_preserves_model_quality_and_unfinished_stages():
         report_compile_issue,
     )
     from ultrakb.ingest_result import IngestResult
+    from ultrakb.validation_policy import ValidationMode
 
     # Untrusted parser input is exercised directly, without asking a model to
     # manufacture a malformed response or inventing a provider response.
-    with collect_compile_report() as report:
+    with collect_compile_report(policy=ValidationMode.STRICT) as report:
         with pytest.raises(ValueError, match="create must be an array"):
             normalize_plan(
                 {"create": "invalid-plan-shape", "update": [], "related": []},

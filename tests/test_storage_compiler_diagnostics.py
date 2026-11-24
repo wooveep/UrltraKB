@@ -9,13 +9,20 @@ from test_storage_compiler import compile_input
 from ultrakb.application.execution import ExecutionContext
 from ultrakb.application.recompilation import recompile_document
 from ultrakb.application.views import storage_scope
+from ultrakb.config import update_validation_mode
 
 pytestmark = pytest.mark.integration
 
 
+def _strict_compile_input(tmp_path):
+    root, identity, target = compile_input(tmp_path)
+    update_validation_mode("strict", kb_dir=root)
+    return root, identity, target
+
+
 @pytest.mark.asyncio
 async def test_repaired_plan_quality_is_retained_with_the_exact_committed_result(tmp_path):
-    root, identity, target = compile_input(tmp_path)
+    root, identity, target = _strict_compile_input(tmp_path)
     scope, context = storage_scope(root, identity), ExecutionContext()
     with StreamTransport(
         [
@@ -48,7 +55,7 @@ async def test_publication_failure_retains_accepted_repair_facts_when_a_later_ru
 ):
     from ultrakb.storage.coordination import storage_stage
 
-    root, identity, target = compile_input(tmp_path)
+    root, identity, target = _strict_compile_input(tmp_path)
     scope, context = storage_scope(root, identity), ExecutionContext()
     with storage_stage(root, identity) as db, db.transaction() as connection:
         connection.execute(
@@ -83,7 +90,7 @@ async def test_execution_cleanup_failure_keeps_the_determined_compiler_failure(
 ):
     from ultrakb.storage.execution_store import ExecutionStore
 
-    root, identity, target = compile_input(tmp_path)
+    root, identity, target = _strict_compile_input(tmp_path)
     original = ExecutionStore.finish
 
     def unacknowledged(*args, **options):
@@ -117,7 +124,7 @@ async def test_large_catalog_planning_uses_retained_partitions_and_keeps_the_who
     from ultrakb.config import save_config
     from ultrakb.storage.knowledge_store import KnowledgeStore
 
-    root, identity, target = compile_input(tmp_path)
+    root, identity, target = _strict_compile_input(tmp_path)
     store = KnowledgeStore(root, identity)
     pages = {
         f"concepts/topic-{n}.md": (
@@ -207,7 +214,7 @@ async def test_large_catalog_planning_uses_retained_partitions_and_keeps_the_who
 
 @pytest.mark.asyncio
 async def test_exhausted_plan_failure_reports_the_retained_stage_and_never_resets_repair(tmp_path):
-    root, identity, target = compile_input(tmp_path)
+    root, identity, target = _strict_compile_input(tmp_path)
     scope, context = storage_scope(root, identity), ExecutionContext()
     with StreamTransport(
         [
@@ -240,7 +247,7 @@ async def test_identity_reasoning_compaction_resumes_accepted_work_without_repea
     from ultrakb.storage.checkpoint_store import CompileWork
     from ultrakb.storage.knowledge_store import KnowledgeStore
 
-    root, identity, target = compile_input(tmp_path)
+    root, identity, target = _strict_compile_input(tmp_path)
     store = KnowledgeStore(root, identity)
     pages = {
         f"concepts/topic-{n}.md": (

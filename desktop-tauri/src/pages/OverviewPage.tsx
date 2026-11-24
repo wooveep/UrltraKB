@@ -37,8 +37,8 @@ export const OverviewPage: React.FC = () => {
   });
 
   const parsersQuery = useQuery({
-    queryKey: ["parsers"],
-    queryFn: () => apiClient.listParsers(),
+    queryKey: ["parsers", activeKb],
+    queryFn: () => apiClient.listParserProviders(activeKb || undefined),
     retry: false,
   });
 
@@ -103,7 +103,7 @@ export const OverviewPage: React.FC = () => {
 
   const status = statusQuery.data;
   const dirs = status?.directories ?? {};
-  const parsers = parsersQuery.data?.parsers ?? [];
+  const parsers = parsersQuery.data?.providers ?? [];
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">

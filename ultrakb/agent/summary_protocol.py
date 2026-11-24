@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError
 
-from ultrakb.compilation_report import report_diagnostic
+from ultrakb.compilation_report import active_validation_mode, report_diagnostic
 from ultrakb.validation_policy import (
     DiagnosticItem,
     PipelineStage,
@@ -211,9 +211,13 @@ class SummaryProtocol:
         value,
         expected_sections: tuple[str, ...] = (),
         *,
-        policy: ValidationMode | str = ValidationMode.LENIENT,
+        policy: ValidationMode | str | None = None,
     ) -> dict:
-        mode = parse_validation_mode(policy)
+        mode = (
+            parse_validation_mode(policy)
+            if policy is not None
+            else active_validation_mode(ValidationMode.LENIENT)
+        )
         if mode is ValidationMode.LENIENT:
             return self._validate_lenient(value, expected_sections)
         return self._validate_strict(value, expected_sections)

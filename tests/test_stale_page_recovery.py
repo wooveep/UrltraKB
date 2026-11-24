@@ -140,11 +140,22 @@ async def test_failed_repair_keeps_human_content_and_cannot_reopen_its_send_allo
             "max_tokens": 512,
             "reasoning_effort": "none",
         }
-        with executor.activate(), pytest.raises(error_type) as caught:
+        from ultrakb.compilation_report import collect_compile_report
+        from ultrakb.validation_policy import ValidationMode
+
+        with (
+            executor.activate(),
+            collect_compile_report(policy=ValidationMode.STRICT),
+            pytest.raises(error_type) as caught,
+        ):
             await _llm_call_page_async("deepseek/deepseek-flash", messages, key, **options)
         assert caught.value.status_code == status
         assert service.body["error"]["message"] in str(caught.value)
-        with executor.activate(), pytest.raises(PageResponseError) as exhausted:
+        with (
+            executor.activate(),
+            collect_compile_report(policy=ValidationMode.STRICT),
+            pytest.raises(PageResponseError) as exhausted,
+        ):
             await _llm_call_page_async("deepseek/deepseek-flash", messages, key, **options)
         assert exhausted.value.code == "compile_repair_exhausted"
         assert len(service.requests) == executor.calls == 1

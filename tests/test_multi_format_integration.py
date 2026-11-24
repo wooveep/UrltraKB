@@ -157,12 +157,15 @@ def test_add_api_keeps_compiler_quality(kb_dir, tmp_path, monkeypatch):
     async def rejected_delivery(*args, **kwargs):
         # Inject a local validation failure at delivery; no provider response is
         # invented and no model is asked to manufacture invalid JSON.
+        from ultrakb.validation_policy import ValidationMode
+
         with pytest.raises(ValueError, match="create must be an array"):
             normalize_plan(
                 {"create": "invalid-plan-shape", "update": [], "related": []},
                 existing={"concepts": set(), "entities": set()},
                 entity_types=frozenset({"other"}),
                 sanitize=lambda name: name,
+                policy=ValidationMode.STRICT,
             )
         report_compile_issue("malformed_plan_items", "concepts", "entities")
         raise CompilationIncomplete(("malformed_plan_items",), ("concepts", "entities"))

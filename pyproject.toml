@@ -74,6 +74,7 @@ Issues = "https://github.com/wooveep/UrltraKB/issues"
 ultrakb = "ultrakb.cli:cli"
 ultrakb-desktop = "ultrakb.desktop.bootstrap:main"
 ultrakb-api = "ultrakb.api:main"
+ultrakb-daemon = "ultrakb.daemon:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

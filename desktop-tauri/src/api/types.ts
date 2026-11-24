@@ -134,6 +134,16 @@ export interface ParserConfig {
   options?: Record<string, unknown>;
 }
 
+export interface RedactedParserConfig {
+  provider_id: string;
+  enabled: boolean;
+  endpoint?: string | null;
+  has_api_key: boolean;
+  model?: string | null;
+  executable_path?: string | null;
+  timeout_seconds: number;
+}
+
 export interface ParserProviderStatus {
   provider_id: string;
   capabilities: ParserCapabilities;
@@ -142,6 +152,20 @@ export interface ParserProviderStatus {
   reason?: string | null;
   version?: string | null;
   latency_ms?: number | null;
+  config?: RedactedParserConfig;
+}
+
+export interface ParserProvidersResponse {
+  kb?: string | null;
+  active_provider: string;
+  providers: ParserProviderStatus[];
+}
+
+export interface ValidationSettingsResponse {
+  kb?: string | null;
+  mode: ValidationMode;
+  source: "default" | "global" | "kb" | string;
+  policy: ValidationPolicy;
 }
 
 /* ==================== Sidecar & Host ==================== */
@@ -169,6 +193,7 @@ export interface HealthResponse {
   status: string;
   version?: string;
   pid?: number;
+  latest_event_seq?: number;
 }
 
 /* ==================== Knowledge Bases ==================== */
@@ -227,12 +252,33 @@ export interface ListResponse {
 }
 
 export interface KbIntegrityReport {
-  kb: string;
+  kb_dir: string;
   healthy: boolean;
+  needs_repair: boolean;
+  db_exists: boolean;
+  wal_exists: boolean;
+  shm_exists: boolean;
   missing_wal_shm: boolean;
-  needs_repair_flag: boolean;
+  recoverable_wal_shm: boolean;
+  symlink_violation: boolean;
+  repair_marker_present: boolean;
+  integrity_ok?: boolean | null;
+  integrity_detail?: string | null;
+  journals: string[];
+  pages_count: number;
+  structural_report?: string | null;
   issues: string[];
-  recommended_action?: string | null;
+  guidance: string[];
+}
+
+export interface KbRecoverResponse {
+  kb_dir: string;
+  recovered: boolean;
+  wal_shm_rebuilt: boolean;
+  integrity_ok?: boolean | null;
+  messages: string[];
+  issues: string[];
+  projection_status?: string | null;
 }
 
 /* ==================== Runtime Tasks & Diagnostics ==================== */
@@ -248,12 +294,20 @@ export type DocumentFinalStatus =
   | "SKIPPED";
 
 export interface DeferredPageItem {
+  source_id?: string;
   page_path: string;
+  unit_id?: string | null;
+  unit_revision_id?: string | null;
+  reason_code?: string;
+  reason_message?: string;
+  reason?: string;
+  status?: "pending" | "resolved" | "dismissed" | string;
+  attempts?: number;
+  created_at?: string;
+  updated_at?: string;
   title?: string | null;
-  reason: string;
   stage?: PipelineStage;
-  recoverable: boolean;
-  retry_count?: number;
+  recoverable?: boolean;
 }
 
 export interface SourceDiagnosticsResponse {
@@ -263,6 +317,13 @@ export interface SourceDiagnosticsResponse {
   final_status?: DocumentFinalStatus;
   diagnostics: DiagnosticItem[];
   deferred_pages: DeferredPageItem[];
+  counts?: {
+    hard_error: number;
+    auto_repaired: number;
+    soft_warning: number;
+    deferred_pending: number;
+  };
+  storage_available?: boolean;
   updated_at?: string | null;
 }
 
@@ -311,9 +372,26 @@ export interface ImportLocalRequest {
 export interface ImportLocalResponse {
   task_id: string;
   kb: string;
-  status: string;
-  accepted_count: number;
-  message?: string;
+  kb_dir: string;
+  submitted_count: number;
+  skipped_paths: Array<{ path: string; reason: string }>;
+  task: RuntimeTaskDetail;
+}
+
+export interface RetryTaskResponse {
+  task_id: string;
+  retry_of: string;
+  task: RuntimeTaskDetail;
+}
+
+export interface RetrySourcePagesResponse {
+  task_id: string;
+  source_id: string;
+  kb: string;
+  mode: "refresh_pages" | "retry_source";
+  page_paths: string[];
+  deferred_matched?: number;
+  task: RuntimeTaskDetail;
 }
 
 export interface WatchEventItem {
@@ -514,20 +592,24 @@ export interface KbConfigResponse {
   global_values: Record<string, unknown>;
 }
 
-export interface ModelPreset {
-  id: string;
-  label: string;
-  model: string;
-  openai_api_base?: string | null;
-  description?: string;
+export interface ConnectionTemplate {
+  name: string;
+  model?: string | null;
+  base_url?: string | null;
+  guide?: string | null;
+  explanation: string;
 }
 
-export interface ModelProbeResult {
-  ok: boolean;
-  latency_ms?: number | null;
-  model?: string;
+export interface ConnectionStateResponse {
+  kb?: string | null;
+  state: "passed" | "failed" | "unverified" | "testing" | "missing" | string;
+  model: string;
   message: string;
-  supports_tools?: boolean;
+  sources: Record<string, string>;
+  tested_at?: string | null;
+  capabilities: string[];
+  code?: string | null;
+  capacity_ready?: boolean | null;
 }
 
 export type NavSection =

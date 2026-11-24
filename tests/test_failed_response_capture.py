@@ -6,9 +6,17 @@ from types import SimpleNamespace
 import pytest
 from compile_work_fixtures import accepted_payload, checkpoint_record, invalid_responses
 
+from ultrakb.compilation_report import collect_compile_report
 from ultrakb.compile_checkpoints import digest
+from ultrakb.validation_policy import ValidationMode
 
 pytest_plugins = ("compile_work_fixtures",)
+
+
+@pytest.fixture(autouse=True)
+def _strict_capture_mode():
+    with collect_compile_report(policy=ValidationMode.STRICT):
+        yield
 
 
 @pytest.mark.asyncio

@@ -12,7 +12,6 @@ from fastapi.responses import StreamingResponse
 
 from ultrakb.api_helpers import (
     _answer_error_response,
-    _resolve_kb,
     _stream_chat,
     _stream_query,
     require_bearer_token,
@@ -32,6 +31,12 @@ from ultrakb.api_models import (
 from ultrakb.api_views import resolve_api_scope
 
 chat_router = APIRouter()
+
+
+def _resolve_kb(kb: str):
+    import ultrakb.api as api_module
+
+    return api_module._resolve_kb(kb)
 
 
 async def _session_operation(operation: Callable[[Any], Any]) -> Any:

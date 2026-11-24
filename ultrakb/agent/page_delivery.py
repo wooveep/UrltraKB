@@ -58,6 +58,7 @@ def validate_page_delivery(
                     previous_description=(
                         page_update.request()["description"] if page_update is not None else None
                     ),
+                    policy=mode,
                 )
             except PageResponseError as error:
                 if mode is ValidationMode.STRICT:

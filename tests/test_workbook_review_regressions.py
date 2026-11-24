@@ -17,6 +17,28 @@ pytest_plugins = ("pending_fixtures", "workbook_fixtures")
 pytestmark = pytest.mark.integration
 
 
+@pytest.fixture(autouse=True)
+def _require_office_runtime(kb_dir):
+    import os
+    from pathlib import Path
+
+    from ultrakb.application.settings import apply_kb_config_patch
+    from ultrakb.application.settings_data import KbConfigPatchRequest
+
+    env_path = os.environ.get("ULTRAKB_TEST_OFFICE_RUNTIME")
+    if env_path:
+        apply_kb_config_patch(
+            kb_dir,
+            KbConfigPatchRequest(
+                kb=str(kb_dir), config={"office_runtime_path": str(Path(env_path).resolve())}
+            ),
+        )
+        return
+    bundled = Path(__file__).parents[1] / "ultrakb/office/assets/runtime/ultrakb-office.json"
+    if not bundled.is_file():
+        pytest.skip("Real Office integration needs a prepared ULTRAKB_TEST_OFFICE_RUNTIME")
+
+
 def test_embedded_workbook_recovery_preserves_independent_sheet_publications(
     kb_dir, writer_document, three_sheets, model_context, monkeypatch
 ):

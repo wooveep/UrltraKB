@@ -69,11 +69,14 @@ def test_stale_classification_is_stable_across_original_proof_errors(
         return original + "Human addition.\n" if stale else original
 
     def deliver():
+        from ultrakb.validation_policy import ValidationMode
+
         return validate_page_delivery(
             update_response(patch, content, description=description),
             page_update=patch,
             read_current=read_current,
             original_excerpts=SourceExcerpts(["Read /system/config/state.\n"]),
+            policy=ValidationMode.STRICT,
         )
 
     if stale or proof_error:
@@ -119,11 +122,14 @@ def test_source_proof_does_not_allow_removing_a_preserved_human_annotation():
     annotation = "Human annotation: verify the maintenance window."
     original = annotation + "\n"
     patch = PageUpdate(original, preserved_fragments=(annotation,))
+    from ultrakb.validation_policy import ValidationMode
+
     with pytest.raises(PageResponseError) as caught:
         validate_page_delivery(
             update_response(patch, "Read `/system/config/state`.\n"),
             page_update=patch,
             read_current=lambda: original,
+            policy=ValidationMode.STRICT,
             original_excerpts=SourceExcerpts(["Read /system/config/state.\n"]),
         )
     assert caught.value.code == "page_manual_content_removed"

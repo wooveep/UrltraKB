@@ -218,7 +218,9 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-700 dark:text-slate-300">{page.reason}</p>
+                    <p className="text-xs text-slate-700 dark:text-slate-300">
+                      {page.reason_message || page.reason || "衍生页生成失败，等待补跑"}
+                    </p>
                   </div>
 
                   {sourceId && onRetryPage && (

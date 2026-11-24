@@ -115,17 +115,11 @@ export const ImportCenterPage: React.FC = () => {
         recursive: true,
         validation_mode: validationMode,
       });
-      upsertTask({
-        task_id: res.task_id,
-        kb: activeKb,
-        kind: "import",
-        status: res.status || "running",
-        units: [],
-      });
+      upsertTask(res.task);
       setActiveTaskId(res.task_id);
       setPendingPaths([]);
       setUrlInput("");
-      setFeedback(`已提交导入任务 ${res.task_id}（共 ${res.accepted_count} 项）。`);
+      setFeedback(`已提交导入任务 ${res.task_id}（共 ${res.submitted_count} 项）。`);
       void tasksQuery.refetch();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "提交导入任务失败");
@@ -153,13 +147,15 @@ export const ImportCenterPage: React.FC = () => {
 
     setRetryingKey("batch");
     try {
-      const res = await apiClient.retryRuntimeTask(currentTask.task_id, {
-        kb: activeKb,
-        source_ids: ids,
-      });
-      setActiveTaskId(res.task_id);
+      let lastTaskId = currentTask.task_id;
+      for (const sid of ids) {
+        const res = await apiClient.retrySourcePages(sid, { kb: activeKb });
+        upsertTask(res.task);
+        lastTaskId = res.task_id;
+      }
+      setActiveTaskId(lastTaskId);
       setSelectedRetrySources({});
-      setFeedback(`已重新提交 ${ids.length} 篇文档进行断点补跑（任务 ${res.task_id}）。`);
+      setFeedback(`已重新提交 ${ids.length} 篇文档进行断点补跑（任务 ${lastTaskId}）。`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "批量重试失败");
     } finally {
@@ -171,8 +167,12 @@ export const ImportCenterPage: React.FC = () => {
     if (!activeKb) return;
     setRetryingKey(`page:${sourceId}:${pagePath}`);
     try {
-      await apiClient.retrySourcePages(sourceId, { kb: activeKb, page_paths: [pagePath] });
-      setFeedback(`已触发衍生页 ${pagePath} 单页补跑。`);
+      const res = await apiClient.retrySourcePages(sourceId, {
+        kb: activeKb,
+        page_paths: [pagePath],
+      });
+      upsertTask(res.task);
+      setFeedback(`已触发衍生页 ${pagePath} 单页补跑（任务 ${res.task_id}）。`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "单页重试失败");
     } finally {
@@ -181,14 +181,16 @@ export const ImportCenterPage: React.FC = () => {
   };
 
   const handleRetrySingleSource = async (sourceId: string) => {
-    if (!activeKb || !currentTask) return;
+    if (!activeKb) return;
     setRetryingKey(`source:${sourceId}`);
     try {
-      await apiClient.retryRuntimeTask(currentTask.task_id, {
+      const res = await apiClient.retrySourcePages(sourceId, {
         kb: activeKb,
-        source_ids: [sourceId],
+        full_source: true,
       });
-      setFeedback(`已触发文档 ${sourceId} 重试。`);
+      upsertTask(res.task);
+      setActiveTaskId(res.task_id);
+      setFeedback(`已触发文档 ${sourceId} 重试（任务 ${res.task_id}）。`);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : "文档重试失败");
     } finally {

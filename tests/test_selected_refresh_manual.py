@@ -44,6 +44,8 @@ def test_insertions_cannot_reopen_a_manually_added_target():
     patch = PageUpdate(baseline + "\nHuman review note.\n")
     patch.allowed_blocks = editable_refresh_blocks(patch, baseline)
     protected = next(identity for identity in patch.blocks if identity not in patch.allowed_blocks)
+    from ultrakb.validation_policy import ValidationMode
+
     with pytest.raises(ValueError, match="supplied for editing"):
         patch.apply(
             json.dumps(
@@ -54,6 +56,7 @@ def test_insertions_cannot_reopen_a_manually_added_target():
                 }
             ),
             current=patch.original,
+            policy=ValidationMode.STRICT,
         )
 
 
@@ -70,8 +73,10 @@ def test_note_after_a_single_newline_survives_edits_to_its_source_paragraph():
         "base_sha256": patch.digest,
         "edits": [{"block_id": "b1", "operation": "replace", "content": "Updated rule.\n"}],
     }
+    from ultrakb.validation_policy import ValidationMode
+
     with pytest.raises(ValueError, match="manual additions"):
-        patch.apply(json.dumps(response), current=current)
+        patch.apply(json.dumps(response), current=current, policy=ValidationMode.STRICT)
     response["edits"][0]["content"] += "Human review note.\n"
     result = patch.apply(json.dumps(response), current=current)
     assert "Updated rule." in result["content"] and "Human review note." in result["content"]

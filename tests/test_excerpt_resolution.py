@@ -144,8 +144,12 @@ def test_structured_repair_uses_reference_fields_without_changing_legacy_hints()
             "sections": [{"id": "s1", "parts": [{"kind": "excerpt", "text": "invented"}]}],
         }
     )
+    from ultrakb.validation_policy import ValidationMode
+
     with pytest.raises(PageResponseError) as caught:
-        SourceExcerpts(["original"]).response(bad, "summary-parts-json", ("s1",))
+        SourceExcerpts(["original"]).response(
+            bad, "summary-parts-json", ("s1",), policy=ValidationMode.STRICT
+        )
     message = page_repair_message(
         caught.value.code,
         str(caught.value),

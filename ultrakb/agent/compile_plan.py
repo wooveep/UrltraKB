@@ -508,10 +508,14 @@ def normalize_plan(
     entity_types: frozenset[str],
     sanitize: Callable[[str], str],
     require_evidence: bool = False,
-    policy: ValidationMode | str = ValidationMode.LENIENT,
+    policy: ValidationMode | str | None = None,
 ) -> CompilePlan:
     """Validate and normalize a compile plan under strict or lenient policy."""
-    mode = parse_validation_mode(policy)
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(ValidationMode.LENIENT)
+    )
     if mode is ValidationMode.STRICT:
         return _normalize_plan_strict(
             parsed,

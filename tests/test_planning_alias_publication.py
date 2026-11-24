@@ -9,9 +9,17 @@ from ultrakb.agent.compile_delivery import publish_compile_results
 from ultrakb.agent.compile_plan import CompilePlan, PlanGroup
 from ultrakb.agent.link_registry import FrozenLinkRegistry
 from ultrakb.agent.page_updates import UnchangedPage
+from ultrakb.compilation_report import collect_compile_report
 from ultrakb.locks import atomic_write_text
+from ultrakb.validation_policy import ValidationMode
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def _strict_alias_publication_mode():
+    with collect_compile_report(policy=ValidationMode.STRICT):
+        yield
 
 
 def publish(wiki, kind, *, aliases, update=False, unchanged=False):

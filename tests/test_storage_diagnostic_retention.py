@@ -49,7 +49,10 @@ def acceptance_metadata_fixture(root, identity, version):
 
 @asynccontextmanager
 async def compiler_case(tmp_path, *, retain_summary=False):
+    from ultrakb.config import update_validation_mode
+
     root, identity, target = compile_input(tmp_path)
+    update_validation_mode("strict", kb_dir=root)
     context = ExecutionContext()
     if retain_summary:
         with storage_stage(root, identity) as db, db.transaction() as connection:

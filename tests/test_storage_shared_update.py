@@ -60,6 +60,7 @@ def shared_update_input(tmp_path):
         {
             "model": "openai/gpt-4o-mini",
             "language": "en",
+            "validation_mode": "strict",
             "model_policy": {"max_calls": 128, "retries": 0},
             "model_capacity": {"max_input_bytes": 24000},
         },

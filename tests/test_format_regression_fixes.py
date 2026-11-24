@@ -21,16 +21,22 @@ import pytest
 def test_invalid_page_response_keeps_its_reason(raw, code):
     from ultrakb.agent.compiler import _page_fields
     from ultrakb.agent.page_response import PageResponseError
+    from ultrakb.compilation_report import collect_compile_report
+    from ultrakb.validation_policy import ValidationMode
 
-    with pytest.raises(PageResponseError, match=code):
+    with (
+        collect_compile_report(policy=ValidationMode.STRICT),
+        pytest.raises(PageResponseError, match=code),
+    ):
         _page_fields(raw)
 
 
 def test_page_repair_instruction_is_local_and_keeps_its_validation_reason():
     from ultrakb.agent.page_response import PageResponseError, page_repair_message, parse_page
+    from ultrakb.validation_policy import ValidationMode
 
     with pytest.raises(PageResponseError) as invalid:
-        parse_page('{"content":"one"}\n{"note":"two"}')
+        parse_page('{"content":"one"}\n{"note":"two"}', policy=ValidationMode.STRICT)
     assert invalid.value.code == "page_multiple_objects"
     correction = page_repair_message(invalid.value.code, "entity: API: " + str(invalid.value))
     assert correction["role"] == "user"

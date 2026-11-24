@@ -54,9 +54,14 @@ def test_summary_recovery_stops_without_another_split_or_fresh_allowance(
     checkpoints = compile_work({"document": "manual"}, {"protocol": "summary-json"})
     key, signature = "summary:1", digest(messages)
     if failure == "parent_protocol":
+        from ultrakb.validation_policy import ValidationMode
+
         with pytest.raises(PageResponseError):
             validate_page_delivery(
-                "{}", response_protocol="summary-json", expected_sections=("section-1",)
+                "{}",
+                response_protocol="summary-json",
+                expected_sections=("section-1",),
+                policy=ValidationMode.STRICT,
             )
     else:
         children = reader.split_document_window(parent)

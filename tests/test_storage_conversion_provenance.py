@@ -9,6 +9,28 @@ pytest_plugins = ("pending_fixtures",)
 pytestmark = pytest.mark.integration
 
 
+@pytest.fixture(autouse=True)
+def _require_office_runtime(kb_dir):
+    import os
+    from pathlib import Path
+
+    from ultrakb.application.settings import apply_kb_config_patch
+    from ultrakb.application.settings_data import KbConfigPatchRequest
+
+    env_path = os.environ.get("ULTRAKB_TEST_OFFICE_RUNTIME")
+    if env_path:
+        apply_kb_config_patch(
+            kb_dir,
+            KbConfigPatchRequest(
+                kb=str(kb_dir), config={"office_runtime_path": str(Path(env_path).resolve())}
+            ),
+        )
+        return
+    bundled = Path(__file__).parents[1] / "ultrakb/office/assets/runtime/ultrakb-office.json"
+    if not bundled.is_file():
+        pytest.skip("Real Office integration needs a prepared ULTRAKB_TEST_OFFICE_RUNTIME")
+
+
 def test_office_reader_keeps_the_conversion_receipt_and_pdf_after_external_input_is_gone(
     kb_dir, writer_document, monkeypatch
 ):

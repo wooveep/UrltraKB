@@ -39,6 +39,7 @@ async def test_oversized_navigation_completes_every_native_id(
     config = {
         "model": "deepseek/deepseek-flash",
         "language": "en",
+        "validation_mode": "strict",
         "model_capacity": {"max_input_bytes": 24000},
     }
     executor = CompletionExecutor(RoleBindings(config["model"], LlmCredentialBundle()))
@@ -68,7 +69,10 @@ async def test_oversized_navigation_completes_every_native_id(
     monkeypatch.setattr(document_summary, "build_document_summary", retained_summary)
     monkeypatch.setattr(compiler, "_llm_call", receive)
     monkeypatch.setattr("ultrakb.config.resolve_effective_config", lambda *args: (config, {}))
-    with executor.activate():
+    from ultrakb.compilation_report import collect_compile_report
+    from ultrakb.validation_policy import ValidationMode
+
+    with executor.activate(), collect_compile_report(policy=ValidationMode.STRICT):
         await compiler.compile_long_doc(
             "manual",
             summary,
@@ -104,6 +108,7 @@ async def test_oversized_existing_catalog_scans_the_tail_before_creating(
     config = {
         "model": "deepseek/deepseek-flash",
         "language": "en",
+        "validation_mode": "strict",
         "model_capacity": {"max_input_bytes": 24000},
     }
     executor = CompletionExecutor(RoleBindings(config["model"], LlmCredentialBundle()))
@@ -151,7 +156,10 @@ async def test_oversized_existing_catalog_scans_the_tail_before_creating(
     monkeypatch.setattr(document_summary, "build_document_summary", retained_summary)
     monkeypatch.setattr(compiler, "_llm_call", receive)
     monkeypatch.setattr("ultrakb.config.resolve_effective_config", lambda *args: (config, {}))
-    with executor.activate():
+    from ultrakb.compilation_report import collect_compile_report
+    from ultrakb.validation_policy import ValidationMode
+
+    with executor.activate(), collect_compile_report(policy=ValidationMode.STRICT):
         await compiler.compile_long_doc(
             "manual",
             summary,
@@ -177,6 +185,7 @@ async def test_short_document_later_plan_overflow_keeps_accepted_summary(
     config = {
         "model": "deepseek/deepseek-flash",
         "language": "en",
+        "validation_mode": "strict",
         "model_capacity": {"max_input_bytes": 24000},
     }
     executor = CompletionExecutor(RoleBindings(config["model"], LlmCredentialBundle()))
@@ -225,6 +234,7 @@ async def test_known_irreducible_rules_fail_before_paying_for_summary(
     config = {
         "model": "deepseek/deepseek-flash",
         "language": "en",
+        "validation_mode": "strict",
         "model_capacity": {"max_input_bytes": 24000},
     }
     executor = CompletionExecutor(RoleBindings(config["model"], LlmCredentialBundle()))
@@ -254,6 +264,7 @@ async def test_oversized_plan_correction_recovers_through_complete_native_work(
     config = {
         "model": "deepseek/deepseek-flash",
         "language": "en",
+        "validation_mode": "strict",
         "model_capacity": {"max_input_bytes": 24000},
     }
     executor = CompletionExecutor(RoleBindings(config["model"], LlmCredentialBundle()))
@@ -284,7 +295,10 @@ async def test_oversized_plan_correction_recovers_through_complete_native_work(
     monkeypatch.setattr(document_summary, "build_document_summary", retained_summary)
     monkeypatch.setattr(compiler, "_llm_call", receive)
     monkeypatch.setattr("ultrakb.config.resolve_effective_config", lambda *args: (config, {}))
-    with executor.activate():
+    from ultrakb.compilation_report import collect_compile_report
+    from ultrakb.validation_policy import ValidationMode
+
+    with executor.activate(), collect_compile_report(policy=ValidationMode.STRICT):
         await compiler.compile_long_doc(
             "manual",
             summary,
