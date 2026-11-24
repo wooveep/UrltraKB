@@ -1,0 +1,541 @@
+/**
+ * Stage 0 frozen TypeScript contracts aligned 100% with:
+ * - ultrakb/validation_policy.py
+ * - ultrakb/runtime/events.py (ultrakb.runtime.event.v1)
+ * - ultrakb/parsing/contracts.py
+ * - ultrakb/api_models.py & Sidecar routers
+ */
+
+export const RUNTIME_EVENT_SCHEMA = "ultrakb.runtime.event.v1" as const;
+
+export type ValidationMode = "lenient" | "strict";
+
+export type ValidationSeverity = "hard_error" | "auto_repaired" | "soft_warning";
+
+export type PipelineStage =
+  | "acquiring"
+  | "parsing"
+  | "indexing"
+  | "compiling_summary"
+  | "compiling_pages"
+  | "publishing";
+
+export type SuggestedAction =
+  | "none"
+  | "retry_page"
+  | "retry_item"
+  | "configure_parser"
+  | "configure_capacity";
+
+export interface DiagnosticItem {
+  code: string;
+  severity: ValidationSeverity;
+  stage: PipelineStage;
+  message: string;
+  target_path: string | null;
+  repair_action: string | null;
+  recoverable: boolean;
+  suggested_action: SuggestedAction;
+}
+
+export interface ValidationPolicy {
+  mode: ValidationMode;
+  allow_partial_publish: boolean;
+  enable_llm_link_disambiguation: boolean;
+  conservative_context_window: number;
+  input_changed_retries: number;
+}
+
+export type RuntimeEventType =
+  | "task.updated"
+  | "unit.stage"
+  | "unit.page_completed"
+  | "unit.diagnostic"
+  | "unit.heartbeat"
+  | "unit.finished"
+  | "chat.delta"
+  | "chat.tool_call"
+  | "chat.tool_done"
+  | "chat.final"
+  | "watch.updated"
+  | "log.entry";
+
+export type LogLevel = "debug" | "info" | "warning" | "error";
+
+export interface EventProgress {
+  current: number;
+  total?: number | null;
+  unit: string;
+  percent?: number | null;
+}
+
+export interface EventUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  calls: number;
+}
+
+export interface EventDiagnostic {
+  code: string;
+  severity: ValidationSeverity;
+  message: string;
+  stage?: PipelineStage | null;
+  target_path?: string | null;
+  repair_action?: string | null;
+  recoverable: boolean;
+  suggested_action: SuggestedAction;
+}
+
+export interface RuntimeEvent {
+  schema: typeof RUNTIME_EVENT_SCHEMA;
+  seq: number;
+  ts: string;
+  type: RuntimeEventType;
+  kb_id?: string | null;
+  task_id?: string | null;
+  source_id?: string | null;
+  session_id?: string | null;
+  stage?: PipelineStage | null;
+  status?: string | null;
+  message?: string | null;
+  level?: LogLevel | null;
+  progress?: EventProgress | null;
+  diagnostic?: EventDiagnostic | null;
+  usage?: EventUsage | null;
+  payload?: Record<string, unknown> | null;
+}
+
+export type LayoutMode =
+  | "fixed_layout"
+  | "structured_markdown"
+  | "fallback_text"
+  | "retained_only";
+
+export type ProviderHealth = "available" | "unavailable" | "degraded" | "disabled";
+
+export interface ParserCapabilities {
+  provider_id: string;
+  extensions: string[];
+  supports_layout_pdf: boolean;
+  supports_ocr: boolean;
+  requires_network: boolean;
+  display_name: string;
+  priority: number;
+}
+
+export interface ParserConfig {
+  provider_id: string;
+  enabled: boolean;
+  endpoint?: string | null;
+  api_key?: string | null;
+  model?: string | null;
+  executable_path?: string | null;
+  timeout_seconds: number;
+  options?: Record<string, unknown>;
+}
+
+export interface ParserProviderStatus {
+  provider_id: string;
+  capabilities: ParserCapabilities;
+  available: boolean;
+  health: ProviderHealth;
+  reason?: string | null;
+  version?: string | null;
+  latency_ms?: number | null;
+}
+
+/* ==================== Sidecar & Host ==================== */
+
+export interface SidecarConnection {
+  baseUrl: string;
+  token: string;
+  port: number;
+  pid: number;
+  version: string;
+  devMode: boolean;
+  online: boolean;
+  statusMessage?: string | null;
+}
+
+export interface RuntimeEnvironmentInfo {
+  os: string;
+  arch: string;
+  webkitDmabufDisabled: boolean;
+  webkitDmabufHint?: string | null;
+  webview2Hint?: string | null;
+}
+
+export interface HealthResponse {
+  status: string;
+  version?: string;
+  pid?: number;
+}
+
+/* ==================== Knowledge Bases ==================== */
+
+export interface KbSummaryItem {
+  name: string;
+  path: string;
+  document_count: number;
+  last_compile?: string | null;
+  has_raw: boolean;
+}
+
+export interface KbListResponse {
+  root: string;
+  knowledge_bases: KbSummaryItem[];
+}
+
+export interface InitResponse {
+  kb: string;
+  created: boolean;
+  message: string;
+}
+
+export interface StatusResponse {
+  publication_id?: string | null;
+  needs_refresh: Record<string, unknown>;
+  directories: Record<string, number>;
+  raw_count: number;
+  total_indexed: number;
+  last_compile?: string | null;
+  last_lint?: string | null;
+}
+
+export interface DocumentItem {
+  hash: string;
+  name: string;
+  type: string;
+  display_type: string;
+  pages?: number | null;
+  source_id?: string | null;
+  source_revision_id?: string | null;
+  status?: string | null;
+  message?: string | null;
+  original_path?: string | null;
+  validity?: string;
+}
+
+export interface ListResponse {
+  publication_id?: string | null;
+  documents: DocumentItem[];
+  document_count: number;
+  summaries: string[];
+  concepts: string[];
+  entities: string[];
+  reports: string[];
+}
+
+export interface KbIntegrityReport {
+  kb: string;
+  healthy: boolean;
+  missing_wal_shm: boolean;
+  needs_repair_flag: boolean;
+  issues: string[];
+  recommended_action?: string | null;
+}
+
+/* ==================== Runtime Tasks & Diagnostics ==================== */
+
+export type DocumentFinalStatus =
+  | "PENDING"
+  | "RUNNING"
+  | "SUCCEEDED"
+  | "SUCCEEDED_WITH_WARNINGS"
+  | "PARTIAL_PUBLISHED"
+  | "RETAINED_ONLY"
+  | "FAILED"
+  | "SKIPPED";
+
+export interface DeferredPageItem {
+  page_path: string;
+  title?: string | null;
+  reason: string;
+  stage?: PipelineStage;
+  recoverable: boolean;
+  retry_count?: number;
+}
+
+export interface SourceDiagnosticsResponse {
+  kb: string;
+  source_id: string;
+  source_name?: string;
+  final_status?: DocumentFinalStatus;
+  diagnostics: DiagnosticItem[];
+  deferred_pages: DeferredPageItem[];
+  updated_at?: string | null;
+}
+
+export interface RuntimeTaskUnit {
+  source_id: string;
+  name: string;
+  input_path?: string | null;
+  stage?: PipelineStage | null;
+  status: DocumentFinalStatus | string;
+  progress?: EventProgress | null;
+  usage?: EventUsage | null;
+  diagnostics: DiagnosticItem[];
+  deferred_pages: DeferredPageItem[];
+  message?: string | null;
+  last_heartbeat_at?: string | null;
+}
+
+export interface RuntimeTaskDetail {
+  task_id: string;
+  kb: string;
+  kind: string;
+  status: "queued" | "running" | "paused" | "completed" | "partial" | "failed" | "stopped" | string;
+  created_at?: string;
+  updated_at?: string;
+  progress?: EventProgress | null;
+  usage?: EventUsage | null;
+  units: RuntimeTaskUnit[];
+  summary?: {
+    total: number;
+    succeeded: number;
+    auto_repaired: number;
+    soft_warnings: number;
+    deferred_pages: number;
+    failed: number;
+  };
+}
+
+export interface ImportLocalRequest {
+  kb: string;
+  paths?: string[];
+  urls?: string[];
+  recursive?: boolean;
+  validation_mode?: ValidationMode;
+}
+
+export interface ImportLocalResponse {
+  task_id: string;
+  kb: string;
+  status: string;
+  accepted_count: number;
+  message?: string;
+}
+
+export interface WatchEventItem {
+  ts: number;
+  event: string;
+  data: Record<string, unknown>;
+}
+
+export interface WatchStatusResponse {
+  kb: string;
+  active: boolean;
+  started_at?: number | null;
+  raw_dir?: string | null;
+  debounce?: number | null;
+  counters: Record<string, number>;
+  recent_events: WatchEventItem[];
+}
+
+/* ==================== Wiki Pages & Sources ==================== */
+
+export interface PageResponse {
+  publication_id?: string | null;
+  version?: string | null;
+  path: string;
+  content: string;
+  validity: string;
+  knowledge_revision_id?: string | null;
+  source_revision_ids?: string[];
+}
+
+export interface PageLinksResponse {
+  publication_id?: string | null;
+  status: string;
+  target: string;
+  outlinks: string[];
+  backlinks: string[];
+}
+
+export interface PageEditResponse {
+  publication_id?: string | null;
+  version?: string | null;
+  status: string;
+  target: string;
+  ghosts_stripped: string[];
+  content?: string | null;
+}
+
+export interface DocumentSourceResponse {
+  hash: string;
+  name: string;
+  doc_name: string;
+  type: string;
+  format: string;
+  content: string;
+  pages?: number | null;
+  page_range?: number[];
+  source_id?: string | null;
+  unit_revision_id?: string | null;
+  images?: Array<{ path?: string; page?: number; caption?: string }>;
+  content_state?: string;
+  message?: string | null;
+}
+
+/* ==================== Chat ==================== */
+
+export interface ChatSessionItem {
+  view_id?: string;
+  id: string;
+  title: string;
+  turn_count: number;
+  updated_at: string;
+  model: string;
+  version?: string;
+}
+
+export interface ChatSessionListResponse {
+  kb: string;
+  sessions: ChatSessionItem[];
+  next_after?: string | null;
+}
+
+export interface ChatTraceStep {
+  kind: "text" | "tool" | string;
+  text?: string | null;
+  name?: string | null;
+  arguments?: string | null;
+}
+
+export interface ChatSessionLoadResponse {
+  session_id: string;
+  title: string;
+  turn_count: number;
+  user_turns: string[];
+  assistant_texts: string[];
+  answer_outcomes?: Array<string | null>;
+  assistant_traces?: ChatTraceStep[][];
+  version: string;
+}
+
+export interface ChatResponse {
+  session_id: string;
+  answer: string;
+  turn_count: number;
+  usage?: Record<string, number | null> | null;
+  answer_outcome?: "answered" | "partial" | "insufficient_evidence" | "evidence_rejected" | null;
+}
+
+/* ==================== Graph ==================== */
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: string;
+  description: string;
+  sources: string[];
+  out: number;
+  in: number;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+}
+
+export interface GraphResponse {
+  publication_id?: string | null;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  types: string[];
+}
+
+/* ==================== Lint & Studio ==================== */
+
+export interface LintResponse {
+  skipped: boolean;
+  reason?: string | null;
+  message: string;
+  structural_report?: string | null;
+  knowledge_report?: string | null;
+  report_path?: string | null;
+  lint_files_changed?: number | null;
+  lint_ghosts_removed?: number | null;
+  quality?: string[];
+  unfinished?: string[];
+}
+
+export interface DeckListResponse {
+  decks: Array<{ name: string }>;
+}
+
+export interface DeckResponse {
+  name: string;
+  status: string;
+  path: string;
+}
+
+export interface SkillListResponse {
+  skills: Array<{ name: string }>;
+}
+
+export interface SkillResponse {
+  name: string;
+  status: string;
+  path: string;
+}
+
+/* ==================== Settings & Connections ==================== */
+
+export interface GlobalConfigResponse {
+  model: string;
+  language: string;
+  pageindex_threshold: number;
+  pdf_short_max_pages: number;
+  office_runtime_path?: string | null;
+  office_timeout_seconds: number;
+  download_remote_assets: boolean;
+  entity_types: string[];
+  kb_root: string;
+  kb_root_env_pinned: boolean;
+  openai_api_base?: string | null;
+  has_api_key: boolean;
+  ocr_has_key?: boolean;
+  vision_has_key?: boolean;
+}
+
+export interface KbConfigResponse {
+  model: string;
+  language: string;
+  pageindex_threshold: number;
+  pdf_short_max_pages: number;
+  office_runtime_path?: string | null;
+  office_timeout_seconds: number;
+  download_remote_assets: boolean;
+  entity_types: string[];
+  openai_api_base?: string | null;
+  has_api_key: boolean;
+  sources: Record<string, "kb" | "global" | "default">;
+  global_values: Record<string, unknown>;
+}
+
+export interface ModelPreset {
+  id: string;
+  label: string;
+  model: string;
+  openai_api_base?: string | null;
+  description?: string;
+}
+
+export interface ModelProbeResult {
+  ok: boolean;
+  latency_ms?: number | null;
+  model?: string;
+  message: string;
+  supports_tools?: boolean;
+}
+
+export type NavSection =
+  | "overview"
+  | "import"
+  | "wiki"
+  | "chat"
+  | "graph"
+  | "lint"
+  | "studio"
+  | "settings";
