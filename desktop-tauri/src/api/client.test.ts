@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, UltraKbClient } from "./client";
+import { ApiError, normalizeRuntimeTask, UltraKbClient } from "./client";
 import type { SidecarConnection } from "./types";
 
 const mockConn: SidecarConnection = {
@@ -237,6 +237,187 @@ describe("UltraKbClient", () => {
       "POST http://127.0.0.1:9123/api/v1/parsers/probe",
       "GET http://127.0.0.1:9123/api/v1/connections/templates",
       "POST http://127.0.0.1:9123/api/v1/admin/kb/recover",
+    ]);
+  });
+
+  it("normalizes backend task `results` (preferring results over units) and maps UnitResult fields", () => {
+    const task = normalizeRuntimeTask({
+      id: "task-abc123",
+      kb_dir: "/workspace/my-kb",
+      operation: "ImportFile",
+      state: "partial",
+      stage: "compiling",
+      total: 2,
+      succeeded: 1,
+      failed: 1,
+      results: [
+        {
+          status: "completed",
+          resources: ["sources/attention.pdf"],
+          quality: [],
+          import_units: [
+            {
+              unit_id: "src-att-1",
+              name: "attention.pdf",
+              status: "completed",
+              completed_stages: ["converting", "indexing", "compiling"],
+            },
+          ],
+        },
+        {
+          source_id: "src-err-2",
+          label: "broken.docx",
+          status: "failed",
+          stage: "parsing",
+          error: "Unsupported legacy binary format",
+        },
+      ],
+    });
+
+    expect(task.task_id).toBe("task-abc123");
+    expect(task.kb).toBe("my-kb");
+    expect(task.status).toBe("partial");
+    expect(task.units).toHaveLength(2);
+    expect(task.units[0]).toMatchObject({
+      source_id: "src-att-1",
+      name: "attention.pdf",
+      status: "SUCCEEDED",
+      stage: "compiling_pages",
+      input_path: "sources/attention.pdf",
+    });
+    expect(task.units[1]).toMatchObject({
+      source_id: "src-err-2",
+      name: "broken.docx",
+      status: "FAILED",
+      stage: "parsing",
+      message: "Unsupported legacy binary format",
+    });
+
+    // Backward-compatible fallback to `units` when `results` is absent
+    const legacyTask = normalizeRuntimeTask({
+      task_id: "task-legacy",
+      kb: "demo",
+      status: "running",
+      units: [{ source_id: "s-1", name: "a.md", status: "RUNNING", stage: "indexing" }],
+    });
+    expect(legacyTask.units).toHaveLength(1);
+    expect(legacyTask.units[0].source_id).toBe("s-1");
+    expect(legacyTask.units[0].status).toBe("RUNNING");
+  });
+
+  it("streamChat parses CRLF (\\r\\n) and chunk-split SSE frames via shared parseSseFrames", async () => {
+    const encoder = new TextEncoder();
+    const chunks = [
+      `: keep-alive\r\n\r\nevent: chat.delta\r\ndata: {"type":"chat.delta","de`,
+      `lta":"Chunk1 "}\r\n\r\nevent: chat.delta\r\ndata: {"type":"chat.delta","delta":"Chunk2"}\r\n\r\n`,
+      `event: chat.final\r\ndata: {"type":"chat.final","session_id":"sess-crlf","answer_outcome":"answered"}\r\n\r\n`,
+    ];
+
+    const fetchImpl = vi.fn(async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of chunks) {
+            controller.enqueue(encoder.encode(chunk));
+          }
+          controller.close();
+        },
+      });
+      return new Response(body, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    });
+
+    const client = new UltraKbClient({
+      connectionProvider: async () => mockConn,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    let answer = "";
+    let finalOutcome = "";
+    let finalSession = "";
+    await client.streamChat(
+      { kb: "demo", message: "test crlf" },
+      {
+        onDelta: (chunk) => {
+          answer += chunk;
+        },
+        onFinal: (data) => {
+          finalSession = data.session_id ?? "";
+          finalOutcome = data.answer_outcome ?? "";
+        },
+      },
+    );
+
+    expect(answer).toBe("Chunk1 Chunk2");
+    expect(finalSession).toBe("sess-crlf");
+    expect(finalOutcome).toBe("answered");
+  });
+
+  it("calls admin citation verify and batch-remove preview endpoints", async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({
+        url,
+        method: init?.method,
+        body: typeof init?.body === "string" ? init.body : undefined,
+      });
+      if (url.includes("/api/v1/admin/citations/verify")) {
+        return new Response(
+          JSON.stringify({
+            kb: "demo",
+            content: "Verified excerpt text",
+            note: "生成时原文版本",
+            assets: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/v1/admin/batch-remove/preview")) {
+        return new Response(
+          JSON.stringify({
+            kb_dir: "/tmp/demo",
+            view_id: "legacy",
+            identities: [{ kind: "source", value: "src-1" }],
+            names: ["doc1.pdf"],
+            version: "v1",
+            affected_pages: ["summaries/doc1.md"],
+            lose_all_sources: ["summaries/doc1.md"],
+            originals: ["raw/doc1.pdf"],
+            retained: [],
+            references_complete: true,
+            keep_raw: false,
+            keep_empty: false,
+            encoded_preview: "{}",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+
+    const client = new UltraKbClient({
+      connectionProvider: async () => mockConn,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const verified = await client.verifyCitation({
+      kb: "demo",
+      historical_unknown: true,
+      reference: { path: "summaries/doc1.md", view_id: "legacy" },
+    });
+    expect(verified.content).toBe("Verified excerpt text");
+
+    const preview = await client.previewBatchRemoval({
+      kb: "demo",
+      source_ids: ["src-1"],
+    });
+    expect(preview.lose_all_sources).toEqual(["summaries/doc1.md"]);
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "POST http://127.0.0.1:9123/api/v1/admin/citations/verify",
+      "POST http://127.0.0.1:9123/api/v1/admin/batch-remove/preview",
     ]);
   });
 });

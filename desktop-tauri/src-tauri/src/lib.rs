@@ -9,8 +9,9 @@ use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let sidecar_manager = SidecarManager::start_or_attach();
+    let sidecar_manager = SidecarManager::new_deferred();
     let protocol_sidecar = sidecar_manager.clone();
+    let setup_sidecar = sidecar_manager.clone();
 
     let app = tauri::Builder::default()
         .manage(sidecar_manager)
@@ -22,7 +23,9 @@ pub fn run() {
         .register_uri_scheme_protocol("ultrakb-asset", move |_ctx, request| {
             handle_asset_protocol(&protocol_sidecar, request)
         })
-        .setup(|app| {
+        .setup(move |app| {
+            let resource_dir = app.path().resource_dir().ok();
+            setup_sidecar.initialize(resource_dir);
             // System tray setup is best-effort on headless Linux environments.
             let _ = tray::setup_tray(app.handle());
             Ok(())

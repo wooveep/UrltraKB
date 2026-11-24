@@ -1,8 +1,15 @@
+import { parseSseFrames } from "./events";
+import { normalizeRuntimeTask } from "./taskNormalizer";
 import { resolveSidecarConnection, restartSidecarHost } from "./tauriBridge";
 import type {
+  BatchRemovalPreviewRequest,
+  BatchRemovalPreviewResponse,
   ChatResponse,
   ChatSessionListResponse,
   ChatSessionLoadResponse,
+  CitationExtractResponse,
+  CitationVerifyRequest,
+  CitationVerifyResponse,
   ConnectionStateResponse,
   ConnectionTemplate,
   DeckListResponse,
@@ -29,7 +36,6 @@ import type {
   RetrySourcePagesResponse,
   RetryTaskResponse,
   RuntimeTaskDetail,
-  RuntimeTaskUnit,
   SidecarConnection,
   SkillListResponse,
   SkillResponse,
@@ -40,36 +46,7 @@ import type {
   WatchStatusResponse,
 } from "./types";
 
-function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskDetail {
-  const taskId = String(raw.task_id ?? raw.id ?? "");
-  const kbDir = typeof raw.kb_dir === "string" ? raw.kb_dir : "";
-  const kb =
-    typeof raw.kb === "string" && raw.kb
-      ? raw.kb
-      : kbDir.split(/[\\/]/).filter(Boolean).pop() ?? kbDir;
-  const kind = String(raw.kind ?? raw.operation ?? "import");
-  const status = String(raw.status ?? raw.state ?? "queued");
-  const units: RuntimeTaskUnit[] = Array.isArray(raw.units)
-    ? (raw.units as RuntimeTaskUnit[])
-    : [];
-  return {
-    task_id: taskId,
-    kb,
-    kind,
-    status,
-    created_at:
-      typeof raw.created_at === "string"
-        ? raw.created_at
-        : typeof raw.started_at === "string"
-          ? raw.started_at
-          : undefined,
-    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
-    progress: (raw.progress as RuntimeTaskDetail["progress"]) ?? null,
-    usage: (raw.usage as RuntimeTaskDetail["usage"]) ?? null,
-    units,
-    summary: (raw.summary as RuntimeTaskDetail["summary"]) ?? undefined,
-  };
-}
+export { normalizeRuntimeTask };
 
 export class ApiError extends Error {
   readonly status: number;
@@ -236,6 +213,24 @@ export class UltraKbClient {
         run_repair: true,
         ...payload,
       },
+    });
+  }
+
+  previewBatchRemoval(payload: BatchRemovalPreviewRequest): Promise<BatchRemovalPreviewResponse> {
+    return this.request<BatchRemovalPreviewResponse>("POST", "/api/v1/admin/batch-remove/preview", {
+      body: payload,
+    });
+  }
+
+  extractCitations(markdown: string): Promise<CitationExtractResponse> {
+    return this.request<CitationExtractResponse>("POST", "/api/v1/admin/citations/extract", {
+      body: { markdown },
+    });
+  }
+
+  verifyCitation(payload: CitationVerifyRequest): Promise<CitationVerifyResponse> {
+    return this.request<CitationVerifyResponse>("POST", "/api/v1/admin/citations/verify", {
+      body: payload,
     });
   }
 
@@ -422,6 +417,7 @@ export class UltraKbClient {
 
   /**
    * Stream chat over SSE via POST /api/v1/chat with stream: true.
+   * Reuses the shared `parseSseFrames` parser (including `\r\n` normalization).
    */
   async streamChat(
     payload: { kb: string; message: string; session_id?: string | null },
@@ -466,54 +462,61 @@ export class UltraKbClient {
       return;
     }
 
+    const dispatchFrame = (eventName: string | undefined, raw: string) => {
+      if (!raw || raw === "[DONE]") return;
+      try {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const type = (parsed.type as string) || eventName || "";
+        if (type === "delta" || type === "chat.delta" || typeof parsed.delta === "string") {
+          const text =
+            (parsed.delta as string) ??
+            (parsed.text as string) ??
+            (parsed.message as string) ??
+            "";
+          if (text) handlers.onDelta(text);
+        } else if (type === "tool" || type === "chat.tool_call" || typeof parsed.name === "string") {
+          handlers.onToolCall?.(
+            String(parsed.name ?? "tool"),
+            typeof parsed.arguments === "string"
+              ? parsed.arguments
+              : parsed.arguments
+                ? JSON.stringify(parsed.arguments)
+                : undefined,
+          );
+        } else if (type === "done" || type === "chat.final" || typeof parsed.answer === "string") {
+          handlers.onFinal?.(parsed as Partial<ChatResponse>);
+        }
+      } catch {
+        handlers.onDelta(raw);
+      }
+    };
+
     const reader = res.body.getReader();
     const decoder = new TextDecoder("utf-8");
     let buffer = "";
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split("\n\n");
-      buffer = frames.pop() ?? "";
-
-      for (const frame of frames) {
-        const lines = frame.split("\n");
-        let eventName = "";
-        const dataLines: string[] = [];
-        for (const line of lines) {
-          if (line.startsWith("event:")) eventName = line.slice(6).trim();
-          else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
-        }
-        if (!dataLines.length) continue;
-        const raw = dataLines.join("\n");
-        if (raw === "[DONE]") continue;
-        try {
-          const parsed = JSON.parse(raw) as Record<string, unknown>;
-          const type = (parsed.type as string) || eventName;
-          if (type === "delta" || type === "chat.delta" || typeof parsed.delta === "string") {
-            const text =
-              (parsed.delta as string) ??
-              (parsed.text as string) ??
-              (parsed.message as string) ??
-              "";
-            if (text) handlers.onDelta(text);
-          } else if (type === "tool" || type === "chat.tool_call" || typeof parsed.name === "string") {
-            handlers.onToolCall?.(
-              String(parsed.name ?? "tool"),
-              typeof parsed.arguments === "string"
-                ? parsed.arguments
-                : parsed.arguments
-                  ? JSON.stringify(parsed.arguments)
-                  : undefined,
-            );
-          } else if (type === "done" || type === "chat.final" || typeof parsed.answer === "string") {
-            handlers.onFinal?.(parsed as Partial<ChatResponse>);
-          }
-        } catch {
-          handlers.onDelta(raw);
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const { frames, remainder } = parseSseFrames(buffer);
+        buffer = remainder;
+        for (const frame of frames) {
+          dispatchFrame(frame.event, frame.data);
         }
       }
+
+      // Flush any complete trailing frame when stream closes without a trailing blank line
+      const trailing = buffer.trim();
+      if (trailing) {
+        const { frames } = parseSseFrames(`${buffer}\n\n`);
+        for (const frame of frames) {
+          dispatchFrame(frame.event, frame.data);
+        }
+      }
+    } finally {
+      reader.releaseLock();
     }
   }
 

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  highlightCodeWithShiki,
   MarkdownRenderer,
   renderMarkdownToHtml,
   rewriteAssetImageSrc,
@@ -86,5 +87,27 @@ describe("MarkdownRenderer & asset rewriting", () => {
 
     await user.click(screen.getByRole("button", { name: "核对出处 2" }));
     expect(onCitationClick).toHaveBeenCalledWith(2);
+  });
+
+  it("highlights known languages with Shiki and gracefully falls back for unknown or plain text", async () => {
+    const lightHtml = await highlightCodeWithShiki("const x = 42;", "ts", "light");
+    expect(lightHtml).toContain("shiki");
+    expect(lightHtml).toContain("github-light");
+
+    const darkHtml = await highlightCodeWithShiki("const x = 42;", "ts", "dark");
+    expect(darkHtml).toContain("shiki");
+    expect(darkHtml).toContain("github-dark");
+
+    // Plain text and unknown languages return null so escaped <pre><code> fallback stays intact
+    expect(await highlightCodeWithShiki("plain notes", "text", "light")).toBeNull();
+    expect(await highlightCodeWithShiki("some code", "unknown-fake-lang-xyz", "dark")).toBeNull();
+
+    render(
+      <MarkdownRenderer
+        kb="demo"
+        content={"```unknown-fake-lang-xyz\nhello_fallback()\n```"}
+      />,
+    );
+    expect(screen.getByText("hello_fallback()")).toBeInTheDocument();
   });
 });

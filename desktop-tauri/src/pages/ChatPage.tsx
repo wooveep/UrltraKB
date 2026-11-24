@@ -1,27 +1,20 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   FileSearch,
   MessageSquare,
   MessageSquarePlus,
-  Search,
   Send,
   Sparkles,
   Trash2,
   Wrench,
-  X,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import { apiClient } from "../api/client";
-import { buildAssetUrl } from "../api/tauriBridge";
 import type { ChatTraceStep, DocumentItem } from "../api/types";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
-import { Badge, Button, EmptyState, SkeletonBlock } from "../components/ui";
+import { SourceVerificationDrawer } from "../components/SourceVerificationDrawer";
+import { Badge, Button, EmptyState } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 
 interface ChatMessageItem {
@@ -39,25 +32,6 @@ const OUTCOME_LABELS: Record<string, { label: string; tone: "repaired" | "warnin
   evidence_rejected: { label: "证据冲突", tone: "error" },
 };
 
-function highlightText(content: string, keyword: string): React.ReactNode {
-  const q = keyword.trim();
-  if (!q) return content;
-  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const parts = content.split(new RegExp(`(${escaped})`, "gi"));
-  return parts.map((part, idx) =>
-    part.toLowerCase() === q.toLowerCase() ? (
-      <mark
-        key={idx}
-        className="rounded bg-[var(--status-warning-soft)] px-0.5 text-[var(--text-primary)] ring-1 ring-[var(--status-warning-border)]"
-      >
-        {part}
-      </mark>
-    ) : (
-      part
-    ),
-  );
-}
-
 export const ChatPage: React.FC = () => {
   const { activeKb, connection, navigateToWikiPage, pushToast } = useAppStore();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -66,13 +40,13 @@ export const ChatPage: React.FC = () => {
   const [streaming, setStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Right-side On-Demand Source Verification Drawer
+  // Right-side On-Demand Source & Citation Verification Drawer
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<DocumentItem | null>(null);
   const [sourcePage, setSourcePage] = useState(1);
-  const [zoomScale, setZoomScale] = useState<100 | 125 | 150>(100);
-  const [highlightQuery, setHighlightQuery] = useState("");
   const [anchorMessageId, setAnchorMessageId] = useState<string | null>(null);
+  const [anchorMessageContent, setAnchorMessageContent] = useState("");
+  const [selectedCitationIndex, setSelectedCitationIndex] = useState<number | null>(null);
 
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -87,18 +61,6 @@ export const ChatPage: React.FC = () => {
     queryKey: ["kb-docs", activeKb],
     queryFn: () => apiClient.listDocuments(activeKb),
     enabled: Boolean(activeKb),
-    retry: false,
-  });
-
-  const sourcePageQuery = useQuery({
-    queryKey: ["doc-source-page", activeKb, selectedDoc?.hash, sourcePage],
-    queryFn: () =>
-      apiClient.readDocumentSource({
-        kb: activeKb,
-        hash: selectedDoc!.hash,
-        pages: `${sourcePage}-${sourcePage}`,
-      }),
-    enabled: Boolean(drawerOpen && activeKb && selectedDoc),
     retry: false,
   });
 
@@ -132,14 +94,18 @@ export const ChatPage: React.FC = () => {
     setMessages([]);
   }, [activeKb]);
 
-  const openVerificationDrawer = (msgId?: string, pageHint?: number) => {
-    if (msgId) setAnchorMessageId(msgId);
+  const openVerificationDrawer = (msg?: ChatMessageItem, citationNum?: number) => {
+    if (msg) {
+      setAnchorMessageId(msg.id);
+      setAnchorMessageContent(msg.content);
+    }
+    setSelectedCitationIndex(citationNum ?? null);
     setDrawerOpen(true);
     if (!selectedDoc && docsQuery.data?.documents.length) {
       setSelectedDoc(docsQuery.data.documents[0]);
     }
-    if (pageHint && pageHint >= 1) {
-      setSourcePage(pageHint);
+    if (citationNum && citationNum >= 1) {
+      setSourcePage(citationNum);
     }
   };
 
@@ -226,13 +192,6 @@ export const ChatPage: React.FC = () => {
       });
     }
   };
-
-  const totalPages = sourcePageQuery.data?.pages ?? selectedDoc?.pages ?? 1;
-  const renderedSourceText = useMemo(
-    () =>
-      highlightText(sourcePageQuery.data?.content || "该页无提取文本", highlightQuery),
-    [sourcePageQuery.data?.content, highlightQuery],
-  );
 
   return (
     <div className="flex h-full min-h-0 gap-3">
@@ -325,7 +284,7 @@ export const ChatPage: React.FC = () => {
               <EmptyState
                 icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
                 title="基于 PageIndex 树索引与 Wiki 知识库提问"
-                description="支持流式推理回答、可折叠 Agent 检索工具轨迹、以及点击出处编号 [1] 滑出右侧原文按页核对抽屉。"
+                description="支持流式推理回答、可折叠 Agent 检索工具轨迹、以及点击出处编号 [1] 滑出右侧原文引文核验抽屉。"
               />
             </div>
           ) : (
@@ -347,7 +306,6 @@ export const ChatPage: React.FC = () => {
                       </div>
                     ) : (
                       <div className="w-full space-y-2.5">
-                        {/* Collapsible Agent Tool Timeline Pill */}
                         {toolTraces.length > 0 && (
                           <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 text-xs">
                             <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 font-medium text-[var(--text-secondary)]">
@@ -379,7 +337,6 @@ export const ChatPage: React.FC = () => {
                           </details>
                         )}
 
-                        {/* Frameless Editorial AI Response */}
                         <div className="pl-0.5">
                           <MarkdownRenderer
                             content={msg.content || (streaming ? "正在检索知识库并组织回答..." : "")}
@@ -387,11 +344,10 @@ export const ChatPage: React.FC = () => {
                             apiBaseUrl={connection?.baseUrl}
                             enableCitations
                             onWikilinkClick={(target) => navigateToWikiPage(target)}
-                            onCitationClick={(num) => openVerificationDrawer(msg.id, num)}
+                            onCitationClick={(num) => openVerificationDrawer(msg, num)}
                           />
                         </div>
 
-                        {/* Outcome & Source Check Bar */}
                         {msg.outcome && (
                           <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--border-subtle)] pt-2 text-[11px]">
                             <Badge tone={outcomeMeta?.tone ?? "neutral"} dot>
@@ -399,7 +355,7 @@ export const ChatPage: React.FC = () => {
                             </Badge>
                             <button
                               type="button"
-                              onClick={() => openVerificationDrawer(msg.id)}
+                              onClick={() => openVerificationDrawer(msg)}
                               className="inline-flex cursor-pointer items-center gap-1 font-medium text-[var(--accent)] hover:underline"
                             >
                               <FileSearch className="h-3 w-3" aria-hidden="true" />
@@ -454,171 +410,21 @@ export const ChatPage: React.FC = () => {
         </form>
       </div>
 
-      {/* Right Slide-in Drawer: On-Demand Per-Page Source Verification */}
       {drawerOpen && (
-        <aside
-          aria-label="原文核对抽屉"
-          className="ukb-card flex w-[360px] shrink-0 flex-col overflow-hidden rounded-xl"
-        >
-          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <FileSearch className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              <span className="text-xs font-semibold text-[var(--text-primary)]">原文按页核对</span>
-            </div>
-            <div className="flex items-center gap-1">
-              {anchorMessageId && (
-                <button
-                  type="button"
-                  onClick={scrollBackToAnswer}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
-                >
-                  <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-                  返回回答
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="关闭原文核对抽屉"
-                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* Document Selector, Page Stepper, Zoom & Highlight */}
-          <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3">
-            <select
-              aria-label="选择已入库原文档"
-              value={selectedDoc?.hash ?? ""}
-              onChange={(e) => {
-                const found =
-                  docsQuery.data?.documents.find((d) => d.hash === e.target.value) ?? null;
-                setSelectedDoc(found);
-                setSourcePage(1);
-              }}
-              className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
-            >
-              <option value="">选择已入库文档...</option>
-              {(docsQuery.data?.documents ?? []).map((doc) => (
-                <option key={doc.hash} value={doc.hash}>
-                  {doc.name} {doc.pages ? `(${doc.pages}页)` : ""}
-                </option>
-              ))}
-            </select>
-
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  disabled={sourcePage <= 1}
-                  onClick={() => setSourcePage((p) => Math.max(1, p - 1))}
-                  aria-label="上一页"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-                <span className="px-2 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
-                  {sourcePage} / {Math.max(1, totalPages)}
-                </span>
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  disabled={sourcePage >= totalPages}
-                  onClick={() => setSourcePage((p) => Math.min(totalPages, p + 1))}
-                  aria-label="下一页"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </div>
-
-              <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-[10px] tabular-nums">
-                <button
-                  type="button"
-                  onClick={() => setZoomScale((z) => (z === 150 ? 125 : 100))}
-                  aria-label="缩小原文视图"
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded hover:bg-[var(--bg-surface)]"
-                >
-                  <ZoomOut className="h-3 w-3" aria-hidden="true" />
-                </button>
-                <span className="px-1 font-mono text-[var(--text-secondary)]">{zoomScale}%</span>
-                <button
-                  type="button"
-                  onClick={() => setZoomScale((z) => (z === 100 ? 125 : 150))}
-                  aria-label="放大原文视图"
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded hover:bg-[var(--bg-surface)]"
-                >
-                  <ZoomIn className="h-3 w-3" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={highlightQuery}
-                onChange={(e) => setHighlightQuery(e.target.value)}
-                placeholder="高亮当前页关键词..."
-                aria-label="高亮当前页原文关键词"
-                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-1 pl-8 pr-2.5 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-              />
-            </div>
-          </div>
-
-          {/* Page Content Preview */}
-          <div className="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
-            {sourcePageQuery.isLoading ? (
-              <SkeletonBlock lines={7} />
-            ) : sourcePageQuery.data ? (
-              <>
-                {(sourcePageQuery.data.images ?? []).map((img, idx) =>
-                  img.path &&
-                  sourcePageQuery.data?.source_id &&
-                  sourcePageQuery.data?.unit_revision_id ? (
-                    <div
-                      key={idx}
-                      className="overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
-                    >
-                      <img
-                        src={buildAssetUrl(
-                          "/api/v1/document/source-image",
-                          {
-                            kb: activeKb,
-                            source_id: sourcePageQuery.data.source_id,
-                            unit_revision_id: sourcePageQuery.data.unit_revision_id,
-                            path: img.path,
-                          },
-                          connection?.baseUrl,
-                        )}
-                        alt={img.caption || `第 ${sourcePage} 页原件预览`}
-                        style={{ width: `${zoomScale}%`, maxWidth: "none" }}
-                        className="block rounded-lg"
-                      />
-                    </div>
-                  ) : null,
-                )}
-                <pre
-                  style={{ fontSize: `${Math.round((12 * zoomScale) / 100)}px` }}
-                  className="whitespace-pre-wrap font-sans leading-relaxed text-[var(--text-secondary)]"
-                >
-                  {renderedSourceText}
-                </pre>
-              </>
-            ) : (
-              <EmptyState
-                compact
-                icon={<FileSearch className="h-4 w-4" aria-hidden="true" />}
-                title="选择文档按页核对"
-                description="仅按需加载当前单页内容与图像，保障百页 PDF 低内存流畅浏览。"
-              />
-            )}
-          </div>
-        </aside>
+        <SourceVerificationDrawer
+          activeKb={activeKb}
+          apiBaseUrl={connection?.baseUrl}
+          documents={docsQuery.data?.documents ?? []}
+          selectedDoc={selectedDoc}
+          onSelectDoc={setSelectedDoc}
+          sourcePage={sourcePage}
+          onSourcePageChange={setSourcePage}
+          anchorMessageId={anchorMessageId}
+          anchorMessageContent={anchorMessageContent}
+          selectedCitationIndex={selectedCitationIndex}
+          onScrollBackToAnswer={scrollBackToAnswer}
+          onClose={() => setDrawerOpen(false)}
+        />
       )}
     </div>
   );

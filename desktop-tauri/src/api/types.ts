@@ -186,6 +186,9 @@ export interface RuntimeEnvironmentInfo {
   arch: string;
   webkitDmabufDisabled: boolean;
   webkitDmabufHint?: string | null;
+  webview2Installed?: boolean | null;
+  webview2Version?: string | null;
+  webview2DownloadUrl?: string | null;
   webview2Hint?: string | null;
 }
 
@@ -279,6 +282,56 @@ export interface KbRecoverResponse {
   messages: string[];
   issues: string[];
   projection_status?: string | null;
+}
+
+export interface BatchRemovalPreviewRequest {
+  kb: string;
+  source_ids: string[];
+  view_id?: string | null;
+  keep_raw?: boolean;
+  keep_empty?: boolean;
+}
+
+export interface BatchRemovalPreviewResponse {
+  kb_dir: string;
+  view_id: string;
+  identities: Array<{ kind: string; value: string }>;
+  names: string[];
+  version: string;
+  affected_pages: string[];
+  lose_all_sources: string[];
+  originals: string[];
+  retained: string[];
+  references_complete: boolean;
+  keep_raw: boolean;
+  keep_empty: boolean;
+  legacy_deleted?: string[];
+  legacy_modified?: string[];
+  legacy_retained?: string[];
+  legacy_empty?: string[];
+  encoded_preview: string;
+}
+
+export interface CitationExtractTarget {
+  target: string;
+  path: string;
+}
+
+export interface CitationExtractResponse {
+  targets: CitationExtractTarget[];
+}
+
+export interface CitationVerifyRequest {
+  kb: string;
+  reference: Record<string, unknown>;
+  historical_unknown?: boolean;
+}
+
+export interface CitationVerifyResponse {
+  kb: string;
+  content: string;
+  note: string;
+  assets: unknown;
 }
 
 /* ==================== Runtime Tasks & Diagnostics ==================== */

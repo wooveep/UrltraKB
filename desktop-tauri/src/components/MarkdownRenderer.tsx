@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import MarkdownIt from "markdown-it";
 import katex from "katex";
 import { buildAssetUrl } from "../api/tauriBridge";
-import { useAppStore } from "../store/useAppStore";
+import { useAppStore, type ResolvedTheme } from "../store/useAppStore";
 
 export interface MarkdownRendererProps {
   content: string;
@@ -20,6 +20,63 @@ function escapeHtml(text: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+const PLAIN_TEXT_LANGS = new Set(["", "text", "txt", "plain", "plaintext"]);
+
+type ShikiHighlighter = Awaited<ReturnType<(typeof import("shiki"))["createHighlighter"]>>;
+let shikiHighlighterPromise: Promise<ShikiHighlighter> | null = null;
+
+async function getShikiHighlighter(): Promise<ShikiHighlighter> {
+  if (!shikiHighlighterPromise) {
+    shikiHighlighterPromise = import("shiki").then(({ createHighlighter, createJavaScriptRegexEngine }) =>
+      createHighlighter({
+        themes: ["github-light", "github-dark"],
+        langs: [],
+        engine: createJavaScriptRegexEngine(),
+      }),
+    );
+  }
+  return shikiHighlighterPromise;
+}
+
+/**
+ * Highlight code asynchronously using Shiki's pure-JS regex engine (CSP-safe, no WASM)
+ * with light/dark dual-theme support.
+ * Returns `null` for plain text, unknown languages, or restricted environments so
+ * callers cleanly retain the escaped `<pre><code>` fallback.
+ */
+export async function highlightCodeWithShiki(
+  code: string,
+  lang: string,
+  theme: ResolvedTheme,
+): Promise<string | null> {
+  const normalizedLang = lang.trim().toLowerCase();
+  if (PLAIN_TEXT_LANGS.has(normalizedLang)) {
+    return null;
+  }
+
+  try {
+    const shiki = await import("shiki");
+    if (!(normalizedLang in shiki.bundledLanguages)) {
+      return null;
+    }
+
+    const langKey = normalizedLang as keyof typeof shiki.bundledLanguages;
+    const highlighter = await getShikiHighlighter();
+    const loaded = highlighter.getLoadedLanguages();
+    if (!loaded.includes(langKey)) {
+      await highlighter.loadLanguage(langKey);
+    }
+
+    const shikiTheme = theme === "dark" ? "github-dark" : "github-light";
+    return highlighter.codeToHtml(code, {
+      lang: langKey,
+      theme: shikiTheme,
+    });
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -70,8 +127,9 @@ export function stripFrontmatter(markdown: string): string {
 
 /**
  * Render markdown with KaTeX math (`$...$` / `$$...$$`), `[[wikilink]]` pills,
- * enhanced code blocks with language badge + copy button, Mermaid placeholders,
- * optional numbered citation chips `[1]`, and rewritten `ultrakb-asset://` images.
+ * enhanced code blocks with language badge + copy button + Shiki hydration markers,
+ * Mermaid placeholders, optional numbered citation chips `[1]`, and rewritten
+ * `ultrakb-asset://` images.
  */
 export function renderMarkdownToHtml(
   markdown: string,
@@ -176,7 +234,9 @@ export function renderMarkdownToHtml(
       `<span class="ukb-code-lang">${escapeHtml(displayLang)}</span>` +
       `<button type="button" class="ukb-code-copy" data-copy-code="${escapeHtml(encodedCode)}" aria-label="复制代码">复制</button>` +
       `</div>` +
+      `<div class="ukb-code-body" data-shiki-lang="${escapeHtml(displayLang)}" data-shiki-code="${escapeHtml(encodedCode)}">` +
       `<pre><code class="language-${escapeHtml(displayLang)}">${escapeHtml(codeText)}</code></pre>` +
+      `</div>` +
       `</div>`
     );
   };
@@ -206,6 +266,38 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     [content, kb, apiBaseUrl, enableCitations],
   );
 
+  // Hydrate Shiki syntax highlighting with light/dark theme support and graceful fallback
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    const codeNodes = root.querySelectorAll<HTMLElement>("[data-shiki-lang]");
+    if (codeNodes.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      Array.from(codeNodes).map(async (el) => {
+        const lang = el.getAttribute("data-shiki-lang") ?? "";
+        const encoded = el.getAttribute("data-shiki-code") ?? "";
+        let rawCode = "";
+        try {
+          rawCode = decodeURIComponent(encoded);
+        } catch {
+          return;
+        }
+        const highlighted = await highlightCodeWithShiki(rawCode, lang, theme);
+        if (!cancelled && highlighted) {
+          el.innerHTML = highlighted;
+          el.setAttribute("data-shiki-highlighted", theme);
+        }
+      }),
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [html, theme]);
+
+  // Hydrate Mermaid diagrams
   useEffect(() => {
     const root = containerRef.current;
     if (!root) return;
