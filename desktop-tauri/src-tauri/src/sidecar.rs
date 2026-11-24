@@ -3,9 +3,11 @@
 //! Responsibilities:
 //! - Generates a 256-bit cryptographically random `ULTRAKB_API_TOKEN` via OS CSPRNG
 //!   and passes it strictly through process environment variables (never CLI args).
-//! - Launches `ultrakb-daemon --port 0 --host 127.0.0.1 --handshake-file <tmp> --parent-pid <pid>`
-//!   (or connects directly to an existing dev backend via `ULTRAKB_DEV_PORT` / overrides binary
-//!   via `ULTRAKB_SIDECAR_CMD`).
+//! - Resolves the Sidecar binary with strict priority:
+//!   1. `ULTRAKB_SIDECAR_CMD` environment override
+//!   2. Bundled `UltraKBDaemon` (`UltraKBDaemon.exe` on Windows) inside Tauri `resource_dir()`
+//!   3. Local dev virtualenv relative path `.venv/bin/ultrakb-daemon` (or `.venv\Scripts\ultrakb-daemon.exe`)
+//!   4. `"ultrakb-daemon"` on `PATH`
 //! - Polls the handshake JSON `{port, pid, version}` and probes `GET /api/v1/health`.
 //! - Attaches a Windows Job Object (`KILL_ON_JOB_CLOSE`) on Windows builds.
 //! - Calls `POST /api/v1/runtime/shutdown` before terminating on application exit.
@@ -66,23 +68,89 @@ pub fn generate_api_token() -> String {
     hex
 }
 
-/// Build the sidecar command specification.
-/// The bearer token is NEVER placed in `args`; it is injected only via environment variable.
-pub fn build_launch_spec(
+/// Resolve the Sidecar executable and prefix arguments using the 4-tier priority order:
+/// 1. `ULTRAKB_SIDECAR_CMD` override
+/// 2. Bundled `UltraKBDaemon` / `UltraKBDaemon.exe` inside Tauri `resource_dir()`
+/// 3. Local dev `.venv/bin/ultrakb-daemon` (or `.venv\Scripts\ultrakb-daemon.exe` on Windows)
+/// 4. `"ultrakb-daemon"` on `PATH`
+pub fn resolve_sidecar_command(
     override_cmd: Option<&str>,
+    resource_dir: Option<&Path>,
+    cwd: Option<&Path>,
+    is_windows: bool,
+) -> (String, Vec<String>) {
+    // 1. Explicit environment override
+    if let Some(raw) = override_cmd.map(str::trim).filter(|s| !s.is_empty()) {
+        let parts: Vec<String> = raw.split_whitespace().map(str::to_string).collect();
+        let prog = parts[0].clone();
+        let rest = parts.into_iter().skip(1).collect::<Vec<_>>();
+        return (prog, rest);
+    }
+
+    // 2. Bundled Sidecar inside Tauri resource_dir()
+    if let Some(res_dir) = resource_dir {
+        let bin_name = if is_windows {
+            "UltraKBDaemon.exe"
+        } else {
+            "UltraKBDaemon"
+        };
+        let bundled_candidates = [
+            res_dir.join(bin_name),
+            res_dir.join("UltraKBDaemon").join(bin_name),
+            res_dir.join("resources").join(bin_name),
+            res_dir.join("resources").join("UltraKBDaemon").join(bin_name),
+        ];
+        for candidate in bundled_candidates {
+            if candidate.is_file() {
+                return (candidate.to_string_lossy().to_string(), Vec::new());
+            }
+        }
+    }
+
+    // 3. Local development virtualenv relative path (cwd, parent, or grandparent)
+    if let Some(start_dir) = cwd {
+        let rel_candidates: &[&[&str]] = if is_windows {
+            &[
+                &[".venv", "Scripts", "ultrakb-daemon.exe"],
+                &[".venv", "bin", "ultrakb-daemon"],
+            ]
+        } else {
+            &[&[".venv", "bin", "ultrakb-daemon"]]
+        };
+
+        let mut dir_opt = Some(start_dir);
+        for _ in 0..3 {
+            let Some(dir) = dir_opt else { break };
+            for parts in rel_candidates {
+                let mut candidate = dir.to_path_buf();
+                for part in *parts {
+                    candidate.push(part);
+                }
+                if candidate.is_file() {
+                    return (candidate.to_string_lossy().to_string(), Vec::new());
+                }
+            }
+            dir_opt = dir.parent();
+        }
+    }
+
+    // 4. Fallback to PATH lookup
+    ("ultrakb-daemon".to_string(), Vec::new())
+}
+
+/// Build the sidecar command specification with explicit resolution context.
+/// The bearer token is NEVER placed in `args`; it is injected only via environment variable.
+pub fn build_launch_spec_with_context(
+    override_cmd: Option<&str>,
+    resource_dir: Option<&Path>,
+    cwd: Option<&Path>,
+    is_windows: bool,
     handshake_path: PathBuf,
     parent_pid: u32,
     token: String,
 ) -> SidecarLaunchSpec {
-    let (program, mut prefix_args) = match override_cmd.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(raw) => {
-            let parts: Vec<String> = raw.split_whitespace().map(str::to_string).collect();
-            let prog = parts[0].clone();
-            let rest = parts.into_iter().skip(1).collect::<Vec<_>>();
-            (prog, rest)
-        }
-        None => ("ultrakb-daemon".to_string(), Vec::new()),
-    };
+    let (program, mut prefix_args) =
+        resolve_sidecar_command(override_cmd, resource_dir, cwd, is_windows);
 
     prefix_args.extend([
         "--port".to_string(),
@@ -101,6 +169,25 @@ pub fn build_launch_spec(
         handshake_path,
         token,
     }
+}
+
+/// Build the sidecar command specification without resource/cwd context (uses PATH fallback).
+/// The bearer token is NEVER placed in `args`; it is injected only via environment variable.
+pub fn build_launch_spec(
+    override_cmd: Option<&str>,
+    handshake_path: PathBuf,
+    parent_pid: u32,
+    token: String,
+) -> SidecarLaunchSpec {
+    build_launch_spec_with_context(
+        override_cmd,
+        None,
+        None,
+        cfg!(windows),
+        handshake_path,
+        parent_pid,
+        token,
+    )
 }
 
 /// Parse handshake JSON emitted by `ultrakb-daemon`.
@@ -245,6 +332,7 @@ struct ManagedSidecar {
     connection: SidecarConnection,
     child: Option<Child>,
     handshake_path: Option<PathBuf>,
+    resource_dir: Option<PathBuf>,
     #[cfg(windows)]
     _job_guard: Option<WindowsJobGuard>,
 }
@@ -256,18 +344,49 @@ pub struct SidecarManager {
 }
 
 impl SidecarManager {
-    /// Start or attach to the Sidecar backend.
+    /// Create an unstarted manager handle so Tauri `.setup()` can supply `resource_dir()`
+    /// before starting the Sidecar while custom URI protocols already hold a handle clone.
+    pub fn new_deferred() -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(ManagedSidecar {
+                connection: SidecarConnection {
+                    base_url: "http://127.0.0.1:0".to_string(),
+                    token: String::new(),
+                    port: 0,
+                    pid: 0,
+                    version: "initializing".to_string(),
+                    dev_mode: false,
+                    online: false,
+                    status_message: Some("Sidecar 正在初始化...".to_string()),
+                },
+                child: None,
+                handshake_path: None,
+                resource_dir: None,
+                #[cfg(windows)]
+                _job_guard: None,
+            })),
+        }
+    }
+
+    /// Initialize a deferred manager with Tauri's resolved `resource_dir` and launch Sidecar.
+    pub fn initialize(&self, resource_dir: Option<PathBuf>) {
+        let managed = Self::launch_internal(resource_dir);
+        let mut guard = self.inner.lock().expect("sidecar mutex poisoned");
+        *guard = managed;
+    }
+
+    /// Start or attach to the Sidecar backend immediately (without Tauri `resource_dir`).
     /// Never panics even if `ultrakb-daemon` is unavailable in a dev environment;
     /// instead records `online = false` and an actionable `status_message` so the UI
     /// can surface offline guidance and a retry/restart button.
     pub fn start_or_attach() -> Self {
-        let managed = Self::launch_internal();
+        let managed = Self::launch_internal(None);
         Self {
             inner: Arc::new(Mutex::new(managed)),
         }
     }
 
-    fn launch_internal() -> ManagedSidecar {
+    fn launch_internal(resource_dir: Option<PathBuf>) -> ManagedSidecar {
         // Dev mode shortcut: direct attach to a running local backend via ULTRAKB_DEV_PORT.
         if let Ok(port_str) = env::var("ULTRAKB_DEV_PORT") {
             if let Ok(port) = port_str.trim().parse::<u16>() {
@@ -291,6 +410,7 @@ impl SidecarManager {
                         },
                         child: None,
                         handshake_path: None,
+                        resource_dir,
                         #[cfg(windows)]
                         _job_guard: None,
                     };
@@ -307,8 +427,12 @@ impl SidecarManager {
         let _ = fs::remove_file(&handshake_path);
 
         let override_cmd = env::var("ULTRAKB_SIDECAR_CMD").ok();
-        let spec = build_launch_spec(
+        let cwd = env::current_dir().ok();
+        let spec = build_launch_spec_with_context(
             override_cmd.as_deref(),
+            resource_dir.as_deref(),
+            cwd.as_deref(),
+            cfg!(windows),
             handshake_path.clone(),
             parent_pid,
             token.clone(),
@@ -341,6 +465,7 @@ impl SidecarManager {
                     },
                     child: None,
                     handshake_path: None,
+                    resource_dir,
                     #[cfg(windows)]
                     _job_guard: None,
                 };
@@ -368,6 +493,7 @@ impl SidecarManager {
                     },
                     child: Some(child),
                     handshake_path: Some(handshake_path),
+                    resource_dir,
                     #[cfg(windows)]
                     _job_guard: job_guard,
                 }
@@ -389,6 +515,7 @@ impl SidecarManager {
                     },
                     child: None,
                     handshake_path: None,
+                    resource_dir,
                     #[cfg(windows)]
                     _job_guard: None,
                 }
@@ -405,8 +532,12 @@ impl SidecarManager {
     }
 
     pub fn restart(&self) -> SidecarConnection {
+        let resource_dir = {
+            let guard = self.inner.lock().expect("sidecar mutex poisoned");
+            guard.resource_dir.clone()
+        };
         self.shutdown();
-        let next = Self::launch_internal();
+        let next = Self::launch_internal(resource_dir);
         let conn = next.connection.clone();
         let mut guard = self.inner.lock().expect("sidecar mutex poisoned");
         *guard = next;
@@ -444,6 +575,16 @@ mod tests {
     use super::*;
     use std::io::{Read, Write};
     use std::net::TcpListener;
+
+    fn make_temp_dir(label: &str) -> PathBuf {
+        let dir = env::temp_dir().join(format!(
+            "ultrakb-sidecar-test-{label}-{}-{}",
+            std::process::id(),
+            &generate_api_token()[..10]
+        ));
+        fs::create_dir_all(&dir).expect("create temp test dir");
+        dir
+    }
 
     #[test]
     fn token_is_256_bit_hex_and_unique() {
@@ -484,6 +625,75 @@ mod tests {
         );
         assert_eq!(spec.program, "uv");
         assert_eq!(&spec.args[..2], &["run", "ultrakb-daemon"]);
+    }
+
+    #[test]
+    fn sidecar_resolution_priority_order_is_enforced() {
+        let root = make_temp_dir("priority");
+        let res_dir = root.join("bundle_resources");
+        let repo_dir = root.join("repo");
+        let sub_dir = repo_dir.join("desktop-tauri");
+        fs::create_dir_all(&res_dir).unwrap();
+        fs::create_dir_all(repo_dir.join(".venv").join("bin")).unwrap();
+        fs::create_dir_all(&sub_dir).unwrap();
+
+        let bundled_unix = res_dir.join("UltraKBDaemon");
+        let venv_unix = repo_dir.join(".venv").join("bin").join("ultrakb-daemon");
+        fs::write(&bundled_unix, b"stub").unwrap();
+        fs::write(&venv_unix, b"stub").unwrap();
+
+        // Priority 1: ULTRAKB_SIDECAR_CMD overrides bundled resource and .venv
+        let (prog, args) = resolve_sidecar_command(
+            Some("python3 -m ultrakb.daemon"),
+            Some(&res_dir),
+            Some(&sub_dir),
+            false,
+        );
+        assert_eq!(prog, "python3");
+        assert_eq!(args, vec!["-m", "ultrakb.daemon"]);
+
+        // Priority 2: bundled resource_dir/UltraKBDaemon beats .venv
+        let (prog, args) = resolve_sidecar_command(None, Some(&res_dir), Some(&sub_dir), false);
+        assert_eq!(prog, bundled_unix.to_string_lossy());
+        assert!(args.is_empty());
+
+        // Priority 3: local dev .venv/bin/ultrakb-daemon beats PATH fallback
+        let empty_res = root.join("empty_res");
+        fs::create_dir_all(&empty_res).unwrap();
+        let (prog, args) = resolve_sidecar_command(None, Some(&empty_res), Some(&sub_dir), false);
+        assert_eq!(prog, venv_unix.to_string_lossy());
+        assert!(args.is_empty());
+
+        // Priority 4: PATH fallback when neither override, resource_dir, nor .venv exists
+        let empty_cwd = root.join("empty_cwd");
+        fs::create_dir_all(&empty_cwd).unwrap();
+        let (prog, args) =
+            resolve_sidecar_command(None, Some(&empty_res), Some(&empty_cwd), false);
+        assert_eq!(prog, "ultrakb-daemon");
+        assert!(args.is_empty());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sidecar_resolution_supports_windows_exe_and_onedir_layout() {
+        let root = make_temp_dir("win-onedir");
+        let res_dir = root.join("resources_root");
+        let onedir = res_dir.join("UltraKBDaemon");
+        fs::create_dir_all(&onedir).unwrap();
+
+        let bundled_win = onedir.join("UltraKBDaemon.exe");
+        fs::write(&bundled_win, b"stub").unwrap();
+
+        let (prog, args) = resolve_sidecar_command(None, Some(&res_dir), None, true);
+        assert_eq!(prog, bundled_win.to_string_lossy());
+        assert!(args.is_empty());
+
+        // Non-Windows lookup should not pick .exe
+        let (prog_unix, _) = resolve_sidecar_command(None, Some(&res_dir), None, false);
+        assert_eq!(prog_unix, "ultrakb-daemon");
+
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

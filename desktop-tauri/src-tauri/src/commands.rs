@@ -6,6 +6,9 @@ use std::env;
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+pub const WEBVIEW2_OFFLINE_DOWNLOAD_URL: &str =
+    "https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section";
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeEnvironmentInfo {
@@ -13,11 +16,104 @@ pub struct RuntimeEnvironmentInfo {
     pub arch: String,
     pub webkit_dmabuf_disabled: bool,
     pub webkit_dmabuf_hint: Option<String>,
+    pub webview2_installed: Option<bool>,
+    pub webview2_version: Option<String>,
+    pub webview2_download_url: Option<String>,
     pub webview2_hint: Option<String>,
 }
 
-/// Detect platform-specific rendering environment notes (e.g. Linux WebKitGTK DMA-BUF fallback).
-pub fn inspect_runtime_environment(os: &str, arch: &str, dmabuf_env: Option<&str>) -> RuntimeEnvironmentInfo {
+/// Probe Windows Registry for Microsoft Edge WebView2 Evergreen Runtime installation.
+/// Checks both HKLM (WOW6432Node & native) and HKCU Evergreen client keys.
+#[cfg(windows)]
+pub fn detect_windows_webview2() -> (bool, Option<String>) {
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE,
+        KEY_READ, REG_SZ,
+    };
+
+    fn to_wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn query_pv(root: HKEY, subkey: &str) -> Option<String> {
+        let subkey_w = to_wide(subkey);
+        let value_w = to_wide("pv");
+        let mut hkey: HKEY = std::ptr::null_mut();
+        let open_status =
+            unsafe { RegOpenKeyExW(root, subkey_w.as_ptr(), 0, KEY_READ, &mut hkey) };
+        if open_status != 0 {
+            return None;
+        }
+
+        let mut data_type: u32 = 0;
+        let mut buf = [0u16; 256];
+        let mut byte_len = (buf.len() * std::mem::size_of::<u16>()) as u32;
+        let query_status = unsafe {
+            RegQueryValueExW(
+                hkey,
+                value_w.as_ptr(),
+                std::ptr::null_mut(),
+                &mut data_type,
+                buf.as_mut_ptr() as *mut u8,
+                &mut byte_len,
+            )
+        };
+        unsafe {
+            RegCloseKey(hkey);
+        }
+
+        if query_status != 0 || data_type != REG_SZ {
+            return None;
+        }
+
+        let units = (byte_len as usize) / std::mem::size_of::<u16>();
+        let trimmed_len = buf[..units]
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(units);
+        let version = String::from_utf16_lossy(&buf[..trimmed_len]).trim().to_string();
+        if version.is_empty() || version == "0.0.0.0" {
+            None
+        } else {
+            Some(version)
+        }
+    }
+
+    const CANDIDATES: &[(HKEY, &str)] = &[
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+        ),
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+        ),
+        (
+            HKEY_CURRENT_USER,
+            r"Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+        ),
+    ];
+
+    for &(root, subkey) in CANDIDATES {
+        if let Some(version) = query_pv(root, subkey) {
+            return (true, Some(version));
+        }
+    }
+    (false, None)
+}
+
+#[cfg(not(windows))]
+pub fn detect_windows_webview2() -> (bool, Option<String>) {
+    (false, None)
+}
+
+/// Detect platform-specific rendering environment status (Linux WebKitGTK DMA-BUF & Windows WebView2).
+pub fn inspect_runtime_environment(
+    os: &str,
+    arch: &str,
+    dmabuf_env: Option<&str>,
+    webview2_probe: Option<(bool, Option<String>)>,
+) -> RuntimeEnvironmentInfo {
     let webkit_dmabuf_disabled = matches!(dmabuf_env, Some("1") | Some("true") | Some("TRUE"));
     let webkit_dmabuf_hint = if os == "linux" && !webkit_dmabuf_disabled {
         Some(
@@ -28,17 +124,34 @@ pub fn inspect_runtime_environment(os: &str, arch: &str, dmabuf_env: Option<&str
         None
     };
 
-    let webview2_hint = if os == "windows" {
-        Some("Windows 便携版依赖 Evergreen WebView2 Runtime；如遇启动异常请安装 Microsoft Edge WebView2 运行时。".to_string())
-    } else {
-        None
-    };
+    let (webview2_installed, webview2_version, webview2_download_url, webview2_hint) =
+        if os == "windows" {
+            let (installed, version) = webview2_probe.unwrap_or((false, None));
+            if installed {
+                (Some(true), version, None, None)
+            } else {
+                (
+                    Some(false),
+                    None,
+                    Some(WEBVIEW2_OFFLINE_DOWNLOAD_URL.to_string()),
+                    Some(
+                        "未检测到 Microsoft Edge WebView2 Evergreen 运行时，请下载离线安装包完成安装后重启 UltraKB。"
+                            .to_string(),
+                    ),
+                )
+            }
+        } else {
+            (None, None, None, None)
+        };
 
     RuntimeEnvironmentInfo {
         os: os.to_string(),
         arch: arch.to_string(),
         webkit_dmabuf_disabled,
         webkit_dmabuf_hint,
+        webview2_installed,
+        webview2_version,
+        webview2_download_url,
         webview2_hint,
     }
 }
@@ -143,11 +256,21 @@ pub async fn pick_directory(
         .map_err(|e| format!("Directory dialog failed: {e}"))
 }
 
-/// Return platform diagnostics such as Linux WebKitGTK DMA-BUF hint.
+/// Return platform diagnostics such as Linux WebKitGTK DMA-BUF status and Windows WebView2 detection.
 #[tauri::command]
 pub fn get_runtime_environment() -> RuntimeEnvironmentInfo {
     let dmabuf = env::var("WEBKIT_DISABLE_DMABUF_RENDERER").ok();
-    inspect_runtime_environment(env::consts::OS, env::consts::ARCH, dmabuf.as_deref())
+    let webview2_probe = if env::consts::OS == "windows" {
+        Some(detect_windows_webview2())
+    } else {
+        None
+    };
+    inspect_runtime_environment(
+        env::consts::OS,
+        env::consts::ARCH,
+        dmabuf.as_deref(),
+        webview2_probe,
+    )
 }
 
 #[cfg(test)]
@@ -156,15 +279,41 @@ mod tests {
 
     #[test]
     fn linux_dmabuf_hint_triggers_only_when_unset() {
-        let unset = inspect_runtime_environment("linux", "x86_64", None);
+        let unset = inspect_runtime_environment("linux", "x86_64", None, None);
         assert!(!unset.webkit_dmabuf_disabled);
         assert!(unset.webkit_dmabuf_hint.is_some());
+        assert_eq!(unset.webview2_installed, None);
 
-        let disabled = inspect_runtime_environment("linux", "x86_64", Some("1"));
+        let disabled = inspect_runtime_environment("linux", "x86_64", Some("1"), None);
         assert!(disabled.webkit_dmabuf_disabled);
         assert!(disabled.webkit_dmabuf_hint.is_none());
 
-        let mac = inspect_runtime_environment("macos", "aarch64", None);
+        let mac = inspect_runtime_environment("macos", "aarch64", None, None);
         assert!(mac.webkit_dmabuf_hint.is_none());
+        assert_eq!(mac.webview2_installed, None);
+    }
+
+    #[test]
+    fn windows_webview2_reports_installed_and_missing_states() {
+        let installed = inspect_runtime_environment(
+            "windows",
+            "x86_64",
+            None,
+            Some((true, Some("131.0.2903.70".to_string()))),
+        );
+        assert_eq!(installed.webview2_installed, Some(true));
+        assert_eq!(installed.webview2_version.as_deref(), Some("131.0.2903.70"));
+        assert!(installed.webview2_hint.is_none());
+        assert!(installed.webview2_download_url.is_none());
+
+        let missing =
+            inspect_runtime_environment("windows", "x86_64", None, Some((false, None)));
+        assert_eq!(missing.webview2_installed, Some(false));
+        assert!(missing.webview2_version.is_none());
+        assert!(missing.webview2_hint.is_some());
+        assert_eq!(
+            missing.webview2_download_url.as_deref(),
+            Some(WEBVIEW2_OFFLINE_DOWNLOAD_URL)
+        );
     }
 }

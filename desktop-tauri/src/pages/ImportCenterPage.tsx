@@ -18,8 +18,20 @@ import {
 import { apiClient } from "../api/client";
 import { pickImportPaths } from "../api/tauriBridge";
 import type { PipelineStage, ValidationMode } from "../api/types";
+import { BatchRemovalPanel } from "../components/BatchRemovalPanel";
 import { DiagnosticInspector } from "../components/DiagnosticInspector";
-import { Badge, Button, Card, CardHeader, EmptyState } from "../components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  getTaskStatusTone,
+  getUnitStatusTone,
+  isUnitFailed,
+  isUnitRetryable,
+  isUnitSucceeded,
+} from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 
 const STAGE_ORDER: PipelineStage[] = [
@@ -524,17 +536,7 @@ export const ImportCenterPage: React.FC = () => {
             <span className="flex items-center gap-2">
               <span>任务流水线与 6 阶段进度</span>
               {currentTask && (
-                <Badge
-                  tone={
-                    currentTask.status === "running"
-                      ? "accent"
-                      : currentTask.status === "failed"
-                        ? "error"
-                        : currentTask.status === "partial"
-                          ? "deferred"
-                          : "repaired"
-                  }
-                >
+                <Badge tone={getTaskStatusTone(currentTask.status)}>
                   {currentTask.task_id} · {currentTask.status}
                 </Badge>
               )}
@@ -610,13 +612,9 @@ export const ImportCenterPage: React.FC = () => {
                 expandedSourceId === unit.source_id ||
                 mergedDiags.length > 0 ||
                 mergedDeferred.length > 0;
-              const canSelectForRetry =
-                unit.status === "FAILED" ||
-                unit.status === "PARTIAL_PUBLISHED" ||
-                mergedDeferred.length > 0;
-              const isSucceeded =
-                unit.status === "SUCCEEDED" || unit.status === "SUCCEEDED_WITH_WARNINGS";
-              const isFailed = unit.status === "FAILED";
+              const canSelectForRetry = isUnitRetryable(unit.status, mergedDeferred.length);
+              const isSucceeded = isUnitSucceeded(unit.status);
+              const isFailed = isUnitFailed(unit.status);
 
               return (
                 <div
@@ -643,20 +641,7 @@ export const ImportCenterPage: React.FC = () => {
                       <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
                         {unit.name}
                       </span>
-                      <Badge
-                        tone={
-                          isFailed
-                            ? "error"
-                            : unit.status === "PARTIAL_PUBLISHED"
-                              ? "deferred"
-                              : unit.status === "SUCCEEDED_WITH_WARNINGS"
-                                ? "warning"
-                                : isSucceeded
-                                  ? "repaired"
-                                  : "accent"
-                        }
-                        dot
-                      >
+                      <Badge tone={getUnitStatusTone(unit.status)} dot>
                         {unit.status}
                       </Badge>
                       {unit.progress && (
@@ -760,6 +745,9 @@ export const ImportCenterPage: React.FC = () => {
           </div>
         )}
       </Card>
+
+      {/* Imported Documents & Batch Removal Impact Preview */}
+      <BatchRemovalPanel kb={activeKb} />
     </div>
   );
 };

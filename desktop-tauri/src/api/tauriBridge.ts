@@ -72,6 +72,9 @@ export async function getRuntimeEnvironment(): Promise<RuntimeEnvironmentInfo> {
     arch: "unknown",
     webkitDmabufDisabled: false,
     webkitDmabufHint: null,
+    webview2Installed: null,
+    webview2Version: null,
+    webview2DownloadUrl: null,
     webview2Hint: null,
   };
 }

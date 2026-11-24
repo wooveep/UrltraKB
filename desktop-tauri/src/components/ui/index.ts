@@ -5,4 +5,13 @@ export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { Kbd, type KbdProps } from "./Kbd";
 export { Modal, type ModalProps } from "./Modal";
 export { Skeleton, SkeletonBlock, type SkeletonProps } from "./Skeleton";
+export {
+  getTaskStatusLabel,
+  getTaskStatusTone,
+  getUnitStatusLabel,
+  getUnitStatusTone,
+  isUnitFailed,
+  isUnitRetryable,
+  isUnitSucceeded,
+} from "./taskStatus";
 export { ToastCenter } from "./Toast";
