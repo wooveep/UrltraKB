@@ -32,7 +32,7 @@ export function highlightText(content: string, keyword: string): React.ReactNode
     part.toLowerCase() === q.toLowerCase() ? (
       <mark
         key={idx}
-        className="rounded bg-[var(--status-warning-soft)] px-0.5 text-[var(--text-primary)] ring-1 ring-[var(--status-warning-border)]"
+        className="rounded bg-[var(--accent-soft)] px-0.5 text-[var(--accent-text-soft)] ring-1 ring-[var(--accent-border)]"
       >
         {part}
       </mark>
@@ -42,10 +42,6 @@ export function highlightText(content: string, keyword: string): React.ReactNode
   );
 }
 
-/**
- * Extract wikilink / local markdown citation targets client-side as immediate fallback
- * while also syncing with `/api/v1/admin/citations/extract`.
- */
 export function extractLocalCitationTargets(markdown: string): CitationExtractTarget[] {
   const seen = new Set<string>();
   const results: CitationExtractTarget[] = [];
@@ -155,7 +151,6 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
     }
   };
 
-  // Auto-select & verify matching citation target when opening from a message or citation chip
   useEffect(() => {
     if (citationTargets.length === 0) return;
     const idx =
@@ -182,20 +177,22 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
 
   return (
     <aside
-      aria-label="原文核对抽屉"
-      className="ukb-card flex w-[380px] shrink-0 flex-col overflow-hidden rounded-xl"
+      aria-label="原文核对与引文验证抽屉"
+      className="ukb-float-island flex h-full w-[400px] shrink-0 flex-col overflow-hidden rounded-[20px]"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-3.5 py-2.5">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-4 py-3">
         <div className="flex items-center gap-2">
-          <FileSearch className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-          <span className="text-xs font-semibold text-[var(--text-primary)]">原文与引文核对</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
+            <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <span className="text-xs font-semibold text-[var(--text-primary)]">原文核对与引文验证</span>
         </div>
         <div className="flex items-center gap-1">
           {anchorMessageId && (
             <button
               type="button"
               onClick={onScrollBackToAnswer}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text-soft)] hover:bg-[var(--accent-soft)]"
             >
               <ArrowLeft className="h-3 w-3" aria-hidden="true" />
               返回回答
@@ -205,15 +202,15 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             type="button"
             onClick={onClose}
             aria-label="关闭原文核对抽屉"
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Document Selector, Citation Target Verifier, Page Stepper & Highlight */}
-      <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3">
+      {/* Controls */}
+      <div className="space-y-2.5 border-b border-[var(--border-subtle)] p-3.5">
         <select
           aria-label="选择已入库原文档"
           value={selectedDoc?.hash ?? ""}
@@ -222,7 +219,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             onSelectDoc(found);
             onSourcePageChange(1);
           }}
-          className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+          className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3 py-2 text-xs font-medium text-[var(--text-primary)]"
         >
           <option value="">选择已入库文档...</option>
           {documents.map((doc) => (
@@ -232,7 +229,6 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
           ))}
         </select>
 
-        {/* Citation Verify Controls (POST /api/v1/admin/citations/verify) */}
         <div className="flex items-center gap-1.5">
           <input
             type="text"
@@ -240,10 +236,10 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             onChange={(e) => setSelectedTargetPath(e.target.value)}
             placeholder="引文目标路径，如 summaries/doc"
             aria-label="引文核验目标路径"
-            className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3 py-1.5 font-mono text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
           <Button
-            variant="secondary"
+            variant="subtle"
             size="xs"
             loading={verifying}
             disabled={!activeKb || !selectedTargetPath.trim()}
@@ -255,7 +251,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
         </div>
 
         {citationTargets.length > 0 && (
-          <div className="flex flex-wrap gap-1" aria-label="提取到的引文目标">
+          <div className="flex flex-wrap gap-1.5" aria-label="提取到的引文目标">
             {citationTargets.slice(0, 6).map((item, idx) => {
               const active = selectedTargetPath === item.path;
               return (
@@ -266,9 +262,9 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
                     setSelectedTargetPath(item.path);
                     void runVerifyCitation(item.path, item.target);
                   }}
-                  className={`max-w-full cursor-pointer truncate rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                  className={`max-w-full cursor-pointer truncate rounded-full border px-2.5 py-0.5 font-mono text-[10px] transition-colors ${
                     active
-                      ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                      ? "border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   }`}
                 >
@@ -304,12 +300,12 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             </Button>
           </div>
 
-          <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-[10px] tabular-nums">
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 text-[10px] tabular-nums">
             <button
               type="button"
               onClick={() => setZoomScale((z) => (z === 150 ? 125 : 100))}
               aria-label="缩小原文视图"
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded hover:bg-[var(--bg-surface)]"
+              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-surface)]"
             >
               <ZoomOut className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -318,7 +314,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
               type="button"
               onClick={() => setZoomScale((z) => (z === 100 ? 125 : 150))}
               aria-label="放大原文视图"
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded hover:bg-[var(--bg-surface)]"
+              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-surface)]"
             >
               <ZoomIn className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -327,7 +323,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
 
         <div className="relative">
           <Search
-            className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--text-muted)]"
+            className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]"
             aria-hidden="true"
           />
           <input
@@ -336,17 +332,17 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             onChange={(e) => setHighlightQuery(e.target.value)}
             placeholder="高亮核验片段与当前页关键词..."
             aria-label="高亮当前页原文关键词"
-            className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-1 pl-8 pr-2.5 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 py-1.5 pl-8.5 pr-3 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
       </div>
 
-      {/* Verification Result + Per-Page Source Content */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
+      {/* Verification Excerpt + Per-Page Source Content */}
+      <div className="flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
         {(verifying || verifyResult || verifyError) && (
           <section
             aria-label="引文核验结果"
-            className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 p-3"
+            className="space-y-2.5 rounded-2xl border border-[var(--accent-border)]/70 bg-[var(--bg-elevated)]/70 p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
@@ -375,7 +371,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
                     type="button"
                     onClick={() => void runVerifyCitation(selectedTargetPath)}
                     aria-label="重新核验引文"
-                    className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                    className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -389,10 +385,10 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
               <p className="text-[11px] leading-relaxed text-[var(--status-error)]">{verifyError}</p>
             ) : verifyResult ? (
               <>
-                <p className="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)]/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <p className="rounded-xl bg-[var(--accent-soft)]/80 px-3 py-2 text-[11px] leading-relaxed text-[var(--accent-text-soft)]">
                   {verifyResult.note}
                 </p>
-                <div className="max-h-48 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
                   <pre className="whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-[var(--text-primary)]">
                     {renderedVerifiedExcerpt}
                   </pre>
@@ -405,14 +401,14 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
         {sourcePageQuery.isLoading ? (
           <SkeletonBlock lines={7} />
         ) : sourcePageQuery.data ? (
-          <>
+          <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
             {(sourcePageQuery.data.images ?? []).map((img, idx) =>
               img.path &&
               sourcePageQuery.data?.source_id &&
               sourcePageQuery.data?.unit_revision_id ? (
                 <div
                   key={idx}
-                  className="overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                  className="overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
                 >
                   <img
                     src={buildAssetUrl(
@@ -427,7 +423,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
                     )}
                     alt={img.caption || `第 ${sourcePage} 页原件预览`}
                     style={{ width: `${zoomScale}%`, maxWidth: "none" }}
-                    className="block rounded-lg"
+                    className="block rounded-xl"
                   />
                 </div>
               ) : null,
@@ -438,13 +434,13 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             >
               {renderedSourceText}
             </pre>
-          </>
+          </div>
         ) : (
           <EmptyState
             compact
             icon={<FileSearch className="h-4 w-4" aria-hidden="true" />}
             title="选择文档按页核对"
-            description="支持调用引文核验接口比对原文依据，并按需加载单页内容与图像。"
+            description="支持引文核验比对原文依据，并按需翻阅单页文本与提取图像。"
           />
         )}
       </div>

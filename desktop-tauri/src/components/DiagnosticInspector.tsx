@@ -111,7 +111,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
 
   return (
     <div
-      className="ukb-card rounded-xl p-4"
+      className="ukb-card rounded-2xl p-4"
       data-testid="diagnostic-inspector"
     >
       {/* Header */}

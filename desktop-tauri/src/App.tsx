@@ -6,13 +6,9 @@ import { getRuntimeEnvironment } from "./api/tauriBridge";
 import { LayoutShell } from "./components/LayoutShell";
 import { ToastCenter } from "./components/ui";
 import { ChatPage } from "./pages/ChatPage";
-import { GraphPage } from "./pages/GraphPage";
-import { ImportCenterPage } from "./pages/ImportCenterPage";
-import { LintPage } from "./pages/LintPage";
-import { OverviewPage } from "./pages/OverviewPage";
+import { LibraryWorkspacePage } from "./pages/LibraryWorkspacePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { StudioPage } from "./pages/StudioPage";
-import { WikiPage } from "./pages/WikiPage";
 import { useAppStore } from "./store/useAppStore";
 
 const queryClient = new QueryClient({
@@ -40,17 +36,14 @@ const WorkbenchRoot: React.FC = () => {
     setThemeMode,
   } = useAppStore();
 
-  // Sync system prefers-color-scheme changes & cross-window storage overrides
   useEffect(() => {
     if (typeof window === "undefined") return;
     const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
     const onMediaChange = () => syncSystemTheme();
     const onStorage = (e: StorageEvent) => {
       if (e.key === "ultrakb-theme") {
-        if (e.newValue === "light" || e.newValue === "dark") {
+        if (e.newValue === "light" || e.newValue === "dark" || e.newValue === "system") {
           setThemeMode(e.newValue);
-        } else {
-          setThemeMode("system");
         }
       }
     };
@@ -117,20 +110,16 @@ const WorkbenchRoot: React.FC = () => {
     }
   }, [activeKb, kbs, setActiveKb]);
 
-  const renderPage = () => {
+  const renderSpace = () => {
     switch (activeNav) {
-      case "overview":
-        return <OverviewPage />;
-      case "import":
-        return <ImportCenterPage />;
-      case "wiki":
-        return <WikiPage />;
       case "chat":
+      case "overview":
         return <ChatPage />;
+      case "import":
+      case "wiki":
       case "graph":
-        return <GraphPage />;
       case "lint":
-        return <LintPage />;
+        return <LibraryWorkspacePage />;
       case "studio":
         return <StudioPage />;
       case "settings":
@@ -141,7 +130,7 @@ const WorkbenchRoot: React.FC = () => {
   return (
     <>
       <LayoutShell kbs={kbs} onRefreshKbs={() => void kbsQuery.refetch()}>
-        {renderPage()}
+        {renderSpace()}
       </LayoutShell>
       <ToastCenter />
     </>

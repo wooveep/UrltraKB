@@ -7,9 +7,9 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const PAD_MAP = {
   none: "",
-  sm: "p-3.5",
-  md: "p-4 sm:p-5",
-  lg: "p-5 sm:p-6",
+  sm: "p-4",
+  md: "p-5",
+  lg: "p-6",
 };
 
 export const Card: React.FC<CardProps> = ({
@@ -20,8 +20,10 @@ export const Card: React.FC<CardProps> = ({
   ...rest
 }) => (
   <div
-    className={`ukb-card rounded-xl ${PAD_MAP[padding]} ${
-      interactive ? "transition-colors duration-150 hover:border-[var(--border-strong)]" : ""
+    className={`ukb-card rounded-2xl ${PAD_MAP[padding]} ${
+      interactive
+        ? "transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--accent-border)]"
+        : ""
     } ${className}`}
     {...rest}
   >
@@ -44,16 +46,16 @@ export const CardHeader: React.FC<CardHeaderProps> = ({
   actions,
   className = "",
 }) => (
-  <div className={`flex flex-wrap items-start justify-between gap-2 ${className}`}>
+  <div className={`flex flex-wrap items-start justify-between gap-2.5 ${className}`}>
     <div className="min-w-0">
       <div className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--text-primary)]">
         {icon}
         <span className="truncate">{title}</span>
       </div>
       {subtitle && (
-        <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">{subtitle}</p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{subtitle}</p>
       )}
     </div>
-    {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
+    {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
   </div>
 );

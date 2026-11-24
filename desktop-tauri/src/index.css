@@ -6,7 +6,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
- * Native <dialog> Modal Scroll Containment & Motion Utilities
+ * Native <dialog> Modal & Right Slide-Over Drawer Containment + Motion
  * ============================================================================ */
 
 @layer base {
@@ -23,30 +23,52 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: oklch(0.12 0.015 264 / 0.52);
-  backdrop-filter: blur(4px);
+  background: oklch(0.2 0.04 258 / 0.32);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
+dialog.ukb-drawer-dialog::backdrop {
+  background: oklch(0.24 0.05 258 / 0.14);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  dialog[open] {
-    animation: ukb-dialog-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  dialog[open]:not(.ukb-drawer-dialog) {
+    animation: ukb-dialog-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  dialog[open].ukb-drawer-dialog {
+    animation: ukb-drawer-slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   dialog[open]::backdrop {
-    animation: ukb-fade-in 150ms ease-out;
+    animation: ukb-fade-in 160ms ease-out;
   }
 }
 
 @keyframes ukb-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.985);
+    transform: translateY(-8px) scale(0.98);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ukb-drawer-slide-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
@@ -65,13 +87,22 @@ dialog::backdrop {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.42;
   }
 }
 
 @keyframes ukb-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes ukb-shimmer-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(240%);
   }
 }
 
@@ -96,49 +127,36 @@ dialog::backdrop {
   }
 }
 
+.ukb-motion-shimmer {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ukb-shimmer-bar 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+/* Reveal hover actions on keyboard focus and touch devices (natural-interactions) */
+.ukb-hover-actions {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.group:hover .ukb-hover-actions,
+.group:focus-within .ukb-hover-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .ukb-hover-actions {
+    opacity: 1;
+  }
+}
+
 /* ============================================================================
- * Container Query Wrappers (size-aware-styling)
+ * Container Query Wrappers
  * ============================================================================ */
 
 .ukb-cq-workspace {
   container-type: inline-size;
   container-name: workspace;
-}
-
-.ukb-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 0.875rem;
-}
-
-@media (min-width: 640px) {
-  .ukb-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .ukb-kpi-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@supports (container-type: inline-size) {
-  .ukb-kpi-grid {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-  }
-
-  @container workspace (min-width: 520px) {
-    .ukb-kpi-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @container workspace (min-width: 900px) {
-    .ukb-kpi-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
 }
 
 .ukb-parser-grid {
@@ -156,22 +174,65 @@ dialog::backdrop {
 }
 
 /* ============================================================================
- * Surface & Utility Classes
+ * Pure Blue & White Surface Utilities
  * ============================================================================ */
 
 .ukb-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 var(--border-inner);
+  box-shadow: var(--shadow-card);
+}
+
+.ukb-float-island {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-float);
 }
 
 .ukb-glass {
   background-color: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.ukb-brand-btn {
+  background: var(--brand-gradient);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -8px var(--accent-glow);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+
+.ukb-brand-btn:hover:not(:disabled) {
+  background: var(--brand-gradient-hover);
+  box-shadow: 0 12px 26px -8px var(--accent-glow);
+}
+
+.ukb-brand-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.ukb-hero-orb {
+  background:
+    radial-gradient(circle at 30% 25%, #60a5fa 0%, #2563eb 58%, #1d4ed8 100%);
+  box-shadow:
+    0 18px 42px -10px oklch(0.56 0.21 258 / 0.48),
+    inset 0 1px 1px oklch(1 0 0 / 0.45);
+}
+
+.ukb-hero-backdrop {
+  background: radial-gradient(
+    ellipse 68% 44% at 50% 0%,
+    color-mix(in oklab, var(--accent-soft) 72%, transparent),
+    transparent 74%
+  );
 }
 
 .ukb-dot-grid {
-  background-image: radial-gradient(circle, var(--border-strong) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--accent) 20%, var(--border-subtle)) 1.15px,
+    transparent 1.15px
+  );
+  background-size: 24px 24px;
 }

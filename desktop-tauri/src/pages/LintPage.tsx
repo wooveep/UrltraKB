@@ -31,12 +31,12 @@ export const LintPage: React.FC = () => {
       const res = await apiClient.runLint(activeKb, fix);
       setResult(res);
       pushToast({
-        title: fix ? "自动修复已完成" : "健康检查扫描完成",
+        title: fix ? "健康修复已完成" : "知识库体检扫描完成",
         description: res.message,
         tone: "success",
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Lint 执行失败");
+      setError(err instanceof Error ? err.message : "健康检查执行失败");
     } finally {
       setRunning(false);
     }
@@ -46,17 +46,20 @@ export const LintPage: React.FC = () => {
   const unfinishedCount = result?.unfinished?.length ?? 0;
   const ghostsCount = result?.lint_ghosts_removed ?? 0;
   const changedCount = result?.lint_files_changed ?? 0;
+  const healthScore = Math.max(
+    40,
+    100 - qualityCount * 5 - unfinishedCount * 7 - ghostsCount * 3,
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-            健康检查 (Lint)
+          <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+            知识库健康检查
           </h1>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            扫描断链、孤儿页、索引同步偏差与语义矛盾；支持先预览修复计划，再一键安全修复。
+            扫描断链、孤儿页、索引同步偏差与语义冲突，支持预览修复计划后一键安全修复。
           </p>
         </div>
 
@@ -69,7 +72,7 @@ export const LintPage: React.FC = () => {
             icon={<Play className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
             onClick={() => void executeLint(false)}
           >
-            预览健康检查
+            扫描体检
           </Button>
           {result && (
             <Button
@@ -78,7 +81,7 @@ export const LintPage: React.FC = () => {
               icon={<FileDiff className="h-3.5 w-3.5" aria-hidden="true" />}
               onClick={() => setDiffDrawerOpen((o) => !o)}
             >
-              {diffDrawerOpen ? "收起修复计划" : "修复计划预览"}
+              {diffDrawerOpen ? "收起修复预览" : "修复计划预览"}
             </Button>
           )}
           <Button
@@ -89,7 +92,7 @@ export const LintPage: React.FC = () => {
             icon={<Wrench className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={() => void executeLint(true)}
           >
-            一键执行修复
+            一键自动修复
           </Button>
         </div>
       </div>
@@ -97,7 +100,7 @@ export const LintPage: React.FC = () => {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-soft)] px-4 py-3 text-xs text-[var(--status-error)]"
+          className="rounded-2xl border border-[var(--status-error-border)] bg-[var(--status-error-soft)] px-4 py-3 text-xs text-[var(--status-error)]"
         >
           {error}
         </div>
@@ -106,8 +109,8 @@ export const LintPage: React.FC = () => {
       {!result ? (
         <EmptyState
           icon={<ShieldCheck className="h-6 w-6" aria-hidden="true" />}
-          title="扫描当前知识库的结构与语义一致性"
-          description="点击「预览健康检查」即可在不改动文件的前提下生成结构报告、幽灵双链清单及语义矛盾提示。"
+          title="对当前知识库执行结构与语义体检"
+          description="点击「扫描体检」在不改动任何文件的前提下评估健康得分，并生成可预览的自动修复方案。"
           action={
             <Button
               variant="primary"
@@ -123,56 +126,54 @@ export const LintPage: React.FC = () => {
       ) : (
         <div className="flex flex-col gap-4 lg:flex-row">
           <div className="min-w-0 flex-1 space-y-4">
-            {/* Severity Overview Strip */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {/* Health Score Overview Strip */}
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
               <Card padding="sm">
-                <div className="text-[11px] text-[var(--text-muted)]">扫描状态</div>
-                <div className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                  <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-[var(--status-repaired)]"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{result.skipped ? "已跳过" : "已完成"}</span>
+                <div className="text-[11px] text-[var(--text-muted)]">健康综合评分</div>
+                <div className="mt-1.5 flex items-baseline gap-1.5">
+                  <span className="font-mono text-2xl font-bold text-[var(--accent)] tabular-nums">
+                    {healthScore}
+                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)]">/ 100</span>
                 </div>
               </Card>
               <Card padding="sm">
                 <div className="text-[11px] text-[var(--text-muted)]">变更 / 修复文件</div>
-                <div className="mt-1 font-mono text-xl font-bold text-[var(--text-primary)] tabular-nums">
+                <div className="mt-1.5 font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
                   {changedCount}
                 </div>
               </Card>
               <Card padding="sm">
-                <div className="text-[11px] text-[var(--text-muted)]">清理幽灵双链</div>
-                <div className="mt-1 font-mono text-xl font-bold text-[var(--status-warning)] tabular-nums">
+                <div className="text-[11px] text-[var(--text-muted)]">幽灵双链清理</div>
+                <div className="mt-1.5 font-mono text-2xl font-bold text-[var(--status-warning)] tabular-nums">
                   {ghostsCount}
                 </div>
               </Card>
               <Card padding="sm">
-                <div className="text-[11px] text-[var(--text-muted)]">质量与未完成项</div>
-                <div className="mt-1 font-mono text-xl font-bold text-[var(--status-deferred)] tabular-nums">
+                <div className="text-[11px] text-[var(--text-muted)]">待优化条目</div>
+                <div className="mt-1.5 font-mono text-2xl font-bold text-[var(--status-deferred)] tabular-nums">
                   {qualityCount + unfinishedCount}
                 </div>
               </Card>
             </div>
 
-            {/* Summary Message */}
             <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
-                <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0 text-[var(--status-repaired)]"
+                  aria-hidden="true"
+                />
                 <span>{result.message}</span>
               </div>
-              {result.report_path && (
-                <Badge tone="neutral">{result.report_path}</Badge>
-              )}
+              {result.report_path && <Badge tone="accent">{result.report_path}</Badge>}
             </Card>
 
-            {/* Categorized Quality & Unfinished Issue Lists */}
             {(qualityCount > 0 || unfinishedCount > 0) && (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {qualityCount > 0 && (
                   <Card padding="md">
                     <CardHeader
-                      title="质量提示项"
+                      title="质量优化建议"
                       icon={
                         <AlertTriangle
                           className="h-4 w-4 text-[var(--status-warning)]"
@@ -181,11 +182,11 @@ export const LintPage: React.FC = () => {
                       }
                       actions={<Badge tone="warning">{qualityCount}</Badge>}
                     />
-                    <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-secondary)]">
+                    <ul className="mt-3 space-y-2 text-xs text-[var(--text-secondary)]">
                       {result.quality!.map((q, idx) => (
                         <li
                           key={idx}
-                          className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)]/50 px-3 py-2"
+                          className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)]/60 px-3.5 py-2.5"
                         >
                           {q}
                         </li>
@@ -197,7 +198,7 @@ export const LintPage: React.FC = () => {
                 {unfinishedCount > 0 && (
                   <Card padding="md">
                     <CardHeader
-                      title="未完成衍生项"
+                      title="待补衍生条目"
                       icon={
                         <FileWarning
                           className="h-4 w-4 text-[var(--status-deferred)]"
@@ -206,11 +207,11 @@ export const LintPage: React.FC = () => {
                       }
                       actions={<Badge tone="deferred">{unfinishedCount}</Badge>}
                     />
-                    <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-secondary)]">
+                    <ul className="mt-3 space-y-2 text-xs text-[var(--text-secondary)]">
                       {result.unfinished!.map((u, idx) => (
                         <li
                           key={idx}
-                          className="rounded-lg border border-[var(--status-deferred-border)] bg-[var(--status-deferred-soft)]/50 px-3 py-2 font-mono text-[11px]"
+                          className="rounded-xl border border-[var(--status-deferred-border)] bg-[var(--status-deferred-soft)]/60 px-3.5 py-2.5 font-mono text-[11px]"
                         >
                           {u}
                         </li>
@@ -221,15 +222,15 @@ export const LintPage: React.FC = () => {
               </div>
             )}
 
-            {/* Structural Report */}
             {result.structural_report && (
               <Card padding="md">
                 <CardHeader
                   title="结构完整性报告"
-                  subtitle="断链、孤儿页与目录索引一致性检测结果"
+                  subtitle="断链、孤儿页与目录索引同步检测"
+                  icon={<Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
                   className="mb-3 border-b border-[var(--border-subtle)] pb-3"
                 />
-                <div className="max-w-[72ch]">
+                <div className="max-w-[74ch]">
                   <MarkdownRenderer
                     content={result.structural_report}
                     kb={activeKb}
@@ -240,15 +241,14 @@ export const LintPage: React.FC = () => {
               </Card>
             )}
 
-            {/* Semantic Report */}
             {result.knowledge_report && (
               <Card padding="md">
                 <CardHeader
-                  title="语义一致性报告"
-                  subtitle="LLM 语义审计发现的观点冲突、过时条目与知识缺口"
+                  title="语义一致性审计"
+                  subtitle="观点冲突、过时描述与知识缺口分析"
                   className="mb-3 border-b border-[var(--border-subtle)] pb-3"
                 />
-                <div className="max-w-[72ch]">
+                <div className="max-w-[74ch]">
                   <MarkdownRenderer
                     content={result.knowledge_report}
                     kb={activeKb}
@@ -260,13 +260,12 @@ export const LintPage: React.FC = () => {
             )}
           </div>
 
-          {/* Fix Plan Diff Preview Drawer */}
           {diffDrawerOpen && (
             <aside
               aria-label="修复计划预览抽屉"
-              className="ukb-card flex w-full shrink-0 flex-col overflow-hidden rounded-xl lg:w-88"
+              className="ukb-card flex w-full shrink-0 flex-col overflow-hidden rounded-[20px] lg:w-88"
             >
-              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-4 py-3">
+              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-4 py-3">
                 <div className="flex items-center gap-2 text-xs font-semibold">
                   <FileDiff className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                   <span>修复计划 Diff 预览</span>
@@ -275,39 +274,33 @@ export const LintPage: React.FC = () => {
                   type="button"
                   onClick={() => setDiffDrawerOpen(false)}
                   aria-label="关闭修复计划抽屉"
-                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
 
               <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
-                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3 font-mono text-[11px] leading-relaxed">
-                  <div className="text-[var(--text-muted)]">--- 计划应用变更摘要 ---</div>
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3.5 font-mono text-[11px] leading-relaxed">
+                  <div className="text-[var(--text-muted)]">--- 计划应用变更 ---</div>
                   <div className="mt-1.5 text-[var(--status-repaired)]">
-                    + 自动同步 index.md 与结构化目录投影
+                    + 同步 index.md 与目录结构投影
                   </div>
                   <div className="text-[var(--status-warning)]">
-                    - 降级/清理未定义幽灵双链：{ghostsCount} 处
+                    - 清理未定义幽灵双链：{ghostsCount} 处
                   </div>
-                  <div className="text-[var(--accent)]">
+                  <div className="text-[var(--accent-text-soft)]">
                     ~ 预计更新受影响页面：{changedCount} 个
                   </div>
                 </div>
-
                 {result.structural_report && (
-                  <div>
-                    <div className="mb-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                      原始结构检查文本
-                    </div>
-                    <pre className="max-h-64 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
-                      {result.structural_report}
-                    </pre>
-                  </div>
+                  <pre className="max-h-64 overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-[var(--text-secondary)]">
+                    {result.structural_report}
+                  </pre>
                 )}
               </div>
 
-              <div className="border-t border-[var(--border-subtle)] p-3">
+              <div className="border-t border-[var(--border-subtle)] p-3.5">
                 <Button
                   variant="primary"
                   size="sm"

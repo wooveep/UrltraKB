@@ -1,42 +1,39 @@
-import React from "react";
+import React, { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BookOpen,
-  LayoutDashboard,
+  Activity,
+  Download,
+  Library,
   MessageSquare,
-  Network,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
   RefreshCw,
+  Search,
   Settings,
-  ShieldCheck,
   Sparkles,
+  Sun,
+  Trash2,
   UploadCloud,
 } from "lucide-react";
+import { apiClient } from "../api/client";
 import type { StreamConnectionState } from "../api/events";
-import type { NavSection, SidecarConnection } from "../api/types";
-import type { TaskStatusCapsule } from "../store/useAppStore";
-
-interface NavItemDef {
-  id: NavSection;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const WORKSPACE_NAV: NavItemDef[] = [
-  { id: "overview", label: "概览", icon: LayoutDashboard },
-  { id: "import", label: "导入中心", icon: UploadCloud },
-  { id: "wiki", label: "知识库", icon: BookOpen },
-  { id: "chat", label: "问答", icon: MessageSquare },
-];
-
-const TOOLS_NAV: NavItemDef[] = [
-  { id: "graph", label: "知识图谱", icon: Network },
-  { id: "lint", label: "健康检查", icon: ShieldCheck },
-  { id: "studio", label: "创作工坊", icon: Sparkles },
-];
+import type { KbSummaryItem, NavSection, SidecarConnection } from "../api/types";
+import { useAppStore, type TaskStatusCapsule } from "../store/useAppStore";
+import { KbSwitcherDropdown } from "./KbSwitcherDropdown";
+import { Kbd } from "./ui";
 
 export interface SidebarNavProps {
   collapsed: boolean;
+  onToggleCollapsed: () => void;
   activeNav: NavSection;
-  onSelectNav: (nav: NavSection) => void;
+  kbs: KbSummaryItem[];
+  activeKb: string;
+  onSelectKb: (kbName: string) => void;
+  onOpenCreateKb: () => void;
+  onOpenNativeDir: () => void;
+  onOpenDiagnose: () => void;
   capsule: TaskStatusCapsule;
   connection: SidecarConnection | null;
   sseState: StreamConnectionState;
@@ -46,204 +43,488 @@ export interface SidebarNavProps {
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({
   collapsed,
+  onToggleCollapsed,
   activeNav,
-  onSelectNav,
+  kbs,
+  activeKb,
+  onSelectKb,
+  onOpenCreateKb,
+  onOpenNativeDir,
+  onOpenDiagnose,
   capsule,
   connection,
   sseState,
   restartingSidecar,
   onRestartSidecar,
 }) => {
-  const sseStatusMeta =
-    sseState === "connected"
-      ? { dot: "bg-[var(--status-repaired)]", label: "实时通道已连接", pulse: false }
-      : sseState === "reconnecting" || sseState === "connecting"
-        ? { dot: "bg-[var(--status-warning)]", label: "正在重连通道", pulse: true }
-        : { dot: "bg-[var(--status-error)]", label: "通道离线", pulse: false };
+  const {
+    theme,
+    toggleTheme,
+    setActiveNav,
+    openLibrarySpace,
+    startNewChat,
+    activeChatSessionId,
+    setActiveChatSessionId,
+    setTaskDrawerOpen,
+    setQuickImportOpen,
+    setCommandPaletteOpen,
+    pushToast,
+  } = useAppStore();
 
-  const renderGroup = (title: string, items: NavItemDef[]) => (
-    <div>
-      {!collapsed && (
-        <div className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-          {title}
-        </div>
-      )}
-      <ul className="space-y-0.5">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = activeNav === item.id;
-          return (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onSelectNav(item.id)}
-                aria-current={active ? "page" : undefined}
-                title={collapsed ? item.label : undefined}
-                className={`group relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                  collapsed ? "justify-center" : ""
-                } ${
-                  active
-                    ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[var(--accent)]"
-                  />
-                )}
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-                {!collapsed && item.id === "import" && capsule.deferredPages > 0 && (
-                  <span className="ml-auto rounded-full bg-[var(--status-deferred-soft)] px-1.5 py-0.2 text-[10px] font-semibold text-[var(--status-deferred)] tabular-nums">
-                    {capsule.deferredPages}
-                  </span>
-                )}
-                {!collapsed &&
-                  item.id === "import" &&
-                  capsule.running > 0 &&
-                  capsule.deferredPages === 0 && (
-                    <span
-                      className="ml-auto h-2 w-2 rounded-full bg-[var(--accent)] ukb-motion-pulse"
-                      aria-hidden="true"
-                    />
-                  )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
+  const queryClient = useQueryClient();
+  const [kbMenuOpen, setKbMenuOpen] = useState(false);
+  const kbMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const sessionsQuery = useQuery({
+    queryKey: ["chat-sessions", activeKb],
+    queryFn: () => apiClient.listChatSessions(activeKb),
+    enabled: Boolean(activeKb),
+    retry: false,
+  });
+
+  const sessions = sessionsQuery.data?.sessions ?? [];
+
+  React.useEffect(() => {
+    if (!kbMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (kbMenuRef.current && e.target instanceof Node && !kbMenuRef.current.contains(e.target)) {
+        setKbMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setKbMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [kbMenuOpen]);
+
+  const isChatActive = activeNav === "chat" || activeNav === "overview";
+  const isLibraryActive =
+    activeNav === "import" ||
+    activeNav === "wiki" ||
+    activeNav === "graph" ||
+    activeNav === "lint";
+  const isStudioActive = activeNav === "studio";
+  const isSettingsActive = activeNav === "settings";
+
+  const alertCount = capsule.softWarnings + capsule.deferredPages + capsule.failed;
+  const sseStatusMeta =
+    connection?.online && sseState === "connected"
+      ? { dot: "bg-emerald-500", ring: "ring-emerald-400/35", label: "Sidecar 在线 · 实时通道就绪", pulse: false }
+      : connection?.online
+        ? { dot: "bg-sky-500", ring: "ring-sky-400/35", label: "Sidecar 在线 · 正在连接事件流", pulse: true }
+        : { dot: "bg-amber-500", ring: "ring-amber-400/35", label: "Sidecar 离线 · 点击重连", pulse: true };
+
+  const handleDeleteSession = async (sessionId: string, version?: string) => {
+    if (!activeKb) return;
+    try {
+      await apiClient.deleteChatSession(activeKb, sessionId, version);
+      if (activeChatSessionId === sessionId) {
+        startNewChat();
+      }
+      await queryClient.invalidateQueries({ queryKey: ["chat-sessions", activeKb] });
+      pushToast({ title: "对话已删除", tone: "info" });
+    } catch (err) {
+      pushToast({
+        title: "删除对话失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    }
+  };
+
+  const handleExportSession = async (sessionId: string, title: string) => {
+    if (!activeKb) return;
+    try {
+      const loaded = await apiClient.loadChatSession(activeKb, sessionId);
+      const lines: string[] = [`# ${loaded.title || title}`, ""];
+      for (let i = 0; i < loaded.user_turns.length; i++) {
+        lines.push(`## 提问 ${i + 1}`, "", loaded.user_turns[i], "");
+        if (loaded.assistant_texts[i] !== undefined) {
+          lines.push(`### UltraKB 回答`, "", loaded.assistant_texts[i], "");
+        }
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(loaded.title || sessionId).replace(/[^\w\u4e00-\u9fa5-]+/g, "-")}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      pushToast({ title: "已导出对话为 Markdown", tone: "success" });
+    } catch (err) {
+      pushToast({
+        title: "导出对话失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    }
+  };
 
   return (
     <aside
-      aria-label="侧边栏"
-      className={`flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 transition-[width] duration-150 ${
-        collapsed ? "w-[60px]" : "w-54"
+      aria-label="主侧边栏"
+      className={`flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[width] duration-200 ${
+        collapsed ? "w-16" : "w-64"
       }`}
     >
-      {/* Brand Row */}
-      <div
-        className={`flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-3 py-3 ${
-          collapsed ? "justify-center" : ""
-        }`}
-      >
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold tracking-tight text-[var(--accent-ink)] shadow-xs">
-          U
-        </div>
-        {!collapsed && (
-          <div className="min-w-0 leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[13px] font-bold tracking-tight text-[var(--text-primary)]">
-                UltraKB
-              </span>
-              <span className="rounded bg-[var(--accent-soft)] px-1 py-0.2 font-mono text-[9px] font-semibold text-[var(--accent)]">
-                2.0
-              </span>
+      {/* Top Brand + Collapse + KB Workspace Selector */}
+      <div className={`space-y-3 p-3 ${collapsed ? "px-2" : "px-3.5"}`}>
+        <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between gap-2"}`}>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="ukb-brand-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold tracking-tight text-white">
+              U
             </div>
-            <div className="truncate text-[10px] text-[var(--text-muted)]">
-              Knowledge Workbench
-            </div>
+            {!collapsed && (
+              <div className="min-w-0 leading-tight">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[14px] font-bold tracking-tight text-[var(--text-primary)]">
+                    UltraKB
+                  </span>
+                  <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--accent-text-soft)]">
+                    2.0
+                  </span>
+                </div>
+                <div className="truncate text-[10px] text-[var(--text-muted)]">
+                  AI Knowledge Studio
+                </div>
+              </div>
+            )}
           </div>
+
+          <div className="flex items-center gap-1">
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="打开全局命令面板"
+                title="命令面板 (⌘K)"
+                className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-2 text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]"
+              >
+                <Search className="h-3 w-3" aria-hidden="true" />
+                <Kbd className="border-0 bg-transparent px-0 py-0 text-[10px] shadow-none">⌘K</Kbd>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
+              aria-expanded={!collapsed}
+              className="inline-flex h-7.5 w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Compact KB Workspace Selector Pill */}
+        <KbSwitcherDropdown
+          open={kbMenuOpen}
+          onToggle={() => setKbMenuOpen((prev) => !prev)}
+          onClose={() => setKbMenuOpen(false)}
+          containerRef={kbMenuRef}
+          kbs={kbs}
+          activeKb={activeKb}
+          compact={collapsed}
+          onSelectKb={onSelectKb}
+          onOpenCreateKb={onOpenCreateKb}
+          onOpenNativeDir={onOpenNativeDir}
+          onOpenDiagnose={onOpenDiagnose}
+        />
+
+        {/* Core Dual Action Area: + 新建对话 + 导入资料 */}
+        <div className={collapsed ? "flex flex-col gap-1.5" : "grid grid-cols-2 gap-2"}>
+          <button
+            type="button"
+            onClick={startNewChat}
+            title={collapsed ? "新建对话" : undefined}
+            className={`ukb-brand-btn inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold ${
+              collapsed ? "w-full px-0" : "px-3"
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {!collapsed && <span className="truncate">新建对话</span>}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setQuickImportOpen(true)}
+            title={collapsed ? "导入资料" : undefined}
+            className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--accent-text-soft)] shadow-2xs transition-all hover:bg-[var(--accent-soft)] ${
+              collapsed ? "w-full px-0" : "px-3"
+            }`}
+          >
+            <UploadCloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {!collapsed && <span className="truncate">导入资料</span>}
+          </button>
+        </div>
+      </div>
+
+      {/* 3 Core Spaces */}
+      <nav aria-label="核心空间导航" className={`space-y-1 ${collapsed ? "px-2" : "px-3"}`}>
+        {(
+          [
+            {
+              id: "chat",
+              label: "对话",
+              active: isChatActive,
+              icon: MessageSquare,
+              onClick: () => setActiveNav("chat"),
+            },
+            {
+              id: "library",
+              label: "知识空间",
+              active: isLibraryActive,
+              icon: Library,
+              onClick: () => openLibrarySpace(),
+              badge: capsule.deferredPages > 0 ? capsule.deferredPages : undefined,
+            },
+            {
+              id: "studio",
+              label: "创作工坊",
+              active: isStudioActive,
+              icon: Sparkles,
+              onClick: () => setActiveNav("studio"),
+            },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              aria-current={item.active ? "page" : undefined}
+              title={collapsed ? item.label : undefined}
+              className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-all ${
+                collapsed ? "justify-center px-0" : ""
+              } ${
+                item.active
+                  ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)] shadow-2xs"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="truncate">{item.label}</span>}
+              {!collapsed && "badge" in item && item.badge ? (
+                <span className="ml-auto rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                  {item.badge}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Recent Conversations List (Middle-Lower Area) */}
+      <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden">
+        {!collapsed && (
+          <>
+            <div className="flex items-center justify-between px-4 pb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+              <span>近期对话</span>
+              <span className="font-mono tabular-nums">{sessions.length}</span>
+            </div>
+            <div className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-2">
+              {!activeKb ? (
+                <p className="px-2.5 py-3 text-[11px] text-[var(--text-muted)]">
+                  选择知识库后显示对话记录
+                </p>
+              ) : sessions.length === 0 ? (
+                <p className="px-2.5 py-3 text-[11px] text-[var(--text-muted)]">
+                  暂无历史对话，开始你的第一个提问吧
+                </p>
+              ) : (
+                sessions.map((s) => {
+                  const selected = isChatActive && activeChatSessionId === s.id;
+                  return (
+                    <div
+                      key={s.id}
+                      className={`group flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs transition-colors ${
+                        selected
+                          ? "bg-[var(--bg-surface)] font-medium text-[var(--accent-text-soft)] shadow-2xs"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveChatSessionId(s.id);
+                          setActiveNav("chat");
+                        }}
+                        className="min-w-0 flex-1 cursor-pointer text-left"
+                      >
+                        <div className="truncate text-[12px]">{s.title || s.id}</div>
+                        <div className="mt-0.5 text-[10px] text-[var(--text-muted)] tabular-nums">
+                          {s.turn_count} 轮对话
+                        </div>
+                      </button>
+
+                      <div className="ukb-hover-actions flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleExportSession(s.id, s.title || s.id)}
+                          aria-label={`导出对话 ${s.title || s.id}`}
+                          title="导出为 Markdown"
+                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text-soft)]"
+                        >
+                          <Download className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSession(s.id, s.version)}
+                          aria-label={`删除对话 ${s.title || s.id}`}
+                          title="删除对话"
+                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--status-error-soft)] hover:text-[var(--status-error)]"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </>
         )}
       </div>
 
-      {/* Primary Grouped Navigation */}
-      <nav aria-label="主工作区导航" className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
-        {renderGroup("工作区", WORKSPACE_NAV)}
-        {renderGroup("工具", TOOLS_NAV)}
-      </nav>
-
-      {/* Bottom Fixed Settings + Sidecar Connection Indicator */}
-      <div className="space-y-2 border-t border-[var(--border-subtle)] p-2">
+      {/* Bottom Area: Live Task Capsule + Config Center + Sidecar + Theme Quick Switch */}
+      <div className={`space-y-2 border-t border-[var(--border-subtle)] p-2.5 ${collapsed ? "px-2" : "px-3"}`}>
+        {/* Live Task Progress Capsule -> Opens Global Right TaskDiagnosticsDrawer */}
         <button
           type="button"
-          onClick={() => onSelectNav("settings")}
-          aria-current={activeNav === "settings" ? "page" : undefined}
-          title={collapsed ? "设置" : undefined}
-          className={`relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-            collapsed ? "justify-center" : ""
-          } ${
-            activeNav === "settings"
-              ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-              : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          onClick={() => setTaskDrawerOpen(true)}
+          data-testid="task-status-capsule"
+          title="打开全局任务与容错诊断抽屉"
+          className={`relative w-full cursor-pointer overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-left shadow-2xs transition-all hover:border-[var(--accent-border)] ${
+            collapsed ? "flex h-9 items-center justify-center p-0" : "px-3 py-2"
           }`}
         >
-          {activeNav === "settings" && (
+          {capsule.running > 0 && (
             <span
               aria-hidden="true"
-              className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-[var(--accent)]"
-            />
-          )}
-          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {!collapsed && <span>设置</span>}
-        </button>
-
-        {/* Sidecar Live Status Pill */}
-        <div
-          className={`rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 ${
-            collapsed ? "flex justify-center p-1.5" : "p-2.5"
-          }`}
-        >
-          {collapsed ? (
-            <button
-              type="button"
-              onClick={onRestartSidecar}
-              aria-label="检查或重启本地 Sidecar 连接"
-              title={
-                connection?.online
-                  ? `Sidecar 已连接 :${connection.port} · ${sseStatusMeta.label}`
-                  : "Sidecar 离线，点击重试"
-              }
-              className="relative inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--bg-hover)]"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-[var(--accent-soft)]"
             >
-              <span
-                className={`h-2.5 w-2.5 rounded-full ${sseStatusMeta.dot} ${
-                  sseStatusMeta.pulse ? "ukb-motion-pulse" : ""
+              <span className="ukb-motion-shimmer block h-full w-1/2 rounded-full bg-[var(--accent)]" />
+            </span>
+          )}
+
+          {collapsed ? (
+            <div className="relative">
+              <Activity
+                className={`h-4 w-4 ${
+                  capsule.running > 0 ? "text-[var(--accent)] ukb-motion-pulse" : "text-[var(--text-secondary)]"
                 }`}
+                aria-hidden="true"
               />
-            </button>
-          ) : (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${sseStatusMeta.dot} ${
-                      sseStatusMeta.pulse ? "ukb-motion-pulse" : ""
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate text-[11px] font-semibold text-[var(--text-primary)]">
-                    {connection?.online ? "Sidecar 在线" : "Sidecar 离线"}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onRestartSidecar}
-                  aria-label="重连或重启 Sidecar"
-                  title="重新连接或重启本地 Sidecar"
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                >
-                  <RefreshCw
-                    className={`h-3 w-3 ${restartingSidecar ? "ukb-motion-spin" : ""}`}
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
-              <div className="flex items-center justify-between font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                <span>{connection?.online ? `:${connection.port}` : "offline"}</span>
-                <span>
-                  {connection?.version
-                    ? /^\d/.test(connection.version)
-                      ? `v${connection.version}`
-                      : connection.version
-                    : sseStatusMeta.label}
+              {(capsule.running > 0 || alertCount > 0) && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent)] px-0.5 text-[9px] font-bold text-white tabular-nums">
+                  {capsule.running > 0 ? capsule.running : alertCount}
                 </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Activity
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    capsule.running > 0
+                      ? "text-[var(--accent)] ukb-motion-pulse"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-[11px] font-medium text-[var(--text-primary)] tabular-nums">
+                  {capsule.running > 0 ? `正在编译 ${capsule.running} 项` : "任务与诊断"}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                {capsule.deferredPages > 0 && (
+                  <span className="rounded-full bg-[var(--status-deferred-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-deferred)] tabular-nums">
+                    待补 {capsule.deferredPages}
+                  </span>
+                )}
+                {capsule.failed > 0 && (
+                  <span className="rounded-full bg-[var(--status-error-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-error)] tabular-nums">
+                    {capsule.failed}
+                  </span>
+                )}
+                {capsule.running === 0 && alertCount === 0 && (
+                  <span className="text-[10px] text-[var(--text-muted)]">空闲</span>
+                )}
               </div>
             </div>
           )}
+        </button>
+
+        {/* Settings + Sidecar Dot + Theme Quick Toggle */}
+        <div
+          className={`flex items-center ${
+            collapsed ? "flex-col gap-1.5" : "justify-between gap-1.5"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setActiveNav("settings")}
+            aria-current={isSettingsActive ? "page" : undefined}
+            title={collapsed ? "配置中心" : undefined}
+            className={`flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors ${
+              collapsed ? "h-9 w-full justify-center px-0" : "flex-1"
+            } ${
+              isSettingsActive
+                ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {!collapsed && <span className="truncate">配置中心</span>}
+          </button>
+
+          <div className={`flex items-center gap-1 ${collapsed ? "flex-col" : ""}`}>
+            <button
+              type="button"
+              onClick={onRestartSidecar}
+              aria-label={sseStatusMeta.label}
+              title={
+                connection?.online
+                  ? `${sseStatusMeta.label} (:${connection.port})`
+                  : sseStatusMeta.label
+              }
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              {restartingSidecar ? (
+                <RefreshCw className="h-3.5 w-3.5 ukb-motion-spin text-[var(--accent)]" aria-hidden="true" />
+              ) : (
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ring-4 ${sseStatusMeta.dot} ${sseStatusMeta.ring} ${
+                    sseStatusMeta.pulse ? "ukb-motion-pulse" : ""
+                  }`}
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "切换为晨雾蓝白主题" : "切换为午夜蓝暗色主题"}
+              title={theme === "dark" ? "切换为晨雾蓝白" : "切换为午夜蓝暗色"}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--accent-text-soft)]"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </aside>
