@@ -85,21 +85,21 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
   return (
     <div
-      className={`ukb-float-island relative rounded-[20px] transition-all focus-within:border-[var(--accent)] focus-within:ring-4 focus-within:ring-[var(--accent-soft)] ${
+      className={`ukb-composer-island ukb-surface-transition relative rounded-[20px] ${
         hero ? "p-3.5" : "p-3"
       }`}
     >
       {/* Focused Document / Wiki Context Chip */}
       {focusContext && (
         <div className="mb-2 flex items-center gap-1.5 px-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text-soft)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text-soft)]">
             <Target className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="max-w-[260px] truncate">聚焦：{focusContext.label}</span>
             <button
               type="button"
               onClick={() => onChangeFocusContext(null)}
               aria-label="取消聚焦上下文"
-              className="ml-0.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--accent)]/15"
+              className="ml-0.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-hover)]"
             >
               <X className="h-2.5 w-2.5" aria-hidden="true" />
             </button>
@@ -125,14 +125,14 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       />
 
       {/* Bottom Floating Toolbar */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)]/70 pt-2.5">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-divider)] pt-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Paperclip Quick Import */}
           <button
             type="button"
             onClick={onOpenQuickImport}
             title="添加本地文件、目录或 URL（边导边问）"
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 px-3 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text-soft)]"
+            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium"
           >
             <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
             <span>添加资料</span>
@@ -145,10 +145,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               onClick={() => setDocPickerOpen((o) => !o)}
               aria-expanded={docPickerOpen}
               aria-haspopup="listbox"
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors ${
-                focusContext
-                  ? "border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]"
+              className={`ukb-btn ukb-interactive inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium ${
+                focusContext ? "ukb-btn-subtle" : "ukb-btn-ghost"
               }`}
             >
               <Target className="h-3.5 w-3.5" aria-hidden="true" />
@@ -230,7 +228,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               onToggleValidationMode(validationMode === "lenient" ? "strict" : "lenient")
             }
             title="快速切换导入与编译校验策略"
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/75 px-3 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]"
+            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium"
           >
             {validationMode === "lenient" ? (
               <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-repaired)]" aria-hidden="true" />
@@ -251,7 +249,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               type="button"
               onClick={onStop}
               aria-label="停止生成"
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--status-error-border)] bg-[var(--status-error-soft)] px-3.5 text-xs font-semibold text-[var(--status-error)] transition-colors hover:brightness-95"
+              className="ukb-btn ukb-btn-danger ukb-interactive inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium"
             >
               <Square className="h-3 w-3 fill-current" aria-hidden="true" />
               <span>停止</span>
@@ -262,7 +260,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               onClick={onSubmit}
               disabled={disabled || !value.trim()}
               aria-label="发送问题"
-              className="ukb-brand-btn inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40"
+              className="ukb-brand-btn ukb-interactive inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </button>

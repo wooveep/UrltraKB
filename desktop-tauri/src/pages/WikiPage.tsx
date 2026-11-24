@@ -367,10 +367,10 @@ export const WikiPage: React.FC = () => {
         {conflictError && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--status-warning-border)] bg-[var(--status-warning-soft)] px-4 py-2.5 text-xs text-[var(--status-warning)]"
+            className="ukb-semantic-card ukb-semantic-warning flex flex-wrap items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-2.5 text-xs text-[var(--text-primary)]"
           >
             <div className="flex min-w-0 items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--status-warning)]" aria-hidden="true" />
               <span>{conflictError}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -458,7 +458,7 @@ export const WikiPage: React.FC = () => {
                     key={target}
                     type="button"
                     onClick={() => setActivePath(target)}
-                    className="block w-full cursor-pointer truncate rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/70 px-3 py-1.5 text-left font-mono text-[11px] text-[var(--accent-text-soft)] transition-colors hover:bg-[var(--accent-soft)]"
+                    className="ukb-btn ukb-btn-subtle ukb-interactive block w-full cursor-pointer truncate rounded-xl px-3 py-1.5 text-left font-mono text-[11px]"
                   >
                     [[{target}]]
                   </button>

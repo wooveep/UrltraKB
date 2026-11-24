@@ -120,9 +120,9 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
           return (
             <div
               key={p.provider_id}
-              className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 text-xs transition-all ${
+              className={`ukb-surface-transition flex flex-col justify-between gap-3 rounded-2xl border p-4 text-xs ${
                 isActive
-                  ? "border-[var(--accent-border)] bg-[var(--accent-soft)]/45"
+                  ? "border-[var(--accent-border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-2 ring-[var(--accent-soft)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40"
               }`}
             >

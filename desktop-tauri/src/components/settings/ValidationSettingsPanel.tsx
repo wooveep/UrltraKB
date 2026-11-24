@@ -60,10 +60,10 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
           type="button"
           onClick={() => onSelectMode("lenient")}
           aria-pressed={validationMode === "lenient"}
-          className={`flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
+          className={`ukb-surface-transition flex cursor-pointer flex-col rounded-2xl border p-5 text-left ${
             validationMode === "lenient"
-              ? "border-[var(--accent)] bg-[var(--accent-soft)]/55 shadow-2xs"
-              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/35 hover:border-[var(--accent-border)]"
+              ? "ukb-semantic-card ukb-semantic-accent ring-2 ring-[var(--accent-soft)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
@@ -72,7 +72,7 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
                 <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
               </span>
               <div>
-                <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                   <span>智能容错</span>
                   <Badge tone="accent">推荐</Badge>
                 </div>
@@ -101,10 +101,10 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
           type="button"
           onClick={() => onSelectMode("strict")}
           aria-pressed={validationMode === "strict"}
-          className={`flex cursor-pointer flex-col rounded-2xl border-2 p-5 text-left transition-all ${
+          className={`ukb-surface-transition flex cursor-pointer flex-col rounded-2xl border p-5 text-left ${
             validationMode === "strict"
-              ? "border-[var(--status-warning)] bg-[var(--status-warning-soft)]/55 shadow-2xs"
-              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/35 hover:border-[var(--border-strong)]"
+              ? "ukb-semantic-card ukb-semantic-warning ring-2 ring-[var(--status-warning-soft)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">

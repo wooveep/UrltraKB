@@ -100,7 +100,7 @@ export const LintPage: React.FC = () => {
       {error && (
         <div
           role="alert"
-          className="rounded-2xl border border-[var(--status-error-border)] bg-[var(--status-error-soft)] px-4 py-3 text-xs text-[var(--status-error)]"
+          className="ukb-semantic-card ukb-semantic-error rounded-2xl px-4 py-3 text-xs text-[var(--status-error)]"
         >
           {error}
         </div>
@@ -186,7 +186,7 @@ export const LintPage: React.FC = () => {
                       {result.quality!.map((q, idx) => (
                         <li
                           key={idx}
-                          className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-soft)]/60 px-3.5 py-2.5"
+                          className="ukb-semantic-card ukb-semantic-warning rounded-xl px-3.5 py-2.5"
                         >
                           {q}
                         </li>
@@ -211,7 +211,7 @@ export const LintPage: React.FC = () => {
                       {result.unfinished!.map((u, idx) => (
                         <li
                           key={idx}
-                          className="rounded-xl border border-[var(--status-deferred-border)] bg-[var(--status-deferred-soft)]/60 px-3.5 py-2.5 font-mono text-[11px]"
+                          className="ukb-semantic-card ukb-semantic-deferred rounded-xl px-3.5 py-2.5 font-mono text-[11px]"
                         >
                           {u}
                         </li>

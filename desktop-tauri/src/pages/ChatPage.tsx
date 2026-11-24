@@ -309,7 +309,7 @@ export const ChatPage: React.FC = () => {
               </h1>
             )}
             {activeKb && (
-              <Badge tone="accent" dot>
+              <Badge tone="neutral" dot>
                 {activeKb}
               </Badge>
             )}
@@ -334,12 +334,12 @@ export const ChatPage: React.FC = () => {
         {isHeroEmpty ? (
           <div className="ukb-hero-backdrop flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-10">
             <div className="w-full max-w-[780px] space-y-6">
-              {/* Brand Orb + Clean Welcome Headline */}
+              {/* Serene Porcelain Emblem + Clean Welcome Headline */}
               <div className="flex flex-col items-center text-center">
-                <div className="ukb-hero-orb flex h-14 w-14 items-center justify-center rounded-[18px] text-white">
-                  <Sparkles className="h-7 w-7" aria-hidden="true" />
+                <div className="ukb-hero-orb flex h-13 w-13 items-center justify-center rounded-[18px]">
+                  <Sparkles className="h-6 w-6 stroke-[1.75]" aria-hidden="true" />
                 </div>
-                <h1 className="mt-5 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-[28px]">
+                <h1 className="mt-5 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-[27px]">
                   问点什么，或直接拖入文档构建知识库
                 </h1>
                 <p className="mt-2 max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -351,7 +351,7 @@ export const ChatPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openLibrarySpace("import")}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-2xs transition-all hover:border-[var(--accent-border)] hover:text-[var(--accent-text-soft)]"
+                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     <FileText className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                     <span className="tabular-nums">已索引 {documents.length} 篇资料</span>
@@ -359,7 +359,7 @@ export const ChatPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openLibrarySpace("wiki")}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-2xs transition-all hover:border-[var(--accent-border)] hover:text-[var(--accent-text-soft)]"
+                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                     <span className="tabular-nums">{conceptCount} 个 Wiki 页面</span>
@@ -367,7 +367,7 @@ export const ChatPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setQuickImportOpen(true)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1.5 text-xs font-medium text-[var(--accent-text-soft)] transition-all hover:brightness-97"
+                    className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
                   >
                     <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>零拷贝导入资料</span>
@@ -403,9 +403,9 @@ export const ChatPage: React.FC = () => {
                       type="button"
                       disabled={!activeKb}
                       onClick={() => void sendPrompt(card.prompt)}
-                      className="ukb-card group flex cursor-pointer flex-col items-start rounded-2xl p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="ukb-card-interactive ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl p-4 text-left disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-white">
+                      <span className="ukb-interactive flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-text-soft)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div className="mt-3 text-xs font-semibold text-[var(--text-primary)]">
@@ -437,7 +437,7 @@ export const ChatPage: React.FC = () => {
                       className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
                     >
                       {msg.role === "user" ? (
-                        <div className="max-w-[80%] rounded-[18px] rounded-tr-sm border border-[var(--accent-border)]/70 bg-[var(--accent-soft)] px-4.5 py-3 text-[14px] leading-relaxed text-[var(--text-primary)] shadow-2xs">
+                        <div className="max-w-[80%] rounded-[18px] rounded-tr-sm bg-[var(--accent-soft)] px-4.5 py-3 text-[14px] leading-relaxed text-[var(--text-primary)]">
                           <div className="whitespace-pre-wrap">{msg.content}</div>
                         </div>
                       ) : (
@@ -445,7 +445,7 @@ export const ChatPage: React.FC = () => {
                           {/* Assistant Header + Collapsible Thinking/Retrieval Timeline */}
                           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="ukb-brand-btn flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold text-white">
+                              <span className="ukb-brand-mark flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold">
                                 U
                               </span>
                               <span className="text-xs font-semibold text-[var(--text-primary)]">
@@ -463,7 +463,7 @@ export const ChatPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openVerificationDrawer(msg)}
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text-soft)] transition-colors hover:brightness-97"
+                                  className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
                                 >
                                   <FileSearch className="h-3 w-3" aria-hidden="true" />
                                   <span>核对出处</span>
@@ -472,7 +472,7 @@ export const ChatPage: React.FC = () => {
                                   type="button"
                                   onClick={() => handleCopyMessage(msg)}
                                   aria-label="复制回答内容"
-                                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                                 >
                                   {copiedId === msg.id ? (
                                     <Check
@@ -540,7 +540,7 @@ export const ChatPage: React.FC = () => {
             {errorMsg && (
               <div
                 role="alert"
-                className="mx-auto mb-2 w-full max-w-[820px] rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-soft)] px-4 py-2 text-xs text-[var(--status-error)]"
+                className="ukb-semantic-card ukb-semantic-error mx-auto mb-2 w-full max-w-[820px] rounded-xl px-4 py-2.5 text-xs text-[var(--status-error)]"
               >
                 {errorMsg}
               </div>

@@ -379,7 +379,7 @@ export const StudioPage: React.FC = () => {
                   {skillsQuery.data?.skills.map((s) => (
                     <div
                       key={s.name}
-                      className="flex flex-col justify-between gap-3.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-4 transition-all hover:border-[var(--accent-border)]"
+                      className="ukb-card-interactive ukb-surface-transition flex flex-col justify-between gap-3.5 rounded-2xl p-4"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
@@ -399,9 +399,9 @@ export const StudioPage: React.FC = () => {
                           connection?.baseUrl,
                         )}
                         download={`${s.name}.zip`}
-                        className="inline-flex min-h-8.5 items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--accent-text-soft)] transition-colors hover:bg-[var(--accent-soft)]"
+                        className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-8.5 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium"
                       >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Download className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                         导出归档包
                       </a>
                     </div>

@@ -12,15 +12,11 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "ukb-brand-btn border border-transparent",
-  secondary:
-    "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:bg-[var(--bg-elevated)] shadow-2xs",
-  subtle:
-    "bg-[var(--accent-soft)] text-[var(--accent-text-soft)] border border-[var(--accent-border)] hover:brightness-97 dark:hover:brightness-110",
-  ghost:
-    "bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]",
-  danger:
-    "bg-[var(--status-error-soft)] text-[var(--status-error)] border border-[var(--status-error-border)] hover:brightness-97 dark:hover:brightness-110",
+  primary: "ukb-brand-btn",
+  secondary: "ukb-btn-secondary",
+  subtle: "ukb-btn-subtle",
+  ghost: "ukb-btn-ghost",
+  danger: "ukb-btn-danger",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -49,7 +45,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         disabled={disabled || loading}
-        className={`inline-flex shrink-0 cursor-pointer items-center justify-center font-medium transition-all duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+        className={`ukb-btn ukb-interactive inline-flex shrink-0 cursor-pointer items-center justify-center font-medium disabled:cursor-not-allowed disabled:opacity-45 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
         {...rest}
       >
         {loading ? <Loader2 className="h-3.5 w-3.5 ukb-motion-spin" aria-hidden="true" /> : icon}

@@ -17,16 +17,16 @@ import type { GraphNode } from "../api/types";
 import { Badge, Button, EmptyState } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 
-const BLUE_SPECTRUM_COLORS: Record<string, string> = {
-  Summary: "#2563EB",
-  Concept: "#0284C7",
-  Work: "#4F46E5",
-  Product: "#0EA5E9",
-  Organization: "#6366F1",
-  Person: "#06B6D4",
-  Event: "#3B82F6",
-  Place: "#14B8A6",
-  Entity: "#64748B",
+const SERENE_SPECTRUM_COLORS: Record<string, string> = {
+  Summary: "#4E6D96",
+  Concept: "#547B96",
+  Work: "#6A6B9C",
+  Product: "#5C8396",
+  Organization: "#76729E",
+  Person: "#4F8386",
+  Event: "#5A76A0",
+  Place: "#53857C",
+  Entity: "#7B8798",
 };
 
 interface PositionedNode extends GraphNode {
@@ -87,7 +87,7 @@ export const GraphPage: React.FC = () => {
         x: cx + Math.cos(angle) * ring,
         y: cy + Math.sin(angle) * ring,
         r: 8.5 + Math.min(11, Math.sqrt((n.in || 0) + (n.out || 0)) * 2.2),
-        color: BLUE_SPECTRUM_COLORS[n.type] ?? "#2563EB",
+        color: SERENE_SPECTRUM_COLORS[n.type] ?? "#4E6D96",
       });
     });
 
@@ -100,7 +100,7 @@ export const GraphPage: React.FC = () => {
         x: cx + Math.cos(angle) * radius,
         y: cy + Math.sin(angle) * radius * 0.78,
         r: 6.5 + Math.min(10, Math.sqrt((n.in || 0) + (n.out || 0)) * 2.0),
-        color: BLUE_SPECTRUM_COLORS[n.type] ?? "#0284C7",
+        color: SERENE_SPECTRUM_COLORS[n.type] ?? "#547B96",
       });
     });
 
@@ -158,16 +158,17 @@ export const GraphPage: React.FC = () => {
     setZoom((z) => Math.max(0.45, Math.min(2.4, Number((z + delta).toFixed(2)))));
   };
 
-  const labelFill = theme === "dark" ? "#E2EEFF" : "#0F1D3A";
-  const edgeBaseStroke = theme === "dark" ? "rgba(96, 165, 250, 0.24)" : "rgba(37, 99, 235, 0.22)";
+  const labelFill = theme === "dark" ? "#D8E1EE" : "#2B374B";
+  const edgeBaseStroke =
+    theme === "dark" ? "rgba(148, 168, 198, 0.22)" : "rgba(100, 118, 145, 0.24)";
 
   return (
     <div className="ukb-card ukb-dot-grid relative flex h-full min-h-0 w-full overflow-hidden rounded-[20px]">
       {/* Subtle Top-Left Counter Pill */}
-      <div className="ukb-glass absolute left-4 top-4 z-20 flex items-center gap-2 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 shadow-xs">
+      <div className="ukb-glass absolute left-4 top-4 z-20 flex items-center gap-2 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 shadow-[var(--shadow-xs)]">
         <Network className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
         <span className="text-xs font-semibold text-[var(--text-primary)]">知识关系网络</span>
-        <Badge tone="accent">
+        <Badge tone="neutral">
           {nodes.length} 节点 · {edges.length} 连线
         </Badge>
       </div>
@@ -221,8 +222,8 @@ export const GraphPage: React.FC = () => {
                   x2={tgt.x}
                   y2={tgt.y}
                   stroke={hot ? "var(--accent)" : edgeBaseStroke}
-                  strokeWidth={hot ? 2.2 : 1.15}
-                  opacity={focusId && !hot ? 0.14 : 0.9}
+                  strokeWidth={hot ? 1.75 : 1.05}
+                  opacity={focusId && !hot ? 0.14 : hot ? 0.72 : 0.85}
                 />
               );
             })}
@@ -308,7 +309,7 @@ export const GraphPage: React.FC = () => {
                 >
                   <span
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: BLUE_SPECTRUM_COLORS[t] ?? "#2563EB" }}
+                    style={{ backgroundColor: SERENE_SPECTRUM_COLORS[t] ?? "#4E6D96" }}
                     aria-hidden="true"
                   />
                   <span>{t}</span>
@@ -387,13 +388,15 @@ export const GraphPage: React.FC = () => {
         >
           <div className="flex items-start justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-4">
             <div className="min-w-0">
-              <span
-                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-white"
-                style={{ backgroundColor: selectedNode.color }}
-              >
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: selectedNode.color }}
+                  aria-hidden="true"
+                />
                 {selectedNode.type}
               </span>
-              <h2 className="mt-2 truncate text-sm font-bold text-[var(--text-primary)]">
+              <h2 className="mt-2 truncate text-sm font-semibold text-[var(--text-primary)]">
                 {selectedNode.label}
               </h2>
               <div className="truncate font-mono text-[10px] text-[var(--text-muted)]">

@@ -337,10 +337,10 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                   key={t.task_id}
                   type="button"
                   onClick={() => setActiveTaskId(t.task_id)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] ${
                     active
-                      ? "border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      ? "border-transparent bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span>{t.task_id}</span>
@@ -404,7 +404,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
             return (
               <div
                 key={unit.source_id}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-4"
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
@@ -477,7 +477,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                             {done ? <Check className="h-2.5 w-2.5" aria-hidden="true" /> : idx + 1}
                           </span>
                           <div
-                            className={`h-1.5 flex-1 rounded-full ${
+                            className={`h-1 flex-1 rounded-full ${
                               failedHere
                                 ? "bg-[var(--status-error)]"
                                 : done
