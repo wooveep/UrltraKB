@@ -3,6 +3,23 @@
 import time
 
 
+def resolve_litellm_model(model: str, base_url: str | None) -> str:
+    """Ensure bare model names on a custom OpenAI-compatible ``base_url`` carry a provider prefix.
+
+    LiteLLM raises ``BadRequestError: LLM Provider NOT provided`` when given an
+    unrecognized model ID without a ``provider/`` prefix (e.g. ``deepseek-v4.1-flash-1017``
+    or ``qwen3-max``), even when an explicit OpenAI-compatible ``base_url`` is configured.
+    Known OpenAI chat models and explicitly prefixed strings pass through unchanged.
+    """
+    if not base_url or not model or "/" in model:
+        return model
+    import litellm
+
+    if model in getattr(litellm, "open_ai_chat_completion_models", ()):
+        return model
+    return f"openai/{model}"
+
+
 def generation_kwargs(model: str, base_url: str | None, captured: dict, requested: dict) -> dict:
     options = {**captured, **requested}
     if "max_completion_tokens" in requested:
@@ -39,7 +56,7 @@ def prepare_request(bindings, policy, role: str, request) -> dict:
             raise ValueError("Vision observations cannot use wiki tools")
     else:
         require_text_input(messages)
-    model = bindings.model(role)
+    model = resolve_litellm_model(bindings.model(role), bundle.base_url)
     captured_options = bindings.generation_options(role)
     # Cache segments are provider hints, never application cache hits.
     if "anthropic" in model or "claude" in model:

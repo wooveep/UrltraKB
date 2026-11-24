@@ -100,11 +100,15 @@ def build_lint_agent(
     else:
         model_settings = resolve_model_settings(default_parallel_tool_calls=None)
 
+    from ultrakb.llm_request_options import resolve_litellm_model
+
+    litellm_model = resolve_litellm_model(model, bundle.base_url if bundle is not None else None)
+
     return Agent(
         name="wiki-linter",
         instructions=instructions,
         tools=[list_files, read_file],
-        model=f"litellm/{model}",
+        model=f"litellm/{litellm_model}",
         model_settings=ModelSettings(**model_settings),
     )
 

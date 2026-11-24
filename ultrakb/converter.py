@@ -116,7 +116,7 @@ def _materialize_parsed_document(
 
     if parsed.pages:
         page_records: list[dict] = []
-        for page in parsed.pages:
+        for idx, page in enumerate(parsed.pages, start=1):
             page_md = page.markdown
             for asset in parsed.assets:
                 if asset.page_number == page.page_number:
@@ -125,14 +125,22 @@ def _materialize_parsed_document(
                     )
             page_records.append(
                 {
-                    "page": page.page_number,
+                    "page": idx,
+                    "unit_kind": "page",
                     "content": page_md,
                     "images": image_refs_by_page.get(page.page_number, []),
                 }
             )
     else:
         all_images = [img for imgs in image_refs_by_page.values() for img in imgs]
-        page_records = [{"page": 1, "content": markdown, "images": all_images}]
+        page_records = [
+            {
+                "page": 1,
+                "unit_kind": "page",
+                "content": markdown,
+                "images": all_images,
+            }
+        ]
 
     atomic_write_json(sources_dir / f"{doc_name}.json", page_records, ensure_ascii=False)
     dest_md = sources_dir / f"{doc_name}.md"

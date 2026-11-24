@@ -45,9 +45,15 @@ def summary_capacity(
     legacy_format: bool = False,
     base_url: str | None = None,
 ) -> Callable[[list[dict]], bool]:
-    from ultrakb.compilation_report import report_compile_issue
+    from ultrakb.compilation_report import active_validation_mode, report_compile_issue
     from ultrakb.execution_capacity import capacity_policy
-    from ultrakb.model_tokenizer import TokenMeasure
+    from ultrakb.model_tokenizer import TokenMeasure, conservative_token_measure
+    from ultrakb.validation_policy import (
+        DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+        DEFAULT_VALIDATION_MODE,
+        ValidationMode,
+        parse_validation_mode,
+    )
 
     policy = capacity_policy(
         config,
@@ -56,11 +62,31 @@ def summary_capacity(
         base_url=base_url,
     )
     if policy["unknown_reason"]:
-        report_compile_issue("document_summary_capacity_unknown")
-        from ultrakb.model_tokenizer import ContextCapacityError
+        mode = (
+            parse_validation_mode(config.get("validation_mode"), default=DEFAULT_VALIDATION_MODE)
+            if config.get("validation_mode") is not None
+            else active_validation_mode(DEFAULT_VALIDATION_MODE)
+        )
+        if mode is ValidationMode.LENIENT and config.get("model_capacity") is None:
+            raw_window = config.get(
+                "conservative_context_window", DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+            )
+            window = (
+                raw_window
+                if type(raw_window) is int and raw_window > 0
+                else DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+            )
+            report_compile_issue("capacity_conservative_default")
+            measure = conservative_token_measure(config["model"], context_window=window)
+        else:
+            report_compile_issue("document_summary_capacity_unknown")
+            from ultrakb.model_tokenizer import ContextCapacityError
 
-        raise ContextCapacityError("Document summary capacity unknown: " + policy["unknown_reason"])
-    measure = TokenMeasure(policy)
+            raise ContextCapacityError(
+                "Document summary capacity unknown: " + policy["unknown_reason"]
+            )
+    else:
+        measure = TokenMeasure(policy)
     from ultrakb.agent.compile_capacity import CompileCapacity
     from ultrakb.config import LlmCredentialBundle
     from ultrakb.llm_execution import CompletionExecutor, RoleBindings, active_executor

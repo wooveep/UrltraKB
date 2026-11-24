@@ -15,6 +15,7 @@ from agents.models.interface import Model
 from agents.retry import ModelRetryBackoffSettings, ModelRetrySettings
 
 from ultrakb.llm_execution import CompletionExecutor, ModelRequest
+from ultrakb.llm_request_options import resolve_litellm_model
 from ultrakb.llm_usage import finish_request, normalize_usage
 from ultrakb.model_timing import ModelSlot
 
@@ -25,7 +26,7 @@ class _ReceiptModel(LitellmModel):
     def __init__(self, executor, observed):
         bundle = executor.bindings.credentials()
         super().__init__(
-            model=executor.bindings.model("answer"),
+            model=resolve_litellm_model(executor.bindings.model("answer"), bundle.base_url),
             api_key=bundle.api_key,
             base_url=bundle.base_url,
         )
@@ -113,7 +114,9 @@ class ManagedAgentModel(Model):
         self._logical: ContextVar[str | None] = ContextVar("agent_logical_call", default=None)
         bundle = executor.bindings.credentials()
         self._adviser = LitellmModel(
-            model=self.model, api_key=bundle.api_key, base_url=bundle.base_url
+            model=resolve_litellm_model(self.model, bundle.base_url),
+            api_key=bundle.api_key,
+            base_url=bundle.base_url,
         )
 
     def get_retry_advice(self, request):
