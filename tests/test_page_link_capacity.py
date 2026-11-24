@@ -89,12 +89,17 @@ def model_send(kb_dir, request):
         with context.begin(kb_dir):
             from compile_work_fixtures import new_compile_work
 
+            from ultrakb.compilation_report import collect_compile_report
             from ultrakb.storage.compile_binding import compile_binding
+            from ultrakb.validation_policy import ValidationMode
 
             work = new_compile_work(
                 kb_dir, {"document": "manual"}, {"protocol": "retained-create-test"}
             )
-            with compile_binding(work, view_id="legacy", document="manual"):
+            with (
+                collect_compile_report(policy=ValidationMode.STRICT),
+                compile_binding(work, view_id="legacy", document="manual"),
+            ):
                 yield service
         assert not errors, errors
         assert executor.calls == len(requests)
@@ -649,10 +654,13 @@ async def test_invalid_link_decision_gets_one_bounded_repair_and_retains_raw_res
 def test_link_catalogue_rejects_invalid_alias_metadata_without_changing_page(kb_dir, metadata):
     from ultrakb.agent.link_registry import FrozenLinkRegistry
     from ultrakb.locks import atomic_write_text
+    from ultrakb.validation_policy import ValidationMode
 
     path = kb_dir / "wiki/concepts/bad-aliases.md"
     content = f"---\n{metadata}\n---\n# Identity\n\nOriginal page.\n"
     atomic_write_text(path, content)
     with pytest.raises(ValueError, match="aliases"):
-        FrozenLinkRegistry.capture(kb_dir / "wiki", {"concepts/bad-aliases"})
+        FrozenLinkRegistry.capture(
+            kb_dir / "wiki", {"concepts/bad-aliases"}, policy=ValidationMode.STRICT
+        )
     assert path.read_text() == content

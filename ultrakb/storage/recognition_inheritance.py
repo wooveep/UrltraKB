@@ -8,9 +8,10 @@ from .coordination import storage_stage
 
 def inherit_accepted(work, key, signature=None):
     with storage_stage(work.root, work.identity, read_only=True) as db:
-        if db.connection.execute(
+        schema_row = db.connection.execute(
             "SELECT schema_version FROM ukb_meta WHERE singleton=1"
-        ).fetchone() != (40,):
+        ).fetchone()
+        if schema_row is None or schema_row[0] < 40:
             return
         if not db.connection.execute(
             "SELECT 1 FROM ukb_executions e JOIN ukb_user_rounds r "

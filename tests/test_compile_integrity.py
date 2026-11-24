@@ -191,10 +191,12 @@ def test_failed_plan_is_persisted_and_public_retry_preserves_exhausted_repair(
 
 
 def test_plan_repair_is_bounded_and_does_not_leave_unfinished(kb_dir):
+    from ultrakb.validation_policy import ValidationMode
+
     checkpoints = _checkpoints(kb_dir)
     options = _options(kb_dir / "wiki")
     raw = json.dumps({"concepts": 42})
-    with collect_compile_report() as report:
+    with collect_compile_report(policy=ValidationMode.STRICT) as report:
         with pytest.raises(CompilePlanError, match="concepts") as failure:
             parse_compile_plan(raw, json.loads, **options)
         assert "corrected JSON plan" in plan_repair_message(failure.value, raw)
@@ -217,6 +219,8 @@ def test_plan_repair_is_bounded_and_does_not_leave_unfinished(kb_dir):
     ],
 )
 def test_conflicting_plans_exhaust_once_and_preserve_existing_pages(kb_dir, plan):
+    from ultrakb.validation_policy import ValidationMode
+
     original = kb_dir / "wiki/concepts/existing.md"
     atomic_write_text(original, "Existing knowledge.")
     checkpoints = _checkpoints(kb_dir)
@@ -224,7 +228,12 @@ def test_conflicting_plans_exhaust_once_and_preserve_existing_pages(kb_dir, plan
         if attempt:
             checkpoints.claim_repair("plan", digest("same-request"))
         with pytest.raises(CompilePlanError):
-            parse_compile_plan(json.dumps(plan), json.loads, **_options(kb_dir / "wiki"))
+            parse_compile_plan(
+                json.dumps(plan),
+                json.loads,
+                policy=ValidationMode.STRICT,
+                **_options(kb_dir / "wiki"),
+            )
     with pytest.raises(PageResponseError, match="compile_repair_exhausted"):
         checkpoints.claim_repair("plan", digest("same-request"))
     assert original.read_text() == "Existing knowledge."
@@ -295,6 +304,7 @@ def test_actual_page_failure_cannot_publish_other_pages(kb_dir, monkeypatch):
     from ultrakb.compilation_report import CompilationIncomplete
     from ultrakb.locks import kb_ingest_lock
     from ultrakb.mutation import mutation_scope
+    from ultrakb.validation_policy import ValidationMode
 
     wiki = kb_dir / "wiki"
     plan = _plan(
@@ -306,7 +316,7 @@ def test_actual_page_failure_cannot_publish_other_pages(kb_dir, monkeypatch):
     )
     with (
         kb_ingest_lock(kb_dir / ".ultrakb"),
-        collect_compile_report() as report,
+        collect_compile_report(policy=ValidationMode.STRICT) as report,
         pytest.raises(CompilationIncomplete),
     ):
         with mutation_scope(kb_dir, [wiki], operation="failed-page-delivery"):

@@ -9,7 +9,16 @@ from contextdb.core.json_values import validate_json
 from pydantic import TypeAdapter
 
 from ultrakb.agent.page_response import PageResponseError
+from ultrakb.compilation_report import report_diagnostic
 from ultrakb.source_records import Digest, RecordId
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 from .blobs import put_blob, read_bytes, retain_blob
 from .coordination import storage_stage
@@ -49,7 +58,14 @@ class CompileCheckpointStore:
         self.root, self.identity = root.resolve(), identity
 
     def for_work(
-        self, model_budget_id: str, *, object_id: dict, conditions: dict, execution_id: str
+        self,
+        model_budget_id: str,
+        *,
+        object_id: dict,
+        conditions: dict,
+        execution_id: str,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str = DEFAULT_VALIDATION_MODE,
     ):
         TypeAdapter(RecordId).validate_python(model_budget_id)
         object_json, conditions_json, object_digest, conditions_digest = _work_identity(
@@ -86,10 +102,26 @@ class CompileCheckpointStore:
 
                 create_contract(connection, row[0])
         return CompileWork(
-            self.root, self.identity, row[0], model_budget_id, object_digest, execution_id
+            self.root,
+            self.identity,
+            row[0],
+            model_budget_id,
+            object_digest,
+            execution_id,
+            attempt_id=attempt_id,
+            policy=policy,
         )
 
-    def find_work(self, model_budget_id, *, object_id, conditions, execution_id):
+    def find_work(
+        self,
+        model_budget_id,
+        *,
+        object_id,
+        conditions,
+        execution_id,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str = DEFAULT_VALIDATION_MODE,
+    ):
         """Read an exact work identity without opening a new execution or creating work."""
         TypeAdapter(RecordId).validate_python(model_budget_id)
         TypeAdapter(RecordId).validate_python(execution_id)
@@ -114,7 +146,14 @@ class CompileCheckpointStore:
             # A restored generation may read accepted historical inputs. Mutations
             # still require a new current-generation execution through _active.
             return CompileWork(
-                self.root, self.identity, row[0], model_budget_id, object_digest, execution_id
+                self.root,
+                self.identity,
+                row[0],
+                model_budget_id,
+                object_digest,
+                execution_id,
+                attempt_id=attempt_id,
+                policy=policy,
             )
 
 
@@ -123,13 +162,29 @@ class CompileWork:
     legacy_summary_format = False
     canonical_drafts = True
 
-    def __init__(self, root, identity, work_id, model_budget_id, object_digest, execution_id):
+    def __init__(
+        self,
+        root,
+        identity,
+        work_id,
+        model_budget_id,
+        object_digest,
+        execution_id,
+        *,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str = DEFAULT_VALIDATION_MODE,
+    ):
         from .compile_request_contract import read_contract
 
         self.root, self.identity, self.work_id = root, identity, work_id
         self.model_budget_id, self.object_digest = model_budget_id, object_digest
         self.execution_id = execution_id
+        self.attempt_id = attempt_id or execution_id
+        self.policy = parse_validation_mode(policy)
         self.request_version = read_contract(root, identity, work_id)
+
+    def _resolve_policy(self, policy: ValidationMode | str | None) -> ValidationMode:
+        return parse_validation_mode(policy) if policy is not None else self.policy
 
     def _active(self, connection):
         require_active_execution(connection, self.identity, self.execution_id)
@@ -142,7 +197,15 @@ class CompileWork:
         ).fetchone() != (self.model_budget_id, self.identity.generation):
             raise ValueError("Compile callback belongs to another execution generation")
 
-    def record_outcome(self, *, quality, unfinished, quality_known=True):
+    def record_outcome(
+        self,
+        *,
+        quality,
+        unfinished,
+        quality_known=True,
+        deferred_pages=(),
+        diagnostics_count: int = 0,
+    ):
         from .compile_outcomes import CompileOutcome
 
         signature = hashlib.sha256(b"compiler-outcome-v1").hexdigest()
@@ -159,10 +222,16 @@ class CompileWork:
                 (self.work_id,),
             ).fetchall()
             retained = old.quality if unfinished or not old.unfinished else ()
+            deferred = tuple(dict.fromkeys(deferred_pages))
+            use_v2 = bool(deferred or diagnostics_count)
             outcome = CompileOutcome(
+                schema_version=2 if use_v2 else 1,
                 quality=tuple(dict.fromkeys((*retained, *quality, *(row[0] for row in repairs)))),
                 unfinished=tuple(unfinished),
                 quality_known=quality_known,
+                deferred_pages=deferred,
+                partial=bool(deferred),
+                diagnostics_count=max(0, int(diagnostics_count)),
             )
             encoded = _json(outcome.model_dump(mode="json"), bounded=True)
             with db.transaction() as connection:
@@ -170,23 +239,71 @@ class CompileWork:
                 self._write_record(connection, "compile-outcome", signature, previous, encoded)
         return outcome
 
-    def _record_snapshot(self, db, key, signature):
+    def _invalidate_stale_step(self, connection, key: str) -> None:
+        connection.execute(
+            "DELETE FROM ukb_compile_records WHERE work_id = ? AND step_key = ?",
+            (self.work_id, key),
+        )
+        connection.execute(
+            "DELETE FROM ukb_compile_steps WHERE work_id = ? AND step_key = ?",
+            (self.work_id, key),
+        )
+        connection.execute(
+            "DELETE FROM ukb_blob_refs WHERE owner_kind = 'compile-step' "
+            "AND owner_id = ? AND slot IN (?, ?)",
+            (self.work_id, key, "metadata:" + key),
+        )
+
+    def _record_snapshot(self, db, key, signature, *, policy: ValidationMode | str | None = None):
         _label(key, limit=4096)
         TypeAdapter(Digest).validate_python(signature)
+        mode = self._resolve_policy(policy)
         row = db.connection.execute(
             "SELECT request_digest, record_json FROM ukb_compile_records "
             "WHERE work_id = ? AND step_key = ?",
             (self.work_id, key),
         ).fetchone()
         if row and row[0] != signature:
-            raise PageResponseError("compile_request_changed", "The frozen compile request changed")
+            if mode is ValidationMode.STRICT:
+                raise PageResponseError(
+                    "compile_request_changed", "The frozen compile request changed"
+                )
+            report_diagnostic(
+                DiagnosticItem(
+                    code="compile_step_cache_invalidated",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message=f"步骤 {key} 请求指纹变更，已失效旧步骤缓存并重新计算",
+                    repair_action=f"invalidate_step_cache:{key}",
+                )
+            )
+            return None, {}
         return (row[1], json.loads(row[1])) if row else (None, {})
 
-    def _record(self, db, key, signature):
-        return self._record_snapshot(db, key, signature)[1]
+    def _record(self, db, key, signature, *, policy: ValidationMode | str | None = None):
+        return self._record_snapshot(db, key, signature, policy=policy)[1]
 
-    def _write_record(self, connection, key, signature, previous, encoded, *, required=True):
+    def _write_record(
+        self,
+        connection,
+        key,
+        signature,
+        previous,
+        encoded,
+        *,
+        required=True,
+        policy: ValidationMode | str | None = None,
+    ):
+        mode = self._resolve_policy(policy)
         if previous is None:
+            if mode is ValidationMode.LENIENT:
+                existing = connection.execute(
+                    "SELECT request_digest FROM ukb_compile_records "
+                    "WHERE work_id = ? AND step_key = ?",
+                    (self.work_id, key),
+                ).fetchone()
+                if existing is not None and existing != (signature,):
+                    self._invalidate_stale_step(connection, key)
             changed = connection.execute(
                 "INSERT INTO ukb_compile_records VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 (self.work_id, key, signature, encoded),
@@ -203,13 +320,20 @@ class CompileWork:
             )
         return changed == 1
 
-    def _require_record_request(self, connection, key, signature):
+    def _require_record_request(
+        self, connection, key, signature, *, policy: ValidationMode | str | None = None
+    ):
+        mode = self._resolve_policy(policy)
         row = connection.execute(
             "SELECT request_digest FROM ukb_compile_records WHERE work_id = ? AND step_key = ?",
             (self.work_id, key),
         ).fetchone()
         if row is not None and row != (signature,):
-            raise PageResponseError("compile_request_changed", "The frozen compile request changed")
+            if mode is ValidationMode.STRICT:
+                raise PageResponseError(
+                    "compile_request_changed", "The frozen compile request changed"
+                )
+            self._invalidate_stale_step(connection, key)
 
     def prepare_summary_delivery(self):
         from ultrakb.llm_execution import check_model_stop
@@ -225,9 +349,11 @@ class CompileWork:
         *,
         metadata: dict | None = None,
         reused_response: dict | None = None,
+        policy: ValidationMode | str | None = None,
     ):
         _label(key, limit=4096)
         TypeAdapter(Digest).validate_python(request_digest)
+        mode = self._resolve_policy(policy)
         payload = _json(result).encode()
         from ultrakb.agent.compile_contract import ACCEPTANCE_VERSION
 
@@ -248,18 +374,29 @@ class CompileWork:
             with db.transaction() as connection:
                 self._active(connection)
                 check_model_stop()
-                self._require_record_request(connection, key, request_digest)
+                self._require_record_request(connection, key, request_digest, policy=mode)
                 previous = connection.execute(
                     "SELECT request_digest, result_digest FROM ukb_compile_steps "
                     "WHERE work_id = ? AND step_key = ?",
                     (self.work_id, key),
                 ).fetchone()
                 if previous:
-                    if previous != (request_digest, blob.digest):
+                    if previous == (request_digest, blob.digest):
+                        return
+                    if mode is ValidationMode.STRICT:
                         raise PageResponseError(
                             "compile_request_changed", "An accepted compile step is immutable"
                         )
-                    return
+                    self._invalidate_stale_step(connection, key)
+                    report_diagnostic(
+                        DiagnosticItem(
+                            code="compile_step_cache_invalidated",
+                            severity=ValidationSeverity.AUTO_REPAIRED,
+                            stage=PipelineStage.COMPILING_PAGES.value,
+                            message=f"步骤 {key} 请求变更，已覆盖旧缓存并保存新结果",
+                            repair_action=f"overwrite_step_cache:{key}",
+                        )
+                    )
                 connection.execute(
                     "INSERT INTO ukb_compile_steps VALUES (?, ?, ?, ?, ?)",
                     (self.work_id, key, request_digest, blob.digest, encoded_metadata),
@@ -297,16 +434,30 @@ class CompileWork:
             ).fetchone()
             return (row[0], json.loads(read_bytes(db, row[1]))) if row else None
 
-    def require_request(self, key: str, request_digest: str):
+    def require_request(
+        self, key: str, request_digest: str, *, policy: ValidationMode | str | None = None
+    ):
+        mode = self._resolve_policy(policy)
         with storage_stage(self.root, self.identity, read_only=True) as db:
-            self._record(db, key, request_digest)
+            self._record(db, key, request_digest, policy=mode)
             row = db.connection.execute(
                 "SELECT request_digest FROM ukb_compile_steps WHERE work_id = ? AND step_key = ?",
                 (self.work_id, key),
             ).fetchone()
             if row and row[0] != request_digest:
-                raise PageResponseError(
-                    "compile_request_changed", "The exact accepted compile input no longer matches"
+                if mode is ValidationMode.STRICT:
+                    raise PageResponseError(
+                        "compile_request_changed",
+                        "The exact accepted compile input no longer matches",
+                    )
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="compile_step_cache_invalidated",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.COMPILING_PAGES.value,
+                        message=f"步骤 {key} 缓存输入指纹已变化，将按新输入重新计算",
+                        repair_action=f"recompute_step:{key}",
+                    )
                 )
 
     def bind_page(self, page: str, base_sha256: str, *, page_path: Path | None = None):
@@ -342,11 +493,50 @@ class CompileWork:
                 self._provenance(connection)
                 self._write_record(connection, key, request_digest, previous, encoded)
 
-    def require_generation(self, key, request_digest):
+    def _is_quota_exhausted(
+        self,
+        connection,
+        key: str,
+        record: dict,
+        kind: str,
+        *,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str | None = None,
+    ) -> bool:
+        mode = self._resolve_policy(policy)
+        flag = kind + "_used"
+        if not record.get(flag):
+            return False
+        if mode is ValidationMode.STRICT:
+            return True
+        current_attempt = attempt_id or self.attempt_id
+        attempts = record.get(kind + "_attempts")
+        if isinstance(attempts, list):
+            return current_attempt in attempts
+        # Legacy records without per-attempt tracking: only block if THIS execution
+        # already consumed the quota, allowing subsequent user retries cleanly.
+        row = connection.execute(
+            "SELECT 1 FROM ukb_compile_invocations "
+            "WHERE work_id = ? AND step_key = ? AND execution_id = ? AND kind = ? LIMIT 1",
+            (self.work_id, key, self.execution_id, kind),
+        ).fetchone()
+        return row is not None
+
+    def require_generation(
+        self,
+        key,
+        request_digest,
+        *,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str | None = None,
+    ):
+        mode = self._resolve_policy(policy)
         with storage_stage(self.root, self.identity, read_only=True) as db:
             self._require_current_target(db.connection)
-            record = self._record(db, key, request_digest)
-            if record.get("repair_used") and not record.get("summary_recovery_authorized"):
+            record = self._record(db, key, request_digest, policy=mode)
+            if self._is_quota_exhausted(
+                db.connection, key, record, "repair", attempt_id=attempt_id, policy=mode
+            ) and not record.get("summary_recovery_authorized"):
                 raise PageResponseError(
                     "compile_repair_exhausted", "The retained response repair was already consumed"
                 )
@@ -368,12 +558,23 @@ class CompileWork:
         )
         return identity
 
-    def claim_generation(self, key, request_digest, *, stage):
+    def claim_generation(
+        self,
+        key,
+        request_digest,
+        *,
+        stage,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str | None = None,
+    ):
         from ultrakb.llm_execution import check_model_stop
 
+        mode = self._resolve_policy(policy)
         with storage_stage(self.root, self.identity) as db:
-            previous, record = self._record_snapshot(db, key, request_digest)
-            if record.get("repair_used") and not record.get("summary_recovery_authorized"):
+            previous, record = self._record_snapshot(db, key, request_digest, policy=mode)
+            if self._is_quota_exhausted(
+                db.connection, key, record, "repair", attempt_id=attempt_id, policy=mode
+            ) and not record.get("summary_recovery_authorized"):
                 raise PageResponseError(
                     "compile_repair_exhausted", "The retained response repair was already consumed"
                 )
@@ -390,22 +591,49 @@ class CompileWork:
                 self._require_current_target(connection)
                 check_model_stop()
                 self._invocation(connection, key, request_digest, stage, "generation", invocation)
-                self._write_record(connection, key, request_digest, previous, encoded)
+                self._write_record(connection, key, request_digest, previous, encoded, policy=mode)
             return invocation
 
-    def claim_repair(self, key, request_digest):
-        self._claim_once(key, request_digest, "repair")
+    def claim_repair(
+        self,
+        key,
+        request_digest,
+        *,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str | None = None,
+    ):
+        self._claim_once(key, request_digest, "repair", attempt_id=attempt_id, policy=policy)
 
-    def claim_conflict(self, key, request_digest):
-        self._claim_once(key, request_digest, "conflict")
+    def claim_conflict(
+        self,
+        key,
+        request_digest,
+        *,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str | None = None,
+    ):
+        self._claim_once(key, request_digest, "conflict", attempt_id=attempt_id, policy=policy)
 
-    def _claim_once(self, key, signature, kind):
+    def _claim_once(
+        self,
+        key,
+        signature,
+        kind,
+        *,
+        attempt_id: str | None = None,
+        policy: ValidationMode | str | None = None,
+    ):
         from ultrakb.llm_execution import check_model_stop
 
+        mode = self._resolve_policy(policy)
+        current_attempt = attempt_id or self.attempt_id
         with storage_stage(self.root, self.identity) as db:
-            before, record = self._record_snapshot(db, key, signature)
+            before, record = self._record_snapshot(db, key, signature, policy=mode)
             flag = kind + "_used"
-            if record.get(flag):
+            attempts_key = kind + "_attempts"
+            if self._is_quota_exhausted(
+                db.connection, key, record, kind, attempt_id=current_attempt, policy=mode
+            ):
                 raise PageResponseError(
                     "compile_" + kind + "_exhausted", "The retained allowance was already consumed"
                 )
@@ -415,7 +643,15 @@ class CompileWork:
                 (self.work_id, key),
             ).fetchone()
             invocation = uuid4().hex
-            encoded = _json({**record, flag: True, "latest_invocation": invocation}, bounded=True)
+            existing_attempts = record.get(attempts_key)
+            attempts = list(existing_attempts) if isinstance(existing_attempts, list) else []
+            if current_attempt not in attempts:
+                attempts.append(current_attempt)
+            attempts = attempts[-64:]
+            encoded = _json(
+                {**record, flag: True, attempts_key: attempts, "latest_invocation": invocation},
+                bounded=True,
+            )
             with db.transaction() as connection:
                 self._active(connection)
                 self._require_current_target(connection)
@@ -423,7 +659,7 @@ class CompileWork:
                 self._invocation(
                     connection, key, signature, previous[0] if previous else key, kind, invocation
                 )
-                self._write_record(connection, key, signature, before, encoded)
+                self._write_record(connection, key, signature, before, encoded, policy=mode)
 
     def _require_current_target(self, connection):
         from .catalog_store import CatalogConflict

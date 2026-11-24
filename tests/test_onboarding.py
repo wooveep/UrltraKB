@@ -62,6 +62,7 @@ def test_leased_execution_rechecks_actual_snapshot_without_imposing_cli_gate(tmp
         )
         kb = tmp_path / "kb"
         initialize_kb(kb, seed_environment=False)
+        config.save_config(kb / ".ultrakb/config.yaml", {"validation_mode": "strict"})
         with kb_ingest_lock(kb / ".ultrakb"), ExecutionContext().begin(kb):
             pass  # Local/API contexts do not require a wizard verification record.
         with kb_ingest_lock(kb / ".ultrakb"), pytest.raises(model_connections.ConnectionRequired):

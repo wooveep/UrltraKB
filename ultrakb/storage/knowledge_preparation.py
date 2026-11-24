@@ -42,6 +42,7 @@ def prepare_revision(
     source_change=None,
     generated_paths=(),
     refresh_generation=None,
+    allow_partial: bool = True,
 ) -> PreparedRevision:
     if refresh_generation is not None and (
         type(refresh_generation) is not int
@@ -56,7 +57,14 @@ def prepare_revision(
             raise ValueError("An import cannot also change source contribution")
     compile_outcome = CompileOutcome.model_validate(compile_outcome or {})
     encoded_outcome = compile_outcome.model_dump_json()
-    if len(encoded_outcome.encode()) > 64 * 1024 or compile_outcome.unfinished:
+    has_disallowed_partial = not allow_partial and (
+        bool(compile_outcome.deferred_pages) or compile_outcome.partial
+    )
+    if (
+        len(encoded_outcome.encode()) > 64 * 1024
+        or compile_outcome.unfinished
+        or has_disallowed_partial
+    ):
         raise ValueError("A publication requires a bounded complete compiler outcome")
     if (
         not isinstance(view_id, str)

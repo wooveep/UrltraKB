@@ -165,8 +165,10 @@ def test_unreconstructable_historical_request_keeps_its_response_and_fails(kb_di
 
     from ultrakb.agent.create_generation import prepare_page_creation
     from ultrakb.agent.page_response import PageResponseError
+    from ultrakb.validation_policy import ValidationMode
 
     options, _, cp = creation_inputs(kb_dir, limit=1000000)
+    cp.policy = ValidationMode.STRICT
     [batch] = prepare_page_creation(**options).batches
     cp.claim_repair(batch.key, digest("historical-request-cannot-be-reconstructed"))
     from compile_work_fixtures import checkpoint_record

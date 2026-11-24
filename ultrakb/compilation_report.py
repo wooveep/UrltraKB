@@ -13,6 +13,15 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Iterator
 
 from ultrakb.ingest_result import IngestResult
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    SuggestedAction,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 
 @dataclass
@@ -21,10 +30,22 @@ class CompileReport:
     unfinished: list[str] = field(default_factory=list)
     checkpoints: list[dict] = field(default_factory=list)
     repairs: int = 0
+    diagnostics: list[DiagnosticItem] = field(default_factory=list)
+    deferred_pages: list[str] = field(default_factory=list)
+    policy: ValidationMode = DEFAULT_VALIDATION_MODE
+
+    def __post_init__(self) -> None:
+        self.policy = parse_validation_mode(self.policy)
+
+    def blocking_unfinished(self) -> tuple[str, ...]:
+        if self.policy is ValidationMode.STRICT:
+            return tuple(dict.fromkeys((*self.unfinished, *self.deferred_pages)))
+        return tuple(self.unfinished)
 
     def require_complete(self) -> None:
-        if self.unfinished:
-            raise CompilationIncomplete(tuple(self.quality), tuple(self.unfinished))
+        blocking = self.blocking_unfinished()
+        if blocking:
+            raise CompilationIncomplete(tuple(self.quality), blocking)
 
 
 @dataclass(frozen=True)
@@ -96,9 +117,21 @@ class CompilationIncomplete(RuntimeError):
 _ACTIVE: ContextVar[CompileReport | None] = ContextVar("ultrakb_compile_report", default=None)
 
 
+def active_compile_report() -> CompileReport | None:
+    return _ACTIVE.get()
+
+
+def active_validation_mode(default: ValidationMode = DEFAULT_VALIDATION_MODE) -> ValidationMode:
+    report = _ACTIVE.get()
+    return report.policy if report is not None else default
+
+
 @contextmanager
-def collect_compile_report() -> Iterator[CompileReport]:
-    report = CompileReport()
+def collect_compile_report(
+    *, policy: ValidationMode | str | None = None
+) -> Iterator[CompileReport]:
+    resolved = parse_validation_mode(policy) if policy is not None else DEFAULT_VALIDATION_MODE
+    report = CompileReport(policy=resolved)
     token = _ACTIVE.set(report)
     try:
         yield report
@@ -114,6 +147,39 @@ def report_compile_issue(code: str, *unfinished: str) -> None:
         for stage in unfinished:
             if stage not in report.unfinished:
                 report.unfinished.append(stage)
+
+
+def report_diagnostic(item: DiagnosticItem) -> None:
+    """Record a structured three-tier diagnostic on the active compile report."""
+    report = _ACTIVE.get()
+    if report is not None:
+        report.diagnostics.append(item)
+
+
+def report_deferred_page(
+    page_path: str,
+    *,
+    reason: str | None = None,
+    code: str = "page_deferred",
+    stage: str = PipelineStage.COMPILING_PAGES.value,
+) -> None:
+    """Register a single failed derived page without blocking publication in lenient mode."""
+    report = _ACTIVE.get()
+    if report is not None:
+        if page_path not in report.deferred_pages:
+            report.deferred_pages.append(page_path)
+        if reason is not None:
+            report.diagnostics.append(
+                DiagnosticItem(
+                    code=code,
+                    severity=ValidationSeverity.SOFT_WARNING,
+                    stage=stage,
+                    message=reason,
+                    target_path=page_path,
+                    recoverable=True,
+                    suggested_action=SuggestedAction.RETRY_PAGE.value,
+                )
+            )
 
 
 def report_compile_checkpoint(path: str, batch: str, state: str) -> None:
@@ -134,10 +200,15 @@ def compile_repair_count() -> int:
 
 
 @contextmanager
-def compilation_attempt() -> Iterator[CompileReport]:
+def compilation_attempt(*, policy: ValidationMode | str | None = None) -> Iterator[CompileReport]:
     """Isolate an attempt; only its final outcome is merged into the enclosing receipt."""
     parent = _ACTIVE.get()
-    with collect_compile_report() as report:
+    resolved = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else (parent.policy if parent is not None else DEFAULT_VALIDATION_MODE)
+    )
+    with collect_compile_report(policy=resolved) as report:
         try:
             yield report
             report.require_complete()
@@ -148,8 +219,16 @@ def compilation_attempt() -> Iterator[CompileReport]:
                 parent.unfinished.extend(
                     stage for stage in report.unfinished if stage not in parent.unfinished
                 )
+                parent.diagnostics.extend(report.diagnostics)
+                parent.deferred_pages.extend(
+                    page for page in report.deferred_pages if page not in parent.deferred_pages
+                )
             raise
         else:
             if parent is not None:
                 parent.checkpoints.extend(report.checkpoints)
                 parent.quality.extend(code for code in report.quality if code not in parent.quality)
+                parent.diagnostics.extend(report.diagnostics)
+                parent.deferred_pages.extend(
+                    page for page in report.deferred_pages if page not in parent.deferred_pages
+                )

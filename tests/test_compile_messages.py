@@ -133,6 +133,7 @@ def test_unchanged_cannot_replace_new_knowledge_pages(kb_dir, stage):
     from ultrakb.agent.page_response import PageResponseError
     from ultrakb.locks import kb_ingest_lock
     from ultrakb.mutation import mutation_scope
+    from ultrakb.validation_policy import ValidationMode
 
     protocol = "summary-page-json" if stage == "summary" else "page-json"
     error = "summary_invalid_shape" if stage == "summary" else "page_unchanged_not_allowed"
@@ -143,6 +144,7 @@ def test_unchanged_cannot_replace_new_knowledge_pages(kb_dir, stage):
                     {"status": "unchanged", "content": "Navigation only", "description": "Reactor"}
                 ),
                 response_protocol=protocol,
+                policy=ValidationMode.STRICT,
             )
     assert not (kb_dir / "wiki/summaries/instructions.md").exists()
     assert not (kb_dir / "wiki/concepts/reactor.md").exists()

@@ -223,7 +223,13 @@ async def test_unknown_reference_keeps_its_position_and_exhausted_repair_gate(
             ],
         }
     )
-    with pytest.raises(PageResponseError, match="compile_repair_exhausted"):
+    from ultrakb.compilation_report import collect_compile_report
+    from ultrakb.validation_policy import ValidationMode
+
+    with (
+        collect_compile_report(policy=ValidationMode.STRICT),
+        pytest.raises(PageResponseError, match="compile_repair_exhausted"),
+    ):
         await _llm_call_page_async(
             "unused-offline",
             messages,
