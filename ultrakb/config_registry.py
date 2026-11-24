@@ -1,0 +1,499 @@
+"""KB registry, validation policy, and pluggable parser configuration helpers.
+
+Extracted from :mod:`ultrakb.config` so ``config.py`` stays compact while keeping
+all public re-exports backward compatible. Reads ``GLOBAL_CONFIG_DIR`` and
+``GLOBAL_CONFIG_PATH`` dynamically through the :mod:`ultrakb.config` module
+object so test monkeypatches continue to take effect.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Final
+
+import yaml
+
+from ultrakb.parsing.contracts import ParserConfig
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    ValidationMode,
+    ValidationPolicy,
+    parse_validation_mode,
+)
+
+logger = logging.getLogger(__name__)
+
+# Portable KB names for the REST API: letters (any script, incl. CJK), numbers,
+# underscores, hyphens — but NO spaces, dots, or path separators.
+KB_NAME_RE = re.compile(r"[\w-]+")
+
+DEFAULT_VALIDATION_MODE_NAME: Final[str] = DEFAULT_VALIDATION_MODE.value
+DEFAULT_PARSER_PROVIDER: Final[str] = "builtin_light"
+SUPPORTED_PARSER_PROVIDERS: Final[tuple[str, ...]] = (
+    "builtin_light",
+    "local_libreoffice",
+    "mineru_api",
+    "docling_serve",
+    "vlm_ocr",
+)
+
+_ENV_PROVIDER_MAP: Final[dict[str, dict[str, str]]] = {
+    "mineru_api": {
+        "endpoint": "ULTRAKB_MINERU_ENDPOINT",
+        "api_key": "ULTRAKB_MINERU_API_KEY",
+    },
+    "docling_serve": {
+        "endpoint": "ULTRAKB_DOCLING_ENDPOINT",
+        "api_key": "ULTRAKB_DOCLING_API_KEY",
+    },
+    "vlm_ocr": {
+        "endpoint": "ULTRAKB_VLM_OCR_ENDPOINT",
+        "api_key": "ULTRAKB_VLM_OCR_API_KEY",
+        "model": "ULTRAKB_VLM_OCR_MODEL",
+    },
+}
+
+
+def _cfg():
+    import ultrakb.config as config_module
+
+    return config_module
+
+
+def register_kb(kb_path: Path) -> None:
+    """Register a KB path in the global config's known_kbs list."""
+    cfg = _cfg()
+    with cfg._with_global_config_lock():
+        gc = cfg._load_global_config_unlocked()
+        known = gc.get("known_kbs", [])
+        resolved = str(kb_path.resolve())
+        if resolved not in known:
+            known.append(resolved)
+            gc["known_kbs"] = known
+        gc["default_kb"] = resolved
+        cfg._atomic_yaml_dump(cfg.GLOBAL_CONFIG_PATH, gc)
+
+
+def kb_root_dir() -> Path:
+    """Return the root directory for API-addressable KB names.
+
+    Precedence: env ``ULTRAKB_KB_ROOT`` > global.yaml ``kb_root`` > the default
+    ``<GLOBAL_CONFIG_DIR>/kbs``.
+    """
+    cfg = _cfg()
+    configured_root = os.environ.get("ULTRAKB_KB_ROOT")
+    if configured_root:
+        return Path(configured_root).expanduser().resolve()
+    global_root = cfg.load_global_config().get("kb_root")
+    if isinstance(global_root, str) and global_root.strip():
+        return Path(global_root).expanduser().resolve()
+    return (cfg.GLOBAL_CONFIG_DIR / "kbs").resolve()
+
+
+def _is_kb_dir(kb_dir: Path) -> bool:
+    """Whether ``kb_dir`` has main storage and its separate execution configuration."""
+    return (kb_dir / ".ultrakb/config.yaml").is_file() and (kb_dir / ".ultrakb/kb.sqlite").is_file()
+
+
+def _root_child_names() -> set[str]:
+    """Directory names of ``kb_root_dir()`` children that look like a KB."""
+    root = kb_root_dir()
+    if not root.is_dir():
+        return set()
+    return {child.name for child in root.iterdir() if (child / ".ultrakb").exists()}
+
+
+def resolve_init_kb_dir(kb_name: str, path: str | None = None) -> Path:
+    """Resolve the target directory for a newly-initialized KB."""
+    if path is not None:
+        candidate = Path(path).expanduser()
+        if not candidate.is_absolute():
+            raise ValueError("KB path must be an absolute directory")
+        return candidate.resolve()
+    return (kb_root_dir() / kb_name).resolve()
+
+
+def validate_kb_name(name: str) -> str:
+    """Validate and return a portable KB name."""
+    normalized = name.strip()
+    if not normalized or not KB_NAME_RE.fullmatch(normalized):
+        raise ValueError(
+            "KB name may contain only letters, numbers, underscores, and hyphens "
+            "(no spaces, dots, or path separators)"
+        )
+    return normalized
+
+
+def register_kb_alias(name: str, kb_path: Path) -> None:
+    """Register a portable KB name alias for a KB path."""
+    cfg = _cfg()
+    alias = validate_kb_name(name)
+    resolved = str(kb_path.resolve())
+    with cfg._with_global_config_lock():
+        gc = cfg._load_global_config_unlocked()
+        known = gc.get("known_kbs", [])
+        if resolved not in known:
+            known.append(resolved)
+            gc["known_kbs"] = known
+        aliases = gc.get("kb_aliases", {})
+        aliases[alias] = resolved
+        gc["kb_aliases"] = aliases
+        gc["default_kb"] = resolved
+        cfg._atomic_yaml_dump(cfg.GLOBAL_CONFIG_PATH, gc)
+
+
+def resolve_kb_alias(name: str) -> Path:
+    """Resolve a portable KB name to its path, using the unified name→path map."""
+    cfg = _cfg()
+    alias = validate_kb_name(name)
+    with cfg._with_global_config_lock():
+        gc = cfg._load_global_config_unlocked()
+    aliases = gc.get("kb_aliases", {})
+    if isinstance(aliases, dict):
+        raw = aliases.get(alias)
+        if isinstance(raw, str):
+            return Path(raw).expanduser().resolve()
+    root_candidate = (kb_root_dir() / alias).resolve()
+    if (root_candidate / ".ultrakb").exists():
+        return root_candidate
+    for reg_name, reg_path in registered_kbs():
+        if reg_name == alias:
+            return reg_path
+    return root_candidate
+
+
+def registered_kbs() -> list[tuple[str, Path]]:
+    """Enumerate registered KBs as UNIQUE ``(name, resolved_path)`` pairs."""
+    cfg = _cfg()
+    global_config = cfg.load_global_config()
+    seen_paths: set[str] = set()
+    taken_names: set[str] = set(_root_child_names())
+    result: list[tuple[str, Path]] = []
+    aliases = global_config.get("kb_aliases", {})
+    if isinstance(aliases, dict):
+        for name, raw in aliases.items():
+            if not isinstance(name, str) or not isinstance(raw, str):
+                continue
+            resolved = Path(raw).expanduser().resolve()
+            if name in taken_names or str(resolved) in seen_paths:
+                continue
+            taken_names.add(name)
+            seen_paths.add(str(resolved))
+            result.append((name, resolved))
+    known = global_config.get("known_kbs", [])
+    if isinstance(known, list):
+        for raw in known:
+            if not isinstance(raw, str):
+                continue
+            resolved = Path(raw).expanduser().resolve()
+            if str(resolved) in seen_paths:
+                continue
+            name = resolved.name
+            if name in taken_names:
+                logger.warning(
+                    "config: registered KB %s is hidden — its name %r is already "
+                    "claimed by an alias or a root-level KB.",
+                    resolved,
+                    name,
+                )
+                continue
+            taken_names.add(name)
+            seen_paths.add(str(resolved))
+            result.append((name, resolved))
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Release 2.0.0 validation mode & pluggable parser configuration
+# ---------------------------------------------------------------------------
+
+
+def _read_raw_kb_yaml(kb_dir: Path | None) -> dict[str, Any]:
+    if kb_dir is None:
+        return {}
+    kb_path = kb_dir / ".ultrakb" / "config.yaml"
+    if not kb_path.exists():
+        return {}
+    with kb_path.open("r", encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    return data if isinstance(data, dict) else {}
+
+
+def resolve_validation_mode(config: Mapping[str, Any]) -> ValidationMode:
+    """Resolve ``validation_mode`` from a config mapping, defaulting to ``lenient``."""
+    raw = config.get("validation_mode")
+    if raw is None:
+        return DEFAULT_VALIDATION_MODE
+    try:
+        return parse_validation_mode(raw)
+    except ValueError:
+        logger.warning(
+            "config: invalid 'validation_mode' %r — falling back to %r.",
+            raw,
+            DEFAULT_VALIDATION_MODE.value,
+        )
+        return DEFAULT_VALIDATION_MODE
+
+
+def resolve_validation_policy(kb_dir: Path | None = None) -> tuple[ValidationPolicy, str]:
+    """Resolve effective :class:`ValidationPolicy` and its source layer."""
+    cfg = _cfg()
+    global_cfg = cfg.load_global_config()
+    kb_cfg = _read_raw_kb_yaml(kb_dir)
+
+    source = "default"
+    raw_mode: Any = None
+    if global_cfg.get("validation_mode") is not None:
+        raw_mode = global_cfg["validation_mode"]
+        source = "global"
+    if kb_cfg.get("validation_mode") is not None:
+        raw_mode = kb_cfg["validation_mode"]
+        source = "kb"
+
+    mode = parse_validation_mode(raw_mode) if raw_mode is not None else DEFAULT_VALIDATION_MODE
+    base = ValidationPolicy.for_mode(mode)
+
+    overrides: dict[str, Any] = {}
+    for layer in (global_cfg.get("validation_policy"), kb_cfg.get("validation_policy")):
+        if isinstance(layer, Mapping):
+            for key in (
+                "allow_partial_publish",
+                "enable_llm_link_disambiguation",
+                "conservative_context_window",
+                "input_changed_retries",
+            ):
+                if layer.get(key) is not None:
+                    overrides[key] = layer[key]
+
+    policy = ValidationPolicy(
+        mode=base.mode,
+        allow_partial_publish=bool(
+            overrides.get("allow_partial_publish", base.allow_partial_publish)
+        ),
+        enable_llm_link_disambiguation=bool(
+            overrides.get("enable_llm_link_disambiguation", base.enable_llm_link_disambiguation)
+        ),
+        conservative_context_window=int(
+            overrides.get("conservative_context_window", base.conservative_context_window)
+        ),
+        input_changed_retries=int(
+            overrides.get("input_changed_retries", base.input_changed_retries)
+        ),
+    )
+    return policy, source
+
+
+def update_validation_mode(
+    mode: ValidationMode | str | None,
+    *,
+    kb_dir: Path | None = None,
+    allow_partial_publish: bool | None = None,
+    enable_llm_link_disambiguation: bool | None = None,
+) -> tuple[ValidationPolicy, str]:
+    """Persist validation mode globally or for a specific KB."""
+    cfg = _cfg()
+    resolved_mode = parse_validation_mode(mode) if mode is not None else None
+    policy_patch: dict[str, Any] = {}
+    if allow_partial_publish is not None:
+        policy_patch["allow_partial_publish"] = allow_partial_publish
+    if enable_llm_link_disambiguation is not None:
+        policy_patch["enable_llm_link_disambiguation"] = enable_llm_link_disambiguation
+
+    if kb_dir is None:
+        with cfg._with_global_config_lock():
+            gc = cfg._load_global_config_unlocked()
+            if resolved_mode is None:
+                gc.pop("validation_mode", None)
+            else:
+                gc["validation_mode"] = resolved_mode.value
+            if policy_patch:
+                existing = gc.get("validation_policy")
+                merged = dict(existing) if isinstance(existing, dict) else {}
+                merged.update(policy_patch)
+                gc["validation_policy"] = merged
+            cfg._atomic_yaml_dump(cfg.GLOBAL_CONFIG_PATH, gc)
+    else:
+        from ultrakb.locks import file_write_lock
+
+        kb_path = kb_dir / ".ultrakb" / "config.yaml"
+        lock_path = kb_dir / ".ultrakb" / ".config.lock"
+        with file_write_lock(lock_path):
+            raw = _read_raw_kb_yaml(kb_dir)
+            if resolved_mode is None:
+                raw.pop("validation_mode", None)
+            else:
+                raw["validation_mode"] = resolved_mode.value
+            if policy_patch:
+                existing = raw.get("validation_policy")
+                merged = dict(existing) if isinstance(existing, dict) else {}
+                merged.update(policy_patch)
+                raw["validation_policy"] = merged
+            cfg.save_config(kb_path, raw)
+    return resolve_validation_policy(kb_dir)
+
+
+def resolve_parser_provider(config: Mapping[str, Any]) -> str:
+    """Resolve ``parser_provider`` from config, falling back to ``builtin_light``."""
+    raw = config.get("parser_provider")
+    if raw is None:
+        return DEFAULT_PARSER_PROVIDER
+    if isinstance(raw, str):
+        cleaned = raw.strip().lower()
+        if cleaned in SUPPORTED_PARSER_PROVIDERS:
+            return cleaned
+    logger.warning(
+        "config: invalid 'parser_provider' %r — falling back to %r.",
+        raw,
+        DEFAULT_PARSER_PROVIDER,
+    )
+    return DEFAULT_PARSER_PROVIDER
+
+
+def _build_parser_config(provider_id: str, raw: Mapping[str, Any]) -> ParserConfig:
+    env_keys = _ENV_PROVIDER_MAP.get(provider_id, {})
+    endpoint = raw.get("endpoint") or (
+        os.environ.get(env_keys["endpoint"]) if "endpoint" in env_keys else None
+    )
+    api_key = raw.get("api_key") or (
+        os.environ.get(env_keys["api_key"]) if "api_key" in env_keys else None
+    )
+    model = raw.get("model") or (os.environ.get(env_keys["model"]) if "model" in env_keys else None)
+    executable_path = raw.get("executable_path")
+    enabled = raw.get("enabled")
+    if not isinstance(enabled, bool):
+        enabled = True
+    timeout_raw = raw.get("timeout_seconds", 120.0)
+    try:
+        timeout = float(timeout_raw)
+        if timeout <= 0:
+            timeout = 120.0
+    except (TypeError, ValueError):
+        timeout = 120.0
+    raw_options = raw.get("options")
+    options: dict[str, Any] = dict(raw_options) if isinstance(raw_options, Mapping) else {}
+    return ParserConfig(
+        provider_id=provider_id,
+        enabled=enabled,
+        endpoint=str(endpoint).strip() if isinstance(endpoint, str) and endpoint.strip() else None,
+        api_key=str(api_key).strip() if isinstance(api_key, str) and api_key.strip() else None,
+        model=str(model).strip() if isinstance(model, str) and model.strip() else None,
+        executable_path=(
+            str(executable_path).strip()
+            if isinstance(executable_path, str) and executable_path.strip()
+            else None
+        ),
+        timeout_seconds=timeout,
+        options=options,
+    )
+
+
+def resolve_parser_configs(kb_dir: Path | None = None) -> tuple[str, dict[str, ParserConfig]]:
+    """Resolve effective active ``parser_provider`` and per-provider :class:`ParserConfig`."""
+    cfg = _cfg()
+    global_cfg = cfg.load_global_config()
+    kb_cfg = _read_raw_kb_yaml(kb_dir)
+
+    active_raw: Any = global_cfg.get("parser_provider")
+    if kb_cfg.get("parser_provider") is not None:
+        active_raw = kb_cfg.get("parser_provider")
+    active = resolve_parser_provider({"parser_provider": active_raw})
+
+    merged_raw: dict[str, dict[str, Any]] = {pid: {} for pid in SUPPORTED_PARSER_PROVIDERS}
+    for layer in (global_cfg, kb_cfg):
+        providers_map = layer.get("parser_providers")
+        if isinstance(providers_map, Mapping):
+            for pid, entry in providers_map.items():
+                if isinstance(pid, str) and isinstance(entry, Mapping):
+                    merged_raw.setdefault(pid, {}).update(entry)
+        office_path = layer.get("office_runtime_path")
+        if isinstance(office_path, str) and office_path.strip():
+            merged_raw.setdefault("local_libreoffice", {}).setdefault(
+                "executable_path", office_path
+            )
+        office_timeout = layer.get("office_timeout_seconds")
+        if isinstance(office_timeout, (int, float)) and not isinstance(office_timeout, bool):
+            merged_raw.setdefault("local_libreoffice", {}).setdefault(
+                "timeout_seconds", float(office_timeout)
+            )
+
+    resolved = {pid: _build_parser_config(pid, entry) for pid, entry in merged_raw.items()}
+    return active, resolved
+
+
+def update_parser_settings(
+    parser_provider: str | None = None,
+    providers: Mapping[str, Mapping[str, Any]] | None = None,
+    *,
+    kb_dir: Path | None = None,
+) -> tuple[str, dict[str, ParserConfig]]:
+    """Persist parser provider selection and provider-specific configuration."""
+    cfg = _cfg()
+    if parser_provider is not None:
+        cleaned = parser_provider.strip().lower()
+        if cleaned not in SUPPORTED_PARSER_PROVIDERS:
+            valid = ", ".join(SUPPORTED_PARSER_PROVIDERS)
+            raise ValueError(f"Unsupported parser_provider {parser_provider!r}; expected: {valid}")
+        parser_provider = cleaned
+
+    def _apply(target: dict[str, Any]) -> None:
+        if parser_provider is not None:
+            target["parser_provider"] = parser_provider
+        if providers is not None:
+            existing = target.get("parser_providers")
+            merged: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
+            for pid, entry in providers.items():
+                if not isinstance(pid, str) or not pid.strip():
+                    raise ValueError("Provider id must be a non-empty string")
+                prev = merged.get(pid)
+                entry_dict = dict(prev) if isinstance(prev, dict) else {}
+                for k, v in entry.items():
+                    if v is None:
+                        entry_dict.pop(k, None)
+                    else:
+                        entry_dict[k] = v
+                merged[pid] = entry_dict
+            target["parser_providers"] = merged
+
+    if kb_dir is None:
+        with cfg._with_global_config_lock():
+            gc = cfg._load_global_config_unlocked()
+            _apply(gc)
+            cfg._atomic_yaml_dump(cfg.GLOBAL_CONFIG_PATH, gc)
+    else:
+        from ultrakb.locks import file_write_lock
+
+        kb_path = kb_dir / ".ultrakb" / "config.yaml"
+        lock_path = kb_dir / ".ultrakb" / ".config.lock"
+        with file_write_lock(lock_path):
+            raw = _read_raw_kb_yaml(kb_dir)
+            _apply(raw)
+            cfg.save_config(kb_path, raw)
+
+    return resolve_parser_configs(kb_dir)
+
+
+__all__ = [
+    "DEFAULT_PARSER_PROVIDER",
+    "DEFAULT_VALIDATION_MODE_NAME",
+    "KB_NAME_RE",
+    "SUPPORTED_PARSER_PROVIDERS",
+    "_is_kb_dir",
+    "_root_child_names",
+    "kb_root_dir",
+    "register_kb",
+    "register_kb_alias",
+    "registered_kbs",
+    "resolve_init_kb_dir",
+    "resolve_kb_alias",
+    "resolve_parser_configs",
+    "resolve_parser_provider",
+    "resolve_validation_mode",
+    "resolve_validation_policy",
+    "update_parser_settings",
+    "update_validation_mode",
+    "validate_kb_name",
+]
