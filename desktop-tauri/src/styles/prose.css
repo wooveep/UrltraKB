@@ -1,13 +1,14 @@
 /* ============================================================================
- * Editorial Porcelain & Mist-Blue Markdown Typography (.ukb-markdown)
- * KaTeX, Mermaid, Shiki Code Cards, Borderless Wikilinks & Citation Pills
+ * Editorial Airy Porcelain & Sky-Mist Markdown Typography (.ukb-markdown)
+ * Comfortable 15.5px Reading Size, Restrained 400 -> 500 -> 600 Weight Ladder
  * ============================================================================ */
 
 .ukb-markdown {
-  line-height: 1.78;
-  font-size: 0.9375rem;
+  line-height: 1.75;
+  font-size: var(--text-prose); /* 0.96875rem = 15.5px */
+  font-weight: var(--weight-regular);
   color: var(--text-primary);
-  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .ukb-markdown > :first-child {
@@ -19,47 +20,53 @@
 }
 
 .ukb-markdown h1 {
-  font-size: 1.625rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.3;
-  margin: 1.75rem 0 0.85rem;
-  padding-bottom: 0.55rem;
-  border-bottom: 1px solid var(--border-subtle);
+  font-size: 1.5625rem;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.015em;
+  line-height: 1.32;
+  text-wrap: balance;
+  margin: 1.75rem 0 0.9rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-divider);
   color: var(--text-primary);
 }
 
 .ukb-markdown h2 {
   font-size: 1.25rem;
-  font-weight: 650;
-  letter-spacing: -0.018em;
-  line-height: 1.35;
-  margin: 1.5rem 0 0.65rem;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.015em;
+  line-height: 1.38;
+  text-wrap: balance;
+  margin: 1.55rem 0 0.7rem;
   color: var(--text-primary);
 }
 
 .ukb-markdown h3 {
   font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.4;
-  margin: 1.25rem 0 0.5rem;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.42;
+  text-wrap: balance;
+  margin: 1.3rem 0 0.55rem;
   color: var(--text-primary);
 }
 
 .ukb-markdown h4 {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  margin: 1rem 0 0.4rem;
+  font-size: var(--text-prose);
+  font-weight: var(--weight-semibold);
+  line-height: 1.45;
+  margin: 1.05rem 0 0.45rem;
   color: var(--text-secondary);
 }
 
 .ukb-markdown p {
-  margin: 0.72rem 0;
+  margin: 0.78rem 0;
+  text-wrap: pretty;
   color: var(--text-primary);
 }
 
 .ukb-markdown strong {
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   color: var(--text-primary);
 }
 
@@ -67,7 +74,7 @@
   color: var(--accent-text-soft);
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: color-mix(in oklab, var(--accent) 32%, transparent);
+  text-decoration-color: color-mix(in oklab, var(--accent) 34%, transparent);
 }
 
 .ukb-markdown a:not(.ukb-wikilink):not(.ukb-citation-badge):hover {
@@ -77,12 +84,12 @@
 
 .ukb-markdown ul,
 .ukb-markdown ol {
-  margin: 0.72rem 0;
-  padding-left: 1.5rem;
+  margin: 0.78rem 0;
+  padding-left: 1.55rem;
 }
 
 .ukb-markdown li {
-  margin: 0.28rem 0;
+  margin: 0.34rem 0;
 }
 
 .ukb-markdown ul {
@@ -94,24 +101,24 @@
 }
 
 .ukb-markdown hr {
-  margin: 1.5rem 0;
+  margin: 1.6rem 0;
   border: 0;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border-divider);
 }
 
 .ukb-markdown code {
   font-family: var(--font-mono);
-  font-size: 0.84em;
+  font-size: 0.87em;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  padding: 0.08rem 0.38rem;
+  padding: 0.08rem 0.4rem;
   border-radius: 0.38rem;
   color: var(--text-primary);
 }
 
-/* Serene Neutral Shiki Code Card */
+/* Airy Neutral Shiki Code Card */
 .ukb-code-block {
-  margin: 1.05rem 0;
+  margin: 1.15rem 0;
   border-radius: 0.875rem;
   border: 1px solid var(--border-subtle);
   overflow: hidden;
@@ -124,18 +131,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.48rem 0.9rem;
+  padding: 0.5rem 0.95rem;
   background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-divider);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--text-micro); /* 12px */
   color: var(--text-muted);
 }
 
 .ukb-code-lang {
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   color: var(--text-secondary);
 }
 
@@ -143,14 +150,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 9999px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 500;
+  font-size: var(--text-micro); /* 12px */
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
@@ -162,23 +169,23 @@
 
 .ukb-markdown pre {
   margin: 0;
-  padding: 0.95rem 1.15rem;
+  padding: 1rem 1.2rem;
   overflow-x: auto;
-  font-size: 0.8125rem;
-  line-height: 1.68;
+  font-size: var(--text-code); /* 13.5px */
+  line-height: 1.65;
   background: var(--bg-surface);
   color: var(--text-primary);
 }
 
 .ukb-markdown .ukb-code-body pre.shiki {
   margin: 0;
-  padding: 0.95rem 1.15rem;
+  padding: 1rem 1.2rem;
   border: 0;
   border-radius: 0;
 }
 
 .ukb-markdown :not(.ukb-code-block):not(.ukb-code-body) > pre {
-  margin: 0.95rem 0;
+  margin: 1rem 0;
   border-radius: 0.875rem;
   border: 1px solid var(--border-subtle);
 }
@@ -192,20 +199,21 @@
 }
 
 .ukb-markdown blockquote {
-  margin: 0.95rem 0;
-  padding: 0.65rem 1.1rem;
+  margin: 1rem 0;
+  padding: 0.7rem 1.15rem;
   border-left: 2.5px solid var(--accent-border);
   background: var(--bg-elevated);
   border-radius: 0 0.75rem 0.75rem 0;
   color: var(--text-secondary);
+  text-wrap: pretty;
 }
 
 .ukb-markdown table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  margin: 1rem 0;
-  font-size: 0.85rem;
+  margin: 1.1rem 0;
+  font-size: var(--text-ui); /* 14px */
   border: 1px solid var(--border-subtle);
   border-radius: 0.75rem;
   overflow: hidden;
@@ -214,9 +222,9 @@
 
 .ukb-markdown th,
 .ukb-markdown td {
-  border-bottom: 1px solid var(--border-subtle);
-  border-right: 1px solid var(--border-subtle);
-  padding: 0.55rem 0.8rem;
+  border-bottom: 1px solid var(--border-divider);
+  border-right: 1px solid var(--border-divider);
+  padding: 0.6rem 0.85rem;
   text-align: left;
 }
 
@@ -231,60 +239,62 @@
 
 .ukb-markdown th {
   background: var(--bg-elevated);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
+  text-wrap: balance;
   color: var(--text-primary);
 }
 
 .ukb-markdown tbody tr:nth-child(even) td {
-  background: color-mix(in oklab, var(--bg-elevated) 45%, transparent);
+  background: color-mix(in oklab, var(--bg-elevated) 42%, transparent);
 }
 
 .ukb-markdown img {
   max-width: 100%;
   border-radius: 0.875rem;
   border: 1px solid var(--border-subtle);
-  margin: 0.9rem 0;
+  margin: 0.95rem 0;
 }
 
-/* Soft Borderless Mist-Blue Wikilink Pill */
+/* Soft Borderless Sky-Mist Wikilink Pill */
 .ukb-wikilink {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-  padding: 0.04rem 0.5rem;
+  padding: 0.05rem 0.55rem;
   margin: 0 0.08rem;
   border-radius: 9999px;
   border: 1px solid transparent;
   background: var(--accent-soft);
   color: var(--accent-text-soft);
-  font-size: 0.88em;
-  font-weight: 500;
+  font-size: 0.9em;
+  font-weight: var(--weight-medium);
   line-height: 1.5;
   cursor: pointer;
   text-decoration: none;
 }
 
 .ukb-wikilink:hover {
-  background: color-mix(in oklab, var(--accent-soft) 90%, var(--accent) 10%);
+  background: color-mix(in oklab, var(--accent-soft) 88%, var(--accent) 12%);
   color: var(--accent-hover);
 }
 
-/* Restrained Borderless Citation Badge [1] */
+/* Crisp Borderless Citation Badge [1] (12px floor) */
 .ukb-citation-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.25rem;
-  height: 1.15rem;
-  padding: 0 0.32rem;
-  margin: 0 0.12rem;
+  min-width: 1.35rem;
+  min-height: 1.25rem;
+  padding: 0 0.35rem;
+  margin: 0 0.14rem;
   border-radius: 9999px;
   border: 1px solid transparent;
   background: var(--accent-soft);
   color: var(--accent-text-soft);
   font-family: var(--font-mono);
-  font-size: 0.67rem;
-  font-weight: 600;
+  font-size: var(--text-micro); /* 12px */
+  font-weight: var(--weight-medium);
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   vertical-align: super;
   cursor: pointer;
@@ -310,8 +320,8 @@
 }
 
 .ukb-mermaid-container {
-  margin: 1rem 0;
-  padding: 1.2rem;
+  margin: 1.1rem 0;
+  padding: 1.25rem;
   border: 1px solid var(--border-subtle);
   border-radius: 0.875rem;
   background: var(--bg-surface);
@@ -326,10 +336,10 @@
 }
 
 .katex-display {
-  margin: 1.05rem 0;
-  padding: 0.65rem 0.9rem;
+  margin: 1.1rem 0;
+  padding: 0.7rem 0.95rem;
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: 0.75rem;
-  background: color-mix(in oklab, var(--bg-elevated) 60%, transparent);
+  background: color-mix(in oklab, var(--bg-elevated) 55%, transparent);
 }

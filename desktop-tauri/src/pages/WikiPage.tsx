@@ -167,17 +167,17 @@ export const WikiPage: React.FC = () => {
   }, [handleSave, isDirty, saving]);
 
   return (
-    <div className="flex h-full min-h-0 gap-3.5">
-      {/* Left Minimal Wiki Directory Tree */}
+    <div className="flex h-full min-h-0 gap-4">
+      {/* Left Minimal Frosted Wiki Directory Tree */}
       {leftOpen && (
         <aside
           aria-label="Wiki 页面目录"
-          className="ukb-card flex w-60 shrink-0 flex-col overflow-hidden rounded-[20px]"
+          className="ukb-frosted flex w-56 shrink-0 flex-col overflow-hidden rounded-[20px]"
         >
-          <div className="border-b border-[var(--border-subtle)] p-3">
+          <div className="border-b border-[var(--border-divider)] p-3">
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]"
+                className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]"
                 aria-hidden="true"
               />
               <input
@@ -186,18 +186,18 @@ export const WikiPage: React.FC = () => {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="过滤 Wiki 笔记..."
                 aria-label="过滤 Wiki 页面"
-                className="w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 py-1.5 pl-8.5 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                className="ukb-field min-h-9 w-full rounded-full py-1.5 pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto p-2.5">
+          <div className="flex-1 space-y-3 overflow-y-auto p-3">
             {!activeKb ? (
-              <p className="p-3 text-xs text-[var(--text-muted)]">请先选择一个知识库。</p>
+              <p className="p-3 text-sm text-[var(--text-muted)]">请先选择一个知识库。</p>
             ) : listQuery.isLoading ? (
               <SkeletonBlock lines={6} className="p-2" />
             ) : sections.every((s) => s.items.length === 0) ? (
-              <p className="p-3 text-xs text-[var(--text-muted)]">
+              <p className="p-3 text-sm text-[var(--text-muted)]">
                 暂无匹配的 Wiki 页面，请先导入资料或清空筛选词。
               </p>
             ) : (
@@ -214,18 +214,18 @@ export const WikiPage: React.FC = () => {
                           }))
                         }
                         aria-expanded={!collapsedGroups[group.key]}
-                        className="mb-1 flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                        className="mb-1 flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                       >
                         <span className="inline-flex items-center gap-1">
                           <ChevronDown
-                            className={`h-3 w-3 transition-transform ${
+                            className={`h-3.5 w-3.5 transition-transform ${
                               collapsedGroups[group.key] ? "-rotate-90" : ""
                             }`}
                             aria-hidden="true"
                           />
                           {group.label}
                         </span>
-                        <span className="font-mono text-[10px] tabular-nums">
+                        <span className="font-mono text-xs tabular-nums">
                           {group.items.length}
                         </span>
                       </button>
@@ -240,14 +240,14 @@ export const WikiPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setActivePath(itemPath)}
-                                  className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors ${
+                                  className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors ${
                                     selected
-                                      ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
-                                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                                      ? "bg-[var(--accent-soft)] font-medium text-[var(--accent-text-soft)]"
+                                      : "font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                                   }`}
                                 >
                                   <FileText
-                                    className="h-3.5 w-3.5 shrink-0 opacity-70"
+                                    className="h-4 w-4 shrink-0 opacity-75"
                                     aria-hidden="true"
                                   />
                                   <span className="truncate">{label}</span>
@@ -265,23 +265,23 @@ export const WikiPage: React.FC = () => {
         </aside>
       )}
 
-      {/* Center Pure-White Editorial Reading Sheet */}
+      {/* Center Luminous Editorial Reading Sheet */}
       <div className="ukb-card flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px]">
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 px-3.5 py-2">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-divider)] bg-[var(--bg-elevated)]/35 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setLeftOpen((o) => !o)}
               aria-label={leftOpen ? "收起页面目录" : "展开页面目录"}
               aria-pressed={leftOpen}
-              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
-              <PanelLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <PanelLeft className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h1 className="truncate font-mono text-xs font-semibold text-[var(--text-primary)]">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate font-mono text-sm font-semibold text-[var(--text-primary)]">
                   {activePath || "未选择页面"}
                 </h1>
                 {isDirty && (
@@ -293,12 +293,12 @@ export const WikiPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Floating Segmented Read / Split / Edit Switch */}
             <div
               role="group"
               aria-label="视图模式"
-              className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-xs"
+              className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 text-[0.8125rem]"
             >
               {(
                 [
@@ -312,13 +312,13 @@ export const WikiPage: React.FC = () => {
                   type="button"
                   onClick={() => setViewMode(id)}
                   aria-pressed={viewMode === id}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[0.8125rem] font-medium transition-colors ${
                     viewMode === id
-                      ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent-text-soft)]"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  <Icon className="h-3 w-3" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   {label}
                 </button>
               ))}
@@ -328,7 +328,7 @@ export const WikiPage: React.FC = () => {
               <Button
                 variant="subtle"
                 size="xs"
-                icon={<MessageSquare className="h-3 w-3" aria-hidden="true" />}
+                icon={<MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={() =>
                   focusContextInChat(
                     { id: activePath, label: activePath, kind: "wiki" },
@@ -357,9 +357,9 @@ export const WikiPage: React.FC = () => {
               onClick={() => setRightOpen((o) => !o)}
               aria-label={rightOpen ? "收起关联面板" : "展开关联面板"}
               aria-pressed={rightOpen}
-              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
-              <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <PanelRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -367,7 +367,7 @@ export const WikiPage: React.FC = () => {
         {conflictError && (
           <div
             role="alert"
-            className="ukb-semantic-card ukb-semantic-warning flex flex-wrap items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-2.5 text-xs text-[var(--text-primary)]"
+            className="ukb-semantic-card ukb-semantic-warning flex flex-wrap items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-2.5 text-[0.8125rem] text-[var(--text-primary)]"
           >
             <div className="flex min-w-0 items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--status-warning)]" aria-hidden="true" />
@@ -389,7 +389,7 @@ export const WikiPage: React.FC = () => {
               <Button
                 variant="primary"
                 size="xs"
-                icon={<RefreshCw className="h-3 w-3" aria-hidden="true" />}
+                icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
                 onClick={() => void pageQuery.refetch()}
               >
                 重载最新版
@@ -398,18 +398,18 @@ export const WikiPage: React.FC = () => {
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1 divide-x divide-[var(--border-subtle)] overflow-hidden">
+        <div className="flex min-h-0 flex-1 divide-x divide-[var(--border-divider)] overflow-hidden">
           {(viewMode === "edit" || viewMode === "split") && (
             <textarea
               aria-label="Markdown 编辑器"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="在此编写 Markdown，支持 $LaTeX$ 公式、```mermaid 图表与 [[wikilink]] 双链..."
-              className="h-full w-full flex-1 resize-none bg-[var(--bg-canvas)]/55 p-6 font-mono text-xs leading-7 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+              className="h-full w-full flex-1 resize-none bg-[var(--bg-canvas)]/55 p-6 font-mono text-[0.84375rem] leading-7 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
             />
           )}
           {(viewMode === "preview" || viewMode === "split") && (
-            <div className="h-full flex-1 overflow-y-auto px-8 py-8 lg:px-14">
+            <div className="h-full flex-1 overflow-y-auto px-8 py-9 lg:px-14">
               {pageQuery.isLoading ? (
                 <div className="mx-auto max-w-[74ch]">
                   <SkeletonBlock lines={8} />
@@ -428,7 +428,7 @@ export const WikiPage: React.FC = () => {
                   <EmptyState
                     icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
                     title="选择左侧笔记开始专注阅读"
-                    description="支持 KaTeX 数学公式、Mermaid 架构图、Shiki 蓝白代码高亮与 [[wikilink]] 双链跳转。"
+                    description="支持 KaTeX 数学公式、Mermaid 架构图、Shiki 代码高亮与 [[wikilink]] 双链跳转。"
                   />
                 </div>
               )}
@@ -437,14 +437,14 @@ export const WikiPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Right Collapsible Outlinks / Backlinks / Source Revisions Card */}
+      {/* Right Collapsible Frosted Outlinks / Backlinks / Source Revisions Card */}
       {rightOpen && (
         <aside
           aria-label="页面上下文与关联面板"
-          className="ukb-card flex w-62 shrink-0 flex-col space-y-5 overflow-y-auto rounded-[20px] p-4 text-xs"
+          className="ukb-frosted flex w-58 shrink-0 flex-col space-y-5 overflow-y-auto rounded-[20px] p-4 text-[0.8125rem]"
         >
           <section>
-            <h2 className="mb-2.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            <h2 className="mb-2.5 flex items-center justify-between text-xs font-medium tracking-wide text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <Link2 className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                 出链引用
@@ -458,19 +458,19 @@ export const WikiPage: React.FC = () => {
                     key={target}
                     type="button"
                     onClick={() => setActivePath(target)}
-                    className="ukb-btn ukb-btn-subtle ukb-interactive block w-full cursor-pointer truncate rounded-xl px-3 py-1.5 text-left font-mono text-[11px]"
+                    className="ukb-btn ukb-btn-subtle ukb-interactive block w-full cursor-pointer truncate rounded-xl px-3 py-2 text-left font-mono text-xs font-medium"
                   >
                     [[{target}]]
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-[11px] text-[var(--text-muted)]">无出链</p>
+              <p className="text-[0.8125rem] text-[var(--text-muted)]">无出链</p>
             )}
           </section>
 
           <section>
-            <h2 className="mb-2.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            <h2 className="mb-2.5 flex items-center justify-between text-xs font-medium tracking-wide text-[var(--text-muted)]">
               <span>反向链接</span>
               <span className="font-mono tabular-nums">
                 {linksQuery.data?.backlinks.length ?? 0}
@@ -483,38 +483,38 @@ export const WikiPage: React.FC = () => {
                     key={src}
                     type="button"
                     onClick={() => setActivePath(src.replace(/\.md$/i, ""))}
-                    className="block w-full cursor-pointer truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3 py-1.5 text-left font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                    className="block w-full cursor-pointer truncate rounded-xl bg-[var(--bg-elevated)]/75 px-3 py-2 text-left font-mono text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   >
                     {src}
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-[11px] text-[var(--text-muted)]">尚无其他页面引用此页</p>
+              <p className="text-[0.8125rem] text-[var(--text-muted)]">尚无其他页面引用此页</p>
             )}
           </section>
 
-          <section className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
-            <h2 className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+          <section className="space-y-2.5 border-t border-[var(--border-divider)] pt-4">
+            <h2 className="text-xs font-medium tracking-wide text-[var(--text-muted)]">
               来源与版本
             </h2>
             {pageQuery.data?.source_revision_ids?.length ? (
-              <ul className="space-y-1 font-mono text-[11px] text-[var(--text-secondary)]">
+              <ul className="space-y-1.5 font-mono text-xs text-[var(--text-secondary)]">
                 {pageQuery.data.source_revision_ids.map((rev) => (
                   <li
                     key={rev}
-                    className="truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-2.5 py-1.5"
+                    className="truncate rounded-xl bg-[var(--bg-elevated)]/65 px-3 py-1.5"
                   >
                     {rev}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[11px] text-[var(--text-muted)]">无绑定来源修订</p>
+              <p className="text-[0.8125rem] text-[var(--text-muted)]">无绑定来源修订</p>
             )}
 
             {pageQuery.data && (
-              <dl className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 p-3 text-[11px]">
+              <dl className="space-y-1.5 rounded-xl bg-[var(--bg-elevated)]/65 p-3 text-xs">
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--text-muted)]">版本</dt>
                   <dd className="truncate font-mono text-[var(--text-secondary)]">

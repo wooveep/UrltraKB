@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   CheckCircle2,
   ChevronDown,
   Cpu,
   Globe,
   KeyRound,
+  Languages,
   Play,
   Server,
   Sparkles,
@@ -12,7 +13,34 @@ import {
   XCircle,
 } from "lucide-react";
 import type { ConnectionTemplate } from "../../api/types";
-import { Badge, Button, Card, CardHeader } from "../ui";
+import { Badge, Button, Card, CardHeader, Select, type SelectOption } from "../ui";
+
+const DEFAULT_LANGUAGE_OPTIONS: SelectOption[] = [
+  {
+    value: "zh-CN",
+    label: "简体中文 (zh-CN)",
+    description: "默认中文知识编译、概念词条与溯源问答",
+    group: "常用编译语言",
+  },
+  {
+    value: "en-US",
+    label: "English (en-US)",
+    description: "English wiki summaries, entities, and citations",
+    group: "常用编译语言",
+  },
+  {
+    value: "zh-TW",
+    label: "繁體中文 (zh-TW)",
+    description: "繁體中文知識條目與概念摘要",
+    group: "常用编译语言",
+  },
+  {
+    value: "ja-JP",
+    label: "日本語 (ja-JP)",
+    description: "日本語での Wiki 生成と要約",
+    group: "常用编译语言",
+  },
+];
 
 export interface ProviderPreset {
   id: string;
@@ -126,6 +154,17 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
 
   const activePresetId = detectSelectedPreset();
 
+  const languageOptions = useMemo<SelectOption[]>(() => {
+    const trimmed = language.trim();
+    if (!trimmed || DEFAULT_LANGUAGE_OPTIONS.some((opt) => opt.value === trimmed)) {
+      return DEFAULT_LANGUAGE_OPTIONS;
+    }
+    return [
+      { value: trimmed, label: `自定义 (${trimmed})`, group: "当前配置" },
+      ...DEFAULT_LANGUAGE_OPTIONS,
+    ];
+  }, [language]);
+
   const applyPreset = (preset: ProviderPreset) => {
     onModelChange(preset.model);
     onApiBaseChange(preset.baseUrl);
@@ -142,7 +181,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
           actions={renderScopeBadge(sources?.model ?? (scope === "global" ? "global" : undefined))}
         />
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
           {PROVIDER_PRESETS.map((preset) => {
             const selected = activePresetId === preset.id;
             return (
@@ -158,23 +197,23 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                 }`}
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <span
-                      className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs font-bold ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-sm font-medium ${
                         selected
                           ? "bg-[var(--accent-soft)] text-[var(--accent)]"
                           : "bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-[var(--shadow-xs)]"
                       }`}
                     >
                       {preset.id === "ollama" ? (
-                        <Server className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Server className="h-4 w-4" aria-hidden="true" />
                       ) : preset.id === "custom" ? (
-                        <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Globe className="h-4 w-4" aria-hidden="true" />
                       ) : (
-                        <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Cpu className="h-4 w-4" aria-hidden="true" />
                       )}
                     </span>
-                    <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">
                       {preset.name}
                     </span>
                   </div>
@@ -184,7 +223,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                     <Badge tone="neutral">{preset.badge}</Badge>
                   ) : null}
                 </div>
-                <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                <p className="mt-2 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
                   {preset.subtitle}
                 </p>
               </button>
@@ -193,8 +232,8 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
         </div>
 
         {templates.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3">
-            <span className="text-[11px] font-medium text-[var(--text-muted)]">服务端预设：</span>
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-divider)] pt-3.5">
+            <span className="text-xs font-medium text-[var(--text-muted)]">服务端预设：</span>
             {templates.map((tpl) => (
               <button
                 key={tpl.name}
@@ -204,7 +243,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
                   if (tpl.model) onModelChange(tpl.model);
                   if (tpl.base_url !== undefined) onApiBaseChange(tpl.base_url ?? "");
                 }}
-                className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               >
                 {tpl.name}
               </button>
@@ -213,7 +252,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
         )}
       </Card>
 
-      {/* Clean Credentials + Model + Prominent Azure Test Connection */}
+      {/* Clean Credentials + Model + Output Language + Live Connection Test */}
       <Card padding="lg" className="space-y-4">
         <CardHeader
           title="连接凭证与实时测试"
@@ -229,7 +268,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label htmlFor="cfg-model" className="text-xs font-medium text-[var(--text-primary)]">
+              <label htmlFor="cfg-model" className="text-sm font-medium text-[var(--text-primary)]">
                 模型标识 (LiteLLM)
               </label>
               {renderScopeBadge(sources?.model)}
@@ -240,13 +279,13 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
               value={model}
               onChange={(e) => onModelChange(e.target.value)}
               placeholder="openai/gpt-4.1-mini 或 deepseek/deepseek-chat"
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3.5 py-2.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="ukb-field min-h-9 w-full rounded-[10px] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
 
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label htmlFor="cfg-apikey" className="text-xs font-medium text-[var(--text-primary)]">
+              <label htmlFor="cfg-apikey" className="text-sm font-medium text-[var(--text-primary)]">
                 API Key（留空保持已有密钥）
               </label>
             </div>
@@ -257,20 +296,61 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
               value={apiKey}
               onChange={(e) => onApiKeyChange(e.target.value)}
               placeholder={hasApiKey ? "••••••••••••（留空保持不变）" : "sk-..."}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3.5 py-2.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="ukb-field min-h-9 w-full rounded-[10px] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                id="cfg-lang-label"
+                htmlFor="cfg-lang"
+                className="text-sm font-medium text-[var(--text-primary)]"
+              >
+                知识库编译输出语言
+              </label>
+              {renderScopeBadge(sources?.language)}
+            </div>
+            <Select
+              id="cfg-lang"
+              data-testid="settings-language-select"
+              ariaLabelledBy="cfg-lang-label"
+              leadingIcon={<Languages className="h-4 w-4" />}
+              value={language}
+              onValueChange={onLanguageChange}
+              options={languageOptions}
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label htmlFor="cfg-apibase" className="text-sm font-medium text-[var(--text-primary)]">
+                自定义 API Base URL（可选）
+              </label>
+              {renderScopeBadge(sources?.openai_api_base)}
+            </div>
+            <input
+              id="cfg-apibase"
+              type="text"
+              value={apiBase}
+              onChange={(e) => onApiBaseChange(e.target.value)}
+              placeholder="https://api.openai.com/v1"
+              className="ukb-field min-h-9 w-full rounded-[10px] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
         </div>
 
         {/* Unified Neutral Connection Test Strip with Delicate Semantic Accent */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ${
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 ${
             probeStatus
               ? `ukb-semantic-card ${probeStatus.ok ? "ukb-semantic-repaired" : "ukb-semantic-error"}`
-              : "border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55"
+              : "bg-[var(--bg-elevated)]/55"
           }`}
         >
-          <div className="flex min-w-0 items-center gap-2.5 text-xs">
+          <div className="flex min-w-0 items-center gap-2.5 text-sm">
             {testingModel ? (
               <>
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)] ukb-motion-pulse" />
@@ -299,7 +379,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
             ) : (
               <>
                 <Wifi className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                <span className="text-[var(--text-muted)]">
+                <span className="text-[0.8125rem] text-[var(--text-muted)]">
                   保存配置后点击右侧按钮即时验证模型连通性与响应延迟
                 </span>
               </>
@@ -310,52 +390,21 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
             variant="secondary"
             size="sm"
             loading={testingModel}
-            icon={<Play className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
+            icon={<Play className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
             onClick={onTestModel}
           >
             测试连接
           </Button>
         </div>
 
-        {/* Collapsible Advanced Parameters */}
-        <details className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/35 text-xs">
+        {/* Collapsible LiteLLM Protocol Reference */}
+        <details className="rounded-2xl bg-[var(--bg-elevated)]/45 text-[0.8125rem]">
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium text-[var(--text-secondary)]">
-            <span>高级端点与语言参数（可选）</span>
-            <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+            <span>LiteLLM 路由与环境继承说明</span>
+            <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
           </summary>
-          <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-subtle)] p-4 md:grid-cols-2">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <label htmlFor="cfg-apibase" className="text-xs font-medium">
-                  自定义 API Base URL
-                </label>
-                {renderScopeBadge(sources?.openai_api_base)}
-              </div>
-              <input
-                id="cfg-apibase"
-                type="text"
-                value={apiBase}
-                onChange={(e) => onApiBaseChange(e.target.value)}
-                placeholder="https://api.openai.com/v1"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-              />
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <label htmlFor="cfg-lang" className="text-xs font-medium">
-                  知识库编译输出语言
-                </label>
-                {renderScopeBadge(sources?.language)}
-              </div>
-              <input
-                id="cfg-lang"
-                type="text"
-                value={language}
-                onChange={(e) => onLanguageChange(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
-              />
-            </div>
+          <div className="border-t border-[var(--border-divider)] px-4 py-3 leading-relaxed text-[var(--text-muted)]">
+            当前作用域配置优先级为：当前库覆盖 &gt; 全局默认 &gt; 环境变量。支持所有 OpenAI 兼容网关、DeepSeek、Anthropic 与本地 Ollama 实例。
           </div>
         </details>
       </Card>

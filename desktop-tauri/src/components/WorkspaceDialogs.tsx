@@ -144,7 +144,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
       >
         <form onSubmit={(e) => void handleCreateKb(e)} className="space-y-4">
           <div>
-            <label htmlFor="ukb-new-kb-name" className="mb-1.5 block text-xs font-medium">
+            <label htmlFor="ukb-new-kb-name" className="mb-1.5 block text-sm font-medium">
               知识库名称
             </label>
             <input
@@ -155,11 +155,11 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
               value={newKbName}
               onChange={(e) => setNewKbName(e.target.value)}
               placeholder="例如：research-notes"
-              className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="ukb-field min-h-9 w-full rounded-[10px] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
           <div>
-            <label htmlFor="ukb-new-kb-path" className="mb-1.5 block text-xs font-medium">
+            <label htmlFor="ukb-new-kb-path" className="mb-1.5 block text-sm font-medium">
               自定义绝对目录（可选）
             </label>
             <div className="flex gap-2">
@@ -169,7 +169,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
                 value={newKbPath}
                 onChange={(e) => setNewKbPath(e.target.value)}
                 placeholder="留空则使用默认 kb_root"
-                className="flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                className="ukb-field min-h-9 flex-1 rounded-[10px] px-3 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
               <Button
                 variant="secondary"
@@ -187,7 +187,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
           {createErr && (
             <div
               role="alert"
-              className="ukb-semantic-card ukb-semantic-error rounded-lg px-3 py-2 text-xs text-[var(--status-error)]"
+              className="ukb-semantic-card ukb-semantic-error rounded-xl px-3.5 py-2.5 text-[0.8125rem] text-[var(--status-error)]"
             >
               {createErr}
             </div>
@@ -213,11 +213,11 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
       >
         <div className="space-y-4">
           {diagnosing ? (
-            <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+            <div className="py-8 text-center text-sm text-[var(--text-muted)]">
               正在执行 SQLite 完整性检查...
             </div>
           ) : integrityReport ? (
-            <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3.5 text-xs">
+            <div className="space-y-2.5 rounded-xl bg-[var(--bg-elevated)]/60 p-4 text-sm">
               <div className="flex items-center justify-between">
                 <span className="font-medium text-[var(--text-secondary)]">健康状态</span>
                 <Badge tone={integrityReport.healthy ? "repaired" : "warning"} dot>
@@ -241,14 +241,14 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
                 </span>
               </div>
               {integrityReport.issues.length > 0 && (
-                <ul className="list-disc space-y-1 border-t border-[var(--border-subtle)] pt-2 pl-4 text-[var(--status-warning)]">
+                <ul className="list-disc space-y-1 border-t border-[var(--border-divider)] pt-2.5 pl-4 text-[0.8125rem] text-[var(--status-warning)]">
                   {integrityReport.issues.map((issue, idx) => (
                     <li key={idx}>{issue}</li>
                   ))}
                 </ul>
               )}
               {integrityReport.guidance.length > 0 && (
-                <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <p className="text-[0.8125rem] leading-normal text-[var(--text-secondary)]">
                   建议：{integrityReport.guidance.join(" ")}
                 </p>
               )}
@@ -256,7 +256,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
           ) : null}
 
           {repairNotice && (
-            <div className="ukb-semantic-card ukb-semantic-accent rounded-lg p-3 text-xs text-[var(--text-primary)]">
+            <div className="ukb-semantic-card ukb-semantic-accent rounded-xl p-3.5 text-sm text-[var(--text-primary)]">
               {repairNotice}
             </div>
           )}

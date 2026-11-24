@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
+  Check,
+  ChevronDown,
   FileText,
   Paperclip,
   ShieldAlert,
@@ -86,14 +88,14 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   return (
     <div
       className={`ukb-composer-island ukb-surface-transition relative rounded-[20px] ${
-        hero ? "p-3.5" : "p-3"
+        hero ? "p-4" : "p-3.5"
       }`}
     >
       {/* Focused Document / Wiki Context Chip */}
       {focusContext && (
         <div className="mb-2 flex items-center gap-1.5 px-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent-text-soft)]">
-            <Target className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-text-soft)]">
+            <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="max-w-[260px] truncate">聚焦：{focusContext.label}</span>
             <button
               type="button"
@@ -101,7 +103,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               aria-label="取消聚焦上下文"
               className="ml-0.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-hover)]"
             >
-              <X className="h-2.5 w-2.5" aria-hidden="true" />
+              <X className="h-3 w-3" aria-hidden="true" />
             </button>
           </span>
         </div>
@@ -121,7 +123,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             ? `向「${activeKb}」提问，支持多文档综合推理与溯源核验...`
             : "请先在左侧栏选择或创建一个知识库..."
         }
-        className="w-full resize-none bg-transparent px-1.5 py-1 text-[14px] leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-none"
+        className="w-full resize-none bg-transparent px-1.5 py-1 text-[0.9375rem] font-normal leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:outline-none"
       />
 
       {/* Bottom Floating Toolbar */}
@@ -132,34 +134,41 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             type="button"
             onClick={onOpenQuickImport}
             title="添加本地文件、目录或 URL（边导边问）"
-            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium"
+            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium"
           >
-            <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+            <Paperclip className="h-4 w-4" aria-hidden="true" />
             <span>添加资料</span>
           </button>
 
-          {/* Focus Document Popover */}
+          {/* Focus Document Popover (Unified Frosted Popover Template) */}
           <div ref={pickerRef} className="relative">
             <button
               type="button"
               onClick={() => setDocPickerOpen((o) => !o)}
               aria-expanded={docPickerOpen}
               aria-haspopup="listbox"
-              className={`ukb-btn ukb-interactive inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium ${
+              className={`ukb-btn ukb-interactive inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium ${
                 focusContext ? "ukb-btn-subtle" : "ukb-btn-ghost"
               }`}
             >
-              <Target className="h-3.5 w-3.5" aria-hidden="true" />
+              <Target className="h-4 w-4" aria-hidden="true" />
               <span>聚焦文档</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150 ${
+                  docPickerOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
             </button>
 
             {docPickerOpen && (
               <div
                 role="listbox"
+                data-state="open"
                 aria-label="选择聚焦提问的文档"
-                className="absolute bottom-10 left-0 z-40 w-72 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-popover)]"
+                className="ukb-popover-surface absolute bottom-11 left-0 z-40 w-80 overflow-hidden rounded-[12px] p-1.5"
               >
-                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-3 py-2 text-[11px] font-semibold text-[var(--text-muted)]">
+                <div className="flex items-center justify-between px-3 py-1.5 text-xs font-medium text-[var(--text-muted)]">
                   <span>选择聚焦文档 ({documents.length})</span>
                   {focusContext && (
                     <button
@@ -168,15 +177,15 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                         onChangeFocusContext(null);
                         setDocPickerOpen(false);
                       }}
-                      className="cursor-pointer text-[var(--accent)] hover:underline"
+                      className="cursor-pointer font-medium text-[var(--accent)] hover:underline"
                     >
                       全部范围
                     </button>
                   )}
                 </div>
-                <div className="max-h-52 overflow-y-auto p-1.5">
+                <div className="max-h-56 space-y-0.5 overflow-y-auto">
                   {documents.length === 0 ? (
-                    <p className="px-2.5 py-4 text-center text-[11px] text-[var(--text-muted)]">
+                    <p className="px-3 py-4 text-center text-[0.8125rem] text-[var(--text-muted)]">
                       当前知识库暂无已索引文档
                     </p>
                   ) : (
@@ -196,22 +205,32 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                             });
                             setDocPickerOpen(false);
                           }}
-                          className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors ${
+                          className={`flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-3 py-1.5 text-left text-sm transition-colors ${
                             active
                               ? "bg-[var(--accent-soft)] font-medium text-[var(--accent-text-soft)]"
-                              : "text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                              : "font-normal text-[var(--text-primary)] hover:bg-[var(--accent-soft)]/55"
                           }`}
                         >
-                          <FileText
-                            className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 flex-1 truncate">{doc.name}</span>
-                          {doc.pages != null && (
-                            <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                              {doc.pages}p
-                            </span>
-                          )}
+                          <span className="flex min-w-0 flex-1 items-center gap-2">
+                            <FileText
+                              className="h-4 w-4 shrink-0 text-[var(--accent)]"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1 truncate">{doc.name}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            {doc.pages != null && (
+                              <span className="font-mono text-xs font-medium text-[var(--text-muted)] tabular-nums">
+                                {doc.pages}页
+                              </span>
+                            )}
+                            {active && (
+                              <Check
+                                className="h-4 w-4 stroke-[2.2] text-[var(--accent)]"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </span>
                         </button>
                       );
                     })
@@ -228,19 +247,19 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               onToggleValidationMode(validationMode === "lenient" ? "strict" : "lenient")
             }
             title="快速切换导入与编译校验策略"
-            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium"
+            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium"
           >
             {validationMode === "lenient" ? (
-              <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-repaired)]" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-[var(--status-repaired)]" aria-hidden="true" />
             ) : (
-              <ShieldAlert className="h-3.5 w-3.5 text-[var(--status-warning)]" aria-hidden="true" />
+              <ShieldAlert className="h-4 w-4 text-[var(--status-warning)]" aria-hidden="true" />
             )}
             <span>{validationMode === "lenient" ? "智能容错" : "严格审计"}</span>
           </button>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
+          <span className="hidden text-[0.8125rem] text-[var(--text-muted)] sm:inline">
             Enter 发送 · Shift+Enter 换行
           </span>
 
@@ -249,9 +268,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               type="button"
               onClick={onStop}
               aria-label="停止生成"
-              className="ukb-btn ukb-btn-danger ukb-interactive inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium"
+              className="ukb-btn ukb-btn-danger ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium"
             >
-              <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+              <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               <span>停止</span>
             </button>
           ) : (

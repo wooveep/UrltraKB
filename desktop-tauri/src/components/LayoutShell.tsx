@@ -205,11 +205,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
       onDragLeave={handleWindowDragLeave}
       onDragOver={handleWindowDragOver}
       onDrop={handleWindowDrop}
-      className="relative flex h-screen w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]"
+      className="ukb-canvas-skylight relative flex h-screen w-screen overflow-hidden text-[var(--text-primary)]"
     >
       <a
         href="#main-content"
-        className="visually-hidden fixed left-3 top-2 z-50 rounded-xl bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white shadow-md"
+        className="visually-hidden fixed left-3 top-2 z-50 rounded-xl bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white shadow-md"
       >
         跳转到主内容区
       </a>
@@ -238,9 +238,9 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
       {/* Main Fluid Content Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {envBannerText && !dismissEnvHint && (
-          <div className="ukb-semantic-card ukb-semantic-warning flex shrink-0 items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-1.5 text-xs text-[var(--text-secondary)]">
+          <div className="ukb-semantic-card ukb-semantic-warning flex shrink-0 items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-2 text-[0.8125rem] text-[var(--text-secondary)]">
             <div className="flex flex-wrap items-center gap-2">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--status-warning)]" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--status-warning)]" aria-hidden="true" />
               <span>{envBannerText}</span>
               {runtimeEnv?.webview2DownloadUrl && (
                 <a
@@ -250,7 +250,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
                   className="inline-flex items-center gap-1 font-medium text-[var(--accent-text-soft)] underline"
                 >
                   下载 WebView2 离线安装包
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
             </div>
@@ -260,7 +260,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
               className="cursor-pointer rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               aria-label="关闭环境提示"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -280,16 +280,18 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({ kbs, onRefreshKbs, chi
           aria-live="polite"
           className="ukb-glass pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-8"
         >
-          <div className="flex max-w-md flex-col items-center rounded-[24px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-10 py-10 text-center shadow-[var(--shadow-modal)]">
+          <div className="ukb-frosted flex max-w-md flex-col items-center rounded-[24px] border border-dashed border-[var(--border-strong)] px-10 py-10 text-center shadow-[var(--shadow-modal)]">
             <div className="ukb-hero-orb flex h-14 w-14 items-center justify-center rounded-2xl">
               <UploadCloud className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h2 className="mt-4 text-base font-bold tracking-tight text-[var(--text-primary)]">
+            <h2 className="mt-4 text-lg font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
               松手即零拷贝导入资料
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
               支持 PDF、Office、Markdown 及整个目录，将自动提交至{" "}
-              <strong className="text-[var(--accent-text-soft)]">{activeKb || "当前知识库"}</strong>{" "}
+              <strong className="font-semibold text-[var(--accent-text-soft)]">
+                {activeKb || "当前知识库"}
+              </strong>{" "}
               并在右侧展开 6 阶段编译抽屉。
             </p>
           </div>

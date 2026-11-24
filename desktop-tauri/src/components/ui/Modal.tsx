@@ -1,5 +1,16 @@
-import React, { useEffect, useId, useRef } from "react";
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
+
+const ModalPortalContext = createContext<HTMLElement | null>(null);
+
+/**
+ * Returns the host `<dialog>` element when rendered inside a native `<Modal>`,
+ * allowing Radix Portals (such as `<Select>`) to render inside the dialog's top layer
+ * rather than being hidden/inert behind `showModal()`.
+ */
+export function useModalPortalContainer(): HTMLElement | null {
+  return useContext(ModalPortalContext);
+}
 
 export interface ModalProps {
   open: boolean;
@@ -36,11 +47,13 @@ export const Modal: React.FC<ModalProps> = ({
   children,
 }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const titleId = useId();
   const descId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
+    setPortalContainer(dialog);
     if (!dialog) return;
 
     if (open) {
@@ -132,37 +145,41 @@ export const Modal: React.FC<ModalProps> = ({
       aria-labelledby={title && !hideHeader ? titleId : undefined}
       aria-describedby={description && !hideHeader ? descId : undefined}
       aria-label={!title || hideHeader ? ariaLabel || title : undefined}
-      className={`m-auto w-[calc(100vw-2rem)] ${SIZE_CLASSES[size]} overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-modal)]`}
+      className={`m-auto w-[calc(100vw-2rem)] ${SIZE_CLASSES[size]} overflow-visible rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-frosted)] text-[var(--text-primary)] shadow-[var(--shadow-modal)] backdrop-blur-xl`}
     >
-      {!hideHeader && title && (
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
-          <div className="min-w-0">
-            <h1
-              id={titleId}
-              className="text-sm font-semibold tracking-tight text-[var(--text-primary)]"
-            >
-              {title}
-            </h1>
-            {description && (
-              <p
-                id={descId}
-                className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]"
+      <ModalPortalContext.Provider value={portalContainer}>
+        <div className="overflow-hidden rounded-2xl">
+          {!hideHeader && title && (
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-divider)] px-5 py-4">
+              <div className="min-w-0">
+                <h1
+                  id={titleId}
+                  className="text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
+                >
+                  {title}
+                </h1>
+                {description && (
+                  <p
+                    id={descId}
+                    className="mt-1 text-[0.8125rem] leading-normal text-[var(--text-secondary)]"
+                  >
+                    {description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                aria-label="关闭对话框"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
-                {description}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="关闭对话框"
-            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <div className={hideHeader ? "" : "p-5"}>{children}</div>
         </div>
-      )}
-      <div className={hideHeader ? "" : "p-5"}>{children}</div>
+      </ModalPortalContext.Provider>
     </dialog>
   );
 };

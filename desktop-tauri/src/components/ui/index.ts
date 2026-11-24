@@ -3,7 +3,8 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from ".
 export { Card, CardHeader, type CardHeaderProps, type CardProps } from "./Card";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { Kbd, type KbdProps } from "./Kbd";
-export { Modal, type ModalProps } from "./Modal";
+export { Modal, useModalPortalContainer, type ModalProps } from "./Modal";
+export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Skeleton, SkeletonBlock, type SkeletonProps } from "./Skeleton";
 export {
   getTaskStatusLabel,

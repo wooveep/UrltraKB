@@ -301,10 +301,10 @@ export const ChatPage: React.FC = () => {
       {/* Main Conversational Canvas */}
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Minimal Airy Header Bar */}
-        <header className="flex h-13 shrink-0 items-center justify-between gap-3 px-6">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             {!isHeroEmpty && (
-              <h1 className="truncate text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+              <h1 className="truncate text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                 {headerTitle}
               </h1>
             )}
@@ -318,8 +318,8 @@ export const ChatPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <Button
               variant={drawerOpen ? "subtle" : "secondary"}
-              size="xs"
-              icon={<FileSearch className="h-3.5 w-3.5" aria-hidden="true" />}
+              size="sm"
+              icon={<FileSearch className="h-4 w-4" aria-hidden="true" />}
               onClick={() => {
                 if (drawerOpen) setDrawerOpen(false);
                 else openVerificationDrawer();
@@ -332,50 +332,50 @@ export const ChatPage: React.FC = () => {
 
         {/* Empty Welcome Hero State vs Active Conversation Stream */}
         {isHeroEmpty ? (
-          <div className="ukb-hero-backdrop flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-10">
-            <div className="w-full max-w-[780px] space-y-6">
-              {/* Serene Porcelain Emblem + Clean Welcome Headline */}
+          <div className="ukb-hero-backdrop flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-12">
+            <div className="w-full max-w-[780px] space-y-7">
+              {/* Luminous Frosted Emblem + Clean Balanced Welcome Headline */}
               <div className="flex flex-col items-center text-center">
-                <div className="ukb-hero-orb flex h-13 w-13 items-center justify-center rounded-[18px]">
+                <div className="ukb-hero-orb flex h-14 w-14 items-center justify-center rounded-[18px]">
                   <Sparkles className="h-6 w-6 stroke-[1.75]" aria-hidden="true" />
                 </div>
-                <h1 className="mt-5 text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-[27px]">
+                <h1 className="mt-5 text-[1.625rem] font-semibold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[1.75rem] [text-wrap:balance]">
                   问点什么，或直接拖入文档构建知识库
                 </h1>
-                <p className="mt-2 max-w-xl text-xs leading-relaxed text-[var(--text-secondary)]">
+                <p className="mt-2.5 max-w-xl text-sm font-normal leading-relaxed text-[var(--text-secondary)] [text-wrap:pretty]">
                   基于 PageIndex 树索引与互联 Wiki 进行无向量精准推理，每一条结论均可一键核验原文出处。
                 </p>
 
                 {/* Quick Context Capsules */}
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => openLibrarySpace("import")}
-                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
-                    <FileText className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                    <FileText className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                     <span className="tabular-nums">已索引 {documents.length} 篇资料</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => openLibrarySpace("wiki")}
-                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
-                    <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                    <BookOpen className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                     <span className="tabular-nums">{conceptCount} 个 Wiki 页面</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setQuickImportOpen(true)}
-                    className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
+                    className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium"
                   >
-                    <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                    <UploadCloud className="h-4 w-4" aria-hidden="true" />
                     <span>零拷贝导入资料</span>
                   </button>
                 </div>
               </div>
 
-              {/* Hero Pure-White Floating Composer Island */}
+              {/* Hero Frosted Floating Composer Island */}
               <ChatComposer
                 hero
                 value={input}
@@ -394,7 +394,7 @@ export const ChatPage: React.FC = () => {
               />
 
               {/* 3 Clickable Smart Suggestion Cards */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 {SUGGESTION_CARDS.map((card) => {
                   const Icon = card.icon;
                   return (
@@ -403,15 +403,15 @@ export const ChatPage: React.FC = () => {
                       type="button"
                       disabled={!activeKb}
                       onClick={() => void sendPrompt(card.prompt)}
-                      className="ukb-card-interactive ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl p-4 text-left disabled:cursor-not-allowed disabled:opacity-50"
+                      className="ukb-card-interactive ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl p-4.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <span className="ukb-interactive flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-text-soft)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
+                      <span className="ukb-interactive flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-text-soft)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
-                      <div className="mt-3 text-xs font-semibold text-[var(--text-primary)]">
+                      <div className="mt-3 text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                         {card.title}
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                      <p className="mt-1.5 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
                         {card.subtitle}
                       </p>
                     </button>
@@ -424,7 +424,7 @@ export const ChatPage: React.FC = () => {
           <>
             {/* Active Conversation Reading Column */}
             <div className="flex-1 overflow-y-auto px-6 pb-8 pt-2">
-              <div className="mx-auto max-w-[820px] space-y-7">
+              <div className="mx-auto max-w-[820px] space-y-8">
                 {messages.map((msg) => {
                   const toolTraces = (msg.traces ?? []).filter((t) => t.kind === "tool");
                   const outcomeMeta = msg.outcome ? OUTCOME_LABELS[msg.outcome] : null;
@@ -437,18 +437,18 @@ export const ChatPage: React.FC = () => {
                       className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
                     >
                       {msg.role === "user" ? (
-                        <div className="max-w-[80%] rounded-[18px] rounded-tr-sm bg-[var(--accent-soft)] px-4.5 py-3 text-[14px] leading-relaxed text-[var(--text-primary)]">
+                        <div className="max-w-[80%] rounded-[18px] rounded-tr-sm bg-[var(--accent-soft)] px-4.5 py-3 text-[0.96875rem] font-normal leading-relaxed text-[var(--text-primary)]">
                           <div className="whitespace-pre-wrap">{msg.content}</div>
                         </div>
                       ) : (
-                        <article className="ukb-card w-full rounded-[20px] p-5 sm:p-6">
+                        <article className="w-full rounded-[20px] bg-[var(--bg-frosted)] p-5 shadow-[var(--shadow-card)] backdrop-blur-md sm:p-6">
                           {/* Assistant Header + Collapsible Thinking/Retrieval Timeline */}
-                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="ukb-brand-mark flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-bold">
+                          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                              <span className="ukb-brand-mark flex h-7 w-7 items-center justify-center rounded-lg text-xs font-semibold">
                                 U
                               </span>
-                              <span className="text-xs font-semibold text-[var(--text-primary)]">
+                              <span className="text-sm font-semibold text-[var(--text-primary)]">
                                 UltraKB 助手
                               </span>
                               {outcomeMeta && (
@@ -459,28 +459,28 @@ export const ChatPage: React.FC = () => {
                             </div>
 
                             {msg.content && (
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => openVerificationDrawer(msg)}
-                                  className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                                  className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium"
                                 >
-                                  <FileSearch className="h-3 w-3" aria-hidden="true" />
+                                  <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>核对出处</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleCopyMessage(msg)}
                                   aria-label="复制回答内容"
-                                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                                 >
                                   {copiedId === msg.id ? (
                                     <Check
-                                      className="h-3.5 w-3.5 text-[var(--status-repaired)]"
+                                      className="h-4 w-4 text-[var(--status-repaired)]"
                                       aria-hidden="true"
                                     />
                                   ) : (
-                                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <Copy className="h-4 w-4" aria-hidden="true" />
                                   )}
                                 </button>
                               </div>
@@ -488,28 +488,30 @@ export const ChatPage: React.FC = () => {
                           </div>
 
                           {toolTraces.length > 0 && (
-                            <details className="mb-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 text-xs">
+                            <details className="mb-4 rounded-2xl bg-[var(--bg-elevated)]/70 text-[0.8125rem]">
                               <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 font-medium text-[var(--text-secondary)]">
                                 <Wrench
-                                  className="h-3.5 w-3.5 text-[var(--accent)]"
+                                  className="h-4 w-4 text-[var(--accent)]"
                                   aria-hidden="true"
                                 />
                                 <span className="tabular-nums">
                                   思考与检索轨迹 · 已执行 {toolTraces.length} 步工具检索
                                 </span>
                                 <ChevronDown
-                                  className="ml-auto h-3.5 w-3.5 text-[var(--text-muted)]"
+                                  className="ml-auto h-4 w-4 text-[var(--text-muted)]"
                                   aria-hidden="true"
                                 />
                               </summary>
-                              <ol className="space-y-2 border-t border-[var(--border-subtle)] px-4 py-3 font-mono text-[11px] text-[var(--text-muted)]">
+                              <ol className="space-y-2 border-t border-[var(--border-divider)] px-4 py-3 font-mono text-[0.8125rem] text-[var(--text-muted)]">
                                 {toolTraces.map((t, i) => (
                                   <li key={i} className="relative flex items-start gap-2.5">
-                                    <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[9px] font-bold text-[var(--accent-text-soft)] tabular-nums">
+                                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
                                       {i + 1}
                                     </span>
                                     <span className="break-all leading-relaxed">
-                                      <strong className="text-[var(--text-primary)]">{t.name}</strong>
+                                      <strong className="font-semibold text-[var(--text-primary)]">
+                                        {t.name}
+                                      </strong>
                                       ({t.arguments || ""})
                                     </span>
                                   </li>
@@ -540,7 +542,7 @@ export const ChatPage: React.FC = () => {
             {errorMsg && (
               <div
                 role="alert"
-                className="ukb-semantic-card ukb-semantic-error mx-auto mb-2 w-full max-w-[820px] rounded-xl px-4 py-2.5 text-xs text-[var(--status-error)]"
+                className="ukb-semantic-card ukb-semantic-error mx-auto mb-2 w-full max-w-[820px] rounded-xl px-4 py-3 text-sm text-[var(--status-error)]"
               >
                 {errorMsg}
               </div>

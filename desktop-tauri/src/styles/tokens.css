@@ -1,7 +1,7 @@
 /* ============================================================================
- * UltraKB 2.0 Design System — Porcelain & Mist-Blue Serene Palette (OKLCH)
- * Default Light: Cool Porcelain Canvas + Whisper Mist Sidebar + Pure White Cards
- * Optional Dark: Low-Chroma Slate Midnight + Calm Silver-Mist Accents
+ * UltraKB 2.0 Design System — Airy Porcelain & Clear Sky-Mist Palette (OKLCH)
+ * Default Light: Luminous Cool Porcelain Canvas + Frosted Glass + Sky-Mist Blue
+ * Optional Dark: Frosted Deep Slate-Blue Glass + Shimmer Hairline Rims
  * ============================================================================ */
 
 :root {
@@ -14,126 +14,165 @@
   --dur-base: 220ms;
   --dur-panel: 260ms;
 
-  /* --- Porcelain & Mist-Blue Surface Tokens (Default Light) --- */
-  --canvas-light: oklch(0.988 0.003 250); /* Pure cool porcelain white */
-  --sidebar-light: oklch(0.974 0.005 250); /* Seamless ~1.4% step from canvas */
-  --surface-light: oklch(1 0 0); /* #FFFFFF */
-  --surface-subtle-light: oklch(0.976 0.004 250); /* Whisper-light recessed surface */
-  --surface-hover-light: oklch(0.956 0.006 250); /* Gentle neutral cool hover */
-  --surface-active-light: oklch(0.948 0.01 252);
-  --glass-light: oklch(0.992 0.003 250 / 0.86);
+  /* --- Typography Scale & Weight Hierarchy (400 -> 500 -> 600, floor >= 12px) --- */
+  --font-sans:
+    "Inter", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei UI",
+    "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono:
+    "JetBrains Mono", "SFMono-Regular", "Cascadia Code", "Noto Sans Mono", ui-monospace, monospace;
 
-  --border-subtle-light: oklch(0.922 0.006 250); /* Neutral cool hairline */
-  --border-divider-light: oklch(0.922 0.006 250 / 0.75); /* Ultra-light seam */
-  --border-strong-light: oklch(0.858 0.009 250); /* Restrained hover/form border */
-  --border-inner-light: oklch(1 0 0 / 0.92);
+  --text-hero: 1.75rem; /* 28px */
+  --text-page-title: 1.375rem; /* 22px */
+  --text-section-title: 1rem; /* 16px */
+  --text-prose: 0.96875rem; /* 15.5px */
+  --text-ui: 0.875rem; /* 14px */
+  --text-caption: 0.8125rem; /* 13px */
+  --text-micro: 0.75rem; /* 12px — strict minimum */
+  --text-code: 0.84375rem; /* 13.5px */
 
-  --ink-primary-light: oklch(0.23 0.015 254); /* Deep serene ink, >= 13:1 on white */
-  --ink-secondary-light: oklch(0.43 0.016 252); /* >= 7:1 on white */
-  --ink-muted-light: oklch(0.54 0.014 250); /* >= 4.6:1 on white */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
 
-  /* Restrained Mist / Slate Blue Brand Accent */
-  --accent-light: oklch(0.51 0.095 252); /* ~#486896 serene steel-mist blue */
-  --accent-hover-light: oklch(0.46 0.105 252);
-  --accent-active-light: oklch(0.42 0.105 252);
-  --accent-soft-light: oklch(0.955 0.011 252); /* Low-chroma mist pill bg */
-  --accent-text-soft-light: oklch(0.44 0.072 252); /* Calm slate-blue text >= 6.5:1 */
-  --accent-border-light: oklch(0.88 0.02 252); /* Whisper mist hairline */
+  /* --- Airy Luminous Porcelain & Frosted Glass Tokens (Default Light) --- */
+  --canvas-light: oklch(0.996 0.002 245); /* Ultra-clean bright cool porcelain */
+  --canvas-skylight-light: radial-gradient(
+    920px 440px at 56% -8%,
+    oklch(0.945 0.024 244 / 0.4),
+    transparent 72%
+  );
+  --sidebar-light: oklch(0.988 0.003 246 / 0.82); /* Frosted airy mist sidebar */
+  --surface-light: oklch(1 0 0); /* Pure crisp white */
+  --surface-frosted-light: oklch(1 0 0 / 0.84); /* Frosted translucent glass */
+  --surface-popover-light: oklch(1 0 0 / 0.94); /* High-clarity milk-glass for floating menus */
+  --surface-subtle-light: oklch(0.974 0.005 246 / 0.72); /* Feather-light recessed fill */
+  --surface-hover-light: oklch(0.952 0.01 246 / 0.78); /* Soft airy cool hover */
+  --surface-active-light: oklch(0.942 0.016 248);
+  --glass-light: oklch(1 0 0 / 0.84);
+
+  /* Ultra-Light Semi-Transparent Cool Hairlines */
+  --border-subtle-light: oklch(0.22 0.02 250 / 0.075);
+  --border-divider-light: oklch(0.22 0.02 250 / 0.055);
+  --border-strong-light: oklch(0.22 0.02 250 / 0.145);
+  --border-inner-light: oklch(1 0 0 / 0.9);
+
+  --ink-primary-light: oklch(0.22 0.016 254); /* Deep crisp ink, >= 13:1 on white */
+  --ink-secondary-light: oklch(0.41 0.016 252); /* >= 7.5:1 on white */
+  --ink-muted-light: oklch(0.52 0.014 250); /* >= 4.8:1 on white */
+
+  /* Clear Sky-Mist Brand Accent (brighter, cleaner, restrained) */
+  --accent-light: oklch(0.56 0.115 248);
+  --accent-hover-light: oklch(0.51 0.122 248);
+  --accent-active-light: oklch(0.47 0.122 248);
+  --accent-soft-light: oklch(0.952 0.018 246);
+  --accent-text-soft-light: oklch(0.44 0.095 248); /* >= 6.5:1 contrast */
+  --accent-border-light: oklch(0.56 0.115 248 / 0.24);
   --accent-ink-light: oklch(1 0 0);
-  --accent-glow-light: oklch(0.51 0.075 252 / 0.13);
+  --accent-glow-light: oklch(0.56 0.115 248 / 0.14);
 
   /* Primary Button Satin Vertical Gradient Stops (Light) */
-  --brand-btn-top-light: oklch(0.535 0.092 252);
-  --brand-btn-bottom-light: oklch(0.485 0.098 252);
-  --brand-btn-top-hover-light: oklch(0.495 0.1 252);
-  --brand-btn-bottom-hover-light: oklch(0.448 0.104 252);
-  --brand-btn-top-active-light: oklch(0.45 0.102 252);
-  --brand-btn-bottom-active-light: oklch(0.415 0.104 252);
+  --brand-btn-top-light: oklch(0.59 0.112 248);
+  --brand-btn-bottom-light: oklch(0.535 0.118 248);
+  --brand-btn-top-hover-light: oklch(0.55 0.118 248);
+  --brand-btn-bottom-hover-light: oklch(0.495 0.124 248);
+  --brand-btn-top-active-light: oklch(0.5 0.12 248);
+  --brand-btn-bottom-active-light: oklch(0.46 0.122 248);
 
-  /* Low-Chroma Semantic Accents (Light — C ~ 0.065–0.085) */
-  --repaired-light: oklch(0.47 0.065 164); /* Muted sage-teal */
-  --repaired-soft-light: oklch(0.962 0.01 164);
-  --repaired-border-light: oklch(0.892 0.018 164);
+  /* Low-Chroma Semantic Accents (Light) */
+  --repaired-light: oklch(0.47 0.072 164);
+  --repaired-soft-light: oklch(0.962 0.012 164);
+  --repaired-border-light: oklch(0.47 0.072 164 / 0.22);
 
-  --warning-light: oklch(0.51 0.075 68); /* Warm sand-amber */
-  --warning-soft-light: oklch(0.968 0.011 76);
-  --warning-border-light: oklch(0.896 0.022 72);
+  --warning-light: oklch(0.52 0.085 68);
+  --warning-soft-light: oklch(0.968 0.013 76);
+  --warning-border-light: oklch(0.52 0.085 68 / 0.22);
 
-  --deferred-light: oklch(0.49 0.075 248); /* Serene mist-blue */
-  --deferred-soft-light: oklch(0.958 0.011 248);
-  --deferred-border-light: oklch(0.888 0.02 248);
+  --deferred-light: oklch(0.52 0.09 246);
+  --deferred-soft-light: oklch(0.956 0.016 246);
+  --deferred-border-light: oklch(0.52 0.09 246 / 0.22);
 
-  --error-light: oklch(0.5 0.085 22); /* Soft terracotta-red */
-  --error-soft-light: oklch(0.965 0.011 20);
-  --error-border-light: oklch(0.892 0.022 22);
+  --error-light: oklch(0.51 0.095 22);
+  --error-soft-light: oklch(0.965 0.013 20);
+  --error-border-light: oklch(0.51 0.095 22 / 0.22);
 
-  --scrollbar-thumb-light: oklch(0.82 0.007 250);
+  --scrollbar-thumb-light: oklch(0.28 0.015 250 / 0.18);
   --scrollbar-track-light: transparent;
 
-  /* --- Low-Chroma Slate Midnight Tokens (Optional Dark) --- */
-  --canvas-dark: oklch(0.155 0.01 254);
-  --sidebar-dark: oklch(0.142 0.011 254);
-  --surface-dark: oklch(0.188 0.012 254);
-  --surface-subtle-dark: oklch(0.214 0.013 254);
-  --surface-hover-dark: oklch(0.242 0.015 254);
-  --surface-active-dark: oklch(0.258 0.024 252);
-  --glass-dark: oklch(0.175 0.012 254 / 0.86);
+  /* --- Frosted Deep Slate-Blue Midnight Tokens (Optional Dark) --- */
+  --canvas-dark: oklch(0.15 0.014 252);
+  --canvas-skylight-dark: radial-gradient(
+    920px 440px at 56% -8%,
+    oklch(0.32 0.055 248 / 0.24),
+    transparent 72%
+  );
+  --sidebar-dark: oklch(0.162 0.015 252 / 0.78);
+  --surface-dark: oklch(0.192 0.016 252);
+  --surface-frosted-dark: oklch(0.2 0.018 252 / 0.8);
+  --surface-popover-dark: oklch(0.205 0.018 252 / 0.94);
+  --surface-subtle-dark: oklch(0.224 0.016 252 / 0.72);
+  --surface-hover-dark: oklch(0.254 0.019 252 / 0.8);
+  --surface-active-dark: oklch(0.27 0.028 248);
+  --glass-dark: oklch(0.195 0.018 252 / 0.82);
 
-  --border-subtle-dark: oklch(0.268 0.013 254);
-  --border-divider-dark: oklch(0.268 0.013 254 / 0.78);
-  --border-strong-dark: oklch(0.338 0.017 254);
-  --border-inner-dark: oklch(1 0 0 / 0.06);
+  --border-subtle-dark: oklch(0.92 0.02 250 / 0.09);
+  --border-divider-dark: oklch(0.92 0.02 250 / 0.06);
+  --border-strong-dark: oklch(0.92 0.02 250 / 0.18);
+  --border-inner-dark: oklch(1 0 0 / 0.1);
 
-  --ink-primary-dark: oklch(0.945 0.006 250);
-  --ink-secondary-dark: oklch(0.77 0.011 252);
-  --ink-muted-dark: oklch(0.62 0.012 252);
+  --ink-primary-dark: oklch(0.95 0.006 248);
+  --ink-secondary-dark: oklch(0.79 0.012 250);
+  --ink-muted-dark: oklch(0.64 0.013 250);
 
-  --accent-dark: oklch(0.69 0.086 250);
-  --accent-hover-dark: oklch(0.74 0.09 250);
-  --accent-active-dark: oklch(0.64 0.088 250);
-  --accent-soft-dark: oklch(0.255 0.024 252);
-  --accent-text-soft-dark: oklch(0.84 0.046 248);
-  --accent-border-dark: oklch(0.37 0.034 252);
-  --accent-ink-dark: oklch(0.15 0.012 254);
-  --accent-glow-dark: oklch(0.69 0.086 250 / 0.16);
+  --accent-dark: oklch(0.71 0.105 248);
+  --accent-hover-dark: oklch(0.76 0.11 248);
+  --accent-active-dark: oklch(0.66 0.105 248);
+  --accent-soft-dark: oklch(0.27 0.032 248 / 0.88);
+  --accent-text-soft-dark: oklch(0.86 0.056 246);
+  --accent-border-dark: oklch(0.71 0.105 248 / 0.34);
+  --accent-ink-dark: oklch(0.14 0.014 252);
+  --accent-glow-dark: oklch(0.71 0.105 248 / 0.18);
 
-  --brand-btn-top-dark: oklch(0.575 0.086 252);
-  --brand-btn-bottom-dark: oklch(0.515 0.09 252);
-  --brand-btn-top-hover-dark: oklch(0.615 0.09 252);
-  --brand-btn-bottom-hover-dark: oklch(0.555 0.094 252);
-  --brand-btn-top-active-dark: oklch(0.525 0.088 252);
-  --brand-btn-bottom-active-dark: oklch(0.475 0.092 252);
+  --brand-btn-top-dark: oklch(0.6 0.102 248);
+  --brand-btn-bottom-dark: oklch(0.54 0.108 248);
+  --brand-btn-top-hover-dark: oklch(0.64 0.106 248);
+  --brand-btn-bottom-hover-dark: oklch(0.58 0.11 248);
+  --brand-btn-top-active-dark: oklch(0.55 0.104 248);
+  --brand-btn-bottom-active-dark: oklch(0.5 0.108 248);
 
   /* Low-Chroma Semantic Accents (Dark) */
-  --repaired-dark: oklch(0.73 0.066 164);
-  --repaired-soft-dark: oklch(0.23 0.016 164);
-  --repaired-border-dark: oklch(0.35 0.028 164);
+  --repaired-dark: oklch(0.74 0.072 164);
+  --repaired-soft-dark: oklch(0.24 0.02 164 / 0.85);
+  --repaired-border-dark: oklch(0.74 0.072 164 / 0.28);
 
-  --warning-dark: oklch(0.78 0.074 72);
-  --warning-soft-dark: oklch(0.24 0.018 70);
-  --warning-border-dark: oklch(0.37 0.032 70);
+  --warning-dark: oklch(0.79 0.082 72);
+  --warning-soft-dark: oklch(0.25 0.022 70 / 0.85);
+  --warning-border-dark: oklch(0.79 0.082 72 / 0.28);
 
-  --deferred-dark: oklch(0.74 0.074 246);
-  --deferred-soft-dark: oklch(0.235 0.02 246);
-  --deferred-border-dark: oklch(0.36 0.032 246);
+  --deferred-dark: oklch(0.75 0.088 246);
+  --deferred-soft-dark: oklch(0.25 0.026 246 / 0.85);
+  --deferred-border-dark: oklch(0.75 0.088 246 / 0.28);
 
-  --error-dark: oklch(0.73 0.085 22);
-  --error-soft-dark: oklch(0.24 0.02 22);
-  --error-border-dark: oklch(0.37 0.036 22);
+  --error-dark: oklch(0.74 0.095 22);
+  --error-soft-dark: oklch(0.25 0.024 22 / 0.85);
+  --error-border-dark: oklch(0.74 0.095 22 / 0.28);
 
-  --scrollbar-thumb-dark: oklch(0.38 0.015 254);
+  --scrollbar-thumb-dark: oklch(0.92 0.015 250 / 0.18);
   --scrollbar-track-dark: transparent;
 
   /* --- Resolved Semantic Tokens (Light default) --- */
   --bg-canvas: var(--canvas-light);
+  --bg-skylight: var(--canvas-skylight-light);
   --bg-sidebar: var(--sidebar-light);
   --bg-surface: var(--surface-light);
+  --bg-frosted: var(--surface-frosted-light);
+  --bg-popover: var(--surface-popover-light);
   --bg-elevated: var(--surface-subtle-light);
   --bg-hover: var(--surface-hover-light);
   --bg-active: var(--surface-active-light);
   --bg-glass: var(--glass-light);
 
   --border-subtle: var(--border-subtle-light);
+  --ukb-border: var(--border-subtle);
   --border-divider: var(--border-divider-light);
   --border-strong: var(--border-strong-light);
   --border-inner: var(--border-inner-light);
@@ -177,33 +216,29 @@
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --scrollbar-track: var(--scrollbar-track-light);
 
-  /* Whisper-Light Neutral Ambient Shadows */
-  --shadow-xs: 0 1px 2px oklch(0.25 0.015 250 / 0.04);
+  /* Airy Diffuse Ambient Shadows + Top Inner Shimmer */
+  --shadow-xs: 0 1px 2px oklch(0.32 0.03 250 / 0.035);
   --shadow-card:
-    0 1px 2px oklch(0.25 0.015 250 / 0.04),
-    0 8px 24px -12px oklch(0.28 0.025 250 / 0.06);
+    0 8px 28px -8px oklch(0.32 0.03 250 / 0.07),
+    0 1px 2px oklch(0.32 0.03 250 / 0.03);
   --shadow-float:
-    0 2px 6px -1px oklch(0.25 0.015 250 / 0.05),
-    0 14px 34px -14px oklch(0.28 0.025 250 / 0.09);
+    inset 0 1px 0 var(--border-inner),
+    0 10px 32px -10px oklch(0.3 0.035 250 / 0.085),
+    0 1px 3px oklch(0.32 0.03 250 / 0.035);
   --shadow-popover:
-    0 4px 12px -2px oklch(0.25 0.015 250 / 0.07),
-    0 18px 40px -12px oklch(0.26 0.02 250 / 0.12);
+    inset 0 1px 0 var(--border-inner),
+    0 14px 38px -10px oklch(0.26 0.03 250 / 0.11),
+    0 2px 6px -1px oklch(0.28 0.025 250 / 0.045);
   --shadow-modal:
-    0 8px 20px -6px oklch(0.22 0.015 250 / 0.1),
-    0 26px 56px -14px oklch(0.22 0.018 250 / 0.18);
+    inset 0 1px 0 var(--border-inner),
+    0 24px 60px -14px oklch(0.22 0.025 250 / 0.15),
+    0 6px 18px -6px oklch(0.22 0.02 250 / 0.07);
   --shadow-brand-btn:
-    inset 0 1px 0 oklch(1 0 0 / 0.16),
-    0 1px 2px oklch(0.35 0.06 252 / 0.18);
+    inset 0 1px 0 oklch(1 0 0 / 0.22),
+    0 2px 6px -1px oklch(0.45 0.085 248 / 0.22);
   --shadow-brand-btn-hover:
-    inset 0 1px 0 oklch(1 0 0 / 0.18),
-    0 3px 10px -3px oklch(0.35 0.06 252 / 0.24);
-
-  /* Typography */
-  --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-mono:
-    "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    inset 0 1px 0 oklch(1 0 0 / 0.24),
+    0 4px 14px -3px oklch(0.45 0.09 248 / 0.28);
 
   /* Reflect <meta name="color-scheme"> back onto CSS color-scheme */
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -216,8 +251,11 @@
 
   @media (prefers-color-scheme: dark) {
     --bg-canvas: var(--canvas-dark);
+    --bg-skylight: var(--canvas-skylight-dark);
     --bg-sidebar: var(--sidebar-dark);
     --bg-surface: var(--surface-dark);
+    --bg-frosted: var(--surface-frosted-dark);
+    --bg-popover: var(--surface-popover-dark);
     --bg-elevated: var(--surface-subtle-dark);
     --bg-hover: var(--surface-hover-dark);
     --bg-active: var(--surface-active-dark);
@@ -264,6 +302,8 @@
     --bg-canvas: light-dark(var(--canvas-light), var(--canvas-dark));
     --bg-sidebar: light-dark(var(--sidebar-light), var(--sidebar-dark));
     --bg-surface: light-dark(var(--surface-light), var(--surface-dark));
+    --bg-frosted: light-dark(var(--surface-frosted-light), var(--surface-frosted-dark));
+    --bg-popover: light-dark(var(--surface-popover-light), var(--surface-popover-dark));
     --bg-elevated: light-dark(var(--surface-subtle-light), var(--surface-subtle-dark));
     --bg-hover: light-dark(var(--surface-hover-light), var(--surface-hover-dark));
     --bg-active: light-dark(var(--surface-active-light), var(--surface-active-dark));
@@ -320,28 +360,29 @@
   accent-color: var(--accent);
 }
 
-/* Explicit .dark class fallback + deeper neutral midnight shadows */
+/* Explicit .dark class fallback + deeper translucent glass shadows */
 .dark {
   color-scheme: dark;
-  --shadow-xs: 0 1px 2px oklch(0.05 0.01 254 / 0.35);
+  --bg-skylight: var(--canvas-skylight-dark);
+  --shadow-xs: 0 1px 2px oklch(0.05 0.012 254 / 0.32);
   --shadow-card:
     inset 0 1px 0 var(--border-inner-dark),
-    0 10px 28px -12px oklch(0.05 0.012 254 / 0.5);
+    0 10px 30px -10px oklch(0.05 0.015 254 / 0.48);
   --shadow-float:
     inset 0 1px 0 var(--border-inner-dark),
-    0 18px 42px -12px oklch(0.04 0.012 254 / 0.65);
+    0 18px 42px -12px oklch(0.04 0.014 254 / 0.62);
   --shadow-popover:
     inset 0 1px 0 var(--border-inner-dark),
-    0 18px 44px -10px oklch(0.04 0.012 254 / 0.72);
+    0 20px 48px -10px oklch(0.04 0.014 254 / 0.72);
   --shadow-modal:
     inset 0 1px 0 var(--border-inner-dark),
-    0 28px 64px -12px oklch(0.03 0.012 254 / 0.8);
+    0 28px 64px -12px oklch(0.03 0.014 254 / 0.78);
   --shadow-brand-btn:
-    inset 0 1px 0 oklch(1 0 0 / 0.14),
-    0 1px 3px oklch(0.05 0.01 254 / 0.45);
+    inset 0 1px 0 oklch(1 0 0 / 0.16),
+    0 2px 6px -1px oklch(0.05 0.012 254 / 0.45);
   --shadow-brand-btn-hover:
-    inset 0 1px 0 oklch(1 0 0 / 0.18),
-    0 4px 12px -3px oklch(0.05 0.01 254 / 0.58);
+    inset 0 1px 0 oklch(1 0 0 / 0.2),
+    0 4px 14px -3px oklch(0.05 0.012 254 / 0.58);
 }
 
 @media (forced-colors: active) {
@@ -349,6 +390,7 @@
     --bg-canvas: Canvas;
     --bg-sidebar: Canvas;
     --bg-surface: Canvas;
+    --bg-frosted: Canvas;
     --bg-elevated: Canvas;
     --border-subtle: ButtonBorder;
     --border-divider: ButtonBorder;
@@ -366,7 +408,7 @@
 }
 
 /* ============================================================================
- * Base Layout, Focus & Scrollbar Architecture
+ * Base Layout, Typography Clarity, Focus & Scrollbar Architecture
  * ============================================================================ */
 
 html,
@@ -377,8 +419,12 @@ body,
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 code,
@@ -394,7 +440,7 @@ kbd,
 }
 
 /* Accessible :focus-visible ring (>= 3:1 contrast against canvas/surface) */
-:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+:where(a, button, input, textarea, select, summary, [role="combobox"], [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

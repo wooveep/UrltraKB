@@ -67,16 +67,16 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
                 <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
               </span>
               <div>
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                <div className="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                   <span>智能容错</span>
                   <Badge tone="accent">推荐</Badge>
                 </div>
-                <div className="font-mono text-[10px] text-[var(--text-muted)]">mode = lenient</div>
+                <div className="font-mono text-xs text-[var(--text-muted)]">mode = lenient</div>
               </div>
             </div>
             {validationMode === "lenient" && (
@@ -84,11 +84,11 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
             )}
           </div>
 
-          <ul className="mt-4 space-y-2 text-xs text-[var(--text-secondary)]">
+          <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
             {LENIENT_FEATURES.map((item) => (
               <li key={item} className="flex items-start gap-2">
                 <Check
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{item}</span>
@@ -108,16 +108,16 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--status-warning-soft)] text-[var(--status-warning)]">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--status-warning-soft)] text-[var(--status-warning)]">
                 <ShieldAlert className="h-4.5 w-4.5" aria-hidden="true" />
               </span>
               <div>
-                <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
+                <div className="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                   <span>严格审计</span>
                   <Badge tone="warning">合规</Badge>
                 </div>
-                <div className="font-mono text-[10px] text-[var(--text-muted)]">mode = strict</div>
+                <div className="font-mono text-xs text-[var(--text-muted)]">mode = strict</div>
               </div>
             </div>
             {validationMode === "strict" && (
@@ -125,11 +125,11 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
             )}
           </div>
 
-          <ul className="mt-4 space-y-2 text-xs text-[var(--text-secondary)]">
+          <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
             {STRICT_FEATURES.map((item) => (
               <li key={item} className="flex items-start gap-2">
                 <Check
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-warning)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-warning)]"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{item}</span>
@@ -140,13 +140,13 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
       </div>
 
       {/* Fine-grained Switches */}
-      <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4 text-xs">
+      <div className="space-y-4 border-t border-[var(--border-divider)] pt-4 text-sm">
         <div className="flex items-center justify-between gap-4">
           <div>
             <div className="font-semibold text-[var(--text-primary)]">
               允许部分发布 (PARTIAL_PUBLISHED)
             </div>
-            <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            <div className="mt-0.5 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
               个别概念或实体页编译失败时先发布摘要与已成功页面，失败页转入待补队列。
             </div>
           </div>
@@ -165,7 +165,7 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
             <div className="font-semibold text-[var(--text-primary)]">
               启用多轮 LLM 双链消歧（高级）
             </div>
-            <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            <div className="mt-0.5 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
               默认关闭以节省 Token；开启后遇到未匹配双链会尝试在全目录中智能消歧。
             </div>
           </div>
