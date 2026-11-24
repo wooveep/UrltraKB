@@ -14,8 +14,9 @@ pytest_plugins = ("test_vendor_sdk",)
 
 
 def _make_kb(tmp_path):
+    from verification_data import publish_pages
+
     from ultrakb.application.knowledge_bases import initialize_kb
-    from ultrakb.desktop.verification_data import publish_pages
 
     initialize_kb(tmp_path, seed_environment=False)
     publish_pages(tmp_path, {"concepts/demo.md": b"# Demo\n", "summaries/demo.md": b"# Demo\n"})
@@ -78,9 +79,10 @@ async def test_slash_skill_new_rejects_empty_wiki(tmp_path):
 def test_preflight_gate_counts_entities(tmp_path):
     """The wiki-content gate must accept a KB whose only compiled content
     lives in entities/ (no concept or summary pages yet)."""
+    from verification_data import publish_pages
+
     from ultrakb.application.generators import preflight_generation
     from ultrakb.application.knowledge_bases import initialize_kb
-    from ultrakb.desktop.verification_data import publish_pages
 
     initialize_kb(tmp_path, seed_environment=False)
     publish_pages(tmp_path, {"entities/ada.md": b"# Ada\n"})

@@ -99,7 +99,7 @@ def _program_copy(program, inventory, destination, identity):
     rows = inventory["files"]
     names = [row["path"] for row in rows]
     suffix = ".exe" if inventory["platform"]["system"] == "Windows" else ""
-    required = {name + suffix for name in ("UltraKB", "UltraKBCLI", "UltraKBAPI", "UltraKBVerify")}
+    required = {name + suffix for name in ("UltraKBDaemon", "UltraKBCLI", "UltraKBAPI")}
     shared_executables = {}
     if len(set(names)) != len(names) or not required <= set(names):
         raise ValueError("Missing or duplicate UltraKB entry points")
@@ -244,10 +244,9 @@ def package_runtime(source, program, inventory, materials, source_archive, outpu
         read_distribution(distribution, identity)
         (stage / "README.txt").write_text(
             f"UltraKB {identity['version']}\n\n"
-            "Windows：运行 UltraKB.exe。Debian：运行 ./UltraKB。\n"
-            "UltraKBCLI 提供命令行，UltraKBAPI 提供 REST，UltraKBVerify 用于验收。\n"
-            "保留整个程序目录。许可与独立源码资料包信息见 distribution/，"
-            "也可从右上角 ⋯ 菜单查看。\n",
+            "UltraKBDaemon 为 Tauri v2 桌面端提供本地 Sidecar 服务。\n"
+            "UltraKBCLI 提供命令行，UltraKBAPI 提供独立 REST 服务。\n"
+            "保留整个程序目录。许可与独立源码资料包信息见 distribution/。\n",
             encoding="utf-8",
         )
         expected = {

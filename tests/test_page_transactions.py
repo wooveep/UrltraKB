@@ -3,10 +3,10 @@
 import sqlite3
 
 import pytest
+from verification_data import publish_pages
 
 from ultrakb.application.pages import delete_page, read_page, save_page
 from ultrakb.application.views import published_scope
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.storage.coordination import storage_stage
 
 

@@ -101,3 +101,41 @@ def retry_task(manager: TaskManager, preview: RetryPreview) -> str:
         selected,
         retry_of=preview.task_id,
     )
+
+
+def requests_for(
+    preview: object,
+    view_id: str | None,
+    *,
+    retry_failed_response: bool = False,
+) -> tuple[object, ...]:
+    """Translate a reviewed document batch preview into concrete runtime requests."""
+    from ultrakb.runtime.requests import RecompileDocument, RetrySource, RetryWorksheet
+
+    action = getattr(preview, "action", None)
+    if action == "retry":
+        return tuple(
+            RetryWorksheet(
+                target.identity.value,
+                target.unit_id,
+                source_revision_id=target.source_revision_id,
+                unit_revision_id=target.unit_revision_id,
+                view_id=view_id,
+                retry_failed_response=retry_failed_response and target.failed_summary,
+            )
+            if target.worksheet
+            else RetrySource(
+                target.identity.value,
+                source_revision_id=target.source_revision_id,
+                unit_revision_id=target.unit_revision_id,
+                view_id=view_id,
+                retry_failed_response=retry_failed_response and target.failed_summary,
+            )
+            for target in getattr(preview, "retry_targets", ())
+        )
+    version = getattr(preview, "version", None)
+    assert version is not None
+    return tuple(
+        RecompileDocument(target.file_hash, version, view_id=view_id, unit_id=target.unit_id)
+        for target in getattr(preview, "targets", ())
+    )

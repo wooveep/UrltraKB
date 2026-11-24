@@ -141,7 +141,7 @@ def test_queued_native_request_cannot_write_into_recreated_kb(kb_dir, tmp_path):
 
     target = kb_dir / "wiki/concepts/note.md"
     target.write_text("# Original\n")
-    from ultrakb.desktop.verification_data import publish_pages
+    from verification_data import publish_pages
 
     publish_pages(kb_dir, {"concepts/note.md": b"# Original\n"})
     original = read_page(kb_dir, "concepts/note")

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import tempfile
@@ -28,12 +27,8 @@ except ModuleNotFoundError:
 
 
 DEBIAN_DEPENDS = (
-    "libc6 (>= 2.41), libstdc++6, libgcc-s1, libgl1, libegl1, libopengl0, "
-    "libglib2.0-0t64, libdbus-1-3, libfontconfig1, libx11-6, libx11-xcb1, "
-    "libxext6, libxrender1, libxi6, libxkbcommon0, libxkbcommon-x11-0, "
-    "libxcb1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, "
-    "libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, "
-    "libxcb-sync1, libxcb-xfixes0, libxcb-xkb1, zlib1g"
+    "libc6 (>= 2.41), libstdc++6, libgcc-s1, libglib2.0-0t64, libdbus-1-3, "
+    "libfontconfig1, libsqlite3-0, zlib1g"
 )
 OFFICE_DEPENDS = ", libcairo2, libcups2t64, libnss3, libsm6, libice6, libxinerama1, libxslt1.1"
 
@@ -45,27 +40,21 @@ def write(path: Path, content: str, mode: int = 0o644) -> None:
 
 
 def stage_debian(program: Path, root: Path, source: Path, identity: dict, arch: str) -> None:
-    """Install under /opt with stable launchers, icons and desktop menu integration."""
+    """Install under /opt with stable Sidecar, CLI and REST launchers."""
     installed = root / "opt/ultrakb"
     installed.parent.mkdir(parents=True)
     shutil.move(program, installed)
     for command, executable in {
         "ultrakb": "UltraKBCLI",
-        "ultrakb-desktop": "UltraKB",
+        "ultrakb-daemon": "UltraKBDaemon",
         "ultrakb-api": "UltraKBAPI",
     }.items():
         write(
             root / "usr/bin" / command, f'#!/bin/sh\nexec /opt/ultrakb/{executable} "$@"\n', 0o755
         )
-    write(
-        root / "usr/share/applications/ultrakb.desktop",
-        "[Desktop Entry]\nType=Application\nName=UltraKB\n"
-        "Comment=Local document knowledge base\nExec=ultrakb-desktop\nIcon=ultrakb\n"
-        "Terminal=false\nCategories=Office;Education;\nStartupWMClass=UltraKB\n",
-    )
     icon = root / "usr/share/icons/hicolor/scalable/apps/ultrakb.svg"
     icon.parent.mkdir(parents=True)
-    shutil.copy2(source / "ultrakb/desktop/assets/brand/ultrakb-app-icon.svg", icon)
+    shutil.copy2(source / "assets/brand/ultrakb-app-icon.svg", icon)
     write(root / "usr/share/doc/ultrakb/copyright", (source / "LICENSE").read_text("utf-8"))
     # PEP 440's .dev must sort before the corresponding Debian release.
     version = identity["version"].replace(".dev", "~dev")
@@ -80,8 +69,8 @@ def stage_debian(program: Path, root: Path, source: Path, identity: dict, arch: 
         "Section: utils\nPriority: optional\n"
         f"Installed-Size: {size}\nDepends: {dependencies}\n"
         "Homepage: https://github.com/wooveep/UrltraKB\n"
-        "Description: UltraKB native knowledge-base workbench\n"
-        " Includes desktop, CLI and REST entry points and their Python runtime.\n",
+        "Description: UltraKB local knowledge-base Sidecar and CLI\n"
+        " Includes ultrakb-daemon Sidecar, CLI and REST entry points.\n",
     )
 
 
@@ -166,20 +155,11 @@ def package(source: Path, program: Path, inventory: dict, output: Path) -> Path:
                 raise ValueError(f"Installer content differs from staging: {path.name}")
         suffix = ".exe" if target.system == "Windows" else ""
         subprocess.run([str(installed / ("UltraKBCLI" + suffix)), "--help"], check=True)
-        subprocess.run(
-            [
-                str(installed / ("UltraKBVerify" + suffix)),
-                "--output",
-                str(output / (stem + "-check")),
-            ],
-            check=True,
-            timeout=300,
-            env=dict(os.environ),
-        )
+        subprocess.run([str(installed / ("UltraKBDaemon" + suffix)), "--help"], check=True)
         evidence = {
             **identity,
             "target": target.name,
-            "acceptance_qt_platform": os.environ.get("QT_QPA_PLATFORM") or "native",
+            "runtime": "tauri-v2-sidecar",
             "scope": f"Automated {channel}; third-party release materials unaudited",
             "inventory": inventory,
             "installer_sha256": digest(artifact),

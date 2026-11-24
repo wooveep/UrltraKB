@@ -6,11 +6,11 @@ import pytest
 from click.testing import CliRunner
 from test_storage_conversation_writes import StreamTransport
 from test_storage_indexing import indexing_response
+from verification_data import publish_pages, retain_document
 
 from ultrakb.agent import compiler
 from ultrakb.application.views import published_scope
 from ultrakb.cli import cli
-from ultrakb.desktop.verification_data import publish_pages, retain_document
 
 
 def seed(kb, *, segmented=False):

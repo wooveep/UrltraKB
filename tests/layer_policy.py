@@ -182,11 +182,4 @@ def classify(item):
 def needs_native(item):
     if item.get_closest_marker("native") is not None:
         return True
-    if set(item.fixturenames) & NATIVE_FIXTURES:
-        return True
-    module = inspect.getmodule(item.obj)
-    try:
-        text = inspect.getsource(module) if module else ""
-    except (OSError, TypeError):
-        return False
-    return 'importorskip("PySide6")' in text or "importorskip('PySide6')" in text
+    return bool(set(item.fixturenames) & NATIVE_FIXTURES)

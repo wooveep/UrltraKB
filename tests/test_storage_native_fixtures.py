@@ -2,10 +2,11 @@
 
 import time
 
+from verification_data import retain_conversation, retain_document
+
 from ultrakb.application.knowledge_bases import initialize_kb
 from ultrakb.application.sources import source_inventory
 from ultrakb.application.views import published_scope
-from ultrakb.desktop.verification_data import retain_conversation, retain_document
 
 
 def test_native_acceptance_sources_and_conversations_are_readable(tmp_path):

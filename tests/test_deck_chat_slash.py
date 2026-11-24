@@ -12,8 +12,9 @@ from ultrakb.terminal_chat_state import TerminalConversation
 
 
 def _make_kb(tmp_path):
+    from verification_data import publish_pages
+
     from ultrakb.application.knowledge_bases import initialize_kb
-    from ultrakb.desktop.verification_data import publish_pages
 
     initialize_kb(tmp_path, seed_environment=False)
     publish_pages(tmp_path, {"concepts/demo.md": b"# Demo\n", "summaries/demo.md": b"# Demo\n"})

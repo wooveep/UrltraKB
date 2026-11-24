@@ -303,7 +303,7 @@ def test_save_transcript_strips_ghost_wikilinks(tmp_path):
     from ultrakb.agent.chat import _save_transcript
 
     kb_dir = _setup_kb(tmp_path)
-    from ultrakb.desktop.verification_data import publish_pages
+    from verification_data import publish_pages
 
     publish_pages(kb_dir, {"concepts/attention.md": b"# Attention\n"})
 

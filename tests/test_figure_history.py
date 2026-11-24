@@ -1,7 +1,6 @@
 """Image provenance survives page edits, portable copies and actual Qt rendering."""
 
 import json
-import shutil
 
 from figure_fixtures import record_markdown
 from PIL import Image
@@ -9,7 +8,6 @@ from PIL import Image
 from ultrakb.agent.page_figures import PageFigures, split_gallery
 from ultrakb.agent.page_updates import PageUpdate
 from ultrakb.figure_assets import freeze_figures, relative_figure
-from ultrakb.markdown_images import image_references
 
 
 def original_figures(wiki):
@@ -76,57 +74,3 @@ def test_body_updates_keep_unedited_bindings_and_demote_ambiguous_old_figures(tm
     )["content"]
     assert split_gallery(repeated)[1] == entries
     assert len({e["figure"]["asset_path"] for e in entries}) == 1
-
-
-def test_moved_wiki_figures_render_in_the_real_reader(tmp_path, monkeypatch):
-    from time import monotonic
-
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtCore import QUrl
-    from PySide6.QtGui import QTextDocument
-    from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication
-
-    from ultrakb.desktop.reader import MarkdownView
-
-    wiki = tmp_path / "wiki"
-    figures = original_figures(wiki)
-    context = PageFigures(
-        wiki, ({"id": "all", "figures": [f.occurrence_id for f in figures]},), tuple(figures)
-    )
-    for section in ("sources", "summaries", "concepts/deep"):
-        page = wiki / section / "reader.md"
-        page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text(
-            context.decorate(
-                page.relative_to(wiki).as_posix(),
-                {
-                    "content": "# 原图回读",
-                    "source_ranges": ["all"],
-                },
-            )["content"]
-        )
-    moved = tmp_path / "移动后的 Wiki"
-    shutil.move(wiki, moved)
-    app = QApplication.instance() or QApplication([])
-    reader = MarkdownView()
-    try:
-        for page in moved.rglob("reader.md"):
-            ready = []
-            reader.show_markdown(page.read_text(), page.parent, on_ready=lambda: ready.append(True))
-            deadline = monotonic() + 10
-            # A finished worker future can still have its Qt delivery queued.
-            # Wait for this page's actual presentation, not the previous page's images.
-            while not ready and monotonic() < deadline:
-                QTest.qWait(10)
-            assert ready, f"Reader did not present {page}"
-            app.processEvents()
-            assert len(reader._source_images) == 2
-            for ref in image_references(page.read_text()):
-                url = reader.document().baseUrl().resolved(QUrl(ref.source))
-                picture = reader.document().resource(QTextDocument.ResourceType.ImageResource, url)
-                assert picture is not None and not picture.isNull() and picture.width() == 80
-                assert picture.toImage().pixelColor(0, 0).name() == "#ff0000"
-    finally:
-        reader.stop_rendering()
-        reader.close()

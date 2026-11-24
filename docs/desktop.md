@@ -1,10 +1,16 @@
-# UltraKB native desktop guide
+# UltraKB Desktop Guide (Release 2.0.0 — Tauri v2 + Python Sidecar)
 
-The desktop opens local knowledge bases in the current UltraKB format. It uses Qt
-Widgets for its interface and local static rendering for mathematics and Mermaid.
-The CLI and independent REST API use the same application operations and data.
-The desktop defines the common business behavior; terminal output, HTTP responses
-and desktop task presentation adapt the results to each interface.
+> **Release 2.0.0 Architecture Notice**: The legacy PySide6 / Qt Widgets desktop
+> (`ultrakb/desktop/`) and the browser-free static rendering chain (`ultrakb/rendering/`)
+> have been formally retired and removed in Release 2.0.0. UltraKB Desktop now runs on
+> **`desktop-tauri/` (Tauri v2 + React 19 + TypeScript)** communicating over loopback
+> with the local **`ultrakb-daemon` Python Sidecar** (FastAPI REST + `ultrakb.runtime.event.v1`
+> SSE + `ultrakb-asset://` authenticated asset proxy). Mathematics (KaTeX), diagrams
+> (Mermaid.js), and syntax highlighting (Shiki) render natively in the WebView.
+
+The desktop opens local knowledge bases in the current UltraKB SQLite v2 (schema v41) format.
+The CLI, independent REST API, and Tauri v2 Sidecar use the same `ultrakb/application/`
+operations and `ultrakb/runtime/` task execution boundary.
 
 Task details keep confirmed item progress separate from the model-call budget.
 The current item shows running, waiting for the KB, or stopping as appropriate;
@@ -14,20 +20,33 @@ The processed-item bar includes confirmed failures and skips and does not estima
 the percentage of compilation within one item. See
 [default capacities and execution limits](default-limits.md) for their scopes.
 
-For this branch's baseline, selected desktop changes and verification results,
-see [dev-1.2.0](dev-1.2.0.md). Historical package acceptance below belongs to its
-recorded source revisions; this branch has separate source-level validation.
+For the Release 2.0.0 architecture and migration decisions, see
+[docs/release2.0.0/README.md](release2.0.0/README.md) and
+[ADR-0022](adr/0022-tauri-v2-sidecar-desktop.md).
 
 ## Launch and data locations
 
-On Windows 11 x86_64, unpack the complete program directory and run `UltraKB.exe`.
-On Debian 13.6 x86_64 GNOME/X11, extract the program archive and run `UltraKB`.
-Runtime archives and their top-level directory are named **UltraKB**. Full
-source/build materials are a separate `UltraKB-VERSION-materials.zip` download;
-licenses and the companion archive checksum remain available in About.
-Keep the program's resources together. No developer Python, Node or Rust runtime
-is needed to run a complete portable build. Other Linux desktops, Wayland,
-macOS and ARM have not been accepted as distribution targets.
+Release 2.0.0 ships four native desktop targets built with Tauri v2 Bundler and the
+slim `UltraKBDaemon` (`onedir`) Sidecar (with compliant `libsqlite3 >= 3.51.3` and
+without bundled private LibreOffice or Qt):
+
+- **Windows x64**: NSIS / MSI installer or portable ZIP. Requires Microsoft Edge
+  Evergreen WebView2 (bundled bootstrapper in installers; portable builds detect
+  WebView2 on startup and guide offline installation when absent).
+- **macOS arm64**: `.dmg` / `UltraKB.app` (Apple Silicon, macOS 14+).
+- **Linux Debian 13 (amd64 & arm64)**: `.deb` / `.AppImage` requiring WebKitGTK 4.1
+  (`libwebkit2gtk-4.1`, `libgtk-3`, `libayatana-appindicator3`). On VMs, headless
+  environments, or older GPU drivers, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1`
+  as a GPU renderer fallback.
+
+From a source checkout, run the Tauri v2 workbench directly:
+
+```bash
+uv sync --frozen --extra api --extra dev
+cd desktop-tauri && pnpm install && pnpm tauri dev
+```
+
+No developer Python, Node, or Rust runtime is needed to run a packaged desktop build.
 
 Use the knowledge-base manager to create a new KB or open an existing one.
 Registered locations and locations beneath the configured KB root appear with

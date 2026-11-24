@@ -1,9 +1,4 @@
-"""Retained reviews remain discoverable through bounded lists and actual desktop I/O."""
-
-import os
-import subprocess
-import sys
-from pathlib import Path
+"""Retained reviews remain discoverable through bounded lists, CLI and HTTP API."""
 
 import pytest
 from stream_transport import StreamTransport
@@ -54,9 +49,7 @@ def retain_reviews(root, identity, original):
 
 
 @pytest.mark.asyncio
-async def test_review_pages_are_complete_through_shared_cli_http_and_real_qt_io(
-    tmp_path, monkeypatch
-):
+async def test_review_pages_are_complete_through_shared_cli_and_http(tmp_path, monkeypatch):
     with StreamTransport(compiler_responses()) as service:
         root, identity, original, _ = await manual_baseline(tmp_path, service)
     scope, records = retain_reviews(root, identity, original)
@@ -102,83 +95,8 @@ async def test_review_pages_are_complete_through_shared_cli_http_and_real_qt_io(
         )
         assert invalid.status_code == 400
 
-    pytest.importorskip("PySide6.QtWidgets")
-    process = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import runpy, sys; from pathlib import Path; "
-            "sys.path.insert(0, str(Path(sys.argv[1]).parent)); "
-            "runpy.run_path(sys.argv[1])['_exercise_review_desktop'](Path(sys.argv[2]))",
-            str(Path(__file__).resolve()),
-            str(root),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
-    )
-    assert process.returncode == 0, process.stdout + process.stderr
-
     # Superseded entries at the front cannot conceal an older current review.
     pending = PendingStore(root, identity)
     for _, work in records[1:]:
         pending.finish(work, status="blocked")
     assert [item.proposal_id for item in list_proposals(root, scope=scope)] == [records[0][0]]
-
-
-def _exercise_review_desktop(root):
-    import logging
-    import time
-
-    from PySide6.QtWidgets import QApplication, QWidget
-
-    from ultrakb.desktop.io import LocalIO
-    from ultrakb.desktop.proposals import ProposalsDialog
-    from ultrakb.knowledge_scope import live_scope
-    from ultrakb.storage.coordination import try_reclamation
-    from ultrakb.storage.database import open_database
-
-    logging.disable(logging.CRITICAL)
-    with open_database(root, read_only=True) as db:
-        identity = db.identity
-    app = QApplication.instance() or QApplication([])
-    window = QWidget()
-    window.scope = live_scope(root)
-    window.read_scope = storage_scope(root, identity)
-    window.io = LocalIO(window)
-    dialog = ProposalsDialog(window, root)
-    assert dialog.scope is window.read_scope
-    window.read_scope = None
-
-    def until(predicate, seconds=8):
-        end = time.monotonic() + seconds
-        while not predicate() and time.monotonic() < end:
-            app.processEvents()
-            time.sleep(0.01)
-        assert predicate(), "Desktop review I/O did not finish"
-
-    try:
-        until(lambda: dialog.list.count() == 63)
-        assert dialog.more_button.isEnabled() and not dialog.accept_button.isEnabled()
-        dialog.load_more()
-        until(lambda: dialog.list.count() == 64)
-        assert not dialog.more_button.isEnabled()
-        dialog.list.setCurrentRow(63)
-        until(lambda: "reviewed human annotation" in dialog.diff.toPlainText())
-        assert dialog.accept_button.isEnabled()
-        until(window.io.stopped)
-        with try_reclamation(root, identity) as db:
-            assert db is not None
-            dialog.reload()
-            end = time.monotonic() + 0.15
-            while time.monotonic() < end:
-                app.processEvents()
-                time.sleep(0.01)
-            assert not window.io.stopped()
-            dialog.close()
-            window.io.stop()
-            until(window.io.stopped, seconds=2)
-    finally:
-        window.io.stop()
-        until(window.io.stopped, seconds=2)

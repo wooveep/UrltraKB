@@ -50,7 +50,7 @@ def test_expired_observations_archive_in_bounded_batches_without_erasing_core_fa
     assert retired[0].observation_unavailable_reason == "retention_archived"
     assert after.coverage["storage_costs_retired"]
     from ultrakb.application.knowledge_tasks import read_knowledge_stage
-    from ultrakb.desktop.knowledge_tasks import detail_text, stage_text
+    from ultrakb.runtime.task_status import detail_text, stage_text
 
     assert "详细观测已归档" in detail_text(after)
     assert "详细观测已归档" in stage_text(

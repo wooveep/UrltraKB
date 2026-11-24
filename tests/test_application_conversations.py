@@ -15,8 +15,9 @@ from ultrakb.terminal_chat_state import TerminalConversation
 
 @pytest.fixture(autouse=True)
 def original_for_conversation(kb_dir):
+    from verification_data import retain_document
+
     from ultrakb.config import load_config, save_config
-    from ultrakb.desktop.verification_data import retain_document
 
     retain_document(
         kb_dir,
@@ -154,8 +155,8 @@ async def test_interrupted_submission_survives_reopen_without_a_completed_model_
 
 def test_queued_question_survives_restart_without_replaying_model_work(kb_dir, tmp_path):
     from ultrakb.application.conversations import read_conversation
-    from ultrakb.desktop.chat_outbox import ChatOutbox
     from ultrakb.locks import kb_ingest_lock
+    from ultrakb.runtime.chat_outbox import ChatOutbox
 
     session = TerminalConversation.new(kb_dir, "", "")
     directory = tmp_path / "desktop-outbox"
@@ -175,7 +176,7 @@ def test_queued_question_survives_restart_without_replaying_model_work(kb_dir, t
 @pytest.mark.parametrize("new", [False, True])
 def test_outbox_recovery_deduplicates_committed_answer_and_respects_deletion(kb_dir, tmp_path, new):
     from ultrakb.application.sessions import delete_conversation
-    from ultrakb.desktop.chat_outbox import ChatOutbox
+    from ultrakb.runtime.chat_outbox import ChatOutbox
 
     session = TerminalConversation.new(kb_dir, "openai/test", "zh")
     outbox = ChatOutbox(tmp_path / "outbox")
@@ -199,13 +200,13 @@ def test_recovered_submissions_keep_acceptance_order_and_original_turn_position(
 
     from ultrakb.application.conversations import read_conversation
     from ultrakb.application.sessions import export_conversation
-    from ultrakb.desktop.chat_outbox import ChatOutbox
+    from ultrakb.runtime.chat_outbox import ChatOutbox
 
     session = TerminalConversation.new(kb_dir, "openai/test", "zh")
     _record_turn(session, "原始问题", "原始回答")
     identities = iter(["f" * 32, "0" * 32])
     monkeypatch.setattr(
-        "ultrakb.desktop.chat_outbox.uuid4", lambda: SimpleNamespace(hex=next(identities))
+        "ultrakb.runtime.chat_outbox.uuid4", lambda: SimpleNamespace(hex=next(identities))
     )
     outbox = ChatOutbox(tmp_path / "outbox")
     outbox.accept(kb_dir, session.id, "先提交", new=False, after_turn=1)
@@ -228,7 +229,7 @@ def test_recovered_submissions_keep_acceptance_order_and_original_turn_position(
 
 def test_old_kb_submissions_do_not_block_recreated_kb_history(kb_dir, tmp_path, tmp_path_factory):
     from ultrakb.application.conversations import read_conversation
-    from ultrakb.desktop.chat_outbox import ChatOutbox
+    from ultrakb.runtime.chat_outbox import ChatOutbox
 
     old = TerminalConversation.new(kb_dir, "", "")
     outbox = ChatOutbox(tmp_path_factory.mktemp("chat-settings"))
@@ -250,7 +251,7 @@ def test_old_kb_submissions_do_not_block_recreated_kb_history(kb_dir, tmp_path, 
 
 def test_deferred_recovery_orders_question_before_already_started_later_attempt(kb_dir, tmp_path):
     from ultrakb.application.conversations import read_conversation
-    from ultrakb.desktop.chat_outbox import ChatOutbox
+    from ultrakb.runtime.chat_outbox import ChatOutbox
 
     session = TerminalConversation.new(kb_dir, "openai/test", "zh")
     _record_turn(session, "之前的问题", "之前的回答")
@@ -274,7 +275,7 @@ def test_deferred_recovery_orders_question_before_already_started_later_attempt(
 @pytest.mark.asyncio
 async def test_retry_recovered_submission_keeps_initial_model_binding(kb_dir, tmp_path):
     from ultrakb.config import resolve_effective_config
-    from ultrakb.desktop.chat_outbox import ChatOutbox
+    from ultrakb.runtime.chat_outbox import ChatOutbox
 
     session = TerminalConversation.new(kb_dir, "", "")
     outbox = ChatOutbox(tmp_path / "outbox")

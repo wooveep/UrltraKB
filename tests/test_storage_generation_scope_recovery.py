@@ -4,11 +4,11 @@ import pytest
 from stream_transport import StreamTransport
 from test_deck_validator import GOOD_DECK
 from test_storage_deck_generation import deck_knowledge, tool_response
+from verification_data import publish_pages
 
 from ultrakb.application.execution import ExecutionContext
 from ultrakb.application.generators import GenerationOptions, generate_artifact
 from ultrakb.application.views import published_scope, storage_scope
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.storage.artifact_store import ArtifactStore
 from ultrakb.storage.generation_store import GenerationStore, generation_request
 

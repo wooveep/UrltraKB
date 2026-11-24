@@ -30,10 +30,10 @@ def test_sdk_shared_failure_halts_only_this_batch(kb_dir, tmp_path, provider, mo
     from ultrakb.application.document_batches import preview_document_batch
     from ultrakb.application.knowledge_bases import initialize_kb
     from ultrakb.application.pages import read_page
-    from ultrakb.desktop.document_batch_actions import requests_for
     from ultrakb.locks import atomic_write_text, kb_ingest_lock
     from ultrakb.runtime.records import TaskExclusion
     from ultrakb.runtime.requests import ImportFile, SavePage
+    from ultrakb.runtime.task_actions import requests_for
     from ultrakb.runtime.tasks import TaskManager
 
     for index in range(2):
@@ -55,7 +55,7 @@ def test_sdk_shared_failure_halts_only_this_batch(kb_dir, tmp_path, provider, mo
     initialize_kb(other, seed_environment=False)
     with kb_ingest_lock(other / ".ultrakb"):
         atomic_write_text(other / "wiki/concepts/note.md", "# Note\n\nBefore.")
-    from ultrakb.desktop.verification_data import publish_pages
+    from verification_data import publish_pages
 
     publish_pages(other, {"concepts/note.md": b"# Note\n\nBefore."})
     note = read_page(other, "concepts/note")
@@ -115,9 +115,10 @@ def test_retry_revalidates_source_target_under_lease(kb_dir, tmp_path, provider)
 def test_explicit_stop_waits_for_inflight_sdk_cleanup_and_keeps_commit(kb_dir, tmp_path, provider):
     import time
 
+    from verification_data import publish_pages
+
     from ultrakb.application.pages import read_page
     from ultrakb.application.sources import source_inventory
-    from ultrakb.desktop.verification_data import publish_pages
     from ultrakb.locks import atomic_write_text, kb_ingest_lock
     from ultrakb.runtime.requests import ImportFile, SavePage
     from ultrakb.runtime.tasks import TaskManager

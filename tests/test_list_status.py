@@ -7,9 +7,9 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 from publication_read_inputs import publish_fixture
+from verification_data import retain_document
 
 from ultrakb.cli import cli
-from ultrakb.desktop.verification_data import retain_document
 
 
 def _setup_kb(tmp_path: Path) -> Path:

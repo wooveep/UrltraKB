@@ -106,7 +106,7 @@ def test_native_batch_units_share_the_persisted_budget_and_execution_links(tmp_p
         assert execution.application_task_id == (task_id, second_task_id)[ordinal]
         assert execution.application_unit_id == str(ordinal)
         assert execution.parent_application_task_id == (task_id if retry and ordinal else None)
-        from ultrakb.desktop.knowledge_tasks import detail_text
+        from ultrakb.runtime.task_status import detail_text
 
         assert f"工作单元：{ordinal}" in detail_text(detail)
     assert second.model_usage["current"]["requests"] == 0

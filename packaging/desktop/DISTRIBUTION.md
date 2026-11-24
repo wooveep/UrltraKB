@@ -54,7 +54,6 @@ On Debian:
 ```sh
 uv sync --frozen --python 3.12.13 --extra desktop --extra api --extra dev
 uv pip install --python .venv/bin/python -r packaging/desktop/build-requirements.txt
-.venv/bin/python scripts/prepare_desktop_assets.py
 .venv/bin/python scripts/build_desktop.py
 .venv/bin/python scripts/inventory_desktop.py --source . --output inventory.json
 ```

@@ -144,8 +144,8 @@ async def test_interrupted_child_retirement_keeps_reference_closure(interrupted_
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("interrupted_preparation", ["sealed"], indirect=True)
-@pytest.mark.parametrize("adapter", ["cli", "http", "desktop"])
-async def test_three_adapters_finish_the_same_abandoned_preparation(
+@pytest.mark.parametrize("adapter", ["cli", "http"])
+async def test_cli_and_http_adapters_finish_the_same_abandoned_preparation(
     interrupted_preparation, adapter, monkeypatch
 ):
     root, identity, _, context, _, service, _ = interrupted_preparation
@@ -163,7 +163,7 @@ async def test_three_adapters_finish_the_same_abandoned_preparation(
             retired += payload["retired_preparations"]
             if not payload["has_more"]:
                 break
-    elif adapter == "http":
+    else:
         from fastapi.testclient import TestClient
 
         from ultrakb.api import create_app
@@ -184,35 +184,6 @@ async def test_three_adapters_finish_the_same_abandoned_preparation(
                 retired += result.json()["retired_preparations"]
                 if not result.json()["has_more"]:
                     break
-    else:
-        import time
-
-        from ultrakb.desktop.storage_maintenance import StorageMaintenanceDialog
-
-        widgets = pytest.importorskip("PySide6.QtWidgets")
-        app = widgets.QApplication.instance() or widgets.QApplication([])
-        dialog = StorageMaintenanceDialog(root)
-
-        def until(predicate):
-            deadline = time.monotonic() + 5
-            while not predicate() and time.monotonic() < deadline:
-                app.processEvents()
-                time.sleep(0.01)
-            assert predicate(), dialog.status.text()
-
-        try:
-            until(lambda: dialog.overview is not None and not dialog.busy)
-            assert "中断的编译准备" in dialog.body.toPlainText()
-            for _ in range(10):
-                dialog.last_result = None
-                dialog.retire_roots()
-                until(lambda: dialog.last_result is not None and not dialog.busy)
-                retired += dialog.last_result.retired_preparations
-                if not dialog.last_result.has_more:
-                    break
-        finally:
-            dialog.reject()
-            app.processEvents()
     assert retired == 1
     after = read_knowledge_task(root, context.storage_execution.task_id, identity=identity)
     assert after.requests == before.requests and after.task.budget == before.task.budget

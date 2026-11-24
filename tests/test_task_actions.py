@@ -1,9 +1,9 @@
 """Manual retries verify committed units; history cleanup never removes artifacts."""
 
 import pytest
+from verification_data import publish_pages
 
 from ultrakb.application.pages import read_page
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.runtime.requests import SavePage
 from ultrakb.runtime.task_actions import preview_retry, retry_task
 from ultrakb.runtime.tasks import TaskManager

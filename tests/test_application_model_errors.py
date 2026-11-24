@@ -64,7 +64,7 @@ def isolated_application(kb_dir, tmp_path, monkeypatch):
 
     monkeypatch.setattr(litellm, "acompletion", observed_completion)
     monkeypatch.setattr(litellm, "completion", observed_sync_completion)
-    from ultrakb.desktop.verification_data import publish_pages, retain_document
+    from verification_data import publish_pages, retain_document
 
     retain_document(
         kb_dir,

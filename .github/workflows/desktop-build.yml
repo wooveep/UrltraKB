@@ -9,15 +9,16 @@ on:
         default: all
         options: [all, debian-amd64, debian-arm64, windows-x64, macos-arm64]
   push:
-    branches: [main, dev-1.2.0]
+    branches: [main, release/2.0.0]
     tags: ['v*']
     paths:
       - '.github/workflows/desktop-build.yml'
       - '.github/workflows/import-regressions.yml'
+      - 'desktop-tauri/**'
       - 'scripts/**'
       - 'packaging/**'
       - 'ultrakb/**'
-      - 'assets/fonts/**'
+      - 'assets/**'
       - 'skills/**'
       - 'vendor/**'
       - 'tests/**'
@@ -52,10 +53,10 @@ jobs:
           python3 - <<'PY'
           import json, os
           targets = [
-              {"runner": "ubuntu-24.04", "arch": "amd64", "target": "debian-amd64"},
-              {"runner": "ubuntu-24.04-arm", "arch": "arm64", "target": "debian-arm64"},
-              {"runner": "windows-2025", "target": "windows-x64", "build-dir": "C:/ultrakb-build"},
-              {"runner": "macos-15", "target": "macos-arm64", "build-dir": "build/packages"},
+              {"runner": "ubuntu-24.04", "arch": "amd64", "target": "debian-amd64", "tauri_target": "x86_64-unknown-linux-gnu"},
+              {"runner": "ubuntu-24.04-arm", "arch": "arm64", "target": "debian-arm64", "tauri_target": "aarch64-unknown-linux-gnu"},
+              {"runner": "windows-2025", "target": "windows-x64", "build-dir": "C:/ultrakb-build", "tauri_target": "x86_64-pc-windows-msvc"},
+              {"runner": "macos-15", "target": "macos-arm64", "build-dir": "build/packages", "tauri_target": "aarch64-apple-darwin"},
           ]
           requested = os.environ["REQUESTED_TARGET"]
           if requested not in {"all", *(row["target"] for row in targets)}:
@@ -68,7 +69,7 @@ jobs:
           PY
 
   debian:
-    name: Debian 13 / ${{ matrix.arch }}
+    name: Debian 13 / ${{ matrix.arch }} (Tauri v2 + Sidecar)
     needs: targets
     if: needs.targets.outputs.debian != '[]'
     strategy:
@@ -82,30 +83,58 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Build native Debian environment
+      - name: Build native Debian 13.6 + Tauri v2 environment
         run: docker build -f packaging/desktop/Dockerfile -t ultrakb-builder .
-      - name: Freeze, inventory and package
+      - name: Freeze slim Sidecar onedir and build Tauri v2 Linux bundles
+        env:
+          TAURI_TARGET: ${{ matrix.tauri_target }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          docker run --rm -v "$PWD:/workspace" ultrakb-builder bash -euc '
+          docker run --rm -e TAURI_TARGET="$TAURI_TARGET" -e ARCH="$ARCH" -v "$PWD:/workspace" ultrakb-builder bash -euc '
             git config --global --add safe.directory /workspace
+            # 1. Freeze slim Python Sidecar (`UltraKBDaemon` onedir) with libsqlite3 >= 3.51.3 check
             python3 scripts/make_packages.py desktop
+            COMMIT_SHORT=$(git rev-parse HEAD | cut -c1-12)
+            SIDECAR_SRC="build/packages/${COMMIT_SHORT}/debian-${ARCH}/source/packaging/desktop/dist/UltraKBDaemon"
+            test -x "${SIDECAR_SRC}/UltraKBDaemon"
+
+            # 2. Stage Sidecar onedir into Tauri bundle resources (without modifying tracked files)
+            STAGE_RES="desktop-tauri/src-tauri/resources/sidecar"
+            rm -rf "${STAGE_RES}"
+            mkdir -p "${STAGE_RES}"
+            cp -a "${SIDECAR_SRC}/." "${STAGE_RES}/"
+
+            # 3. Build React 19 frontend + Tauri v2 .deb / .AppImage
+            pushd desktop-tauri
+            pnpm install --frozen-lockfile
+            pnpm tauri build --target "${TAURI_TARGET}" --bundles deb,appimage
+            popd
+
+            # 4. Collect Sidecar installer + Tauri bundles into dist/
             python3 scripts/make_packages.py bundle
+            mkdir -p "dist/${COMMIT_SHORT}/tauri-debian-${ARCH}"
+            cp -a desktop-tauri/src-tauri/target/"${TAURI_TARGET}"/release/bundle/deb/*.deb "dist/${COMMIT_SHORT}/tauri-debian-${ARCH}/" || true
+            cp -a desktop-tauri/src-tauri/target/"${TAURI_TARGET}"/release/bundle/appimage/*.AppImage "dist/${COMMIT_SHORT}/tauri-debian-${ARCH}/" || true
+            rm -rf "${STAGE_RES}"
           '
-      - name: Install and verify on clean Debian
+      - name: Smoke-test installed Debian package & Sidecar health on clean Debian 13.6
+        # Linux WebKitGTK GPU fallback note: launch with WEBKIT_DISABLE_DMABUF_RENDERER=1
+        # on VMs, Wayland/X11 headless sessions, or older GPU drivers.
         run: |
           sudo mkdir -p build/installed-check
           docker run --rm -v "$PWD/dist:/artifacts:ro" -v "$PWD/build/installed-check:/evidence" \
             debian:13.6-slim@sha256:d7e12182ce18b85b93007c1dedf31f2d29e01ccf3182cc4017c709b6259bc132 \
             bash -euc '
+              export WEBKIT_DISABLE_DMABUF_RENDERER=1
               apt-get update
-              apt-get install -y --no-install-recommends /artifacts/*/*.deb
-              ultrakb-cli --help
-              QT_QPA_PLATFORM=offscreen /opt/ultrakb/UltraKBVerify --output /evidence/result
+              apt-get install -y --no-install-recommends /artifacts/*/UltraKB-*.deb
+              ultrakb --help
+              /opt/ultrakb/UltraKBDaemon --help
               apt-get remove -y ultrakb
-              test ! -e /opt/ultrakb/UltraKB
+              test ! -e /opt/ultrakb/UltraKBDaemon
               test ! -e /usr/bin/ultrakb
             '
-      - name: Upload Debian package and source
+      - name: Upload Debian packages and source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: UltraKB-debian-${{ matrix.arch }}
@@ -122,11 +151,10 @@ jobs:
             build/packages/**/inventory.json
             build/packages/**/warn-desktop.txt
             build/installed-check/
-            dist/**/*-check/
           retention-days: 7
 
   desktop:
-    name: ${{ matrix.target }}
+    name: ${{ matrix.target }} (Tauri v2 + Sidecar)
     needs: targets
     if: needs.targets.outputs.desktop != '[]'
     strategy:
@@ -159,18 +187,46 @@ jobs:
         run: |
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
-      - name: Freeze and inventory
+      - name: Setup Node.js and pnpm for Tauri v2 frontend
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Enable pnpm
+        run: corepack enable && corepack prepare pnpm@10 --activate
+      - name: Freeze slim Sidecar onedir and inventory
         env:
           BUILD_DIRECTORY: ${{ matrix.build-dir }}
         run: uv run --no-project --python 3.12.13 python scripts/make_packages.py desktop --build-dir "$BUILD_DIRECTORY"
-      - name: Package and verify extracted application
+      - name: Stage Sidecar onedir and build Tauri v2 bundle
+        # Windows Evergreen WebView2 note: NSIS/MSI bundles embed the WebView2 Evergreen
+        # bootstrapper; portable Windows ZIP builds detect Evergreen WebView2 on startup
+        # and direct users to the offline Microsoft Edge WebView2 installer when absent.
         env:
           BUILD_DIRECTORY: ${{ matrix.build-dir }}
+          TARGET_NAME: ${{ matrix.target }}
+          TAURI_TARGET: ${{ matrix.tauri_target }}
         run: |
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            export QT_QPA_PLATFORM=offscreen
+          COMMIT_SHORT=$(git rev-parse HEAD | cut -c1-12)
+          SIDECAR_SRC="${BUILD_DIRECTORY}/${COMMIT_SHORT}/${TARGET_NAME}/source/packaging/desktop/dist/UltraKBDaemon"
+          STAGE_RES="desktop-tauri/src-tauri/resources/sidecar"
+          rm -rf "${STAGE_RES}"
+          mkdir -p "${STAGE_RES}"
+          cp -a "${SIDECAR_SRC}/." "${STAGE_RES}/"
+          pushd desktop-tauri
+          pnpm install --frozen-lockfile
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            pnpm tauri build --target "${TAURI_TARGET}" --bundles nsis,msi
+          else
+            pnpm tauri build --target "${TAURI_TARGET}" --bundles app,dmg
           fi
-          uv run --no-project --python 3.12.13 python scripts/make_packages.py bundle --build-dir "$BUILD_DIRECTORY"
+          popd
+          mkdir -p "dist/${COMMIT_SHORT}/tauri-${TARGET_NAME}"
+          cp -a desktop-tauri/src-tauri/target/"${TAURI_TARGET}"/release/bundle/* "dist/${COMMIT_SHORT}/tauri-${TARGET_NAME}/" || true
+          rm -rf "${STAGE_RES}"
+      - name: Package and verify Sidecar archive
+        env:
+          BUILD_DIRECTORY: ${{ matrix.build-dir }}
+        run: uv run --no-project --python 3.12.13 python scripts/make_packages.py bundle --build-dir "$BUILD_DIRECTORY"
       - name: Upload application and source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -187,13 +243,6 @@ jobs:
           path: |
             ${{ matrix.build-dir }}/**/inventory.json
             ${{ matrix.build-dir }}/**/warn-desktop.txt
-          retention-days: 7
-      - name: Upload failed acceptance evidence
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: acceptance-${{ matrix.target }}
-          path: dist/**/*-check/
           retention-days: 7
 
   release:

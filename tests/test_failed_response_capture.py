@@ -112,7 +112,7 @@ async def test_manual_retry_failure_keeps_diagnostic_without_another_send(
 def test_publication_cleanup_preserves_native_responses_and_accepted_work(
     kb_dir, monkeypatch, compile_work
 ):
-    from ultrakb.desktop.verification_data import publish_pages
+    from verification_data import publish_pages
 
     checkpoint = compile_work({"document": "manual"}, {"protocol": "summary-json"})
     path = checkpoint.record_invalid_response(

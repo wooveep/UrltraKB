@@ -41,8 +41,6 @@ _FILES = {
     "docs/office-ingest.md",
 }
 _GENERATED = {
-    "ultrakb/rendering/assets",
-    "ultrakb/rendering/rust-helper/target",
     "ultrakb/office/assets/runtime",
     "ultrakb/office/launcher/target",
     "ultrakb/cfb_helper/assets/runtime",
@@ -84,7 +82,7 @@ def _source(name: str) -> bool:
     ):
         return False
     if name.startswith("assets/"):
-        return name.startswith("assets/fonts/") and len(path.parts) == 3
+        return name.startswith(("assets/fonts/", "assets/brand/")) and len(path.parts) == 3
     if name.startswith("docs/"):
         return name in _FILES or (len(path.parts) == 2 and path.suffix == ".md")
     if name.startswith("vendor/"):

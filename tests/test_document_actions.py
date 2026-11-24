@@ -1,10 +1,5 @@
 """Document commands are qualified by saved bodies and the actual query collection."""
 
-import json
-import os
-import subprocess
-import sys
-
 import pytest
 
 from ultrakb.application.document_actions import DocumentIdentity, document_inventory
@@ -15,26 +10,6 @@ def test_source_and_legacy_identity_namespaces_do_not_collide():
     legacy = DocumentIdentity.from_inventory({"hash": "a" * 32})
     assert source.value == legacy.value and source != legacy
     assert len({source, legacy}) == 2
-
-
-def test_native_documents_controls_and_states(tmp_path):
-    pytest.importorskip("PySide6")
-    result = subprocess.run(
-        [
-            sys.executable,
-            "scripts/verify_documents_ux.py",
-            "--headless",
-            "--output",
-            str(tmp_path / "gui"),
-        ],
-        env=dict(os.environ, PYTHONPATH=".", QT_QPA_PLATFORM="offscreen"),
-        capture_output=True,
-        text=True,
-        timeout=90,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    record = json.loads((tmp_path / "gui/result.json").read_text())
-    assert record["model_sends"] == 0 and len(record["checks"]) == 5
 
 
 def test_source_replacement_retains_reading_and_marks_knowledge_pending(tmp_path, kb_dir):

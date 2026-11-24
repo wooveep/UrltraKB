@@ -1,33 +1,6 @@
 """Native pending-action behavior and leased execution use the same connection proof."""
 
-import json
-import os
-import subprocess
-import sys
-
 import pytest
-
-
-def test_native_onboarding_cancellation_switch_and_exactly_once_resume(tmp_path):
-    pytest.importorskip("PySide6")
-    result = subprocess.run(
-        [
-            sys.executable,
-            "scripts/verify_onboarding.py",
-            "--headless",
-            "--output",
-            str(tmp_path / "gui"),
-        ],
-        env=dict(os.environ, PYTHONPATH=".", QT_QPA_PLATFORM="offscreen"),
-        capture_output=True,
-        text=True,
-        timeout=90,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    evidence = json.loads((tmp_path / "gui/result.json").read_text())
-    assert evidence["headless"] and len(evidence["checks"]) == 6
-    assert evidence["verification_mode"] == "retained-history"
-    assert evidence["model_probe_requests"] == 0
 
 
 def test_leased_execution_rechecks_actual_snapshot_without_imposing_cli_gate(tmp_path, monkeypatch):

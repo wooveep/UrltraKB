@@ -1,7 +1,6 @@
 """Usage audit and explicit repair share one result across actual adapters."""
 
 import json
-import time
 from dataclasses import asdict
 
 import pytest
@@ -84,40 +83,6 @@ def test_cli_and_authenticated_http_audit_and_repair_share_the_real_ledger(
     assert cli_result["applied_version"] == repaired.json()["applied_version"] + 1
     expected["statistics_version"] += 1
     assert _snapshot(asdict(audit_knowledge_usage(root))) == expected
-
-
-def test_native_audit_and_explicit_repair_match_the_shared_result(imported_task):
-    from ultrakb.desktop.storage_maintenance import StorageMaintenanceDialog
-
-    widgets = pytest.importorskip("PySide6.QtWidgets")
-    root, task_id, _ = imported_task
-    identity = capture_task_identity(root)
-    app = widgets.QApplication.instance() or widgets.QApplication([])
-    dialog = StorageMaintenanceDialog(root)
-
-    def until(predicate):
-        deadline = time.monotonic() + 5
-        while not predicate() and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(0.01)
-        assert predicate(), dialog.status.text()
-
-    try:
-        until(lambda: dialog.overview is not None and not dialog.busy)
-        _damage(root, identity, task_id)
-        expected = _snapshot(asdict(audit_knowledge_usage(root)))
-        dialog.audit_usage()
-        until(lambda: dialog.last_result is not None and not dialog.busy)
-        assert _snapshot(asdict(dialog.last_result)) == expected
-        assert "发现差异：1" in dialog.body.toPlainText()
-        dialog.repair_usage()
-        until(lambda: dialog.last_result is not None and not dialog.busy)
-        assert dialog.last_result.status == "repaired"
-        assert dialog.last_result.repaired_counters == 1
-        assert audit_knowledge_usage(root).status == "consistent"
-    finally:
-        dialog.reject()
-        app.processEvents()
 
 
 @pytest.mark.asyncio

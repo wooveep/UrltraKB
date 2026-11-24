@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from native_usage_fixtures import read_requests
+from verification_data import publish_pages
 
 from ultrakb import frontmatter
 from ultrakb.agent.create_assembly import assemble_contributions
@@ -18,7 +19,6 @@ from ultrakb.application.page_scope_validation import (
 )
 from ultrakb.application.pages import read_page, save_page
 from ultrakb.content_blocks import markdown_layout
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.locks import atomic_write_text
 
 FIXTURE = Path(__file__).parent / "fixtures" / "published-scope-pages.json"

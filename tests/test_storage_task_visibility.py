@@ -105,38 +105,3 @@ def test_cli_and_http_visibility_preserve_shared_results(imported_task, monkeypa
         )
         assert page.json()["tasks"] == [response.json()]
     assert not read_knowledge_task(root, task_id).task.hidden
-
-
-def test_qt_visibility_uses_the_shared_store_off_thread(imported_task, monkeypatch):
-    import time
-
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    widgets = pytest.importorskip("PySide6.QtWidgets")
-    from ultrakb.desktop.knowledge_tasks import KnowledgeTasksDialog
-
-    root, task_id, _ = imported_task
-    app = widgets.QApplication.instance() or widgets.QApplication([])
-    dialog = KnowledgeTasksDialog(root, task_id=task_id)
-
-    def until(predicate):
-        deadline = time.monotonic() + 5
-        while not predicate() and time.monotonic() < deadline:
-            app.processEvents()
-            time.sleep(0.01)
-        assert predicate(), dialog.status.text()
-
-    try:
-        until(lambda: dialog.detail is not None)
-        dialog.subscription.setChecked(True)
-        dialog.visibility.click()
-        until(lambda: dialog.detail.task.hidden)
-        assert not list_knowledge_tasks(root).tasks
-        dialog.show_hidden.setChecked(True)
-        until(lambda: not dialog.io._operations)
-        assert dialog.tasks.count() == 1
-        dialog.visibility.click()
-        until(lambda: not dialog.detail.task.hidden)
-        assert read_knowledge_task(root, task_id).task.usage.actual_sends == 2
-    finally:
-        dialog.close()
-        until(dialog.io.stopped)

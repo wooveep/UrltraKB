@@ -14,8 +14,9 @@ from ultrakb.runtime.tasks import TaskManager
 def test_task_reads_and_stop_do_not_wait_for_terminal_ledger_audit(tmp_path, monkeypatch):
     kb = tmp_path / "kb"
     initialize_kb(kb, seed_environment=False)
+    from verification_data import publish_pages
+
     from ultrakb.application import task_usage
-    from ultrakb.desktop.verification_data import publish_pages
 
     publish_pages(kb, {"concepts/maintenance.md": b"# Maintenance\n\nOriginal."})
     opened = read_page(kb, "concepts/maintenance")

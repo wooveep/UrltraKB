@@ -15,11 +15,9 @@ required. Do not pin `styleName` or a variable `wght` axis on the base QFont:
 those properties prevent inherited QSS/Markdown weights from selecting real faces.
 Code uses an explicit Source Han Sans fallback for Chinese at every weight.
 
-The source tree loads this directory. Wheel and frozen builds include only the
-manifest's fonts, their notices and this manifest/README, under
-`ultrakb/desktop/assets/fonts/`. Keep the wheel's explicit force-include list in
-sync with the manifest; the desktop spec derives its whitelist from it.
-Native diagram rendering retains its separately pinned Noto resources/notices.
+The source tree keeps this font manifest for optional Office symbol fallback and
+reference typography. Wheel force-includes for the retired Qt `ultrakb/desktop/assets/fonts/`
+directory were removed in Release 2.0.0.
 
 ## Private Office symbol fallback
 

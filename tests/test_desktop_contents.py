@@ -29,7 +29,7 @@ def test_entrypoint_sharing_is_idempotent_and_keeps_names_and_modes(tmp_path):
         path = tmp_path / name
         path.write_bytes(b"same executable")
         path.chmod(0o755)
-    assert deduplicate_entrypoints(tmp_path) == 3 * len(b"same executable")
+    assert deduplicate_entrypoints(tmp_path) == (len(ENTRYPOINTS) - 1) * len(b"same executable")
     assert len({(tmp_path / name).stat().st_ino for name in ENTRYPOINTS}) == 1
     assert all((tmp_path / name).stat().st_mode & 0o111 for name in ENTRYPOINTS)
     assert deduplicate_entrypoints(tmp_path) == 0
@@ -41,6 +41,6 @@ def test_distinct_entrypoint_payloads_or_modes_are_not_replaced(tmp_path):
         path = tmp_path / name
         path.write_bytes(b"different" if index == 1 else b"same")
         path.chmod(0o700 if index == 2 else 0o755)
-    assert deduplicate_entrypoints(tmp_path) == len(b"same")
+    assert deduplicate_entrypoints(tmp_path) == 0
     assert (tmp_path / ENTRYPOINTS[1]).read_bytes() == b"different"
     assert (tmp_path / ENTRYPOINTS[2]).stat().st_mode & 0o777 == 0o700

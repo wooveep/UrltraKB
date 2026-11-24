@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 from reading_fixtures import publish_original, publish_text_original
 from test_answer_evidence_regression import agent_for, invoke
+from verification_data import retain_document
 
 from ultrakb.content_blocks import BLOCK_POLICY, split_blocks
-from ultrakb.desktop.verification_data import retain_document
 from ultrakb.text_formats import text_normalization_policy
 from ultrakb.text_source import NORMALIZATION_POLICY, FrozenText, TextOrigin
 

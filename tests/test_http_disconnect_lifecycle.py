@@ -22,9 +22,9 @@ import uvicorn
 from error_transport import ErrorTransport
 from fastapi import UploadFile
 from native_usage_fixtures import read_requests
+from verification_data import publish_pages
 
 from ultrakb.config import load_config, save_config
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.lifecycle import exclusive_lifecycle
 from ultrakb.locks import atomic_write_text, kb_ingest_lock
 

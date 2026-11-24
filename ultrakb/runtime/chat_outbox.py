@@ -1,8 +1,8 @@
 """Durable accepted questions while the knowledge base is busy.
 
-Sunk from ``ultrakb.desktop.chat_outbox`` into ``ultrakb.runtime`` so both the
-Sidecar daemon and legacy desktop shell share one Qt-free implementation.
-Stable attempt IDs make recovery idempotent across the two atomic file writes.
+Owned by ``ultrakb.runtime`` so the Sidecar daemon and runtime workers share one
+GUI-free implementation. Stable attempt IDs make recovery idempotent across the
+two atomic file writes.
 """
 
 from __future__ import annotations

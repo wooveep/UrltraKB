@@ -6,13 +6,13 @@ import pymupdf
 import pytest
 from test_storage_conversation_writes import StreamTransport
 from test_storage_indexing import indexing_response
+from verification_data import publish_pages
 
 from ultrakb.application.documents import import_document
 from ultrakb.application.execution import ExecutionContext
 from ultrakb.application.knowledge_bases import initialize_kb
 from ultrakb.application.views import published_scope
 from ultrakb.config import save_config
-from ultrakb.desktop.verification_data import publish_pages
 from ultrakb.storage.catalog_store import CatalogStore
 from ultrakb.storage.coordination import storage_stage
 from ultrakb.storage.index_store import IndexStore

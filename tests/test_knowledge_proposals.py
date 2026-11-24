@@ -163,56 +163,6 @@ def test_acceptance_entrypoints_use_the_saved_review(
     assert "17" in body and "value" in body.lower()
 
 
-def test_desktop_loads_the_persisted_difference(kb_dir, pending_proposal):
-    import os
-    import subprocess
-    import sys
-
-    pytest.importorskip("PySide6")
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            """
-import sys, time
-from pathlib import Path
-from PySide6.QtWidgets import QApplication, QMainWindow
-from ultrakb.desktop.io import LocalIO
-from ultrakb.desktop.proposals import ProposalsDialog
-
-app = QApplication([])
-window = QMainWindow()
-from ultrakb.application.views import published_scope
-window.scope = published_scope(Path(sys.argv[1]))
-window.io = LocalIO()
-view = ProposalsDialog(window, Path(sys.argv[1]))
-view.show()
-deadline = time.monotonic() + 10
-while not view.list.count() and time.monotonic() < deadline:
-    app.processEvents()
-    time.sleep(.01)
-assert view.list.count() == 1, view.status.text()
-view.list.setCurrentRow(0)
-while not view.accept_button.isEnabled() and time.monotonic() < deadline:
-    app.processEvents()
-    time.sleep(.01)
-assert 'A reviewed human annotation.' in view.diff.toPlainText()
-assert view.accept_button.isEnabled()
-view.close()
-window.io.stop()
-while not window.io.stopped() and time.monotonic() < deadline:
-    app.processEvents()
-    time.sleep(.01)
-assert window.io.stopped()
-""",
-            str(kb_dir),
-        ],
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
-        check=True,
-        timeout=20,
-    )
-
-
 @pytest.fixture
 def proposal_case(tmp_path):
     import asyncio

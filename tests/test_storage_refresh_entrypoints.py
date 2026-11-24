@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -152,45 +151,3 @@ def test_empty_confirmation_adapters_recover_the_same_committed_receipt(
     assert publications[0] == publications[1] == storage_scope(root, identity).publication_id
     assert publications[0] != scope.publication_id
     assert catalog.source(unit.source_id).contribution_empty
-
-
-def test_desktop_empty_review_reads_the_fixed_main_store_scope(tmp_path, monkeypatch):
-    pytest.importorskip("PySide6.QtWidgets")
-    from ultrakb.desktop.documents import DocumentsDialog, QMessageBox
-    from ultrakb.knowledge_scope import live_scope
-
-    root, identity, unit, scope = retained_publication(tmp_path)
-    loaded, submitted = [], []
-    table = SimpleNamespace(
-        selectionModel=lambda: SimpleNamespace(
-            selectedRows=lambda: [SimpleNamespace(row=lambda: 0)]
-        ),
-        item=lambda *args: SimpleNamespace(data=lambda role: unit.source_id),
-    )
-    dialog = SimpleNamespace(
-        kb=root,
-        scope=live_scope(root),
-        read_scope=scope,
-        view_id=scope.view_id,
-        table=table,
-        _task=None,
-        _generation=0,
-        _closed=False,
-        invalidate=lambda: None,
-        window=SimpleNamespace(
-            io=SimpleNamespace(
-                submit=lambda operation, callback, **kw: loaded.append((operation, callback))
-            ),
-            manager=SimpleNamespace(submit=lambda kb, requests: submitted.extend(requests)),
-        ),
-    )
-    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
-    DocumentsDialog.confirm_empty(dialog)
-    # The asynchronous read must keep the same publication even after UI navigation.
-    dialog.read_scope = live_scope(root)
-    operation, callback = loaded[0]
-    target = operation()
-    callback(target, None)
-    [request] = submitted
-    assert request.source_id == unit.source_id
-    assert request.generation == CatalogStore(root, identity).source(unit.source_id).generation

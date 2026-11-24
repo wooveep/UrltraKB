@@ -4,10 +4,10 @@ import json
 
 from stream_transport import StreamTransport
 from test_storage_questions import question_knowledge
+from verification_data import publish_pages
 
 from ultrakb.application.documents import import_document
 from ultrakb.application.sources import source_inventory
-from ultrakb.desktop.verification_data import publish_pages
 
 
 def test_management_keeps_the_successful_units_known_compile_outcome(tmp_path):

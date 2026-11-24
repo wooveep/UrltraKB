@@ -191,7 +191,7 @@ def test_directory_discovery_holds_no_content_or_ingest_lease(
             pending.result(timeout=5)
 
 
-@pytest.mark.parametrize("adapter", ["cli", "http", "desktop"])
+@pytest.mark.parametrize("adapter", ["cli", "http"])
 def test_all_maintenance_adapters_reclaim_registration_gaps(interrupted_blob, adapter, monkeypatch):
     root, identity, digest, _ = interrupted_blob
     if adapter == "cli":
@@ -202,7 +202,7 @@ def test_all_maintenance_adapters_reclaim_registration_gaps(interrupted_blob, ad
         result = CliRunner().invoke(cli, ["--kb-dir", str(root), "storage", "collect"])
         assert result.exit_code == 0, result.output
         assert json.loads(result.output)["unregistered_deleted"] == 1
-    elif adapter == "http":
+    else:
         from fastapi.testclient import TestClient
 
         from ultrakb.api import create_app
@@ -222,30 +222,4 @@ def test_all_maintenance_adapters_reclaim_registration_gaps(interrupted_blob, ad
             )
             assert result.status_code == 200, result.text
             assert result.json()["unregistered_deleted"] == 1
-    else:
-        import time
-
-        from ultrakb.desktop.storage_maintenance import StorageMaintenanceDialog
-
-        widgets = pytest.importorskip("PySide6.QtWidgets")
-        app = widgets.QApplication.instance() or widgets.QApplication([])
-        dialog = StorageMaintenanceDialog(root)
-
-        def until(predicate):
-            deadline = time.monotonic() + 5
-            while not predicate() and time.monotonic() < deadline:
-                app.processEvents()
-                time.sleep(0.01)
-            assert predicate(), dialog.status.text()
-
-        try:
-            until(lambda: dialog.overview is not None and not dialog.busy)
-            assert dialog.overview.garbage.unregistered_count == 1
-            assert "未登记" in dialog.body.toPlainText()
-            dialog.collect()
-            until(lambda: dialog.last_result is not None and not dialog.busy)
-            assert dialog.last_result.unregistered_deleted == 1
-        finally:
-            dialog.reject()
-            app.processEvents()
     assert not blob_path(root, digest).exists()

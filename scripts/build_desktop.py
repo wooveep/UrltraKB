@@ -68,7 +68,7 @@ def main() -> None:
     if verify_source(ROOT) != identity:
         raise ValueError("Source identity changed during the build")
     if sys.platform == "linux":
-        saved = deduplicate_entrypoints(PACKAGING / "dist/UltraKB")
+        saved = deduplicate_entrypoints(PACKAGING / "dist/UltraKBDaemon")
         print(f"Shared identical Linux entry points: {saved / 1024**2:.1f} MiB saved")
 
 
