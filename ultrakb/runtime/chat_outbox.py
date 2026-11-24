@@ -74,6 +74,29 @@ class ChatOutbox:
         with file_write_lock(directory / ".lock"):
             (directory / (identity + ".json")).unlink(missing_ok=True)
 
+    def has_pending(self, root: Path) -> bool:
+        """Return True if at least one queued chat submission exists for ``root``."""
+        directory = self._directory(root)
+        if not directory.is_dir():
+            return False
+        return any(directory.glob("*.json"))
+
+    def list_pending(self, root: Path) -> list[dict[str, Any]]:
+        """Return queued chat submission records for ``root`` ordered by sequence."""
+        directory = self._directory(root)
+        if not directory.is_dir():
+            return []
+        with file_write_lock(directory / ".lock"):
+            records: list[dict[str, Any]] = []
+            for path in sorted(directory.glob("*.json")):
+                try:
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(record, dict) and record.get("id") == path.stem:
+                    records.append(record)
+        return sorted(records, key=lambda entry: int(entry.get("sequence", 0)))
+
     def recover(
         self,
         root: Path,

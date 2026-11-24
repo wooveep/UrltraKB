@@ -86,26 +86,34 @@ def _configure_cors(app: FastAPI) -> None:
     )
 
 
+def validate_bearer_token(
+    scheme: str | None,
+    token: str | None,
+    *,
+    expected_token: str | None = None,
+) -> tuple[bool, str | None]:
+    """Validate a Bearer authorization pair against ``expected_token`` or env."""
+    expected = expected_token if expected_token is not None else os.environ.get("ULTRAKB_API_TOKEN")
+    if not expected:
+        return True, None
+    if not scheme or scheme.lower() != "bearer" or not token or not token.strip():
+        return False, "Bearer token required."
+    if not hmac.compare_digest(token.strip(), expected):
+        return False, "Invalid bearer token."
+    return True, None
+
+
 def require_bearer_token(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
 ) -> None:
-    expected = os.environ.get("ULTRAKB_API_TOKEN")
-    if not expected:
-        # Auth is opt-in. With no ULTRAKB_API_TOKEN configured the API is open —
-        # the local-first default so `ultrakb-api` + open the browser just works
-        # with no config. A deployer who exposes the server sets
-        # ULTRAKB_API_TOKEN to require a bearer token (main() warns when bound to
-        # a non-loopback host without one).
-        return
-    if credentials is None or credentials.scheme.lower() != "bearer":
+    ok, detail = validate_bearer_token(
+        credentials.scheme if credentials is not None else None,
+        credentials.credentials if credentials is not None else None,
+    )
+    if not ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Bearer token required.",
-        )
-    if not hmac.compare_digest(credentials.credentials, expected):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid bearer token.",
+            detail=detail or "Bearer token required.",
         )
 
 
@@ -123,6 +131,18 @@ def _resolve_kb(value: str) -> Path:
             detail=f"Not a knowledge base: {value}",
         )
     return kb_dir
+
+
+def resolve_kb(value: str) -> Path:
+    """Resolve a KB alias or path, honoring ``ultrakb.api._resolve_kb`` overrides."""
+    import sys
+
+    api_module = sys.modules.get("ultrakb.api")
+    if api_module is not None:
+        override = getattr(api_module, "_resolve_kb", None)
+        if override is not None and override is not _resolve_kb:
+            return override(value)
+    return _resolve_kb(value)
 
 
 def _is_kb_dir(kb_dir: Path) -> bool:

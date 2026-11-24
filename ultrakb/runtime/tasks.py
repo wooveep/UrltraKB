@@ -12,7 +12,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Literal, Sequence
 
 from ultrakb.runtime.event_bus import RuntimeEventBus
 from ultrakb.runtime.input_store import InputStore
@@ -24,7 +24,7 @@ from ultrakb.runtime.records import (
     TaskView,
     UnitIdentity,
 )
-from ultrakb.runtime.requests import REQUEST_TYPES, UnitRequest
+from ultrakb.runtime.requests import REQUEST_TYPES, RunPendingJob, UnitRequest
 from ultrakb.runtime.scheduler import (
     _Attempt as _Attempt,
 )
@@ -43,6 +43,7 @@ from ultrakb.runtime.scheduler import (
     start_attempt,
 )
 from ultrakb.runtime.worker import run_unit as run_unit
+from ultrakb.validation_policy import parse_validation_mode
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,8 @@ class TaskManager:
     def _persist(self, task: _Task) -> None:
         persist_task(self.history_dir, task)
 
-    def _update(self, task: _Task, *, persist: bool = True, **values: Any) -> None:
+    def update_task(self, task: _Task, *, persist: bool = True, **values: Any) -> None:
+        """Apply a view transition, persist summary when requested, and notify observers."""
         prev_state = task.view.state
         prev_stage = task.view.stage
         prev_results = len(task.view.results)
@@ -112,8 +114,11 @@ class TaskManager:
             emit_task_updated(self.event_bus, task.view)
         self._condition.notify_all()
 
+    def _update(self, task: _Task, *, persist: bool = True, **values: Any) -> None:
+        self.update_task(task, persist=persist, **values)
+
     @staticmethod
-    def _request_source(request: UnitRequest) -> str | None:
+    def request_source(request: UnitRequest) -> str | None:
         from ultrakb.runtime.requests import ImportFile, ImportUrl
 
         if isinstance(request, ImportFile):
@@ -121,6 +126,128 @@ class TaskManager:
         if isinstance(request, ImportUrl):
             return request.url
         return None
+
+    @staticmethod
+    def _request_source(request: UnitRequest) -> str | None:
+        return TaskManager.request_source(request)
+
+    def spawn_worker_process(
+        self,
+        identity: UnitIdentity,
+        *,
+        target: Callable[..., Any],
+        args_factory: Callable[[Any, Any, Path], tuple[Any, ...]],
+    ) -> tuple[Any, Any, Any]:
+        """Allocate IPC channels and spawn one isolated worker process."""
+        parent, child = self._context.Pipe()
+        events = self._context.Queue(maxsize=128)
+        prepared_dir = Path(self._preparations.name) / identity.task_id / identity.unit_id
+        process = self._context.Process(
+            target=target,
+            args=args_factory(child, events, prepared_dir),
+            name=f"ultrakb-unit-{identity.task_id[:8]}-{identity.unit_id}",
+        )
+        try:
+            prepared_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            process.start()
+        except Exception:
+            parent.close()
+            events.close()
+            raise
+        finally:
+            child.close()
+        return process, parent, events
+
+    def register_active_attempt(
+        self,
+        task: _Task,
+        attempt: _Attempt,
+        *,
+        request: UnitRequest,
+    ) -> None:
+        """Record a running worker attempt and publish its initial running state."""
+        self._active[task.view.id] = attempt
+        self.update_task(
+            task,
+            state="running",
+            stage="preparing",
+            processes_reaped=False,
+            current_source=self.request_source(request),
+        )
+
+    def release_active_attempt(self, task_id: str) -> None:
+        """Remove a reaped worker attempt from the active slot table."""
+        self._active.pop(task_id, None)
+
+    def enqueue_task(self, task_id: str) -> None:
+        """Place ``task_id`` back onto the pending scheduling queue."""
+        self._pending.append(task_id)
+
+    def poll_scheduler_tick(
+        self,
+    ) -> tuple[list[tuple[_Task, _Attempt, dict[str, Any]]], list[tuple[_Task, _Attempt]], bool]:
+        """Advance active attempts, launch eligible pending tasks, and detect shutdown exit."""
+        usage_updates: list[tuple[_Task, _Attempt, dict[str, Any]]] = []
+        finished: list[tuple[_Task, _Attempt]] = []
+        with self._condition:
+            for task_id, attempt in list(self._active.items()):
+                task = self._tasks[task_id]
+                self._control(task, attempt)
+                latest_usage = self._progress(task, attempt)
+                if not attempt.process.is_alive():
+                    self._control(task, attempt)
+                    final_usage = self._progress(task, attempt)
+                    if final_usage is not None:
+                        latest_usage = final_usage
+                    if latest_usage is None:
+                        finished.append((task, attempt))
+                if latest_usage is not None:
+                    usage_updates.append((task, attempt, latest_usage))
+            for _ in range(len(self._pending)):
+                if len(self._active) >= self.max_workers:
+                    break
+                self._pending = deque(
+                    sorted(
+                        self._pending,
+                        key=lambda identity: bool(
+                            self._tasks[identity].requests
+                            and isinstance(self._tasks[identity].requests[0], RunPendingJob)
+                        ),
+                    )
+                )
+                task_id = self._pending.popleft()
+                task = self._tasks[task_id]
+                if task.view.state in TERMINAL:
+                    continue
+                busy = any(a.identity.kb_dir == task.view.kb_dir for a in self._active.values())
+                if busy or time.monotonic() < task.ready_at:
+                    self._pending.append(task_id)
+                    continue
+                self._start(task)
+            if self._closing and not self._active and not self._pending:
+                try:
+                    self._preparations.cleanup()
+                except OSError:
+                    logger.warning("Temporary task directory cleanup failed")
+                return usage_updates, finished, True
+        return usage_updates, finished, False
+
+    def apply_usage_update(self, task: _Task, attempt: _Attempt, model_usage: Any) -> None:
+        """Attach a merged live usage receipt if ``attempt`` is still active."""
+        with self._condition:
+            if self._active.get(task.view.id) is attempt:
+                self.update_task(task, persist=False, model_usage=model_usage)
+
+    def complete_attempt(self, task: _Task, attempt: _Attempt, model_usage: Any) -> None:
+        """Finalize a terminated worker attempt if it is still registered as active."""
+        with self._condition:
+            if self._active.get(task.view.id) is attempt:
+                self._finish(task, attempt, model_usage=model_usage)
+
+    def wait_scheduler_tick(self, timeout: float = 0.025) -> None:
+        """Sleep briefly on the scheduler condition until state changes or ``timeout`` elapses."""
+        with self._condition:
+            self._condition.wait(timeout)
 
     def submit(
         self,
@@ -130,6 +257,7 @@ class TaskManager:
         retry_of: str | None = None,
         require_verified_connection: bool = False,
         not_applicable: Sequence[TaskExclusion] = (),
+        validation_mode: Literal["lenient", "strict"] | None = None,
     ) -> str:
         from ultrakb.lifecycle import current_generation
 
@@ -140,9 +268,14 @@ class TaskManager:
             raise ValueError("Submit 1–10000 supported execution requests")
         if not (root / ".ultrakb/config.yaml").is_file():
             raise ValueError("Open a knowledge base before submitting work")
+        resolved_mode: str | None = (
+            parse_validation_mode(validation_mode).value if validation_mode is not None else None
+        )
         with self._condition:
             if not self._accepting:
                 raise RuntimeError("Application is no longer accepting work")
+            if resolved_mode is None and retry_of is not None and retry_of in self._tasks:
+                resolved_mode = self._tasks[retry_of].validation_mode
             task_id = uuid.uuid4().hex
             view = TaskView(
                 task_id,
@@ -156,7 +289,7 @@ class TaskManager:
                 True,
                 retry_of=retry_of,
                 not_applicable=tuple(not_applicable),
-                current_source=self._request_source(units[0]),
+                current_source=self.request_source(units[0]),
             )
             task = _Task(
                 view,
@@ -169,6 +302,7 @@ class TaskManager:
                     require_verified_connection or self.require_verified_connection
                 ),
                 config_location=self._config_location(),
+                validation_mode=resolved_mode,
             )
             self._persist(task)
             self._tasks[task_id] = task
@@ -180,6 +314,11 @@ class TaskManager:
     def get(self, task_id: str) -> TaskView:
         with self._condition:
             return self._tasks[task_id].view
+
+    def get_validation_mode(self, task_id: str) -> str | None:
+        """Return the task-level ``validation_mode`` override if configured."""
+        with self._condition:
+            return self._tasks[task_id].validation_mode
 
     @staticmethod
     def _config_location() -> tuple[Path, Path]:
@@ -257,7 +396,6 @@ class TaskManager:
                 return
             if task.view.state in TERMINAL and not task.view.pending_stops:
                 return
-            from ultrakb.runtime.requests import RunPendingJob
 
             for index, request in enumerate(task.requests):
                 if isinstance(request, RunPendingJob) and index >= len(task.view.results):
@@ -272,12 +410,12 @@ class TaskManager:
             stops = task.view.pending_stops or tuple(pending_stops)
             if stops:
                 self._stopping_controls.add(task_id)
-            self._update(task, stop_requested=True, pending_stops=stops)
+            self.update_task(task, stop_requested=True, pending_stops=stops)
             if attempt := self._active.get(task_id):
                 self._send_stop(task, attempt)
             if task_id not in self._active and task.view.state not in TERMINAL:
-                self._update(task, state="stopped", stage="stopped")
-                self._discard_inputs(task_id)
+                self.update_task(task, state="stopped", stage="stopped")
+                self.discard_task_inputs(task_id)
         from ultrakb.runtime.pending_control import confirm_stops
 
         def persist_controls() -> None:
@@ -286,7 +424,7 @@ class TaskManager:
             except Exception as error:
                 with self._condition:
                     self._stopping_controls.discard(task_id)
-                    self._update(
+                    self.update_task(
                         task,
                         stage="stop-unconfirmed",
                         error=f"Pending stop not confirmed: {error}",
@@ -294,7 +432,7 @@ class TaskManager:
                 raise
             with self._condition:
                 self._stopping_controls.discard(task_id)
-                self._update(
+                self.update_task(
                     task,
                     pending_stops=(),
                     stage=task.view.state
@@ -320,11 +458,12 @@ class TaskManager:
                 or task.view.stage != "waiting-input"
             ):
                 return False
-            self._update(task, state="stopped", stage="input-returned-to-watch")
-            self._discard_inputs(task_id)
+            self.update_task(task, state="stopped", stage="input-returned-to-watch")
+            self.discard_task_inputs(task_id)
             return True
 
-    def _discard_inputs(self, task_id: str, unit_id: str | None = None) -> None:
+    def discard_task_inputs(self, task_id: str, unit_id: str | None = None) -> None:
+        """Remove temporary prepared inputs for a task or unit."""
         root = Path(self._preparations.name) / task_id
         if unit_id is not None:
             root /= unit_id
@@ -333,7 +472,12 @@ class TaskManager:
                 shutil.rmtree(root)
         except OSError:
             logger.warning("Temporary task input cleanup failed")
-            self._update(self._tasks[task_id], error="Temporary task input could not be removed")
+            self.update_task(
+                self._tasks[task_id], error="Temporary task input could not be removed"
+            )
+
+    def _discard_inputs(self, task_id: str, unit_id: str | None = None) -> None:
+        self.discard_task_inputs(task_id, unit_id)
 
     def wait(self, task_id: str, *, timeout: float = 60) -> TaskView:
         deadline = time.monotonic() + timeout

@@ -9,6 +9,12 @@ from pathlib import Path
 from typing import Any
 
 from ultrakb.config_state import ConfigSnapshot
+from ultrakb.runtime.event_bus import (
+    WorkerEventTracker,
+    WorkerHeartbeatEmitter,
+    classify_worker_exception,
+    finalize_unit_telemetry,
+)
 from ultrakb.runtime.records import UnitIdentity, UnitResult, save_receipt
 from ultrakb.runtime.requests import (
     AskQuestion,
@@ -26,6 +32,12 @@ from ultrakb.runtime.requests import (
     SavePage,
     UnitRequest,
 )
+from ultrakb.runtime.scheduler import (
+    apply_validation_mode_override as _apply_validation_mode_override,
+)
+from ultrakb.validation_policy import parse_validation_mode
+
+HEARTBEAT_INTERVAL_SECONDS: float = 15.0
 
 
 class WaitingForLease(Exception):
@@ -41,6 +53,7 @@ class WorkerChannel:
         self.sequence = 0
         self.event_guard = threading.Lock()
         self.truncated = False
+        self.telemetry = WorkerEventTracker(self._enqueue)
         self.reader = threading.Thread(target=self._read_control, daemon=True)
         self.reader.start()
 
@@ -74,9 +87,7 @@ class WorkerChannel:
             if self.parent_gone.is_set():
                 raise LockCancelled("Parent disappeared before configuration acknowledgement")
 
-    def event(self, value: dict) -> None:
-        if value.get("stage") == "waiting":
-            raise WaitingForLease()
+    def _enqueue(self, value: dict[str, Any]) -> None:
         with self.event_guard:
             self.sequence += 1
             try:
@@ -85,6 +96,14 @@ class WorkerChannel:
                 )
             except queue.Full:
                 self.truncated = True
+
+    def event(self, value: dict) -> None:
+        if value.get("stage") == "waiting":
+            raise WaitingForLease()
+        derived = self.telemetry.observe(value)
+        self._enqueue(value)
+        if derived is not None:
+            self._enqueue(derived)
 
 
 def _import_status(status: str) -> str:
@@ -633,18 +652,14 @@ def run_unit(
     require_verified_connection: bool = False,
     config_location: tuple[Path, Path] | None = None,
     recognition_owner=None,
+    validation_mode: str | None = None,
 ) -> None:
     # Imports stay inside the spawn child. No Qt, Click initialization or SDK
     # configuration runs in the task manager's process.
     from ultrakb.application.execution import ExecutionContext
-    from ultrakb.application.model_connections import ConnectionRequired
     from ultrakb.inputs import InputChanged, preparation_directory
-    from ultrakb.lifecycle import KnowledgeBaseIncomplete, KnowledgeBaseRemoved, expected_generation
-    from ultrakb.llm_execution import ModelBudgetExceeded, ModelDeadlineExceeded
-    from ultrakb.locks import LockCancelled
-    from ultrakb.mutation import RecoveryRequired
+    from ultrakb.lifecycle import expected_generation
     from ultrakb.runtime.input_store import child_preparation, reap_orphaned_inputs
-    from ultrakb.storage.database import StorageFormatError
 
     if config_location is not None:
         from ultrakb import config
@@ -653,56 +668,69 @@ def run_unit(
     channel = WorkerChannel(connection, events, identity)
     from ultrakb.runtime.requests import requires_model
 
+    resolved_mode = (
+        parse_validation_mode(validation_mode).value if validation_mode is not None else None
+    )
+    effective_snapshot = (
+        _apply_validation_mode_override(snapshot, resolved_mode)
+        if snapshot is not None and resolved_mode is not None
+        else snapshot
+    )
+    context_holder: list[ExecutionContext | None] = [None]
+
+    def _handle_snapshot(captured: ConfigSnapshot) -> None:
+        adjusted = (
+            _apply_validation_mode_override(captured, resolved_mode)
+            if resolved_mode is not None
+            else captured
+        )
+        if context_holder[0] is not None:
+            context_holder[0].snapshot = adjusted
+        channel.snapshot(adjusted)
+
     context = ExecutionContext(
-        snapshot=snapshot,
+        snapshot=effective_snapshot,
         cancelled=channel.stopped.is_set,
         on_event=channel.event,
-        on_snapshot=channel.snapshot,
+        on_snapshot=_handle_snapshot,
         parent_usage_task_id=retry_of,
         require_verified_connection=require_verified_connection and requires_model(request),
         recognition_owner=recognition_owner,
     )
+    context_holder[0] = context
+    root = Path(identity.kb_dir)
+    heartbeat = WorkerHeartbeatEmitter(
+        channel.telemetry,
+        context,
+        root,
+        stopped=channel.stopped,
+        interval=HEARTBEAT_INTERVAL_SECONDS,
+    )
     try:
+        heartbeat.start()
         try:
             from ultrakb.application.recognition_batch import batch_member
 
             with (
                 child_preparation(prepared_dir),
                 preparation_directory(prepared_dir),
-                expected_generation(Path(identity.kb_dir), identity.generation),
-                batch_member(Path(identity.kb_dir), context),
+                expected_generation(root, identity.generation),
+                batch_member(root, context),
             ):
                 result = _execute(request, identity, context, prepared_dir)
         except WaitingForLease:
             channel.send("deferred")
             return
-        except InputChanged:
+        except InputChanged as exc:
             if isinstance(request, ImportFile) and request.wait_for_stable:
-                # Input preparation has not begun business or fixed new
-                # credentials; this wait never retries a completed model call.
                 channel.send("deferred", reason="input")
                 return
-            result = UnitResult("failed", error="Input changed during preparation")
-        except (ModelBudgetExceeded, ModelDeadlineExceeded) as exc:
-            result = UnitResult("stopped", error=f"Task stopped ({type(exc).__name__})", halt=True)
-        except LockCancelled:
-            result = UnitResult("stopped")
-        except (KnowledgeBaseRemoved, KnowledgeBaseIncomplete, StorageFormatError):
-            result = UnitResult(
-                "blocked", error="Knowledge base is unavailable; reopen or diagnose it", halt=True
-            )
-        except RecoveryRequired:
-            result = UnitResult("blocked", error="Knowledge base needs repair", halt=True)
-        except ConnectionRequired as exc:
-            result = UnitResult(
-                "blocked", error=str(exc), halt=True, unfinished=("connection_setup",)
-            )
+            result = classify_worker_exception(exc, channel.telemetry)
         except Exception as exc:
-            # Provider exceptions may contain prompts, URLs, headers or keys.
-            # Public summaries carry a category, never an unchecked repr.
-            result = UnitResult("failed", error=f"Operation failed ({type(exc).__name__})")
-        from dataclasses import replace
-
+            result = classify_worker_exception(exc, channel.telemetry)
+        finally:
+            heartbeat.stop()
+        finalize_unit_telemetry(channel.telemetry, request, result, context, root)
         from ultrakb.application.connection_failures import shared_model_failure
 
         failure = shared_model_failure(getattr(context.executor, "model_errors", ()))
@@ -719,6 +747,7 @@ def run_unit(
             "result", result=result, truncated=channel.truncated, sequence=channel.sequence
         )
     finally:
+        heartbeat.stop()
         if channel.parent_gone.is_set() and prepared_dir is not None:
             import logging
             import shutil
@@ -729,8 +758,6 @@ def run_unit(
                 reap_orphaned_inputs(prepared_dir.parents[2])
             except OSError:
                 logging.getLogger(__name__).warning("Orphaned task input cleanup failed")
-        # Progress is lossy by contract. A full queue must never prevent child
-        # exit; results use the receipt and the separately consumed pipe.
         events.cancel_join_thread()
         events.close()
         connection.close()

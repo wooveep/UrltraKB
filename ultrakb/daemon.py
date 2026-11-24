@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import ctypes
-import hmac
 import logging
 import os
 import signal
@@ -27,8 +26,11 @@ from starlette.responses import JSONResponse
 
 from ultrakb import __version__
 from ultrakb.api import create_app
+from ultrakb.api_helpers import validate_bearer_token
 from ultrakb.locks import atomic_write_json
+from ultrakb.runtime.chat_outbox import ChatOutbox
 from ultrakb.runtime.event_bus import RuntimeEventBus
+from ultrakb.runtime.pending_control import PendingDispatcher
 from ultrakb.runtime.tasks import TaskManager
 
 logger = logging.getLogger(__name__)
@@ -144,10 +146,11 @@ class _BearerTokenMiddleware:
         headers = {k.lower(): v for k, v in scope.get("headers", ())}
         raw_auth = headers.get(b"authorization", b"").decode("latin-1")
         scheme, _, provided = raw_auth.partition(" ")
-        if scheme.lower() != "bearer" or not hmac.compare_digest(provided.strip(), self.token):
+        ok, detail = validate_bearer_token(scheme, provided, expected_token=self.token)
+        if not ok:
             response = JSONResponse(
                 status_code=401,
-                content={"detail": "Bearer token required or invalid."},
+                content={"detail": detail or "Bearer token required or invalid."},
             )
             await response(scope, receive, send)
             return
@@ -189,6 +192,8 @@ def build_sidecar_app(
     *,
     task_manager: TaskManager | None = None,
     event_bus: RuntimeEventBus | None = None,
+    pending_dispatcher: PendingDispatcher | None = None,
+    chat_outbox: ChatOutbox | None = None,
     shutdown_callback: Callable[[str], None] | None = None,
     on_startup: Callable[[], None] | None = None,
     task_history_dir: Path | None = None,
@@ -198,6 +203,8 @@ def build_sidecar_app(
     app = create_app(
         task_manager=task_manager,
         event_bus=event_bus,
+        pending_dispatcher=pending_dispatcher,
+        chat_outbox=chat_outbox,
         shutdown_callback=shutdown_callback,
         on_startup=on_startup,
         task_history_dir=task_history_dir,
@@ -228,12 +235,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     from ultrakb import config as cfg
 
     history_dir = args.history_dir or (cfg.GLOBAL_CONFIG_DIR / "desktop" / "tasks")
+    outbox_dir = history_dir.parent / "chat-outbox"
     event_bus = RuntimeEventBus()
+    chat_outbox = ChatOutbox(outbox_dir)
     task_manager = TaskManager(
         history_dir=history_dir,
         max_workers=args.max_workers,
         event_bus=event_bus,
     )
+    pending_dispatcher = PendingDispatcher(task_manager, chat_outbox=chat_outbox)
 
     sock, bound_port = bind_tcp_socket(args.host, args.port)
     server_holder: list[uvicorn.Server | None] = [None]
@@ -262,6 +272,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     app = build_sidecar_app(
         task_manager=task_manager,
         event_bus=event_bus,
+        pending_dispatcher=pending_dispatcher,
+        chat_outbox=chat_outbox,
         shutdown_callback=_trigger_shutdown,
         on_startup=_on_startup,
         api_token=os.environ.get("ULTRAKB_API_TOKEN"),
@@ -299,6 +311,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     finally:
         if monitor is not None:
             monitor.stop()
+        pending_dispatcher.stop()
         task_manager.shutdown(stop=(shutdown_mode[0] == "stop"))
         task_manager.join(timeout=10.0)
         try:
