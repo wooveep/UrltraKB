@@ -10,10 +10,13 @@ Label = Annotated[str, StringConstraints(min_length=1, max_length=1024)]
 class CompileOutcome(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     quality_known: bool = False
     quality: tuple[Label, ...] = Field(default=(), max_length=256)
     unfinished: tuple[Label, ...] = Field(default=(), max_length=256)
+    deferred_pages: tuple[Label, ...] = Field(default=(), max_length=256)
+    partial: bool = False
+    diagnostics_count: int = Field(default=0, ge=0)
 
 
 def read_outcome(connection, revision_id):

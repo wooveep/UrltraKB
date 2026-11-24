@@ -189,7 +189,17 @@ async def test_received_plan_survives_compiler_delivery_failure_without_resend(
 
 @pytest.mark.asyncio
 async def test_invalid_summary_uses_one_repair_and_preserves_paid_attempts(tmp_path):
+    from ultrakb.config import save_config
+
     root, identity, unit = compile_input(tmp_path)
+    save_config(
+        root / ".ultrakb/config.yaml",
+        {
+            "model_policy": {"max_calls": 10, "retries": 0},
+            "model_capacity": {"max_input_tokens": 65536, "tokenizer_model": "gpt-4o-mini"},
+            "validation_mode": "strict",
+        },
+    )
     summary = json.dumps({"description": "Fixture", "content": "The value is 17."})
     with StreamTransport(
         [
@@ -527,6 +537,7 @@ async def test_shared_page_update_keeps_old_original_distinct_from_new_target(
         {
             "model_policy": {"max_calls": 10, "retries": 0},
             "model_capacity": {"max_input_tokens": 65536, "tokenizer_model": "gpt-4o-mini"},
+            "validation_mode": "strict",
         },
     )
     summary = json.dumps({"description": "Fixture", "content": "The value is 23."})

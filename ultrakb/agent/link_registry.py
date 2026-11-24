@@ -9,7 +9,19 @@ from pathlib import Path
 
 from ultrakb import frontmatter
 from ultrakb.agent.page_response import PageResponseError, load_protocol_json
+from ultrakb.compilation_report import (
+    active_validation_mode,
+    report_compile_issue,
+    report_diagnostic,
+)
 from ultrakb.lint import _normalize_target, _wikilink_matches, _wikilink_parts
+from ultrakb.validation_policy import (
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 
 @dataclass(frozen=True)
@@ -50,7 +62,15 @@ class FrozenLinkRegistry:
                         self.names[_normalize_target(f"{kind}/{name}")].add(target.path)
 
     @classmethod
-    def capture(cls, wiki: Path, targets, *, planned=()):
+    def capture(
+        cls,
+        wiki: Path,
+        targets,
+        *,
+        planned=(),
+        policy: ValidationMode | str = ValidationMode.LENIENT,
+    ):
+        mode = parse_validation_mode(policy)
         metadata = {item["path"]: item for item in planned}
         records = []
         for target in sorted(targets):
@@ -65,7 +85,19 @@ class FrozenLinkRegistry:
             try:
                 aliases = frontmatter.alias_values(values.get("aliases"), allow_scalar=True)
             except ValueError as error:
-                raise ValueError(f"Invalid aliases metadata for {target}: {error}") from error
+                if mode is ValidationMode.STRICT:
+                    raise ValueError(f"Invalid aliases metadata for {target}: {error}") from error
+                aliases = []
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="link_aliases_ignored",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.COMPILING_PAGES.value,
+                        message=f"忽略页面 {target} 的非法 aliases 元数据",
+                        target_path=f"{target}.md",
+                        repair_action="ignored_invalid_aliases",
+                    )
+                )
             names = tuple(
                 value
                 for value in (values.get("title"), values.get("name"), *(aliases or ()))
@@ -160,8 +192,29 @@ class FrozenLinkRegistry:
             ),
         }
 
-    def render(self, content, *, field="content", resolutions=None):
-        chunks, cursor, errors = [], 0, []
+    def render(
+        self,
+        content,
+        *,
+        field="content",
+        resolutions=None,
+        policy: ValidationMode | str | None = None,
+        enable_llm_disambiguation: bool | None = None,
+    ):
+        mode = (
+            parse_validation_mode(policy)
+            if policy is not None
+            else active_validation_mode(ValidationMode.LENIENT)
+        )
+        disambiguate = (
+            mode is ValidationMode.STRICT
+            if enable_llm_disambiguation is None
+            else enable_llm_disambiguation
+        )
+        chunks: list[str] = []
+        cursor = 0
+        errors: list[dict] = []
+        stripped: list[str] = []
         for match in _wikilink_matches(content):
             raw, alias, delimiter = _wikilink_parts(match.group(1))
             if raw.startswith(("original:", "figure:")):
@@ -170,7 +223,13 @@ class FrozenLinkRegistry:
             chosen = (resolutions or {}).get(identity)
             if resolutions is not None and identity in resolutions:
                 if chosen is not None and chosen not in self.paths:
-                    raise PageResponseError("page_link_invalid_resolution", "Unknown frozen path")
+                    if not disambiguate:
+                        chosen = None
+                        stripped.append(raw)
+                    else:
+                        raise PageResponseError(
+                            "page_link_invalid_resolution", "Unknown frozen path"
+                        )
                 resolved = chosen
             elif raw in self.paths:
                 resolved = raw
@@ -180,16 +239,21 @@ class FrozenLinkRegistry:
                 matches = self.names.get(_normalize_target(raw), set())
                 resolved = next(iter(matches)) if len(matches) == 1 else None
                 if len(matches) > 1 or (not matches and self.paths):
-                    errors.append(
-                        {
-                            "id": identity,
-                            "code": "page_link_ambiguous" if matches else "page_link_unresolved",
-                            "allow_unmatched": not matches,
-                            "name": raw,
-                            "context": content[max(0, match.start() - 160) : match.end() + 160],
-                            "targets": sorted(matches or self.paths),
-                        }
-                    )
+                    if disambiguate:
+                        errors.append(
+                            {
+                                "id": identity,
+                                "code": "page_link_ambiguous"
+                                if matches
+                                else "page_link_unresolved",
+                                "allow_unmatched": not matches,
+                                "name": raw,
+                                "context": content[max(0, match.start() - 160) : match.end() + 160],
+                                "targets": sorted(matches or self.paths),
+                            }
+                        )
+                    else:
+                        stripped.append(raw)
             display = alias or raw.rsplit("/", 1)[-1].replace("-", " ").replace("_", " ")
             rendered = (
                 f"[[{resolved}{delimiter + alias if alias else ''}]]" if resolved else display
@@ -205,9 +269,27 @@ class FrozenLinkRegistry:
                 "Each unresolved link requires a complete frozen identity decision",
                 field_errors=tuple(errors),
             )
+        if stripped:
+            report_compile_issue("ghost_wikilinks_stripped")
+            report_diagnostic(
+                DiagnosticItem(
+                    code="ghost_wikilinks_stripped",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message=f"自动剥离 {len(stripped)} 个未命中或歧义双链，已保留原文字",
+                    repair_action="stripped_brackets",
+                )
+            )
         return "".join(chunks)
 
-    def response(self, raw, *, resolutions=None):
+    def response(
+        self,
+        raw,
+        *,
+        resolutions=None,
+        policy: ValidationMode | str | None = None,
+        enable_llm_disambiguation: bool | None = None,
+    ):
         try:
             value = load_protocol_json(raw)
         except ValueError:
@@ -218,7 +300,13 @@ class FrozenLinkRegistry:
 
         def render(content, field):
             try:
-                return self.render(content, field=field, resolutions=resolutions)
+                return self.render(
+                    content,
+                    field=field,
+                    resolutions=resolutions,
+                    policy=policy,
+                    enable_llm_disambiguation=enable_llm_disambiguation,
+                )
             except PageResponseError as error:
                 if error.code not in {"page_link_ambiguous", "page_link_unresolved"}:
                     raise

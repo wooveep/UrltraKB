@@ -17,9 +17,11 @@ from ultrakb.storage.checkpoint_store import CompileCheckpointStore
 from ultrakb.storage.compile_binding import compile_binding
 from ultrakb.storage.compile_inputs import materialize_inputs, prepare_compiled_revision
 from ultrakb.storage.compile_workspace import materialize_baseline
+from ultrakb.storage.diagnostics_store import DiagnosticsStore
 from ultrakb.storage.knowledge_store import KnowledgeStore, PublicationConflict
 from ultrakb.storage.pending_store import PendingStore
 from ultrakb.storage.wiki_projection import ProjectionConflict
+from ultrakb.validation_policy import DEFAULT_VALIDATION_MODE, parse_validation_mode
 
 from .connection_failures import operation_error_message
 from .publications import sync_publication
@@ -210,6 +212,9 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
     base = scope.knowledge
     execution = context.storage_execution
     config = context.snapshot.values()["effective"]
+    validation_mode = parse_validation_mode(
+        config.get("validation_mode"), default=DEFAULT_VALIDATION_MODE
+    )
     store = KnowledgeStore(base.root, base.identity)
     pending = PendingStore(base.root, base.identity)
     work = pending.enqueue(
@@ -266,6 +271,8 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                 },
                 conditions={"fingerprint": context.executor.fingerprint, "compiler": 3},
                 execution_id=execution.execution_id,
+                attempt_id=work.attempt_id,
+                policy=validation_mode,
             )
             from ultrakb.storage.compile_summary_recovery import authorize_summary_recovery
 
@@ -301,7 +308,7 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                     compile_binding(
                         checkpoints, view_id=scope.view_id, document=target.doc_name, inputs=inputs
                     ),
-                    compilation_attempt() as report,
+                    compilation_attempt(policy=validation_mode) as report,
                 ):
                     options = {
                         "max_concurrency": max_concurrency or config.get("compile_concurrency", 4),
@@ -339,6 +346,15 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                 with task_stage(
                     context, "compile.persist.v1", unit_revision_id=target.unit_revision_id
                 ):
+                    quality = list(report.quality)
+                    if report.deferred_pages and "partial_published" not in quality:
+                        quality.append("partial_published")
+                    compiled_outcome = checkpoints.record_outcome(
+                        quality=quality,
+                        unfinished=report.unfinished,
+                        deferred_pages=tuple(report.deferred_pages),
+                        diagnostics_count=len(report.diagnostics),
+                    )
                     prepared = prepare_compiled_revision(
                         store,
                         base,
@@ -346,11 +362,31 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                         target,
                         work,
                         index_revisions=(index,) if index else (),
-                        compile_outcome=checkpoints.record_outcome(
-                            quality=report.quality, unfinished=report.unfinished
-                        ),
+                        compile_outcome=compiled_outcome,
                     )
                     candidate = candidates.retain(prepared, base, execution)
+                    try:
+                        diag_store = DiagnosticsStore(base.root, base.identity)
+                        if report.diagnostics:
+                            diag_store.record_diagnostics(
+                                target.source_id,
+                                report.diagnostics,
+                                source_revision_id=target.source_revision_id,
+                                unit_id=target.unit_id,
+                                unit_revision_id=target.unit_revision_id,
+                                execution_id=execution.execution_id,
+                            )
+                        if report.deferred_pages:
+                            diag_store.record_deferred_pages(
+                                target.source_id,
+                                report.deferred_pages,
+                                unit_id=target.unit_id,
+                                unit_revision_id=target.unit_revision_id,
+                            )
+                        else:
+                            diag_store.resolve_all_deferred_pages(target.source_id)
+                    except Exception:
+                        logger.warning("Could not persist compilation diagnostics", exc_info=True)
         if (
             candidate is not None
             and candidate["status"] != "accepted"
@@ -437,11 +473,36 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
         if checkpoints is not None:
             try:
                 outcome = checkpoints.record_outcome(
-                    quality=quality, unfinished=unfinished, quality_known=report is not None
+                    quality=quality,
+                    unfinished=unfinished,
+                    quality_known=report is not None,
+                    deferred_pages=tuple(report.deferred_pages) if report else (),
+                    diagnostics_count=len(report.diagnostics) if report else 0,
                 )
                 quality, unfinished = list(outcome.quality), list(outcome.unfinished)
             except Exception:
                 unfinished.append("confirm compiler quality")
+        if report is not None and (report.diagnostics or report.deferred_pages):
+            try:
+                diag_store = DiagnosticsStore(base.root, base.identity)
+                if report.diagnostics:
+                    diag_store.record_diagnostics(
+                        target.source_id,
+                        report.diagnostics,
+                        source_revision_id=target.source_revision_id,
+                        unit_id=target.unit_id,
+                        unit_revision_id=target.unit_revision_id,
+                        execution_id=execution.execution_id,
+                    )
+                if report.deferred_pages:
+                    diag_store.record_deferred_pages(
+                        target.source_id,
+                        report.deferred_pages,
+                        unit_id=target.unit_id,
+                        unit_revision_id=target.unit_revision_id,
+                    )
+            except Exception:
+                logger.warning("Could not persist failed compilation diagnostics", exc_info=True)
         return RecompileResult(
             "stopped"
             if context._storage_result == "cancelled"

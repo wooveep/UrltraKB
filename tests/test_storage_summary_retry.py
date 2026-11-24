@@ -22,6 +22,7 @@ def failed_summary(kb, service, tmp_path, *, max_calls=4):
             "language": "en",
             "model_capacity": {"max_input_tokens": 65536, "tokenizer_model": "gpt-4o-mini"},
             "model_policy": {"max_calls": max_calls, "retries": 0},
+            "validation_mode": "strict",
         },
     )
     (kb / ".env").write_text(f"LLM_API_KEY=offline-summary-key\nOPENAI_API_BASE={service.url}\n")

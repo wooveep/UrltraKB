@@ -250,8 +250,17 @@ def test_no_current_long_window_keeps_existing_multisource_page(kb_dir, processi
     windows = CompileSourceWindows(wiki, "current", kb_dir=kb_dir)
     with collect_compile_report() as report:
         if repair == "format_then_update":
+            from ultrakb.agent.compile_plan import normalize_plan
+            from ultrakb.validation_policy import ValidationMode
+
             with pytest.raises(ValueError):
-                _plan(wiki, {"concepts": 42})
+                normalize_plan(
+                    {"concepts": 42},
+                    existing={"concepts": set(), "entities": set()},
+                    entity_types=frozenset(),
+                    sanitize=lambda s: s,
+                    policy=ValidationMode.STRICT,
+                )
         proposal = _plan(wiki, {"update": [{"name": "orchard"}]})
         diagnostic = windows.validate_updates(proposal, long=True)
         assert diagnostic is not None

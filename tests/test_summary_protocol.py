@@ -47,20 +47,24 @@ def test_next_block_qualification_is_visible_without_double_primary_coverage(kb_
 )
 def test_summary_rejects_unclosed_or_undeclared_protocol(raw):
     from ultrakb.agent.page_response import parse_summary
+    from ultrakb.validation_policy import ValidationMode
 
     with pytest.raises(PageResponseError, match="summary_invalid_json"):
-        parse_summary(raw, ("section-1",))
+        parse_summary(raw, ("section-1",), policy=ValidationMode.STRICT)
 
 
 def test_summary_receives_exactly_the_expected_nonempty_sections_in_source_order():
     from ultrakb.agent.page_response import parse_summary
+    from ultrakb.validation_policy import ValidationMode
 
     sections = [
         {"id": "section-2", "content": "Exception: trained technicians only."},
         {"id": "section-1", "content": "Disconnect the load before rewiring."},
     ]
     result = parse_summary(
-        json.dumps({"description": "Conditions", "sections": sections}), ("section-1", "section-2")
+        json.dumps({"description": "Conditions", "sections": sections}),
+        ("section-1", "section-2"),
+        policy=ValidationMode.STRICT,
     )
     assert result["sections"] == list(reversed(sections))
     for invalid in (
@@ -73,6 +77,7 @@ def test_summary_receives_exactly_the_expected_nonempty_sections_in_source_order
             parse_summary(
                 json.dumps({"description": "Conditions", "sections": invalid}),
                 ("section-1", "section-2"),
+                policy=ValidationMode.STRICT,
             )
 
 

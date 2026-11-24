@@ -127,6 +127,7 @@ def test_invalid_final_range_blocks_the_entire_candidate(kb_dir):
     from ultrakb.compilation_report import CompilationIncomplete, collect_compile_report
     from ultrakb.locks import kb_ingest_lock
     from ultrakb.mutation import mutation_scope
+    from ultrakb.validation_policy import ValidationMode
 
     _, context = figure_context(kb_dir)
     valid = {
@@ -134,10 +135,16 @@ def test_invalid_final_range_blocks_the_entire_candidate(kb_dir):
         "content": "Disconnect power.",
         "source_ranges": [context.ids[0]],
     }
-    good = json.loads(validate_page_delivery(json.dumps(valid), figure_context=context))
+    good = json.loads(
+        validate_page_delivery(
+            json.dumps(valid), figure_context=context, policy=ValidationMode.STRICT
+        )
+    )
     invalid = {**valid, "source_ranges": ["wrong-source-revision"]}
     with pytest.raises(PageResponseError) as failed:
-        validate_page_delivery(json.dumps(invalid), figure_context=context)
+        validate_page_delivery(
+            json.dumps(invalid), figure_context=context, policy=ValidationMode.STRICT
+        )
     plan = normalize_plan(
         {"concepts": {"create": [{"name": "good"}, {"name": "bad"}]}},
         existing={"concepts": set(), "entities": set()},
@@ -148,7 +155,7 @@ def test_invalid_final_range_blocks_the_entire_candidate(kb_dir):
         with (
             kb_ingest_lock(kb_dir / ".ultrakb"),
             mutation_scope(kb_dir, [context.wiki], operation="figure-candidate"),
-            collect_compile_report() as report,
+            collect_compile_report(policy=ValidationMode.STRICT) as report,
         ):
             publish_compile_results(
                 context.wiki,
@@ -191,8 +198,12 @@ def test_creation_and_repair_contracts_allow_required_figure_ranges(kb_dir, kind
         "content": "Disconnect before maintenance.",
         **({"type": "product"} if kind == "entity" else {}),
     }
+    from ultrakb.validation_policy import ValidationMode
+
     with pytest.raises(PageResponseError, match="page_invalid_source_ranges"):
-        validate_page_delivery(json.dumps(candidate), figure_context=context)
+        validate_page_delivery(
+            json.dumps(candidate), figure_context=context, policy=ValidationMode.STRICT
+        )
     correction = page_repair_message(
         "page_invalid_source_ranges", "The required source_ranges is missing"
     )["content"]

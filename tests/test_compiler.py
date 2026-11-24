@@ -1370,15 +1370,17 @@ class TestCompileConceptsPlan:
         """#158: _parse_page_json returns an object, unwraps a single-element
         ``[{...}]`` array, and returns None for wrong-shaped-but-valid JSON."""
         from ultrakb.agent.compiler import _parse_page_json
+        from ultrakb.agent.page_response import parse_page
+        from ultrakb.validation_policy import ValidationMode
 
         assert _parse_page_json('{"content": "x"}') == {"content": "x"}
         assert _parse_page_json('[{"content": "x"}]') == {"content": "x"}  # unwrapped
         with pytest.raises(ValueError, match="page_"):
-            _parse_page_json("[]")
+            parse_page("[]", policy=ValidationMode.STRICT)
         with pytest.raises(ValueError, match="page_"):
-            _parse_page_json('[{"a": 1}, {"b": 2}]')
+            parse_page('[{"a": 1}, {"b": 2}]', policy=ValidationMode.STRICT)
         with pytest.raises(ValueError, match="page_"):
-            _parse_page_json('["a", "b"]')
+            parse_page('["a", "b"]', policy=ValidationMode.STRICT)
 
     def test_page_json_wrapped_in_single_array_is_recovered(self, tmp_path):
         from ultrakb.agent.compiler import _parse_page_json
@@ -1452,12 +1454,14 @@ class TestCompileConceptsPlan:
         assert obj == {"description": "d", "content": "c", "type": "org"}
         # Single-element [{...}] is unwrapped and used.
         assert _page_fields('[{"description": "d", "content": "c"}]')[:2] == ("d", "c")
-        # Wrong shape (multi-element / empty array) → empty content so the
-        # caller's _require_nonempty_content skips the page.
+        # Wrong shape (multi-element / empty array) → rejected in strict mode.
+        from ultrakb.agent.page_response import parse_page
+        from ultrakb.validation_policy import ValidationMode
+
         with pytest.raises(ValueError, match="page_"):
-            _page_fields('[{"a": 1}, {"b": 2}]')
+            parse_page('[{"a": 1}, {"b": 2}]', policy=ValidationMode.STRICT)
         with pytest.raises(ValueError, match="page_"):
-            _page_fields("[]")
+            parse_page("[]", policy=ValidationMode.STRICT)
         # Non-JSON prose → written verbatim as the markdown body.
         prose = "# Heading\n\nJust markdown, not JSON."
         assert _page_fields(prose) == ("", prose, None)
@@ -1723,10 +1727,17 @@ class TestCompileEntitiesEndToEnd:
         assert "AI safety lab" in index
 
     def test_related_to_nonexistent_concept_does_not_create_dangling_links(self, tmp_path):
+        from ultrakb.agent.compile_plan import normalize_plan
+        from ultrakb.validation_policy import ValidationMode
+
         wiki, _ = TestCompileShortDocFallbacks._setup_kb(tmp_path)
         with pytest.raises(ValueError, match="related"):
-            _normalized_plan(
-                wiki, {"create": [{"name": "real-concept"}], "related": ["ghost-concept"]}
+            normalize_plan(
+                {"create": [{"name": "real-concept"}], "related": ["ghost-concept"]},
+                existing={"concepts": set(), "entities": set()},
+                entity_types=frozenset(),
+                sanitize=lambda s: s,
+                policy=ValidationMode.STRICT,
             )
         plan = _normalized_plan(wiki, {"create": [{"name": "real-concept"}]})
         publish_compile_results(

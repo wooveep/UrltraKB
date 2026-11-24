@@ -57,7 +57,8 @@ def test_v2_predecessor_is_read_only_until_explicit_upgrade_and_keeps_original_i
     recognition_tables = connection.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND "
         "(name LIKE 'ukb_recognition_%' "
-        "OR name IN ('ukb_processing_recognition','ukb_user_rounds'))"
+        "OR name IN ('ukb_processing_recognition','ukb_user_rounds',"
+        "'ukb_ingest_diagnostics','ukb_deferred_pages'))"
     ).fetchall()
     for (name,) in recognition_tables:
         connection.execute(f"DROP TABLE {name}")

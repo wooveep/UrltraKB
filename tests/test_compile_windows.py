@@ -338,12 +338,16 @@ def test_short_import_preserves_summary_and_assembles_navigation(kb_dir):
 
 @pytest.mark.parametrize("repaired", [False, True])
 def test_short_summary_format_repair_is_bounded_before_publication(kb_dir, repaired):
+    from ultrakb.validation_policy import ValidationMode
+
     content = "# Capacity\n\nModel K has 36 slots under supervision."
     malformed = (
         json.dumps({"description": "Capacity", "content": content}) + '\n{"type":"json_object"}'
     )
     with pytest.raises(PageResponseError, match="summary_invalid_json") as failure:
-        validate_page_delivery(malformed, response_protocol="summary-page-json")
+        validate_page_delivery(
+            malformed, response_protocol="summary-page-json", policy=ValidationMode.STRICT
+        )
     repair = page_repair_message(
         failure.value.code, str(failure.value), response_protocol="summary-page-json"
     )
@@ -358,6 +362,7 @@ def test_short_summary_format_repair_is_bounded_before_publication(kb_dir, repai
         raw = validate_page_delivery(
             json.dumps({"description": "Capacity", "content": content}),
             response_protocol="summary-page-json",
+            policy=ValidationMode.STRICT,
         )
         publish_compile_results(
             kb_dir / "wiki",
@@ -369,7 +374,9 @@ def test_short_summary_format_repair_is_bounded_before_publication(kb_dir, repai
         assert frontmatter.split(summary.read_text())[1].strip() == content
     else:
         with pytest.raises(PageResponseError, match="summary_invalid_json"):
-            validate_page_delivery(malformed, response_protocol="summary-page-json")
+            validate_page_delivery(
+                malformed, response_protocol="summary-page-json", policy=ValidationMode.STRICT
+            )
         assert not summary.exists()
 
 

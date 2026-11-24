@@ -2,12 +2,23 @@
 
 import hashlib
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass
 
+from json_repair import repair_json
+
 from ultrakb import frontmatter
 from ultrakb.agent.page_response import PageResponseError, load_protocol_json, parse_page
+from ultrakb.compilation_report import active_validation_mode, report_diagnostic
 from ultrakb.content_blocks import markdown_layout
+from ultrakb.validation_policy import (
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 
 def _literal_blocks(parts: list[str]) -> Counter[str]:
@@ -36,6 +47,7 @@ class PageUpdate:
         allow_metadata: bool = True,
         source_ranges: tuple[str, ...] | None = None,
         preserved_fragments: tuple[str, ...] = (),
+        policy: ValidationMode | str | None = None,
     ) -> None:
         self.original = original
         self.known_targets = known_targets
@@ -44,6 +56,9 @@ class PageUpdate:
         self.allow_metadata = allow_metadata
         self.source_ranges = source_ranges
         self.preserved_fragments = preserved_fragments
+        self.policy: ValidationMode | None = (
+            parse_validation_mode(policy) if policy is not None else None
+        )
         self.digest = hashlib.sha256(original.encode("utf-8")).hexdigest()
         parts = frontmatter.split(original)
         self.body = parts[1] if parts else original
@@ -148,8 +163,200 @@ class PageUpdate:
                 "page_update_stale", "The captured page changed during generation"
             )
 
-    def apply(self, response: str, *, current: str) -> dict | UnchangedPage:
+    def _safe_append_fallback(
+        self,
+        response: str,
+        *,
+        parsed: dict | None = None,
+        source_label: str | None = None,
+        reason: str = "块级更新校验失败",
+    ) -> dict | UnchangedPage:
+        """Preserve the captured human body verbatim and append extracted new material."""
+        extracted_parts: list[str] = []
+        if isinstance(parsed, dict):
+            raw_edits = parsed.get("edits")
+            if isinstance(raw_edits, list):
+                for edit in raw_edits:
+                    if (
+                        isinstance(edit, dict)
+                        and edit.get("operation") != "delete"
+                        and isinstance(edit.get("content"), str)
+                        and edit["content"].strip()
+                    ):
+                        extracted_parts.append(edit["content"].strip())
+            if not extracted_parts:
+                for key in ("content", "text", "summary"):
+                    candidate = parsed.get(key)
+                    if isinstance(candidate, str) and candidate.strip():
+                        extracted_parts.append(candidate.strip())
+                        break
+        else:
+            cleaned = response.strip()
+            if cleaned.startswith("```"):
+                cleaned = cleaned.partition("\n")[2]
+                if cleaned.rstrip().endswith("```"):
+                    cleaned = cleaned.rstrip()[:-3]
+                cleaned = cleaned.strip()
+            if cleaned and not cleaned.startswith("{"):
+                extracted_parts.append(cleaned)
+
+        addition = "\n\n".join(extracted_parts).strip()
+        if not addition:
+            report_diagnostic(
+                DiagnosticItem(
+                    code="page_update_fallback_unchanged",
+                    severity=ValidationSeverity.SOFT_WARNING,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message=f"{reason}且未提取到有效补充内容，已保留原人工正文不变",
+                    repair_action="preserve_original_unchanged",
+                )
+            )
+            return UnchangedPage(
+                self.digest,
+                "Fallback preserved original page because update payload had no usable additions",
+            )
+        # Close any unclosed fenced code block in the addition so it cannot swallow later text.
+        fence_lines = re.findall(r"^[ \t]*(`{3,}|~{3,})", addition, re.MULTILINE)
+        if len(fence_lines) % 2 == 1:
+            addition = addition + "\n```"
+        if self.known_targets is not None:
+            from ultrakb.lint import strip_ghost_wikilinks
+
+            addition = strip_ghost_wikilinks(addition, self.known_targets)[0]
+        newline = "\r\n" if "\r\n" in self.body else "\n"
+        heading = f"## 补充来源（{source_label}）" if source_label else "## 补充更新"
+        merged_body = (
+            self.body.rstrip("\r\n")
+            + f"{newline}{newline}{heading}{newline}{newline}"
+            + addition.replace("\r\n", "\n").replace("\n", newline)
+            + newline
+        )
+        description = self.request()["description"]
+        if (
+            isinstance(parsed, dict)
+            and isinstance(parsed.get("description"), str)
+            and self.allow_metadata
+        ):
+            description = parsed["description"]
+        page: dict = {"description": description, "content": merged_body}
+        if self.source_ranges is not None:
+            raw_ranges = parsed.get("source_ranges") if isinstance(parsed, dict) else None
+            valid_ranges = (
+                [r for r in raw_ranges if isinstance(r, str) and r in self.source_ranges]
+                if isinstance(raw_ranges, list)
+                else []
+            )
+            page["source_ranges"] = list(dict.fromkeys(valid_ranges))
+        report_diagnostic(
+            DiagnosticItem(
+                code="page_update_safe_append_fallback",
+                severity=ValidationSeverity.AUTO_REPAIRED,
+                stage=PipelineStage.COMPILING_PAGES.value,
+                message=f"{reason}，已安全回退为保留原人工正文并追加新来源小节",
+                repair_action="preserve_body_and_append_section",
+            )
+        )
+        return page
+
+    def apply(
+        self,
+        response: str,
+        *,
+        current: str,
+        policy: ValidationMode | str | None = None,
+        source_label: str | None = None,
+    ) -> dict | UnchangedPage:
         self.require_current(current)
+        mode = (
+            parse_validation_mode(policy)
+            if policy is not None
+            else (
+                self.policy
+                if self.policy is not None
+                else active_validation_mode(ValidationMode.LENIENT)
+            )
+        )
+        if mode is ValidationMode.STRICT:
+            return self._apply_strict(response)
+        cleaned = response.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.partition("\n")[2]
+            if cleaned.rstrip().endswith("```"):
+                cleaned = cleaned.rstrip()[:-3]
+            cleaned = cleaned.strip()
+        parsed_obj: dict | None = None
+        try:
+            candidate = load_protocol_json(cleaned)
+        except ValueError:
+            candidate = (
+                repair_json(cleaned, return_objects=True) if cleaned.startswith("{") else None
+            )
+        if isinstance(candidate, dict):
+            parsed_obj = candidate
+            if parsed_obj.get("status") == "unchanged":
+                reason = parsed_obj.get("reason")
+                if not isinstance(reason, str) or not reason.strip():
+                    reason = "No changes required"
+                return UnchangedPage(self.digest, reason)
+            # Sanitize minor drift before trying exact block application.
+            normalized = dict(parsed_obj)
+            if normalized.get("base_sha256") != self.digest:
+                normalized["base_sha256"] = self.digest
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="page_update_base_hash_repaired",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.COMPILING_PAGES.value,
+                        message="块级更新缺少或偏离 base_sha256，已基于当前页面快照对齐",
+                        repair_action="aligned_base_sha256",
+                    )
+                )
+            allowed_keys = {
+                "status",
+                "base_sha256",
+                "description",
+                "type",
+                "edits",
+                "source_ranges",
+            }
+            extra_keys = set(normalized) - allowed_keys
+            for key in extra_keys:
+                normalized.pop(key, None)
+            if self.source_ranges is not None:
+                raw_ranges = normalized.get("source_ranges")
+                if isinstance(raw_ranges, list):
+                    normalized["source_ranges"] = list(
+                        dict.fromkeys(
+                            r for r in raw_ranges if isinstance(r, str) and r in self.source_ranges
+                        )
+                    )
+                else:
+                    normalized["source_ranges"] = []
+            if "type" in normalized and self.allowed_types is not None:
+                if not isinstance(normalized["type"], str):
+                    normalized.pop("type", None)
+                else:
+                    lowered = normalized["type"].strip().lower()
+                    if (
+                        lowered not in self.allowed_types
+                        and lowered != self.request()["type"].strip().lower()
+                    ):
+                        normalized["type"] = (
+                            "other" if "other" in self.allowed_types else self.request()["type"]
+                        )
+            try:
+                return self._apply_strict(json.dumps(normalized, ensure_ascii=False))
+            except PageResponseError as error:
+                if error.code == "page_update_stale":
+                    raise
+                return self._safe_append_fallback(
+                    response, parsed=parsed_obj, source_label=source_label, reason=str(error)
+                )
+        return self._safe_append_fallback(
+            response, parsed=None, source_label=source_label, reason="块级更新响应非有效 JSON"
+        )
+
+    def _apply_strict(self, response: str) -> dict | UnchangedPage:
         try:
             obj = load_protocol_json(
                 response.strip().removeprefix("```json").removesuffix("```").strip()

@@ -5,6 +5,7 @@ from contextdb.core.schema import SCHEMA as CONDB_SCHEMA
 from .artifact_schema import ARTIFACT_SCHEMA
 from .compile_schema import COMPILE_SCHEMA
 from .conversation_schema import CONVERSATION_SCHEMA
+from .diagnostics_schema import DIAGNOSTICS_SCHEMA
 from .discovery_schema import DISCOVERY_SCHEMA
 from .execution_schema import EXECUTION_SCHEMA
 from .generation_schema import GENERATION_SCHEMA
@@ -276,4 +277,5 @@ SCHEMA = (
     + IMPORT_CANDIDATE_SCHEMA
     + DISCOVERY_SCHEMA
     + RECOGNITION_SCHEMA
+    + DIAGNOSTICS_SCHEMA
 )

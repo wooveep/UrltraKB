@@ -24,10 +24,16 @@ from ultrakb.storage.schema import SCHEMA
 
 FORMAT = "ultrakb.context-kb"
 FORMAT_VERSION = 2
-SCHEMA_VERSION = 40
+SCHEMA_VERSION = 41
 WRITER_VERSION = 2
 CAPABILITIES = frozenset(
-    {"cas-v1", "independent-commits-v1", "condb-tree-scope-v2", "pdf-recognition-v1"}
+    {
+        "cas-v1",
+        "independent-commits-v1",
+        "condb-tree-scope-v2",
+        "pdf-recognition-v1",
+        "ingest-diagnostics-v1",
+    }
 )
 BUSY_TIMEOUT_MS = 2_000
 
@@ -104,7 +110,9 @@ def _validate(connection: sqlite3.Connection, expected=None, *, allow_predecesso
             raise ValueError("Missing format identity")
         name, version, schema, writer, encoded, kb_id, generation = row
         capabilities = json.loads(encoded)
-        predecessor = allow_predecessor and schema == 39 and writer == 1
+        predecessor = allow_predecessor and (
+            (schema == 39 and writer == 1) or (schema == 40 and writer == 2)
+        )
         if (
             name != FORMAT
             or type(version) is not int
@@ -125,10 +133,13 @@ def _validate(connection: sqlite3.Connection, expected=None, *, allow_predecesso
         ):
             raise ValueError("Unsupported format, schema, writer or capabilities")
         if predecessor:
-            from .upgrade import PREDECESSOR_CAPABILITIES, PREDECESSOR_SCHEMA_DIGEST, schema_digest
+            from .upgrade import PREDECESSOR_SCHEMAS, schema_digest
 
-            if set(capabilities) != PREDECESSOR_CAPABILITIES or (
-                schema_digest(connection) != PREDECESSOR_SCHEMA_DIGEST
+            expected_writer, expected_caps, expected_digest = PREDECESSOR_SCHEMAS[schema]
+            if (
+                writer != expected_writer
+                or set(capabilities) != expected_caps
+                or schema_digest(connection) != expected_digest
             ):
                 raise ValueError("Unsupported predecessor shape")
         identity = DatabaseIdentity(kb_id, generation)

@@ -6,6 +6,16 @@ import re
 
 from json_repair import repair_json
 
+from ultrakb.compilation_report import report_diagnostic
+from ultrakb.validation_policy import (
+    DiagnosticItem,
+    PipelineStage,
+    SuggestedAction,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
+
 
 class PageResponseError(ValueError):
     def __init__(self, code: str, detail: str, *, field_errors: tuple[dict, ...] = ()):
@@ -218,76 +228,307 @@ def page_repair_message(
     }
 
 
-def parse_summary(
-    text: str, expected_sections: tuple[str, ...], *, protocol: str | None = None
+def _strip_code_fences(text: str) -> tuple[str, bool]:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        body = cleaned.partition("\n")[2]
+        if body.rstrip().endswith("```"):
+            body = body.rstrip()[:-3]
+        return body.strip(), True
+    match = re.search(r"```(?:json)?\s*\n([\s\S]*?)\n```", cleaned)
+    if match:
+        return match.group(1).strip(), True
+    return cleaned, False
+
+
+def _derive_description(text: str) -> str:
+    for line in text.splitlines():
+        stripped = line.strip().lstrip("#").strip()
+        if stripped:
+            return stripped[:120]
+    return ""
+
+
+def _plaintext_summary_fallback(
+    cleaned: str, expected_sections: tuple[str, ...], protocol: str
 ) -> dict:
-    """Accept only the declared, complete JSON protocol; never invent missing bytes."""
-    try:
-        value = load_protocol_json(text)
-    except ValueError as error:
-        raise PageResponseError("summary_invalid_json", str(error)) from error
-    if protocol is None:
-        referenced = (
-            isinstance(value, dict)
-            and isinstance(value.get("sections"), list)
-            and any(
-                isinstance(section, dict) and "parts" in section for section in value["sections"]
+    report_diagnostic(
+        DiagnosticItem(
+            code="summary_plaintext_fallback",
+            severity=ValidationSeverity.SOFT_WARNING,
+            stage=PipelineStage.COMPILING_SUMMARY.value,
+            message="Summary 响应 JSON 解析失败，已安全降级为纯文本摘要",
+            repair_action="fallback_plaintext_summary",
+            recoverable=False,
+            suggested_action=SuggestedAction.NONE.value,
+        )
+    )
+    description = _derive_description(cleaned) or "Document summary"
+    if protocol == "summary-page-json":
+        return {"description": description, "content": cleaned}
+    section_ids = expected_sections or ("section-1",)
+    if protocol == "summary-parts-json":
+        return {
+            "description": description,
+            "sections": [
+                {
+                    "id": section_ids[0],
+                    "parts": [{"kind": "prose", "text": cleaned, "refs": []}],
+                }
+            ],
+        }
+    return {
+        "description": description,
+        "sections": [{"id": section_ids[0], "content": cleaned}],
+    }
+
+
+def parse_summary(
+    text: str,
+    expected_sections: tuple[str, ...],
+    *,
+    protocol: str | None = None,
+    policy: ValidationMode | str = ValidationMode.LENIENT,
+) -> dict:
+    """Parse a structured summary response under strict or lenient validation."""
+    mode = parse_validation_mode(policy)
+    if mode is ValidationMode.STRICT:
+        try:
+            value = load_protocol_json(text)
+        except ValueError as error:
+            raise PageResponseError("summary_invalid_json", str(error)) from error
+        if protocol is None:
+            referenced = (
+                isinstance(value, dict)
+                and isinstance(value.get("sections"), list)
+                and any(
+                    isinstance(section, dict) and "parts" in section
+                    for section in value["sections"]
+                )
+            )
+            protocol = "summary-parts-json" if referenced else "summary-json"
+        return _validate_summary(value, protocol, expected_sections, policy=ValidationMode.STRICT)
+
+    cleaned, stripped = _strip_code_fences(text)
+    if not cleaned:
+        raise PageResponseError("page_empty_response", "No summary response was returned")
+    if stripped:
+        report_diagnostic(
+            DiagnosticItem(
+                code="summary_code_fence_stripped",
+                severity=ValidationSeverity.AUTO_REPAIRED,
+                stage=PipelineStage.COMPILING_SUMMARY.value,
+                message="已自动剥离 Summary 响应的 Markdown 代码围栏",
+                repair_action="stripped_code_fence",
             )
         )
-        protocol = "summary-parts-json" if referenced else "summary-json"
-    return _validate_summary(value, protocol, expected_sections)
+    value = None
+    try:
+        value = load_protocol_json(cleaned)
+    except DuplicateJSONField:
+        value = json.loads(cleaned)
+        report_diagnostic(
+            DiagnosticItem(
+                code="summary_duplicate_field_repaired",
+                severity=ValidationSeverity.AUTO_REPAIRED,
+                stage=PipelineStage.COMPILING_SUMMARY.value,
+                message="Summary JSON 包含重复键，已保留最后值并继续",
+                repair_action="accepted_last_duplicate_key",
+            )
+        )
+    except ValueError:
+        if cleaned.startswith(("{", "[")):
+            repaired = repair_json(cleaned, return_objects=True)
+            if isinstance(repaired, dict) and repaired:
+                value = repaired
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="summary_json_repaired",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.COMPILING_SUMMARY.value,
+                        message="Summary JSON 存在语法瑕疵，已通过 json_repair 自动修复",
+                        repair_action="json_repair",
+                    )
+                )
+    if isinstance(value, dict):
+        detected = protocol
+        if detected is None:
+            referenced = isinstance(value.get("sections"), list) and any(
+                isinstance(section, dict) and "parts" in section for section in value["sections"]
+            )
+            detected = "summary-parts-json" if referenced else "summary-json"
+        try:
+            return _validate_summary(
+                value, detected, expected_sections, policy=ValidationMode.LENIENT
+            )
+        except PageResponseError:
+            return _plaintext_summary_fallback(cleaned, expected_sections, detected)
+    return _plaintext_summary_fallback(cleaned, expected_sections, protocol or "summary-json")
 
 
-def _validate_summary(value, protocol: str, expected_sections: tuple[str, ...] = ()) -> dict:
+def _validate_summary(
+    value,
+    protocol: str,
+    expected_sections: tuple[str, ...] = (),
+    *,
+    policy: ValidationMode | str = ValidationMode.LENIENT,
+) -> dict:
     from ultrakb.agent.summary_protocol import SummaryViolation, summary_protocol
 
     try:
-        return summary_protocol(protocol).validate(value, expected_sections)
+        return summary_protocol(protocol).validate(value, expected_sections, policy=policy)
     except SummaryViolation as error:
         raise PageResponseError(error.code, str(error), field_errors=error.fields) from error
 
 
-def parse_page(text: str, *, strict: bool = False) -> dict:
+def _plaintext_page_fallback(cleaned: str) -> dict:
+    report_diagnostic(
+        DiagnosticItem(
+            code="page_plaintext_fallback",
+            severity=ValidationSeverity.SOFT_WARNING,
+            stage=PipelineStage.COMPILING_PAGES.value,
+            message="页面响应 JSON 解析失败，已安全降级为纯文本正文",
+            repair_action="fallback_plaintext_page",
+            recoverable=False,
+            suggested_action=SuggestedAction.NONE.value,
+        )
+    )
+    return {"description": _derive_description(cleaned), "content": cleaned}
+
+
+def parse_page(
+    text: str, *, strict: bool = False, policy: ValidationMode | str | None = None
+) -> dict:
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else (ValidationMode.STRICT if strict else ValidationMode.LENIENT)
+    )
     cleaned = text.strip()
     if not cleaned:
         raise PageResponseError("page_empty_response", "No page response was returned")
-    if cleaned.startswith("```"):
-        if strict:
-            raise PageResponseError("summary_invalid_json", "Return JSON without code fences")
-        cleaned = cleaned.partition("\n")[2].removesuffix("```").strip()
-    try:
-        parsed = load_protocol_json(cleaned)
-    except DuplicateJSONField as error:
-        code = "summary_invalid_json" if strict else "page_duplicate_field"
-        raise PageResponseError(code, str(error)) from error
-    except ValueError as error:
-        if strict:
-            raise PageResponseError("summary_invalid_json", str(error)) from error
-        if "Unterminated string" in str(error):
-            raise PageResponseError("page_truncated_json", "Unterminated JSON string") from error
+
+    if mode is ValidationMode.STRICT:
+        if cleaned.startswith("```"):
+            if strict:
+                raise PageResponseError("summary_invalid_json", "Return JSON without code fences")
+            cleaned = cleaned.partition("\n")[2].removesuffix("```").strip()
         try:
-            _reject_ambiguous_repair(cleaned)
-        except DuplicateJSONField as duplicate:
-            raise PageResponseError("page_duplicate_field", str(duplicate)) from duplicate
-        parsed = repair_json(cleaned, return_objects=True)
-    if strict:
-        return _validate_summary(parsed, "summary-page-json")
-    if isinstance(parsed, list):
-        if len(parsed) > 1:
-            raise PageResponseError(
-                "page_multiple_objects", "Expected one page object, got multiple objects"
-            )
-        if len(parsed) != 1 or not isinstance(parsed[0], dict):
+            parsed = load_protocol_json(cleaned)
+        except DuplicateJSONField as error:
+            code = "summary_invalid_json" if strict else "page_duplicate_field"
+            raise PageResponseError(code, str(error)) from error
+        except ValueError as error:
+            if strict:
+                raise PageResponseError("summary_invalid_json", str(error)) from error
+            if "Unterminated string" in str(error):
+                raise PageResponseError(
+                    "page_truncated_json", "Unterminated JSON string"
+                ) from error
+            try:
+                _reject_ambiguous_repair(cleaned)
+            except DuplicateJSONField as duplicate:
+                raise PageResponseError("page_duplicate_field", str(duplicate)) from duplicate
+            parsed = repair_json(cleaned, return_objects=True)
+        if strict:
+            return _validate_summary(parsed, "summary-page-json", policy=ValidationMode.STRICT)
+        if isinstance(parsed, list):
+            if len(parsed) > 1:
+                raise PageResponseError(
+                    "page_multiple_objects", "Expected one page object, got multiple objects"
+                )
+            if len(parsed) != 1 or not isinstance(parsed[0], dict):
+                raise PageResponseError("page_wrong_shape", "Expected one JSON page object")
+            parsed = parsed[0]
+        if not isinstance(parsed, dict):
             raise PageResponseError("page_wrong_shape", "Expected one JSON page object")
-        parsed = parsed[0]
-    if not isinstance(parsed, dict):
-        raise PageResponseError("page_wrong_shape", "Expected one JSON page object")
-    for key in ("description", "content", "type"):
-        if key in parsed and not isinstance(parsed[key], str):
-            raise PageResponseError("page_wrong_field_type", f"{key} must be a string")
-    if not parsed.get("content", "").strip():
-        raise PageResponseError("page_empty_content", "The page content is empty")
-    return parsed
+        for key in ("description", "content", "type"):
+            if key in parsed and not isinstance(parsed[key], str):
+                raise PageResponseError("page_wrong_field_type", f"{key} must be a string")
+        if not parsed.get("content", "").strip():
+            raise PageResponseError("page_empty_content", "The page content is empty")
+        return parsed
+
+    # Lenient mode: strip fences, repair JSON, ignore unknown fields, fallback to plain text.
+    unwrapped, stripped = _strip_code_fences(cleaned)
+    if not unwrapped:
+        raise PageResponseError("page_empty_response", "No page response was returned")
+    if stripped:
+        report_diagnostic(
+            DiagnosticItem(
+                code="page_code_fence_stripped",
+                severity=ValidationSeverity.AUTO_REPAIRED,
+                stage=PipelineStage.COMPILING_PAGES.value,
+                message="已自动剥离页面响应的代码围栏",
+                repair_action="stripped_code_fence",
+            )
+        )
+    parsed = None
+    try:
+        parsed = load_protocol_json(unwrapped)
+    except DuplicateJSONField:
+        parsed = json.loads(unwrapped)
+        report_diagnostic(
+            DiagnosticItem(
+                code="page_duplicate_field_repaired",
+                severity=ValidationSeverity.AUTO_REPAIRED,
+                stage=PipelineStage.COMPILING_PAGES.value,
+                message="页面 JSON 包含重复字段，已保留最后值",
+                repair_action="accepted_last_duplicate_key",
+            )
+        )
+    except ValueError:
+        if unwrapped.startswith(("{", "[")):
+            candidate = repair_json(unwrapped, return_objects=True)
+            if isinstance(candidate, (dict, list)) and candidate:
+                parsed = candidate
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="page_json_repaired",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.COMPILING_PAGES.value,
+                        message="页面 JSON 存在格式偏差，已通过 json_repair 自动修复",
+                        repair_action="json_repair",
+                    )
+                )
+    if isinstance(parsed, list):
+        first_dict = next((item for item in parsed if isinstance(item, dict)), None)
+        if first_dict is not None:
+            parsed = first_dict
+            report_diagnostic(
+                DiagnosticItem(
+                    code="page_array_unwrapped",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_PAGES.value,
+                    message="页面响应返回 JSON 数组，已自动提取首个页面对象",
+                    repair_action="unwrapped_first_page_object",
+                )
+            )
+    if isinstance(parsed, dict):
+        result = dict(parsed)
+        raw_desc = result.get("description", "")
+        if not isinstance(raw_desc, str):
+            result["description"] = "" if raw_desc is None else str(raw_desc)
+        if "type" in result and not isinstance(result["type"], str):
+            result.pop("type", None)
+        content = result.get("content")
+        if not isinstance(content, str) or not content.strip():
+            for alt in ("text", "body", "summary"):
+                if isinstance(result.get(alt), str) and result[alt].strip():
+                    content = result[alt]
+                    result["content"] = content
+                    break
+        if isinstance(content, str) and content.strip():
+            if strict:
+                # Filter to summary-page-json keys when strict schema was requested in lenient mode.
+                return {
+                    "description": result.get("description", ""),
+                    "content": content,
+                }
+            return result
+        if not stripped and unwrapped.startswith("{"):
+            raise PageResponseError("page_empty_content", "The page content is empty")
+    return _plaintext_page_fallback(unwrapped)
 
 
 def page_fields(raw: str) -> tuple[str, str, dict | None]:

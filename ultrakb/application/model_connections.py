@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import threading
@@ -26,9 +27,22 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ultrakb import config
 from ultrakb.application.connection_failures import connection_failure, failure_for_code
+from ultrakb.compilation_report import report_compile_issue, report_diagnostic
 from ultrakb.config import LlmCredentialBundle
 from ultrakb.config_state import ConfigSnapshot
 from ultrakb.locks import atomic_write_json, atomic_write_text, file_write_lock
+from ultrakb.validation_policy import (
+    DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    SuggestedAction,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
+
+logger = logging.getLogger(__name__)
 
 CAPABILITIES = ("文本响应", "一次工具调用及结果回读")
 _RUNNING: set[str] = set()
@@ -143,7 +157,18 @@ def _from_values(values: dict) -> Connection:
                 )
             )
         except (ValueError, OSError):
-            capacity_reason = "模型容量未确认；AI 处理开始前需要配置当前服务的容量。"
+            mode = parse_validation_mode(
+                effective.get("validation_mode"), default=DEFAULT_VALIDATION_MODE
+            )
+            if mode is ValidationMode.STRICT:
+                capacity_reason = "模型容量未确认；AI 处理开始前需要配置当前服务的容量。"
+            else:
+                window = effective.get(
+                    "conservative_context_window", DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+                )
+                capacity_reason = (
+                    f"模型容量未显式配置；宽松模式将使用保守默认窗口（{window} tokens）估算。"
+                )
     sources = {"model": values["sources"].get("model", "default"), **origins}
     generation = effective.get("role_generation") or {}
     # SDK/workload credentials are part of the actual connection as well. The
@@ -296,10 +321,41 @@ class ConnectionRequired(ValueError):
     """A desktop operation needs setup for its actual leased configuration."""
 
 
-def require_verified_connection(snapshot: ConfigSnapshot) -> None:
+def require_verified_connection(
+    snapshot: ConfigSnapshot,
+    *,
+    policy: ValidationMode | str | None = None,
+) -> DiagnosticItem | None:
+    effective = snapshot.values().get("effective", {})
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else parse_validation_mode(
+            effective.get("validation_mode"), default=DEFAULT_VALIDATION_MODE
+        )
+    )
     state = connection_state(connection_from_snapshot(snapshot))
-    if state.state != "passed":
-        raise ConnectionRequired("实际连接尚未验证或已改变；请完成设置并重新提交原操作。")
+    if state.state == "passed":
+        return None
+    if mode is ValidationMode.STRICT or state.state == "missing":
+        raise ConnectionRequired(
+            state.message
+            if state.state == "missing"
+            else "实际连接尚未验证或已改变；请完成设置并重新提交原操作。"
+        )
+    diagnostic = DiagnosticItem(
+        code="connection_unverified",
+        severity=ValidationSeverity.SOFT_WARNING,
+        stage=PipelineStage.ACQUIRING.value,
+        message=f"模型连接（{state.model}）尚未完成连通探针，宽松模式下仅发软告警并继续执行",
+        repair_action=None,
+        recoverable=False,
+        suggested_action=SuggestedAction.NONE.value,
+    )
+    logger.warning("Proceeding with unverified model connection in lenient mode: %s", state.model)
+    report_compile_issue("connection_unverified")
+    report_diagnostic(diagnostic)
+    return diagnostic
 
 
 async def _probe(connection: Connection, cancelled: Callable[[], bool], timeout: float) -> None:

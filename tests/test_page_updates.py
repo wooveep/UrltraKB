@@ -4,6 +4,15 @@ import json
 
 import pytest
 
+from ultrakb.compilation_report import collect_compile_report
+from ultrakb.validation_policy import ValidationMode
+
+
+@pytest.fixture(autouse=True)
+def _strict_update_contract():
+    with collect_compile_report(policy=ValidationMode.STRICT):
+        yield
+
 
 def test_explicit_unchanged_result_keeps_the_captured_page():
     from ultrakb.agent.page_updates import PageUpdate, UnchangedPage

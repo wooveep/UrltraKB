@@ -103,9 +103,12 @@ def plan_runtime(tmp_path):
 
 
 def receive_plan(runtime, **options):
+    from ultrakb.validation_policy import ValidationMode
+
     options.setdefault("existing", {"concepts": set(), "entities": set()})
     options.setdefault("entity_types", frozenset({"product", "other"}))
     options.setdefault("sanitize", str.lower)
+    options.setdefault("policy", ValidationMode.STRICT)
     request_digest = options.pop("request_digest", PLAN_DIGEST)
     with runtime.executor.activate():
         return request_compile_plan(

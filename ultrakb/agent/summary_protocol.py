@@ -13,6 +13,15 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError
 
+from ultrakb.compilation_report import report_diagnostic
+from ultrakb.validation_policy import (
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
+
 NonemptyText = Annotated[str, Field(strict=True, pattern=r"\S")]
 
 
@@ -197,7 +206,297 @@ class SummaryProtocol:
             "both strings, with nonempty content. Do not add type or other fields. "
         )
 
-    def validate(self, value, expected_sections: tuple[str, ...] = ()) -> dict:
+    def validate(
+        self,
+        value,
+        expected_sections: tuple[str, ...] = (),
+        *,
+        policy: ValidationMode | str = ValidationMode.LENIENT,
+    ) -> dict:
+        mode = parse_validation_mode(policy)
+        if mode is ValidationMode.LENIENT:
+            return self._validate_lenient(value, expected_sections)
+        return self._validate_strict(value, expected_sections)
+
+    def _validate_lenient(self, value, expected_sections: tuple[str, ...] = ()) -> dict:
+        if not isinstance(value, dict):
+            raise SummaryViolation(
+                "summary_invalid_shape",
+                "Expected JSON object for summary",
+                (
+                    {
+                        "path": "$",
+                        "expected": "object",
+                        "actual": _type(value),
+                        "rule": "root_object",
+                    },
+                ),
+            )
+        repaired = False
+        if self.name == "summary-page-json":
+            extra = sorted(set(value) - {"description", "content"})
+            if extra:
+                repaired = True
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="summary_extra_fields_ignored",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.COMPILING_SUMMARY.value,
+                        message=f"忽略页面摘要多余字段：{', '.join(extra)}",
+                        repair_action="ignored_extra_fields",
+                    )
+                )
+            raw_desc = value.get("description", "")
+            description = (
+                raw_desc
+                if isinstance(raw_desc, str)
+                else ("" if raw_desc is None else str(raw_desc))
+            )
+            raw_content = value.get("content")
+            if not isinstance(raw_content, str) or not raw_content.strip():
+                for alt in ("summary", "text", "body"):
+                    candidate = value.get(alt)
+                    if isinstance(candidate, str) and candidate.strip():
+                        raw_content = candidate
+                        repaired = True
+                        break
+                if (not isinstance(raw_content, str) or not raw_content.strip()) and isinstance(
+                    value.get("sections"), list
+                ):
+                    joined = "\n\n".join(
+                        sec.get("content", "")
+                        for sec in value["sections"]
+                        if isinstance(sec, dict) and isinstance(sec.get("content"), str)
+                    ).strip()
+                    if joined:
+                        raw_content = joined
+                        repaired = True
+            if not isinstance(raw_content, str) or not raw_content.strip():
+                raise SummaryViolation(
+                    "page_empty_content",
+                    "Expected description and content; $.content: expected nonempty string",
+                    (
+                        {
+                            "path": "$.content",
+                            "expected": "nonempty string",
+                            "actual": _type(raw_content),
+                            "rule": "page_content",
+                        },
+                    ),
+                )
+            if repaired:
+                report_diagnostic(
+                    DiagnosticItem(
+                        code="summary_shape_repaired",
+                        severity=ValidationSeverity.AUTO_REPAIRED,
+                        stage=PipelineStage.COMPILING_SUMMARY.value,
+                        message="已自动修复页面摘要响应结构",
+                        repair_action="normalized_summary_page_fields",
+                    )
+                )
+            return {"description": description, "content": raw_content}
+
+        # summary-json or summary-parts-json
+        extra_root = sorted(set(value) - {"description", "sections"})
+        if extra_root:
+            repaired = True
+            report_diagnostic(
+                DiagnosticItem(
+                    code="summary_extra_fields_ignored",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_SUMMARY.value,
+                    message=f"忽略分段摘要多余字段：{', '.join(extra_root)}",
+                    repair_action="ignored_extra_fields",
+                )
+            )
+        raw_desc = value.get("description")
+        description = (
+            raw_desc.strip()
+            if isinstance(raw_desc, str) and raw_desc.strip()
+            else (str(raw_desc).strip() if raw_desc is not None and str(raw_desc).strip() else "")
+        )
+        raw_sections = value.get("sections")
+        normalized_sections: list[dict] = []
+        if isinstance(raw_sections, list):
+            for idx, sec in enumerate(raw_sections):
+                if not isinstance(sec, dict):
+                    repaired = True
+                    continue
+                sec_id = sec.get("id")
+                if not isinstance(sec_id, str) or not sec_id.strip():
+                    sec_id = (
+                        expected_sections[idx]
+                        if idx < len(expected_sections)
+                        else f"section-{idx + 1}"
+                    )
+                    repaired = True
+                if self.name == "summary-parts-json":
+                    parts_raw = sec.get("parts")
+                    clean_parts: list[dict] = []
+                    if isinstance(parts_raw, list):
+                        for part in parts_raw:
+                            if not isinstance(part, dict):
+                                repaired = True
+                                continue
+                            kind = part.get("kind")
+                            raw_text = part.get("text", "")
+                            text = raw_text if isinstance(raw_text, str) else str(raw_text or "")
+                            raw_refs = part.get("refs", [])
+                            if isinstance(raw_refs, str):
+                                refs = [raw_refs] if raw_refs.strip() else []
+                                repaired = True
+                            elif isinstance(raw_refs, list):
+                                refs = list(
+                                    dict.fromkeys(
+                                        r for r in raw_refs if isinstance(r, str) and r.strip()
+                                    )
+                                )
+                            else:
+                                refs = []
+                                repaired = True
+                            if kind not in {"prose", "excerpt", "derived_template"}:
+                                kind = "excerpt" if (refs and not text.strip()) else "prose"
+                                repaired = True
+                            if kind == "prose":
+                                if refs:
+                                    refs = []
+                                    repaired = True
+                                if not text.strip():
+                                    repaired = True
+                                    continue
+                            elif kind == "excerpt":
+                                if not refs:
+                                    if text.strip():
+                                        kind = "prose"
+                                        repaired = True
+                                    else:
+                                        repaired = True
+                                        continue
+                                elif text:
+                                    text = ""
+                                    repaired = True
+                            else:  # derived_template
+                                if not text.strip():
+                                    repaired = True
+                                    continue
+                            clean_parts.append({"kind": kind, "text": text, "refs": refs})
+                    if not clean_parts:
+                        fallback_content = sec.get("content") or sec.get("text")
+                        if isinstance(fallback_content, str) and fallback_content.strip():
+                            clean_parts.append(
+                                {"kind": "prose", "text": fallback_content, "refs": []}
+                            )
+                            repaired = True
+                    if clean_parts:
+                        normalized_sections.append({"id": sec_id, "parts": clean_parts})
+                else:
+                    content: object = sec.get("content")
+                    if (not isinstance(content, str) or not content.strip()) and isinstance(
+                        sec.get("parts"), list
+                    ):
+                        content = "\n\n".join(
+                            p.get("text", "")
+                            for p in sec["parts"]
+                            if isinstance(p, dict)
+                            and isinstance(p.get("text"), str)
+                            and p.get("text", "").strip()
+                        )
+                        repaired = True
+                    if not isinstance(content, str) or not content.strip():
+                        alt_text = sec.get("text")
+                        if isinstance(alt_text, str) and alt_text.strip():
+                            content = alt_text
+                            repaired = True
+                    if isinstance(content, str) and content.strip():
+                        normalized_sections.append({"id": sec_id, "content": content})
+        elif isinstance(value.get("content"), str) and value["content"].strip():
+            repaired = True
+            first_id = expected_sections[0] if expected_sections else "section-1"
+            if self.name == "summary-parts-json":
+                normalized_sections.append(
+                    {
+                        "id": first_id,
+                        "parts": [{"kind": "prose", "text": value["content"], "refs": []}],
+                    }
+                )
+            else:
+                normalized_sections.append({"id": first_id, "content": value["content"]})
+
+        if not normalized_sections:
+            raise SummaryViolation(
+                "summary_invalid_sections",
+                "No usable summary sections could be extracted",
+                (
+                    {
+                        "path": "$.sections",
+                        "expected": "nonempty sections",
+                        "actual": "empty",
+                        "rule": "sections_array",
+                    },
+                ),
+            )
+        if not description:
+            first_text = (
+                normalized_sections[0]["parts"][0]["text"]
+                if self.name == "summary-parts-json"
+                else normalized_sections[0]["content"]
+            )
+            first_line = next(
+                (ln.strip("# ").strip() for ln in first_text.splitlines() if ln.strip()),
+                "Document summary",
+            )
+            description = first_line[:120] or "Document summary"
+            repaired = True
+
+        if expected_sections:
+            by_id: dict[str, dict] = {}
+            overflow: list[dict] = []
+            for sec in normalized_sections:
+                sid = sec["id"]
+                if sid in expected_sections:
+                    if sid not in by_id:
+                        by_id[sid] = sec
+                    else:
+                        repaired = True
+                        if self.name == "summary-parts-json":
+                            by_id[sid]["parts"].extend(sec["parts"])
+                        else:
+                            by_id[sid]["content"] = by_id[sid]["content"] + "\n\n" + sec["content"]
+                else:
+                    repaired = True
+                    overflow.append(sec)
+            ordered: list[dict] = []
+            for sid in expected_sections:
+                if sid in by_id:
+                    ordered.append(by_id[sid])
+                elif overflow:
+                    item = overflow.pop(0)
+                    item = {**item, "id": sid}
+                    ordered.append(item)
+                else:
+                    repaired = True
+            if overflow and ordered:
+                target = ordered[-1]
+                for extra_sec in overflow:
+                    if self.name == "summary-parts-json":
+                        target["parts"].extend(extra_sec["parts"])
+                    else:
+                        target["content"] = target["content"] + "\n\n" + extra_sec["content"]
+            if ordered:
+                normalized_sections = ordered
+        if repaired:
+            report_diagnostic(
+                DiagnosticItem(
+                    code="summary_shape_repaired",
+                    severity=ValidationSeverity.AUTO_REPAIRED,
+                    stage=PipelineStage.COMPILING_SUMMARY.value,
+                    message="已自动修复分段摘要响应字段或节区映射",
+                    repair_action="normalized_summary_sections",
+                )
+            )
+        return {"description": description, "sections": normalized_sections}
+
+    def _validate_strict(self, value, expected_sections: tuple[str, ...] = ()) -> dict:
         try:
             decoded = self.model.model_validate(value).model_dump()
         except ValidationError as error:
