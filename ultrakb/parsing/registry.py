@@ -11,6 +11,7 @@ from pathlib import Path
 from ultrakb.parsing.builtin_light import BuiltinLightParser
 from ultrakb.parsing.contracts import (
     DocumentParser,
+    LayoutMode,
     ParsedDocument,
     ParseOptions,
     ParserCapabilities,
@@ -28,10 +29,32 @@ from ultrakb.validation_policy import (
     DiagnosticItem,
     PipelineStage,
     SuggestedAction,
+    ValidationMode,
     ValidationSeverity,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _build_fallback_diagnostic(
+    failed_provider: str,
+    reason: str,
+    target_path: Path,
+    *,
+    actual_provider: str = "builtin_light",
+) -> DiagnosticItem:
+    """Single source of truth for parser fallback AUTO_REPAIRED diagnostics."""
+    destination = "内置轻量解析器" if actual_provider == "builtin_light" else actual_provider
+    return DiagnosticItem(
+        code="parser_fallback_builtin_light",
+        severity=ValidationSeverity.AUTO_REPAIRED,
+        stage=PipelineStage.PARSING.value,
+        message=f"解析器 {failed_provider} 不可用或异常（{reason}），已自动回退至 {destination}",
+        target_path=str(target_path),
+        repair_action="fallback_to_builtin_light",
+        recoverable=True,
+        suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
+    )
 
 
 class ParserRegistry:
@@ -200,8 +223,9 @@ class ParserRegistry:
         if not candidates:
             raise ValueError(f"Unsupported file extension for parsing: {path.suffix!r}")
 
-        fallback_diagnostics: list[DiagnosticItem] = []
+        failures: list[tuple[str, str]] = []
         last_error: Exception | None = None
+        lenient = resolved_options.validation_mode is ValidationMode.LENIENT
 
         for idx, parser in enumerate(candidates):
             pid = parser.capabilities.provider_id
@@ -210,36 +234,52 @@ class ParserRegistry:
             if pid != "builtin_light":
                 ok, reason = parser.is_available(cfg)
                 if not ok:
+                    detail = reason or "未就绪"
                     if target_provider == pid or resolved_options.enable_ocr:
-                        fallback_diagnostics.append(
-                            DiagnosticItem(
-                                code="parser_fallback_builtin_light",
-                                severity=ValidationSeverity.AUTO_REPAIRED,
-                                stage=PipelineStage.PARSING.value,
-                                message=(
-                                    f"解析器 {pid} 不可用（{reason or '未就绪'}），"
-                                    "已自动回退其他可用解析器"
-                                ),
-                                target_path=str(path),
-                                repair_action="fallback_to_builtin_light",
-                                recoverable=True,
-                                suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
+                        failures.append((pid, detail))
+                    if is_last:
+                        if lenient:
+                            recorded = failures or [(pid, detail)]
+                            diags = tuple(
+                                _build_fallback_diagnostic(fp, fr, path) for fp, fr in recorded
                             )
-                        )
+                            return ParsedDocument(
+                                markdown="",
+                                pages=(),
+                                assets=(),
+                                layout_mode=LayoutMode.RETAINED_ONLY,
+                                provider_id="builtin_light",
+                                diagnostics=diags,
+                                metadata={
+                                    "fallback_from": recorded[0][0],
+                                    "fallback_reason": recorded[0][1],
+                                },
+                            )
+                        raise RuntimeError(f"Parser provider {pid} unavailable: {detail}")
                     continue
             try:
                 doc = parser.parse(path, options=resolved_options)
-                if fallback_diagnostics:
+                if failures:
+                    fallback_diagnostics = [
+                        _build_fallback_diagnostic(fp, fr, path, actual_provider=doc.provider_id)
+                        for fp, fr in failures
+                    ]
                     existing_codes = {(d.code, d.message) for d in doc.diagnostics}
                     unique = [
                         d for d in fallback_diagnostics if (d.code, d.message) not in existing_codes
                     ]
-                    if unique:
-                        doc = replace(doc, diagnostics=(*unique, *doc.diagnostics))
+                    metadata = dict(doc.metadata)
+                    metadata.setdefault("fallback_from", failures[0][0])
+                    metadata.setdefault("fallback_reason", failures[0][1])
+                    doc = replace(
+                        doc,
+                        diagnostics=(*unique, *doc.diagnostics) if unique else doc.diagnostics,
+                        metadata=metadata,
+                    )
                 return doc
             except Exception as exc:
                 last_error = exc
-                if pid == "builtin_light" or is_last:
+                if pid == "builtin_light":
                     raise
                 logger.warning(
                     "Parser provider %s raised %s on %s; falling back",
@@ -247,18 +287,25 @@ class ParserRegistry:
                     type(exc).__name__,
                     path.name,
                 )
-                fallback_diagnostics.append(
-                    DiagnosticItem(
-                        code="parser_fallback_builtin_light",
-                        severity=ValidationSeverity.AUTO_REPAIRED,
-                        stage=PipelineStage.PARSING.value,
-                        message=f"解析器 {pid} 异常（{exc}），已自动回退内置轻量解析器",
-                        target_path=str(path),
-                        repair_action="fallback_to_builtin_light",
-                        recoverable=True,
-                        suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
-                    )
-                )
+                failures.append((pid, str(exc)))
+                if is_last:
+                    if lenient:
+                        diags = tuple(
+                            _build_fallback_diagnostic(fp, fr, path) for fp, fr in failures
+                        )
+                        return ParsedDocument(
+                            markdown="",
+                            pages=(),
+                            assets=(),
+                            layout_mode=LayoutMode.RETAINED_ONLY,
+                            provider_id="builtin_light",
+                            diagnostics=diags,
+                            metadata={
+                                "fallback_from": failures[0][0],
+                                "fallback_reason": failures[0][1],
+                            },
+                        )
+                    raise
 
         assert last_error is not None
         raise last_error
@@ -275,19 +322,19 @@ def create_default_parser_registry(
     registry = ParserRegistry(preferred_provider=preferred_provider)
     registry.register(builtin, cfg_map.get("builtin_light"))
     registry.register(
-        LocalLibreOfficeParser(config=cfg_map.get("local_libreoffice"), fallback=builtin),
+        LocalLibreOfficeParser(config=cfg_map.get("local_libreoffice"), pdf_parser=builtin),
         cfg_map.get("local_libreoffice"),
     )
     registry.register(
-        MinerUApiParser(config=cfg_map.get("mineru_api"), fallback=builtin),
+        MinerUApiParser(config=cfg_map.get("mineru_api")),
         cfg_map.get("mineru_api"),
     )
     registry.register(
-        DoclingServeParser(config=cfg_map.get("docling_serve"), fallback=builtin),
+        DoclingServeParser(config=cfg_map.get("docling_serve")),
         cfg_map.get("docling_serve"),
     )
     registry.register(
-        VlmOcrParser(config=cfg_map.get("vlm_ocr"), fallback=builtin),
+        VlmOcrParser(config=cfg_map.get("vlm_ocr")),
         cfg_map.get("vlm_ocr"),
     )
     return registry

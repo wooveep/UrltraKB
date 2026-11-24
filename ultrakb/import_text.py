@@ -7,12 +7,15 @@ usable text can retain their originals and images, without generating knowledge.
 
 from __future__ import annotations
 
+import logging
 import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
+from ultrakb.compilation_report import active_validation_mode, report_diagnostic
+from ultrakb.config import resolve_effective_config, resolve_validation_mode
 from ultrakb.file_digest import hash_file
 from ultrakb.inputs import (
     CNKI_SOURCE_EXTENSIONS,
@@ -21,6 +24,16 @@ from ultrakb.inputs import (
     PreparedInput,
 )
 from ultrakb.pdf_recognition import PDF_RECOGNITION_POLICY, PdfRecognitionError, recognize_pdf
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from ultrakb.workbooks.records import WorkbookSnapshot
@@ -50,6 +63,28 @@ class ImportTextAssessment:
     unavailable: str | None = None
     policy: str = TEXT_CHECK_POLICY
     empty_html: bool = False
+    validation_mode: ValidationMode = DEFAULT_VALIDATION_MODE
+
+
+def _emit_cjk_soft_warning(
+    assessment: ImportTextAssessment, target_path: str | None = None
+) -> None:
+    locations = ", ".join(f.location for f in assessment.findings[:6])
+    message = (
+        f"检测到重复 CJK 字符告警（{assessment.extraction}: {locations}），"
+        "宽松模式下已降级为软告警并继续入库"
+    )
+    logger.warning("%s (target=%s)", message, target_path)
+    report_diagnostic(
+        DiagnosticItem(
+            code="import_text_repeated_cjk_warning",
+            severity=ValidationSeverity.SOFT_WARNING,
+            stage=PipelineStage.PARSING.value,
+            message=message,
+            target_path=target_path,
+            recoverable=False,
+        )
+    )
 
 
 class ImportTextRejected(ValueError):
@@ -108,19 +143,34 @@ def pdf_text_parts(path: Path, *, allow_empty: bool = False) -> list[tuple[str, 
 
 
 def require_pdf_text(
-    path: Path, *, extraction: str = "PDF text layer", allow_empty: bool = False
+    path: Path,
+    *,
+    extraction: str = "PDF text layer",
+    allow_empty: bool = False,
+    policy: ValidationMode | str | None = None,
 ) -> None:
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(DEFAULT_VALIDATION_MODE)
+    )
     try:
         assessment = ImportTextAssessment(
             hash_file(path),
             extraction,
             assess_text_parts(pdf_text_parts(path, allow_empty=allow_empty)),
+            validation_mode=mode,
         )
     except PdfRecognitionError as error:
         raise ImportTextRejected(
-            ImportTextAssessment(hash_file(path), extraction, unavailable=error.reason)
+            ImportTextAssessment(
+                hash_file(path), extraction, unavailable=error.reason, validation_mode=mode
+            )
         ) from error
     if assessment.findings:
+        if mode is ValidationMode.LENIENT:
+            _emit_cjk_soft_warning(assessment, str(path))
+            return
         raise ImportTextRejected(assessment)
 
 
@@ -150,21 +200,32 @@ def _native_body(frozen, extension: str) -> str:
     return apply_image_edits(body, [(r.start, r.end, "") for r in image_references(body)])
 
 
-def require_normalized_text(path: Path) -> None:
+def require_normalized_text(path: Path, *, policy: ValidationMode | str | None = None) -> None:
     """Guard retained inputs before recompilation, including legacy tree text."""
     import json
 
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(DEFAULT_VALIDATION_MODE)
+    )
     if path.suffix.lower() == ".pdf":
-        require_pdf_text(path)
+        require_pdf_text(path, policy=mode)
         return
     text = path.read_text("utf-8")
     parts = (
         _structured_text(json.loads(text)) if path.suffix.lower() == ".json" else [("body", text)]
     )
     assessment = ImportTextAssessment(
-        hash_file(path), "retained normalized text", assess_text_parts(parts)
+        hash_file(path),
+        "retained normalized text",
+        assess_text_parts(parts),
+        validation_mode=mode,
     )
     if assessment.findings:
+        if mode is ValidationMode.LENIENT:
+            _emit_cjk_soft_warning(assessment, str(path))
+            return
         raise ImportTextRejected(assessment)
 
 
@@ -182,8 +243,9 @@ def preflight_import_text(
         raise ValueError("Text preflight input failed its frozen digest check")
     if workbook is not None and workbook.digest != prepared.digest:
         raise ValueError("Text preflight workbook belongs to another original")
+    validation_mode = resolve_validation_mode(resolve_effective_config(kb_dir)[0])
     extension = prepared.source.suffix.lower()
-    cache_key = TEXT_CHECK_POLICY
+    cache_key = f"{TEXT_CHECK_POLICY}:{validation_mode.value}"
     if extension in OFFICE_SOURCE_EXTENSIONS:
         import json
 
@@ -281,6 +343,7 @@ def preflight_import_text(
             prepared.digest,
             extraction,
             unavailable=exc.reason if isinstance(exc, PdfRecognitionError) else type(exc).__name__,
+            validation_mode=validation_mode,
         )
         prepared.text_checks[cache_key] = assessment
         return assessment
@@ -294,6 +357,7 @@ def preflight_import_text(
         if extension not in {".xlsx", ".xls"} and not any(text.strip() for _, text in parts)
         else None,
         empty_html=empty_html,
+        validation_mode=validation_mode,
     )
     prepared.text_checks[cache_key] = assessment
     return assessment
@@ -309,21 +373,29 @@ def retainable_without_text(assessment: ImportTextAssessment) -> bool:
 
 
 def validate_text_preflight(
-    prepared: PreparedInput, assessment: ImportTextAssessment, *, retain_only=False
+    prepared: PreparedInput,
+    assessment: ImportTextAssessment,
+    *,
+    retain_only: bool = False,
+    policy: ValidationMode | str | None = None,
 ) -> None:
     if assessment.digest != prepared.digest or assessment.policy != TEXT_CHECK_POLICY:
         raise ValueError("Text assessment does not match this frozen input and check policy")
     if hash_file(prepared.path) != assessment.digest:
         raise ValueError("Text preflight input changed after extraction")
+    mode = parse_validation_mode(policy) if policy is not None else assessment.validation_mode
     if retain_only and retainable_without_text(assessment):
         return
     if (
-        assessment.findings
-        or assessment.empty_html
+        assessment.empty_html
         or assessment.unavailable == "no_readable_text"
-        or assessment.extraction == "PDF text layer"
-        and assessment.unavailable
+        or (assessment.extraction == "PDF text layer" and assessment.unavailable)
     ):
+        raise ImportTextRejected(assessment)
+    if assessment.findings:
+        if mode is ValidationMode.LENIENT:
+            _emit_cjk_soft_warning(assessment, str(prepared.source))
+            return
         raise ImportTextRejected(assessment)
 
 

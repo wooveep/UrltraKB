@@ -14,14 +14,50 @@ from typing import Iterator
 
 from ultrakb.ingest_result import IngestResult
 from ultrakb.validation_policy import (
+    DEFAULT_ALLOW_PARTIAL_PUBLISH,
+    DEFAULT_ENABLE_LLM_LINK_DISAMBIGUATION,
     DEFAULT_VALIDATION_MODE,
     DiagnosticItem,
     PipelineStage,
     SuggestedAction,
     ValidationMode,
+    ValidationPolicy,
     ValidationSeverity,
     parse_validation_mode,
 )
+
+
+def _resolve_policy_flags(
+    policy: ValidationPolicy | ValidationMode | str | None,
+    *,
+    allow_partial_publish: bool | None = None,
+    enable_llm_link_disambiguation: bool | None = None,
+    fallback: CompileReport | None = None,
+) -> tuple[ValidationMode, bool, bool]:
+    if isinstance(policy, ValidationPolicy):
+        mode = policy.mode
+        base_partial = policy.allow_partial_publish
+        base_disambig = policy.enable_llm_link_disambiguation
+    elif policy is not None:
+        mode = parse_validation_mode(policy)
+        defaults = ValidationPolicy.for_mode(mode)
+        base_partial = defaults.allow_partial_publish
+        base_disambig = defaults.enable_llm_link_disambiguation
+    elif fallback is not None:
+        mode = fallback.policy
+        base_partial = bool(fallback.allow_partial_publish)
+        base_disambig = bool(fallback.enable_llm_link_disambiguation)
+    else:
+        mode = DEFAULT_VALIDATION_MODE
+        base_partial = DEFAULT_ALLOW_PARTIAL_PUBLISH
+        base_disambig = DEFAULT_ENABLE_LLM_LINK_DISAMBIGUATION
+    return (
+        mode,
+        base_partial if allow_partial_publish is None else bool(allow_partial_publish),
+        base_disambig
+        if enable_llm_link_disambiguation is None
+        else bool(enable_llm_link_disambiguation),
+    )
 
 
 @dataclass
@@ -33,12 +69,21 @@ class CompileReport:
     diagnostics: list[DiagnosticItem] = field(default_factory=list)
     deferred_pages: list[str] = field(default_factory=list)
     policy: ValidationMode = DEFAULT_VALIDATION_MODE
+    allow_partial_publish: bool | None = None
+    enable_llm_link_disambiguation: bool | None = None
 
     def __post_init__(self) -> None:
-        self.policy = parse_validation_mode(self.policy)
+        mode, allow_partial, enable_disambig = _resolve_policy_flags(
+            self.policy,
+            allow_partial_publish=self.allow_partial_publish,
+            enable_llm_link_disambiguation=self.enable_llm_link_disambiguation,
+        )
+        self.policy = mode
+        self.allow_partial_publish = allow_partial
+        self.enable_llm_link_disambiguation = enable_disambig
 
     def blocking_unfinished(self) -> tuple[str, ...]:
-        if self.policy is ValidationMode.STRICT:
+        if not self.allow_partial_publish:
             return tuple(dict.fromkeys((*self.unfinished, *self.deferred_pages)))
         return tuple(self.unfinished)
 
@@ -126,12 +171,52 @@ def active_validation_mode(default: ValidationMode = DEFAULT_VALIDATION_MODE) ->
     return report.policy if report is not None else default
 
 
+def active_allow_partial_publish(default: bool | None = None) -> bool:
+    report = _ACTIVE.get()
+    if report is not None and report.allow_partial_publish is not None:
+        return report.allow_partial_publish
+    if default is not None:
+        return default
+    return DEFAULT_ALLOW_PARTIAL_PUBLISH
+
+
+def active_enable_llm_link_disambiguation(default: bool | None = None) -> bool:
+    report = _ACTIVE.get()
+    if report is not None and report.enable_llm_link_disambiguation is not None:
+        return report.enable_llm_link_disambiguation
+    if default is not None:
+        return default
+    return DEFAULT_ENABLE_LLM_LINK_DISAMBIGUATION
+
+
+def active_validation_policy(default: ValidationMode = DEFAULT_VALIDATION_MODE) -> ValidationPolicy:
+    report = _ACTIVE.get()
+    if report is not None:
+        return ValidationPolicy(
+            mode=report.policy,
+            allow_partial_publish=bool(report.allow_partial_publish),
+            enable_llm_link_disambiguation=bool(report.enable_llm_link_disambiguation),
+        )
+    return ValidationPolicy.for_mode(default)
+
+
 @contextmanager
 def collect_compile_report(
-    *, policy: ValidationMode | str | None = None
+    *,
+    policy: ValidationPolicy | ValidationMode | str | None = None,
+    allow_partial_publish: bool | None = None,
+    enable_llm_link_disambiguation: bool | None = None,
 ) -> Iterator[CompileReport]:
-    resolved = parse_validation_mode(policy) if policy is not None else DEFAULT_VALIDATION_MODE
-    report = CompileReport(policy=resolved)
+    mode, allow_partial, enable_disambig = _resolve_policy_flags(
+        policy,
+        allow_partial_publish=allow_partial_publish,
+        enable_llm_link_disambiguation=enable_llm_link_disambiguation,
+    )
+    report = CompileReport(
+        policy=mode,
+        allow_partial_publish=allow_partial,
+        enable_llm_link_disambiguation=enable_disambig,
+    )
     token = _ACTIVE.set(report)
     try:
         yield report
@@ -200,15 +285,25 @@ def compile_repair_count() -> int:
 
 
 @contextmanager
-def compilation_attempt(*, policy: ValidationMode | str | None = None) -> Iterator[CompileReport]:
+def compilation_attempt(
+    *,
+    policy: ValidationPolicy | ValidationMode | str | None = None,
+    allow_partial_publish: bool | None = None,
+    enable_llm_link_disambiguation: bool | None = None,
+) -> Iterator[CompileReport]:
     """Isolate an attempt; only its final outcome is merged into the enclosing receipt."""
     parent = _ACTIVE.get()
-    resolved = (
-        parse_validation_mode(policy)
-        if policy is not None
-        else (parent.policy if parent is not None else DEFAULT_VALIDATION_MODE)
+    mode, allow_partial, enable_disambig = _resolve_policy_flags(
+        policy,
+        allow_partial_publish=allow_partial_publish,
+        enable_llm_link_disambiguation=enable_llm_link_disambiguation,
+        fallback=parent,
     )
-    with collect_compile_report(policy=resolved) as report:
+    with collect_compile_report(
+        policy=mode,
+        allow_partial_publish=allow_partial,
+        enable_llm_link_disambiguation=enable_disambig,
+    ) as report:
         try:
             yield report
             report.require_complete()

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from json_repair import repair_json
 
+from ultrakb.agent._fences import strip_code_fences
 from ultrakb.compilation_report import (
     CompilationIncomplete,
     active_validation_mode,
@@ -533,16 +534,6 @@ def normalize_plan(
     )
 
 
-def _strip_plan_fences(raw: str) -> tuple[str, bool]:
-    cleaned = raw.strip()
-    if cleaned.startswith("```"):
-        body = cleaned.partition("\n")[2]
-        if body.rstrip().endswith("```"):
-            body = body.rstrip()[:-3].strip()
-        return body.strip(), True
-    return cleaned, False
-
-
 def parse_compile_plan(
     raw: str,
     parse: Callable,
@@ -565,7 +556,7 @@ def parse_compile_plan(
     except ValueError as error:
         if mode is ValidationMode.STRICT:
             raise CompilePlanError(str(error), "concept_plan_unparseable") from error
-        cleaned, stripped = _strip_plan_fences(raw)
+        cleaned, stripped = strip_code_fences(raw)
         try:
             parsed = parse(cleaned)
         except ValueError:

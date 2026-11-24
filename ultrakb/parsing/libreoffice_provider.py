@@ -1,10 +1,10 @@
-"""Optional local LibreOffice parser provider with automatic light fallback.
+"""Optional local LibreOffice parser provider.
 
 Detects an installed system ``soffice`` / ``libreoffice`` binary without
-bundling LibreOffice inside the desktop package. If LibreOffice is missing,
-times out, or fails to produce a valid PDF, seamlessly falls back to
-:class:`~ultrakb.parsing.builtin_light.BuiltinLightParser` and records a
-``DiagnosticItem(severity=AUTO_REPAIRED, code="parser_fallback_builtin_light")``.
+bundling LibreOffice inside the desktop package. When LibreOffice is missing,
+disabled, times out, or fails to produce a valid PDF, raises an explicit
+``RuntimeError`` so :class:`~ultrakb.parsing.registry.ParserRegistry` can
+advance along the candidate chain and apply unified fallback diagnostics.
 """
 
 from __future__ import annotations
@@ -24,12 +24,6 @@ from ultrakb.parsing.contracts import (
     ParseOptions,
     ParserCapabilities,
     ParserConfig,
-)
-from ultrakb.validation_policy import (
-    DiagnosticItem,
-    PipelineStage,
-    SuggestedAction,
-    ValidationSeverity,
 )
 
 logger = logging.getLogger(__name__)
@@ -86,10 +80,10 @@ class LocalLibreOfficeParser:
         self,
         *,
         config: ParserConfig | None = None,
-        fallback: BuiltinLightParser | None = None,
+        pdf_parser: BuiltinLightParser | None = None,
     ) -> None:
         self._config = config or ParserConfig(provider_id="local_libreoffice")
-        self._fallback = fallback or BuiltinLightParser()
+        self._pdf_parser = pdf_parser or BuiltinLightParser()
 
     def is_available(self, config: ParserConfig) -> tuple[bool, str | None]:
         if not config.enabled:
@@ -99,42 +93,16 @@ class LocalLibreOfficeParser:
             return False, "未检测到本机 LibreOffice（soffice）可执行文件"
         return True, None
 
-    def _fallback_parse(
-        self,
-        source_path: Path,
-        options: ParseOptions,
-        reason: str,
-    ) -> ParsedDocument:
-        fallback_doc = self._fallback.parse(source_path, options=options)
-        diag = DiagnosticItem(
-            code="parser_fallback_builtin_light",
-            severity=ValidationSeverity.AUTO_REPAIRED,
-            stage=PipelineStage.PARSING.value,
-            message=f"本机 LibreOffice 不可用或转换失败（{reason}），已自动回退内置轻量解析器",
-            target_path=str(source_path),
-            repair_action="fallback_to_builtin_light",
-            recoverable=False,
-            suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
-        )
-        return replace(
-            fallback_doc,
-            diagnostics=(diag, *fallback_doc.diagnostics),
-            metadata={
-                **dict(fallback_doc.metadata),
-                "fallback_from": self.capabilities.provider_id,
-                "fallback_reason": reason,
-            },
-        )
-
     def parse(self, source_path: Path, *, options: ParseOptions) -> ParsedDocument:
         path = Path(source_path)
         if not path.exists() or not path.is_file():
             raise FileNotFoundError(f"Source file not found: {path}")
 
+        if not self._config.enabled:
+            raise RuntimeError("local_libreoffice provider is disabled in configuration")
         binary = detect_libreoffice_binary(self._config.executable_path)
-        if binary is None or not self._config.enabled:
-            reason = "未安装本机 LibreOffice" if binary is None else "已禁用"
-            return self._fallback_parse(path, options, reason)
+        if binary is None:
+            raise RuntimeError("未检测到本机 LibreOffice（soffice）可执行文件")
 
         timeout = options.timeout_seconds or self._config.timeout_seconds
         try:
@@ -163,13 +131,14 @@ class LocalLibreOfficeParser:
                 )
                 if completed.returncode != 0:
                     stderr = (completed.stderr or completed.stdout or "").strip()[:200]
-                    return self._fallback_parse(
-                        path, options, f"exit code {completed.returncode}: {stderr}"
+                    raise RuntimeError(
+                        f"LibreOffice conversion failed (exit code {completed.returncode}): "
+                        f"{stderr}"
                     )
                 pdf_candidates = list(out_dir.glob("*.pdf"))
                 if not pdf_candidates:
-                    return self._fallback_parse(path, options, "未生成 PDF 输出文件")
-                pdf_doc = self._fallback.parse(pdf_candidates[0], options=options)
+                    raise RuntimeError("LibreOffice 未生成 PDF 输出文件")
+                pdf_doc = self._pdf_parser.parse(pdf_candidates[0], options=options)
                 return replace(
                     pdf_doc,
                     provider_id=self.capabilities.provider_id,
@@ -179,11 +148,13 @@ class LocalLibreOfficeParser:
                         "source_extension": path.suffix.lower(),
                     },
                 )
-        except subprocess.TimeoutExpired:
-            return self._fallback_parse(path, options, f"转换超时（>{timeout:.0f}s）")
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"LibreOffice 转换超时（>{timeout:.0f}s）") from exc
+        except RuntimeError:
+            raise
         except Exception as exc:
             logger.warning("LocalLibreOfficeParser failed on %s: %s", path.name, exc)
-            return self._fallback_parse(path, options, str(exc))
+            raise RuntimeError(f"LocalLibreOfficeParser failed: {exc}") from exc
 
 
 __all__ = ["LocalLibreOfficeParser", "detect_libreoffice_binary"]

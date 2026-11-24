@@ -1,10 +1,44 @@
 """Retain existing document conversion outputs without an index package or registry."""
 
+from __future__ import annotations
+
+import logging
+
+from ultrakb.compilation_report import report_diagnostic
 from ultrakb.converter import convert_document
 from ultrakb.execution_capacity import select_execution_mode
 from ultrakb.images import convert_pdf_to_pages
 from ultrakb.locks import atomic_write_json, atomic_write_text
 from ultrakb.source_pages import read_page_selection
+from ultrakb.storage.coordination import storage_stage
+from ultrakb.storage.diagnostics_store import DiagnosticsStore
+
+logger = logging.getLogger(__name__)
+
+
+def _persist_conversion_diagnostics(scope, ready, context, diagnostics) -> None:
+    if not diagnostics:
+        return
+    for item in diagnostics:
+        report_diagnostic(item)
+    try:
+        with storage_stage(scope.kb_dir, scope.knowledge.identity, read_only=True) as db:
+            row = db.connection.execute(
+                "SELECT source_id, target_revision_id FROM ukb_sources WHERE identity = ?",
+                (str(ready.identity),),
+            ).fetchone()
+        if row is None:
+            return
+        source_id, target_revision_id = row[0], row[1]
+        execution = getattr(context, "storage_execution", None)
+        DiagnosticsStore(scope.kb_dir, scope.knowledge.identity).record_diagnostics(
+            source_id,
+            diagnostics,
+            source_revision_id=target_revision_id,
+            execution_id=execution.execution_id if execution is not None else None,
+        )
+    except Exception:
+        logger.warning("Could not persist document conversion diagnostics", exc_info=True)
 
 
 def convert_native_input(
@@ -21,6 +55,7 @@ def convert_native_input(
         office_identity=(policy or {}).get("office"),
         cnki_identity=(policy or {}).get("cnki"),
     )
+    _persist_conversion_diagnostics(scope, ready, context, converted.diagnostics)
     wiki = baseline.directory / "wiki"
     body = wiki / f"sources/{doc_name}.md"
     native = body.with_suffix(".json")
@@ -46,6 +81,11 @@ def convert_native_input(
         atomic_write_json(native, pages)
         atomic_write_text(body, read_page_selection(pages)["content"])
     else:
+        if not native.is_file():
+            atomic_write_json(
+                native,
+                [{"page": 1, "content": body.read_text(encoding="utf-8"), "images": []}],
+            )
         decision = select_execution_mode(
             scope.kb_dir, decision, body, doc_name, scope=private, bundle=bundle
         )

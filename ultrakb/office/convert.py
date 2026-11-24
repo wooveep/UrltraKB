@@ -7,6 +7,8 @@ from typing import Callable
 
 import pymupdf
 
+from ultrakb.compilation_report import report_diagnostic
+from ultrakb.config import resolve_effective_config, resolve_validation_mode
 from ultrakb.locks import atomic_write_json
 from ultrakb.mutation import _copy_file_atomic
 from ultrakb.office.font_observation import observe_fonts
@@ -16,6 +18,42 @@ from ultrakb.office.processes import run_supervised
 from ultrakb.office.records import OfficeConversion, WorkerResult
 from ultrakb.office.runtime import processing_identity, require_runtime
 from ultrakb.office.workspace import office_directory
+from ultrakb.validation_policy import (
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
+
+
+def _check_pdf_header(
+    data: bytes,
+    *,
+    strict: bool,
+    source: Path,
+    diagnostics: list[str],
+    label: str,
+) -> None:
+    if data.startswith(b"%PDF-1.7"):
+        return
+    if not strict and data.startswith(b"%PDF-"):
+        version_line = data[:16].split(b"\n", 1)[0].decode("ascii", errors="replace").strip()
+        diagnostics.append(
+            f"{label} exported {version_line} instead of PDF 1.7; accepted in lenient mode."
+        )
+        report_diagnostic(
+            DiagnosticItem(
+                code="office_non_pdf17_accepted",
+                severity=ValidationSeverity.AUTO_REPAIRED,
+                stage=PipelineStage.PARSING.value,
+                message=f"{label} 导出版本为 {version_line}（非 PDF 1.7），宽松模式已自动兼容继续",
+                target_path=str(source),
+                repair_action="accepted_non_pdf17",
+            )
+        )
+        return
+    raise ValueError(f"{label} did not produce PDF 1.7")
 
 
 def convert_office(
@@ -25,7 +63,14 @@ def convert_office(
     *,
     check_stop: Callable[[], None],
     expected_identity: dict | None = None,
+    validation_mode: ValidationMode | str | None = None,
 ) -> Path:
+    mode = (
+        parse_validation_mode(validation_mode)
+        if validation_mode is not None
+        else resolve_validation_mode(resolve_effective_config(kb_dir)[0])
+    )
+    strict = mode is ValidationMode.STRICT
     identity = processing_identity(kb_dir)
     if expected_identity is not None and identity != expected_identity:
         raise ValueError("Office processing policy changed after the import was planned")
@@ -67,15 +112,25 @@ def convert_office(
             with pymupdf.open() as assembled:
                 for slide in details["slides"]:
                     part = directory / f"slide-{slide['ordinal']}.pdf"
-                    if not part.read_bytes().startswith(b"%PDF-1.7"):
-                        raise ValueError("A slide export did not produce PDF 1.7")
+                    _check_pdf_header(
+                        part.read_bytes(),
+                        strict=strict,
+                        source=source,
+                        diagnostics=details["diagnostics"],
+                        label="A slide export",
+                    )
                     with pymupdf.open(part) as single:
                         if single.page_count != 1 or single.needs_pass:
                             raise ValueError("Cannot verify the slide-to-page mapping")
                         assembled.insert_pdf(single)
                 assembled.save(output)
-        if not output.read_bytes().startswith(b"%PDF-1.7"):
-            raise ValueError("Office did not generate the required PDF 1.7")
+        _check_pdf_header(
+            output.read_bytes(),
+            strict=strict,
+            source=source,
+            diagnostics=details["diagnostics"],
+            label="Office",
+        )
         with pymupdf.open(output) as document:
             if document.page_count < 1 or document.needs_pass:
                 raise ValueError("Office generated an unreadable PDF")

@@ -11,8 +11,20 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
+from typing import Any
 
 import yaml
+
+from ultrakb.compilation_report import active_validation_mode, report_diagnostic
+from ultrakb.validation_policy import (
+    DEFAULT_VALIDATION_MODE,
+    DiagnosticItem,
+    PipelineStage,
+    ValidationMode,
+    ValidationSeverity,
+    parse_validation_mode,
+)
 
 
 def kv_line(key: str, value: str) -> str:
@@ -125,12 +137,100 @@ def alias_values(value: object, *, allow_scalar: bool = False) -> list[str]:
     return list(value)
 
 
-def merge_aliases(text: str, proposed: object) -> str:
+def _rebuild_canonical_frontmatter(
+    metadata: Mapping[str, Any],
+    *,
+    newline_style: str = "\n",
+    reason: str = "rebuilt_canonical_yaml_frontmatter",
+) -> str:
+    dumped = yaml.safe_dump(
+        dict(metadata),
+        allow_unicode=True,
+        sort_keys=False,
+        default_flow_style=False,
+    ).rstrip("\n")
+    if newline_style == "\r\n":
+        dumped = dumped.replace("\n", "\r\n")
+    report_diagnostic(
+        DiagnosticItem(
+            code="frontmatter_rebuilt",
+            severity=ValidationSeverity.AUTO_REPAIRED,
+            stage=PipelineStage.PUBLISHING.value,
+            message=(
+                "检测到 flow-style 或非标准 YAML frontmatter，已自动重建规范 YAML 块并保留原字段"
+            ),
+            repair_action=reason,
+        )
+    )
+    return f"---{newline_style}{dumped}{newline_style}---{newline_style}"
+
+
+def normalize_frontmatter(
+    text: str,
+    *,
+    policy: ValidationMode | str | None = None,
+) -> str:
+    """Repair flow-style or non-standard YAML frontmatter in lenient mode."""
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(DEFAULT_VALIDATION_MODE)
+    )
+    parts = split(text)
+    if parts is None:
+        return text
+    fm_block, body = parts
+    start = fm_block.find("\n") + 1
+    close = fm_block.rfind("\n---")
+    if close and fm_block[close - 1] == "\r":
+        close -= 1
+    newline_style = "\r\n" if fm_block.startswith("---\r\n") else "\n"
+    inner = fm_block[start:close]
+    try:
+        root = yaml.compose(inner)
+        metadata = yaml.safe_load(inner)
+    except yaml.YAMLError as error:
+        if mode is ValidationMode.STRICT:
+            raise ValueError("Invalid YAML frontmatter") from error
+        return text
+    if root is None:
+        return text
+    if not isinstance(root, yaml.MappingNode) or not isinstance(metadata, dict):
+        if mode is ValidationMode.STRICT:
+            raise ValueError("Frontmatter must be a YAML mapping")
+        return text
+    if root.flow_style:
+        if mode is ValidationMode.STRICT:
+            raise ValueError("Flow-style frontmatter is not allowed in strict mode")
+        return (
+            _rebuild_canonical_frontmatter(
+                metadata,
+                newline_style=newline_style,
+                reason="rebuilt_flow_style_frontmatter",
+            )
+            + body
+        )
+    return text
+
+
+def merge_aliases(
+    text: str,
+    proposed: object,
+    *,
+    policy: ValidationMode | str | None = None,
+) -> str:
     """Merge accepted names, preserving body and unrelated frontmatter bytes.
 
     Replace the value's actual token span. A composed alias node points to its
     anchor definition, so its node positions cannot identify the reference.
+    In lenient mode, flow-style or non-standard YAML frontmatter is safely
+    rebuilt using ``yaml.safe_load`` while preserving all original fields.
     """
+    mode = (
+        parse_validation_mode(policy)
+        if policy is not None
+        else active_validation_mode(DEFAULT_VALIDATION_MODE)
+    )
     if proposed is None:
         return text
     additions = alias_values(proposed)
@@ -154,19 +254,46 @@ def merge_aliases(text: str, proposed: object) -> str:
         raise ValueError("Cannot merge aliases into invalid frontmatter") from error
     if root is not None and not isinstance(root, yaml.MappingNode):
         raise ValueError("Cannot merge aliases into non-mapping frontmatter")
-    fields = [(key, value) for key, value in root.value if key.value == "aliases"] if root else []
-    if len(fields) > 1:
-        raise ValueError("Duplicate aliases fields in frontmatter")
     previous_value = metadata.get("aliases") if isinstance(metadata, dict) else None
     previous = alias_values(previous_value, allow_scalar=True)
     merged = list(dict.fromkeys([*previous, *additions]))
+
+    def _rebuild_with_aliases(reason: str) -> str:
+        rebuilt = dict(metadata) if isinstance(metadata, dict) else {}
+        rebuilt["aliases"] = merged
+        return (
+            _rebuild_canonical_frontmatter(rebuilt, newline_style=newline_style, reason=reason)
+            + body
+        )
+
+    fields = [(key, value) for key, value in root.value if key.value == "aliases"] if root else []
+    if len(fields) > 1:
+        if mode is ValidationMode.LENIENT and isinstance(metadata, dict):
+            return _rebuild_with_aliases("rebuilt_duplicate_aliases_frontmatter")
+        raise ValueError("Duplicate aliases fields in frontmatter")
     if isinstance(previous_value, list) and previous == merged:
+        if (
+            root is not None
+            and root.flow_style
+            and mode is ValidationMode.LENIENT
+            and isinstance(metadata, dict)
+        ):
+            return _rebuild_with_aliases("rebuilt_flow_style_frontmatter")
         return text
     if not fields:
         if root is not None and root.flow_style:
+            if mode is ValidationMode.LENIENT and isinstance(metadata, dict):
+                return _rebuild_with_aliases("rebuilt_flow_style_frontmatter")
             raise ValueError("Cannot add aliases to flow-style frontmatter")
         line = list_line("aliases", merged)
         return fm_block[:start] + line + newline_style + fm_block[start:] + body
+    if (
+        root is not None
+        and root.flow_style
+        and mode is ValidationMode.LENIENT
+        and isinstance(metadata, dict)
+    ):
+        return _rebuild_with_aliases("rebuilt_flow_style_frontmatter")
     key, value = fields[0]
     key_token = next(
         (
@@ -190,6 +317,8 @@ def merge_aliases(text: str, proposed: object) -> str:
         else None
     )
     if not isinstance(preceding, yaml.tokens.KeyToken):
+        if mode is ValidationMode.LENIENT and isinstance(metadata, dict):
+            return _rebuild_with_aliases("rebuilt_nonstandard_key_frontmatter")
         raise ValueError("Cannot edit aliases through an unsupported YAML key reference")
     marker = next(
         (
@@ -201,6 +330,8 @@ def merge_aliases(text: str, proposed: object) -> str:
         None,
     )
     if marker is None:
+        if mode is ValidationMode.LENIENT and isinstance(metadata, dict):
+            return _rebuild_with_aliases("rebuilt_missing_separator_frontmatter")
         raise ValueError("Cannot edit aliases without an explicit YAML value separator")
     first = tokens[marker + 1]
     # An implicit null has no value token; insert immediately after its colon.
@@ -209,6 +340,8 @@ def merge_aliases(text: str, proposed: object) -> str:
     end_mark = first.end_mark if isinstance(first, yaml.tokens.AliasToken) else value.end_mark
     end = end_mark.index
     if end < begin:
+        if mode is ValidationMode.LENIENT and isinstance(metadata, dict):
+            return _rebuild_with_aliases("rebuilt_unlocated_aliases_frontmatter")
         raise ValueError("Cannot locate aliases safely in frontmatter")
     removed_anchors = {
         token.value
@@ -221,6 +354,8 @@ def merge_aliases(text: str, proposed: object) -> str:
         and not begin <= token.start_mark.index < end
         for token in tokens
     ):
+        if mode is ValidationMode.LENIENT and isinstance(metadata, dict):
+            return _rebuild_with_aliases("rebuilt_anchored_aliases_frontmatter")
         raise ValueError("Cannot change aliases whose YAML anchor is referenced by other metadata")
     separator = " " if empty and inner[begin - 1 : begin] == ":" else ""
     suffix = newline_style if end_mark.column == 0 and end < len(inner) else ""

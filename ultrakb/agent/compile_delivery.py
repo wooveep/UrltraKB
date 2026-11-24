@@ -9,6 +9,7 @@ from ultrakb import frontmatter
 from ultrakb.agent.compile_plan import CompilePlan
 from ultrakb.agent.page_updates import UnchangedPage
 from ultrakb.compilation_report import (
+    active_allow_partial_publish,
     active_validation_mode,
     report_deferred_page,
     report_diagnostic,
@@ -18,6 +19,7 @@ from ultrakb.validation_policy import (
     DiagnosticItem,
     PipelineStage,
     ValidationMode,
+    ValidationPolicy,
     ValidationSeverity,
     parse_validation_mode,
 )
@@ -35,7 +37,8 @@ def publish_compile_results(
     doc_type: str = "short",
     rewrite_summary: bool = False,
     original_path: str | None = None,
-    policy: ValidationMode | str | None = None,
+    policy: ValidationPolicy | ValidationMode | str | None = None,
+    allow_partial_publish: bool | None = None,
 ) -> None:
     """Commit generated pages or retain their prior versions after delivery failures."""
     import sys
@@ -58,11 +61,25 @@ def publish_compile_results(
         strip_ghost_wikilinks,
     )
 
-    mode = (
-        parse_validation_mode(policy)
-        if policy is not None
-        else active_validation_mode(ValidationMode.LENIENT)
-    )
+    if isinstance(policy, ValidationPolicy):
+        mode = policy.mode
+        partial_allowed = (
+            policy.allow_partial_publish if allow_partial_publish is None else allow_partial_publish
+        )
+    elif policy is not None:
+        mode = parse_validation_mode(policy)
+        partial_allowed = (
+            ValidationPolicy.for_mode(mode).allow_partial_publish
+            if allow_partial_publish is None
+            else allow_partial_publish
+        )
+    else:
+        mode = active_validation_mode(ValidationMode.LENIENT)
+        partial_allowed = (
+            active_allow_partial_publish(default=(mode is ValidationMode.LENIENT))
+            if allow_partial_publish is None
+            else allow_partial_publish
+        )
     check_model_stop()
     # Validate proposed aliases before page/summary writes. In lenient mode, bad
     # alias metadata on one page is isolated rather than aborting the whole document.
@@ -148,7 +165,7 @@ def publish_compile_results(
         )
         if written + unchanged < total:
             reason = ", ".join(sorted(set(failure_types))) if failure_types else "see log (stderr)"
-            if mode is ValidationMode.STRICT:
+            if not partial_allowed:
                 report_compile_issue("concept_generation_incomplete", "concepts")
             else:
                 report_compile_issue("concept_generation_incomplete")
@@ -206,7 +223,7 @@ def publish_compile_results(
                 if entity_failure_types
                 else "see log (stderr)"
             )
-            if mode is ValidationMode.STRICT:
+            if not partial_allowed:
                 report_compile_issue("entity_generation_incomplete", "entities")
             else:
                 report_compile_issue("entity_generation_incomplete")
@@ -232,13 +249,11 @@ def publish_compile_results(
             sys.stdout.flush()
 
     planned_slugs = (
-        succeeded_concept_slugs
-        if (mode is ValidationMode.LENIENT and results)
-        else set(planned_concept_order)
+        succeeded_concept_slugs if (partial_allowed and results) else set(planned_concept_order)
     ) | {_sanitize_concept_name(s) for s in related_items}
     entity_planned = (
         succeeded_entity_slugs
-        if (mode is ValidationMode.LENIENT and entity_results_list)
+        if (partial_allowed and entity_results_list)
         else set(planned_entity_order)
     ) | {_sanitize_concept_name(s) for s in entity_related}
     known_targets = (
@@ -288,7 +303,7 @@ def publish_compile_results(
             entity_meta[safe] = (etype, brief)
         except Exception as error:
             raise_if_terminal(error)
-            if mode is ValidationMode.STRICT:
+            if not partial_allowed:
                 raise
             logger.warning("Writing entity page entities/%s.md failed: %s", safe, error)
             report_compile_issue("entity_generation_incomplete")
@@ -368,7 +383,7 @@ def publish_compile_results(
             written_concept_names.append(safe)
         except Exception as error:
             raise_if_terminal(error)
-            if mode is ValidationMode.STRICT:
+            if not partial_allowed:
                 raise
             logger.warning("Writing concept page concepts/%s.md failed: %s", safe, error)
             report_compile_issue("concept_generation_incomplete")

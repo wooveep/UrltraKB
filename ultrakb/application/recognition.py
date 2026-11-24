@@ -3,14 +3,18 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ultrakb.config import resolve_effective_config
+from ultrakb.compilation_report import report_diagnostic
+from ultrakb.config import resolve_effective_config, resolve_validation_mode
 from ultrakb.ingest_result import ImportUnitOutcome, IngestResult
 from ultrakb.locks import atomic_write_bytes, atomic_write_json, atomic_write_text
+from ultrakb.parsing.contracts import LayoutMode
 from ultrakb.processing_policy import classify_pdf
 from ultrakb.recognition import project_result, read_result
-from ultrakb.recognition.policy import digest
+from ultrakb.recognition.policy import build_scan_only_diagnostic, determine_gate, digest
 from ultrakb.recognition.store import RecognitionStore
 from ultrakb.storage.catalog_store import CatalogConflict, CatalogStore
+from ultrakb.storage.diagnostics_store import DiagnosticsStore
+from ultrakb.validation_policy import ValidationMode
 
 
 def preflight_pdf(ready):
@@ -321,47 +325,81 @@ def import_recognized_pdf(
             if result.gate in {"ready", "ready_with_gaps"} and main_ready:
                 compiled = compile_stored_unit(scope, ready, context, catalog, revision, target)[0]
                 return record_outcome(store, result.request_id, compiled, owner)
+            frozen_result = read_result(root, identity, result.request_id, owner=owner)
+            validation_mode = resolve_validation_mode(context.snapshot.values()["effective"])
+            effective_gate = determine_gate(
+                frozen_result.classification,
+                frozen_result.evidence,
+                frozen_result.gaps,
+                validation_mode=validation_mode,
+            )
+            retained_only_lenient = (
+                validation_mode is ValidationMode.LENIENT
+                and adapter is None
+                and effective_gate == LayoutMode.RETAINED_ONLY.value
+                and frozen_result.classification in {"scan_only", "unresolved"}
+            )
             status = (
-                result.gate
+                LayoutMode.RETAINED_ONLY.value
+                if retained_only_lenient
+                else result.gate
                 if result.gate not in {"ready", "ready_with_gaps"}
                 else ("awaiting_model_configuration")
             )
             if not compile_after and result.gate in {"ready", "ready_with_gaps"}:
                 status = "recognition_retained"
             processing = catalog.processing(target.processing_id)
+            if retained_only_lenient:
+                diag = build_scan_only_diagnostic(str(ready.identity), frozen_result.classification)
+                report_diagnostic(diag)
+                try:
+                    DiagnosticsStore(root, identity).record_diagnostics(
+                        revision.source_id,
+                        [diag],
+                        source_revision_id=revision.revision_id,
+                        unit_id=target.unit_id,
+                        unit_revision_id=target.unit_revision_id,
+                        execution_id=context.storage_execution.execution_id,
+                    )
+                except Exception:
+                    pass
             outcome = ImportUnitOutcome(
                 target.unit_id,
                 status,
                 target.unit_revision_id,
                 doc_name=doc_name,
                 name=ready.source.name,
-                pages=len(read_result(root, identity, result.request_id, owner=owner).pages),
+                pages=len(frozen_result.pages),
                 processing=processing.decision.model_dump(mode="json"),
-                unfinished=("recognition",)
+                unfinished=()
+                if retained_only_lenient
+                else ("recognition",)
                 if status == "paused_required_body_gap"
                 else (("connection_setup",) if status == "awaiting_model_configuration" else ()),
-                message="资料已保存，未生成知识：原件及固定识别结果可读。" + status,
+                message=("资料已保存，未生成知识：原件及固定识别结果可读。" + status),
                 recovery_point=result.request_id,
             )
+            quality_tags: tuple[str, ...] = (
+                (
+                    "blank_original"
+                    if all(p.no_body_basis == "pixel_blank" for p in frozen_result.pages)
+                    else "no_reliable_text",
+                )
+                if result.gate in {"paused_required_body_gap", "no_usable_content"}
+                else ()
+            )
+            if retained_only_lenient:
+                quality_tags = (*quality_tags, LayoutMode.RETAINED_ONLY.value)
             outcome_result = IngestResult(
                 str(ready.identity),
-                "blocked",
+                "added" if retained_only_lenient else "blocked",
                 (),
                 input_version=ready.digest,
                 source_id=revision.source_id,
                 source_revision_id=revision.revision_id,
                 units=(outcome,),
                 unfinished=outcome.unfinished,
-                quality=(
-                    "blank_original"
-                    if all(
-                        p.no_body_basis == "pixel_blank"
-                        for p in read_result(root, identity, result.request_id, owner=owner).pages
-                    )
-                    else "no_reliable_text",
-                )
-                if result.gate in {"paused_required_body_gap", "no_usable_content"}
-                else (),
+                quality=quality_tags,
                 message=outcome.message,
             )
             return record_outcome(store, result.request_id, outcome_result, owner)
