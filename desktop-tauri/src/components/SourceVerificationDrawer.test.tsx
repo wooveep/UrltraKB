@@ -76,9 +76,9 @@ describe("SourceVerificationDrawer (Real Citation Snapshots & Honest 3-State Bad
         returned: true,
         view_id: "default",
         publication_id: "pub-20261125-aaaa",
-        storage_identity: { kb_id: "kb-uuid-1", generation: 7 },
+        storage_identity: { kb_id: "kb-uuid-1", generation: "gen_7" },
         digest: "sha256-deadbeef",
-        locations: [{ pages: "4-5" }],
+        locations: [{ pages: [4, 5] }],
       },
       {
         target: "concepts/kv-cache",
@@ -89,7 +89,7 @@ describe("SourceVerificationDrawer (Real Citation Snapshots & Honest 3-State Bad
         returned: false,
         view_id: "default",
         publication_id: "pub-20261125-aaaa",
-        storage_identity: { kb_id: "kb-uuid-1", generation: 7 },
+        storage_identity: { kb_id: "kb-uuid-1", generation: "gen_7" },
         digest: "sha256-cafebabe",
       },
     ];
@@ -108,10 +108,10 @@ describe("SourceVerificationDrawer (Real Citation Snapshots & Honest 3-State Bad
       reference: expect.objectContaining({
         path: "sources/flash-attention.content.json",
         publication_id: "pub-20261125-aaaa",
-        storage_identity: { kb_id: "kb-uuid-1", generation: 7 },
+        storage_identity: { kb_id: "kb-uuid-1", generation: "gen_7" },
         digest: "sha256-deadbeef",
         returned: true,
-        locations: [{ pages: "4-5" }],
+        locations: [{ pages: [4, 5] }],
         view_id: "default",
       }),
     });

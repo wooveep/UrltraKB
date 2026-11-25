@@ -323,7 +323,7 @@ export interface CitationExtractResponse {
 
 export interface CitationStorageIdentity {
   kb_id: string;
-  generation: number;
+  generation: string | number;
 }
 
 export interface CitationReference {
@@ -343,6 +343,7 @@ export interface CitationReference {
   locations?: Array<Record<string, unknown>>;
   publication_id?: string | null;
   storage_identity?: CitationStorageIdentity | null;
+  provenance_storage_identity?: CitationStorageIdentity | null;
   historical_unknown?: boolean;
 }
 

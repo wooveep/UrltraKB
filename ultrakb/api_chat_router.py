@@ -14,7 +14,6 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ultrakb.api_helpers import (
     _answer_error_response,
-    _resolve_chat_focus,
     _sse,
     _stream_chat,
     _stream_query,
@@ -32,6 +31,7 @@ from ultrakb.api_models import (
     ChatSessionLoadResponse,
     QueryRequest,
     QueryResponse,
+    resolve_chat_focus,
     serialize_citations,
 )
 from ultrakb.api_views import resolve_api_scope
@@ -200,7 +200,7 @@ async def chat_endpoint(
             return queued
 
     try:
-        focus_identities = _resolve_chat_focus(request.focus)
+        focus_identities = resolve_chat_focus(request.focus)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

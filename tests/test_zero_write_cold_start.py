@@ -468,6 +468,59 @@ def test_chat_focus_passthrough_and_validation(
         )
         assert r3.status_code == 200, r3.text
 
+        # Frontend ChatFocusPayload: document with source_id + hash
+        r4 = client.post(
+            "/api/v1/chat",
+            json={
+                "kb": "focus-kb",
+                "message": "Frontend doc focus",
+                "stream": False,
+                "focus": {
+                    "kind": "document",
+                    "id": "src-beta",
+                    "label": "Beta.pdf",
+                    "source_id": "src-beta",
+                    "hash": "hash-beta",
+                },
+            },
+        )
+        assert r4.status_code == 200, r4.text
+
+        # Frontend ChatFocusPayload: legacy document without source_id
+        r5 = client.post(
+            "/api/v1/chat",
+            json={
+                "kb": "focus-kb",
+                "message": "Frontend legacy doc focus",
+                "stream": False,
+                "focus": {
+                    "kind": "document",
+                    "id": "hash-legacy-only",
+                    "label": "Legacy.md",
+                    "source_id": None,
+                    "hash": "hash-legacy-only",
+                },
+            },
+        )
+        assert r5.status_code == 200, r5.text
+
+        # Frontend ChatFocusPayload: wiki page focus must NOT trigger 400
+        r6 = client.post(
+            "/api/v1/chat",
+            json={
+                "kb": "focus-kb",
+                "message": "Frontend wiki focus",
+                "stream": False,
+                "focus": {
+                    "kind": "wiki",
+                    "id": "concepts/kv-cache",
+                    "label": "concepts/kv-cache",
+                    "path": "concepts/kv-cache",
+                },
+            },
+        )
+        assert r6.status_code == 200, r6.text
+
         # Invalid focus rejected with 400
         r_bad = client.post(
             "/api/v1/chat",
@@ -484,6 +537,9 @@ def test_chat_focus_passthrough_and_validation(
         (DocumentIdentity("source", "src-alpha"),),
         (DocumentIdentity("source", "src-alpha"), DocumentIdentity("legacy", "deadbeef")),
         (DocumentIdentity("legacy", "cafebabe"),),
+        (DocumentIdentity("source", "src-beta"),),
+        (DocumentIdentity("legacy", "hash-legacy-only"),),
+        (),
     ]
 
 

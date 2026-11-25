@@ -10,7 +10,7 @@ import threading
 import uuid
 from contextlib import aclosing, nullcontext
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, AsyncGenerator, AsyncIterator, Callable, Literal
+from typing import TYPE_CHECKING, Any, AsyncGenerator, AsyncIterator, Callable
 
 import anyio
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, status
@@ -444,90 +444,6 @@ async def _add_saved_file(
 
     with anyio.CancelScope(shield=True):
         return await run_in_threadpool(consume)
-
-
-def _resolve_chat_focus(
-    raw_focus: dict[str, Any] | list[Any] | str | None,
-) -> tuple[Any, ...]:
-    """Normalize structured ``ChatRequest.focus`` into typed ``DocumentIdentity`` tuples."""
-    if raw_focus is None:
-        return ()
-    from ultrakb.application.document_actions import DocumentIdentity
-
-    def _parse_item(item: Any) -> list[DocumentIdentity]:
-        if item is None:
-            return []
-        if isinstance(item, DocumentIdentity):
-            return [item]
-        if isinstance(item, str):
-            cleaned = item.strip()
-            if not cleaned:
-                return []
-            if cleaned.startswith("source:"):
-                val = cleaned.removeprefix("source:").strip()
-                if not val:
-                    raise ValueError("Invalid focus identifier")
-                return [DocumentIdentity("source", val)]
-            if cleaned.startswith("legacy:"):
-                val = cleaned.removeprefix("legacy:").strip()
-                if not val:
-                    raise ValueError("Invalid focus identifier")
-                return [DocumentIdentity("legacy", val)]
-            return [DocumentIdentity("source", cleaned)]
-        if isinstance(item, list):
-            parsed: list[DocumentIdentity] = []
-            for child in item:
-                parsed.extend(_parse_item(child))
-            return parsed
-        if isinstance(item, dict):
-            if not item:
-                return []
-            for collection_key in ("documents", "identities"):
-                if collection_key in item:
-                    collection = item[collection_key]
-                    if not isinstance(collection, list):
-                        raise ValueError(f"focus.{collection_key} must be a list")
-                    parsed_col: list[DocumentIdentity] = []
-                    for child in collection:
-                        parsed_col.extend(_parse_item(child))
-                    return parsed_col
-            if "source_ids" in item:
-                source_ids = item["source_ids"]
-                if not isinstance(source_ids, list):
-                    raise ValueError("focus.source_ids must be a list")
-                out: list[DocumentIdentity] = []
-                for sid in source_ids:
-                    if not isinstance(sid, str) or not sid.strip():
-                        raise ValueError("focus.source_ids entries must be non-empty strings")
-                    out.append(DocumentIdentity("source", sid.strip()))
-                return out
-            if "kind" in item or "value" in item:
-                raw_kind = item.get("kind")
-                kind: Literal["source", "legacy"]
-                if raw_kind is None or raw_kind == "source":
-                    kind = "source"
-                elif raw_kind == "legacy":
-                    kind = "legacy"
-                else:
-                    raise ValueError(f"Unsupported focus kind: {raw_kind!r}")
-                value = item.get("value") or item.get("id")
-                if not isinstance(value, str) or not value.strip():
-                    raise ValueError("focus value must be a non-empty string")
-                return [DocumentIdentity(kind, value.strip())]
-            if "source_id" in item:
-                sid = item["source_id"]
-                if not isinstance(sid, str) or not sid.strip():
-                    raise ValueError("focus.source_id must be a non-empty string")
-                return [DocumentIdentity("source", sid.strip())]
-            if "hash" in item:
-                digest = item["hash"]
-                if not isinstance(digest, str) or not digest.strip():
-                    raise ValueError("focus.hash must be a non-empty string")
-                return [DocumentIdentity("legacy", digest.strip())]
-            raise ValueError("Unsupported focus object shape")
-        raise ValueError("focus must be a string, object, or list of document identities")
-
-    return tuple(dict.fromkeys(_parse_item(raw_focus)))
 
 
 def _sse(event: str, data: dict[str, Any]) -> str:

@@ -150,6 +150,12 @@ function buildVerifyReferencePayload(ref: CitationReference): Record<string, unk
   if (ref.storage_identity !== undefined && ref.storage_identity !== null) {
     payload.storage_identity = ref.storage_identity;
   }
+  if (
+    ref.provenance_storage_identity !== undefined &&
+    ref.provenance_storage_identity !== null
+  ) {
+    payload.provenance_storage_identity = ref.provenance_storage_identity;
+  }
   if (ref.locations !== undefined) payload.locations = ref.locations;
   if (ref.source_revision_id !== undefined) payload.source_revision_id = ref.source_revision_id;
   if (ref.unit_id !== undefined) payload.unit_id = ref.unit_id;
@@ -164,6 +170,11 @@ function formatLocations(locations?: Array<Record<string, unknown>>): string | n
   const labels = locations
     .map((loc) => {
       if (typeof loc.pages === "string" && loc.pages) return `p.${loc.pages}`;
+      if (Array.isArray(loc.pages) && loc.pages.length > 0) {
+        const nums = loc.pages.filter((v) => typeof v === "number" || typeof v === "string");
+        if (nums.length === 1) return `p.${nums[0]}`;
+        if (nums.length > 1) return `p.${nums[0]}-${nums[nums.length - 1]}`;
+      }
       if (typeof loc.page === "number" || typeof loc.page === "string") return `p.${loc.page}`;
       if (typeof loc.section === "string" && loc.section) return loc.section;
       return null;

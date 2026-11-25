@@ -281,7 +281,7 @@ export const ChatPage: React.FC = () => {
       label: chatFocusContext.label,
       ...(chatFocusContext.kind === "document"
         ? {
-            source_id: matchedDoc?.source_id ?? chatFocusContext.id,
+            source_id: matchedDoc ? (matchedDoc.source_id ?? null) : chatFocusContext.id,
             hash: matchedDoc?.hash ?? null,
           }
         : {
