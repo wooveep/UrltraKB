@@ -10,23 +10,42 @@ const STAGE_ALIAS_MAP: Record<string, PipelineStage> = {
   acquiring: "acquiring",
   preparing: "acquiring",
   "waiting-input": "acquiring",
+  "import.freeze.v1": "acquiring",
+  "import.preflight.v1": "acquiring",
+  "import.admit.v1": "acquiring",
   parsing: "parsing",
   converting: "parsing",
+  "import.process.v1": "parsing",
+  "import.reprocess.v1": "parsing",
+  "import.retain_original.v1": "parsing",
+  "workbook.inventory.v1": "parsing",
+  "worksheet.normalize.v1": "parsing",
+  "worksheet.validate.v1": "parsing",
   indexing: "indexing",
+  "compile.inputs.v1": "indexing",
   compiling_summary: "compiling_summary",
+  "compile.summary": "compiling_summary",
+  summary: "compiling_summary",
   compiling_pages: "compiling_pages",
   compiling: "compiling_pages",
+  "compile.generate.v1": "compiling_pages",
+  "compile.validate.v1": "compiling_pages",
+  "compile.persist.v1": "compiling_pages",
   publishing: "publishing",
   committed: "publishing",
+  saving: "publishing",
+  "knowledge.publish.v1": "publishing",
+  "wiki.sync.v1": "publishing",
+  "execution.cleanup.v1": "publishing",
   "results-confirmed": "publishing",
 };
 
-function normalizePipelineStage(rawStage: unknown): PipelineStage | null {
+export function normalizePipelineStage(rawStage: unknown): PipelineStage | null {
   if (typeof rawStage !== "string" || !rawStage.trim()) return null;
   return STAGE_ALIAS_MAP[rawStage.trim().toLowerCase()] ?? null;
 }
 
-function normalizeUnitStatus(rawStatus: unknown, hasQualityNotes: boolean): string {
+export function normalizeUnitStatus(rawStatus: unknown, hasQualityNotes = false): string {
   const status = typeof rawStatus === "string" ? rawStatus.trim() : "";
   if (!status) return "PENDING";
   switch (status.toLowerCase()) {
@@ -300,6 +319,78 @@ export function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskD
     units.find((u) => u.usage && u.usage.calls > 0)?.usage ??
     null;
 
+  // Synthesize the currently executing unit while a task is still running/queued
+  // because backend `raw.results` only contains finished units.
+  const isActiveTask = ["running", "queued", "waiting", "stopping"].includes(status.toLowerCase());
+  const expectedTotal = typeof raw.total === "number" && raw.total > 0 ? raw.total : 1;
+  if (isActiveTask && units.length < expectedTotal) {
+    const rawActivities = Array.isArray(raw.activities) ? raw.activities : [];
+    const latestActivity =
+      rawActivities.length > 0 && typeof rawActivities[rawActivities.length - 1] === "object"
+        ? (rawActivities[rawActivities.length - 1] as Record<string, unknown>)
+        : null;
+    const rawCompileWork =
+      raw.compile_work && typeof raw.compile_work === "object"
+        ? (raw.compile_work as Record<string, unknown>)
+        : null;
+    const compileCompleted =
+      typeof rawCompileWork?.completed === "number" ? rawCompileWork.completed : null;
+    const compilePending =
+      typeof rawCompileWork?.pending === "number" ? rawCompileWork.pending : null;
+    const compileTotal =
+      compileCompleted !== null && compilePending !== null && compilePending >= 0
+        ? compileCompleted + compilePending
+        : null;
+    const compileProgress =
+      compileCompleted !== null
+        ? {
+            current: compileCompleted,
+            total: compileTotal,
+            unit: "pages",
+            percent:
+              compileTotal && compileTotal > 0
+                ? Math.min(100, Math.round((compileCompleted / compileTotal) * 100))
+                : null,
+          }
+        : null;
+
+    const activeStage =
+      normalizePipelineStage(rawCompileWork?.stage) ??
+      normalizePipelineStage(latestActivity?.stage) ??
+      taskStage ??
+      "acquiring";
+    const currentSourcePath =
+      typeof raw.current_source === "string" && raw.current_source.trim()
+        ? raw.current_source.trim()
+        : null;
+    const currentSourceName =
+      typeof raw.current_source_name === "string" && raw.current_source_name.trim()
+        ? raw.current_source_name.trim()
+        : currentSourcePath
+          ? (currentSourcePath.split(/[\\/]/).filter(Boolean).pop() ?? currentSourcePath)
+          : `处理中的资料 (${units.length + 1}/${expectedTotal})`;
+    const stepMessage =
+      (typeof raw.progress_label === "string" && raw.progress_label.trim()) ||
+      (typeof raw.stage_label === "string" && raw.stage_label.trim()) ||
+      null;
+
+    units.push({
+      source_id: `unit-${units.length}`,
+      name: currentSourceName,
+      input_path: currentSourcePath,
+      stage: activeStage,
+      status: status.toLowerCase() === "queued" || status.toLowerCase() === "waiting"
+        ? "PENDING"
+        : "RUNNING",
+      progress: compileProgress,
+      usage: inferredUsage,
+      diagnostics: [],
+      deferred_pages: [],
+      message: stepMessage,
+      last_heartbeat_at: null,
+    });
+  }
+
   return {
     task_id: taskId,
     kb,
@@ -311,7 +402,12 @@ export function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskD
         : typeof raw.started_at === "string"
           ? raw.started_at
           : undefined,
-    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
+    updated_at:
+      typeof raw.updated_at === "string"
+        ? raw.updated_at
+        : typeof raw.started_at === "string"
+          ? raw.started_at
+          : undefined,
     progress: inferredProgress,
     usage: inferredUsage,
     units,

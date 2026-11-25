@@ -38,15 +38,34 @@ logger = logging.getLogger(__name__)
 _STAGE_MAP: dict[str, PipelineStage] = {
     "preparing": PipelineStage.ACQUIRING,
     "acquiring": PipelineStage.ACQUIRING,
+    "waiting-input": PipelineStage.ACQUIRING,
+    "import.freeze.v1": PipelineStage.ACQUIRING,
+    "import.preflight.v1": PipelineStage.ACQUIRING,
+    "import.admit.v1": PipelineStage.ACQUIRING,
     "converting": PipelineStage.PARSING,
     "parsing": PipelineStage.PARSING,
+    "import.process.v1": PipelineStage.PARSING,
+    "import.reprocess.v1": PipelineStage.PARSING,
+    "import.retain_original.v1": PipelineStage.PARSING,
+    "workbook.inventory.v1": PipelineStage.PARSING,
+    "worksheet.normalize.v1": PipelineStage.PARSING,
+    "worksheet.validate.v1": PipelineStage.PARSING,
     "indexing": PipelineStage.INDEXING,
-    "compiling": PipelineStage.COMPILING_PAGES,
+    "compile.inputs.v1": PipelineStage.INDEXING,
     "compiling_summary": PipelineStage.COMPILING_SUMMARY,
+    "compile.summary": PipelineStage.COMPILING_SUMMARY,
+    "summary": PipelineStage.COMPILING_SUMMARY,
+    "compiling": PipelineStage.COMPILING_PAGES,
     "compiling_pages": PipelineStage.COMPILING_PAGES,
+    "compile.generate.v1": PipelineStage.COMPILING_PAGES,
+    "compile.validate.v1": PipelineStage.COMPILING_PAGES,
+    "compile.persist.v1": PipelineStage.COMPILING_PAGES,
     "committed": PipelineStage.PUBLISHING,
     "publishing": PipelineStage.PUBLISHING,
     "saving": PipelineStage.PUBLISHING,
+    "knowledge.publish.v1": PipelineStage.PUBLISHING,
+    "wiki.sync.v1": PipelineStage.PUBLISHING,
+    "execution.cleanup.v1": PipelineStage.PUBLISHING,
 }
 
 
@@ -341,6 +360,25 @@ def poll_control(manager: TaskManager, task: _Task, attempt: _Attempt) -> None:
                 manager.update_task(task, persist=False, text_truncated=True)
 
 
+def _stage_label_for(raw: Any) -> str | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    from ultrakb.runtime.task_status import _KNOWLEDGE_STAGES, STAGES
+
+    return STAGES.get(raw) or _KNOWLEDGE_STAGES.get(raw) or raw
+
+
+def _active_unit_identity(view: TaskView, data: dict[str, Any]) -> tuple[str, str | None]:
+    source_id = data.get("source_id")
+    if isinstance(source_id, str) and source_id.strip():
+        resolved_id = source_id.strip()
+    else:
+        resolved_id = f"unit-{len(view.results)}"
+    raw_source = data.get("source") or view.current_source
+    name = Path(raw_source).name if isinstance(raw_source, str) and raw_source.strip() else None
+    return resolved_id, name
+
+
 def _forward_progress_event(
     event_bus: RuntimeEventBus | None,
     view: TaskView,
@@ -350,6 +388,7 @@ def _forward_progress_event(
         return
     kind = data.get("event")
     kb_id = _kb_id_for_view(view)
+    unit_id, unit_name = _active_unit_identity(view, data)
     try:
         if kind == "delta":
             text = data.get("data", {}).get("text")
@@ -366,13 +405,16 @@ def _forward_progress_event(
                 RuntimeEventType.UNIT_DIAGNOSTIC,
                 kb_id=kb_id,
                 task_id=view.id,
-                source_id=data.get("source_id"),
+                source_id=unit_id,
                 stage=_stage_from_value(data.get("stage") or diag.get("stage")),
                 message=diag.get("message") if isinstance(diag.get("message"), str) else None,
                 diagnostic=diag,
+                payload={"name": unit_name} if unit_name else None,
             )
         elif kind == "page_completed":
-            detail = data.get("data") if isinstance(data.get("data"), dict) else {}
+            detail = dict(data["data"]) if isinstance(data.get("data"), dict) else {}
+            if unit_name:
+                detail.setdefault("name", unit_name)
             progress = _progress_from_dict(
                 data.get("progress") if isinstance(data.get("progress"), dict) else detail
             )
@@ -380,33 +422,65 @@ def _forward_progress_event(
                 RuntimeEventType.UNIT_PAGE_COMPLETED,
                 kb_id=kb_id,
                 task_id=view.id,
-                source_id=data.get("source_id"),
+                source_id=unit_id,
                 stage=_stage_from_value(data.get("stage")) or PipelineStage.COMPILING_PAGES,
                 message=data.get("message") if isinstance(data.get("message"), str) else None,
                 progress=progress,
                 payload=detail or None,
             )
         elif kind == "heartbeat":
-            detail = data.get("data") if isinstance(data.get("data"), dict) else {}
+            detail = dict(data["data"]) if isinstance(data.get("data"), dict) else {}
+            if unit_name:
+                detail.setdefault("name", unit_name)
+            raw_stage = data.get("stage") or view.stage
             usage = _usage_from_dict(data.get("usage") or view.usage)
             event_bus.publish(
                 RuntimeEventType.UNIT_HEARTBEAT,
                 kb_id=kb_id,
                 task_id=view.id,
-                source_id=data.get("source_id"),
-                stage=_stage_from_value(data.get("stage") or view.stage),
+                source_id=unit_id,
+                stage=_stage_from_value(raw_stage),
                 status=view.state,
+                message=_stage_label_for(raw_stage),
                 usage=usage,
                 payload=detail or None,
             )
-        elif "stage" in data and data["stage"] in _STAGE_MAP:
-            event_bus.publish(
-                RuntimeEventType.UNIT_STAGE,
-                kb_id=kb_id,
-                task_id=view.id,
-                stage=_STAGE_MAP[data["stage"]],
-                payload={"source": data.get("source")},
-            )
+        elif kind == "activity" and isinstance(data.get("data"), dict):
+            detail = data["data"]
+            raw_stage = detail.get("stage")
+            mapped = _stage_from_value(raw_stage)
+            if detail.get("status") == "started" and mapped is not None:
+                event_bus.publish(
+                    RuntimeEventType.UNIT_STAGE,
+                    kb_id=kb_id,
+                    task_id=view.id,
+                    source_id=unit_id,
+                    stage=mapped,
+                    status="RUNNING",
+                    message=_stage_label_for(raw_stage),
+                    payload={
+                        "name": unit_name,
+                        "source": view.current_source,
+                        "raw_stage": raw_stage,
+                    },
+                )
+        elif "stage" in data:
+            mapped = _stage_from_value(data["stage"])
+            if mapped is not None:
+                event_bus.publish(
+                    RuntimeEventType.UNIT_STAGE,
+                    kb_id=kb_id,
+                    task_id=view.id,
+                    source_id=unit_id,
+                    stage=mapped,
+                    status="RUNNING",
+                    message=_stage_label_for(data["stage"]),
+                    payload={
+                        "name": unit_name,
+                        "source": data.get("source") or view.current_source,
+                        "raw_stage": data["stage"],
+                    },
+                )
     except Exception:
         logger.debug("Ignoring progress event forwarding error", exc_info=True)
 

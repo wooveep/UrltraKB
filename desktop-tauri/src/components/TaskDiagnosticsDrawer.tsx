@@ -78,6 +78,10 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
   const [retryingKey, setRetryingKey] = useState<string | null>(null);
   const [expandedSourceId, setExpandedSourceId] = useState<string | null>(null);
 
+  const hasActiveTasks = Object.values(tasksById).some((t) =>
+    ["running", "queued", "waiting", "stopping"].includes(t.status.toLowerCase()),
+  );
+
   const tasksQuery = useQuery({
     queryKey: ["runtime-tasks", activeKb],
     queryFn: async () => {
@@ -86,6 +90,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
       return res.tasks;
     },
     enabled: Boolean(open && activeKb),
+    refetchInterval: open && hasActiveTasks ? 2500 : false,
     retry: false,
   });
 
@@ -156,13 +161,17 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
     };
   }, [open, onOpenChange]);
 
-  const allTasks = useMemo(
-    () =>
-      Object.values(tasksById).sort((a, b) =>
-        (b.updated_at || "").localeCompare(a.updated_at || ""),
-      ),
-    [tasksById],
-  );
+  const allTasks = useMemo(() => {
+    const activeStates = new Set(["running", "queued", "waiting", "stopping"]);
+    return Object.values(tasksById).sort((a, b) => {
+      const aActive = activeStates.has(a.status.toLowerCase()) ? 1 : 0;
+      const bActive = activeStates.has(b.status.toLowerCase()) ? 1 : 0;
+      if (aActive !== bActive) return bActive - aActive;
+      return (b.updated_at || b.created_at || "").localeCompare(
+        a.updated_at || a.created_at || "",
+      );
+    });
+  }, [tasksById]);
   const currentTask = activeTaskId ? tasksById[activeTaskId] : allTasks[0];
   const effectiveUsage = liveUsage.calls > 0 ? liveUsage : (currentTask?.usage ?? liveUsage);
   const selectedCount = Object.values(selectedRetrySources).filter(Boolean).length;
@@ -510,6 +519,37 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                     );
                   })}
                 </div>
+
+                {/* Live step banner while unit is actively running or queued */}
+                {(unit.status === "RUNNING" || unit.status === "PENDING") && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/55 px-3 py-2 text-xs text-[var(--text-secondary)]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          unit.status === "RUNNING"
+                            ? "bg-[var(--accent)] ukb-motion-pulse"
+                            : "bg-[var(--text-muted)]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-medium text-[var(--text-primary)]">
+                        {unit.stage ? `当前阶段：${STAGE_CN[unit.stage]}` : "准备执行"}
+                        {unit.message ? ` · ${unit.message}` : ""}
+                      </span>
+                    </div>
+                    {unit.progress && (
+                      <span className="shrink-0 font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                        {unit.progress.current}
+                        {unit.progress.total ? `/${unit.progress.total}` : ""} {unit.progress.unit}
+                        {unit.progress.percent != null ? ` (${Math.round(unit.progress.percent)}%)` : ""}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {/* Inline failure message callout when unit failed */}
                 {failed && unit.message && (

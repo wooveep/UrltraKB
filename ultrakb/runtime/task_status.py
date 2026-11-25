@@ -58,7 +58,7 @@ def task_progress(task: Any, stage_label: str | None = None) -> str:
 
     if task.pending_stops:
         return "停止信号等待确认；自动派发已暂停，可再次确认停止。"
-    label = stage_label or STAGES.get(task.stage, "正在处理")
+    label = stage_label or STAGES.get(task.stage) or _KNOWLEDGE_STAGES.get(task.stage) or "正在处理"
     if task.state not in TERMINAL:
         return label
     units = [unit for result in task.results for unit in result.import_units]
@@ -148,7 +148,7 @@ def serialize_task_view(task: Any) -> dict[str, Any]:
         "failed": task.failed,
         "unfinished": task.unfinished,
         "state_label": STATES.get(task.state, task.state),
-        "stage_label": STAGES.get(task.stage, task.stage),
+        "stage_label": STAGES.get(task.stage) or _KNOWLEDGE_STAGES.get(task.stage) or task.stage,
         "operation_label": OPERATIONS.get(task.operation, task.operation),
         "progress_label": task_progress(task),
         "counts_label": task_counts(task),

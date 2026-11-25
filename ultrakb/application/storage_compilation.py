@@ -321,9 +321,10 @@ async def _compile(scope, target, context, bundle, model, max_concurrency):
                 if segmented and index is None:
                     from .storage_indexing import prepare_document_index
 
-                    index = prepare_document_index(
-                        base, target, processing, baseline, context, bundle, model
-                    )
+                    with context.activity("indexing"):
+                        index = prepare_document_index(
+                            base, target, processing, baseline, context, bundle, model
+                        )
                 private = KnowledgeScope(
                     kb_dir=base.root,
                     view_id=scope.view_id,

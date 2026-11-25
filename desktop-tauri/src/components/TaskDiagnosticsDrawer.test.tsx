@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClient } from "../api/client";
 import type { RuntimeTaskDetail } from "../api/types";
@@ -188,5 +188,94 @@ describe("TaskDiagnosticsDrawer", () => {
       kb: "test20261125",
       full_source: true,
     });
+  });
+
+  it("displays live 6-stage steps and updates in real time for a running task with empty results", async () => {
+    const { normalizeRuntimeTask } = await import("../api/taskNormalizer");
+    const runningRaw = {
+      id: "aaaa1111bbbb2222cccc3333dddd4444",
+      kb_dir: "/home/cloudyi/Documents/KB/test20261125",
+      operation: "ImportFile",
+      state: "running",
+      stage: "indexing",
+      stage_label: "建立长文索引",
+      progress_label: "建立长文索引",
+      total: 1,
+      current_source: "/docs/glusterfs.pdf",
+      current_source_name: "glusterfs.pdf",
+      started_at: "2026-11-25T15:50:00Z",
+      results: [],
+      activities: [{ activity_id: "act-1", stage: "indexing", status: "started" }],
+    };
+
+    const normalized = normalizeRuntimeTask(runningRaw);
+    expect(normalized.units).toHaveLength(1);
+    expect(normalized.units[0].name).toBe("glusterfs.pdf");
+    expect(normalized.units[0].status).toBe("RUNNING");
+    expect(normalized.units[0].stage).toBe("indexing");
+    expect(normalized.units[0].message).toBe("建立长文索引");
+
+    useAppStore.setState({
+      activeKb: "test20261125",
+      activeTaskId: normalized.task_id,
+      tasksById: { [normalized.task_id]: normalized },
+      diagnosticsBySource: {},
+      liveUsage: { prompt_tokens: 0, completion_tokens: 0, calls: 0 },
+      lastHeartbeatAt: Date.now(),
+    });
+
+    vi.spyOn(apiClient, "listRuntimeTasks").mockResolvedValue({
+      tasks: [normalized],
+      total: 1,
+    });
+
+    renderWithQuery(<TaskDiagnosticsDrawer open={true} onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText("glusterfs.pdf")).toBeInTheDocument();
+    expect(screen.getByText(/当前阶段：索引 · 建立长文索引/)).toBeInTheDocument();
+
+    // Live SSE unit.stage + unit.page_completed + lowercase heartbeat advance the stepper cleanly
+    act(() => {
+      useAppStore.getState().applyRuntimeEvent({
+        schema: "ultrakb.runtime.event.v1",
+        seq: 101,
+        ts: "2026-11-25T15:51:00Z",
+        type: "unit.stage",
+        kb_id: "test20261125",
+        task_id: normalized.task_id,
+        source_id: "unit-0",
+        stage: "compiling_pages",
+        status: "RUNNING",
+        message: "生成知识",
+        payload: { name: "glusterfs.pdf" },
+      });
+      useAppStore.getState().applyRuntimeEvent({
+        schema: "ultrakb.runtime.event.v1",
+        seq: 102,
+        ts: "2026-11-25T15:51:05Z",
+        type: "unit.page_completed",
+        kb_id: "test20261125",
+        task_id: normalized.task_id,
+        source_id: "unit-0",
+        stage: "compiling_pages",
+        progress: { current: 4, total: 12, unit: "pages", percent: 33.33 },
+      });
+      useAppStore.getState().applyRuntimeEvent({
+        schema: "ultrakb.runtime.event.v1",
+        seq: 103,
+        ts: "2026-11-25T15:51:15Z",
+        type: "unit.heartbeat",
+        kb_id: "test20261125",
+        task_id: normalized.task_id,
+        source_id: "unit-0",
+        stage: "compiling_pages",
+        status: "running",
+        usage: { prompt_tokens: 9200, completion_tokens: 1800, calls: 5 },
+      });
+    });
+
+    expect(await screen.findByText(/当前阶段：衍生页 · 生成知识/)).toBeInTheDocument();
+    expect(screen.getByText(/4\/12 pages \(33%\)/)).toBeInTheDocument();
+    expect(screen.getByText(/9,200 in/)).toBeInTheDocument();
   });
 });

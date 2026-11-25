@@ -407,7 +407,10 @@ export const LibrarySourcesView: React.FC = () => {
       {latestTask && (
         <button
           type="button"
-          onClick={() => setTaskDrawerOpen(true)}
+          onClick={() => {
+            setActiveTaskId(latestTask.task_id);
+            setTaskDrawerOpen(true);
+          }}
           className="ukb-card-interactive ukb-surface-transition flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 text-left"
         >
           <div className="flex items-center gap-3">

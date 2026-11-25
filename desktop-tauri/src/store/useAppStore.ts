@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { StreamConnectionState } from "../api/events";
+import { normalizePipelineStage, normalizeUnitStatus } from "../api/taskNormalizer";
 import type {
   DiagnosticItem,
   EventUsage,
@@ -152,6 +153,15 @@ function isLibraryNav(nav: NavSection): nav is LibraryTab {
   return nav === "import" || nav === "wiki" || nav === "graph" || nav === "lint";
 }
 
+const STAGE_RANK: Record<string, number> = {
+  acquiring: 0,
+  parsing: 1,
+  indexing: 2,
+  compiling_summary: 3,
+  compiling_pages: 4,
+  publishing: 5,
+};
+
 let toastSeq = 0;
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -292,10 +302,56 @@ export const useAppStore = create<AppState>((set, get) => {
     setActiveTaskId: (activeTaskId) => set({ activeTaskId }),
 
     upsertTask: (task) =>
-      set((state) => ({
-        tasksById: { ...state.tasksById, [task.task_id]: task },
-        activeTaskId: state.activeTaskId ?? task.task_id,
-      })),
+      set((state) => {
+        const existing = state.tasksById[task.task_id];
+        let mergedTask = task;
+        const isTaskActive = ["running", "queued", "waiting", "stopping"].includes(
+          task.status.toLowerCase(),
+        );
+        if (existing && isTaskActive) {
+          if (task.units.length === 0 && existing.units.length > 0) {
+            mergedTask = { ...task, units: existing.units };
+          } else if (task.units.length > 0 && existing.units.length > 0) {
+            const existingById = new Map(existing.units.map((u) => [u.source_id, u]));
+            mergedTask = {
+              ...task,
+              units: task.units.map((incoming) => {
+                const prev = existingById.get(incoming.source_id);
+                if (!prev) return incoming;
+                const prevRank = prev.stage ? (STAGE_RANK[prev.stage] ?? -1) : -1;
+                const incomingRank = incoming.stage ? (STAGE_RANK[incoming.stage] ?? -1) : -1;
+                const prevAhead = prevRank > incomingRank;
+                const mergedProgress =
+                  prev.progress && incoming.progress
+                    ? prev.progress.current > incoming.progress.current
+                      ? prev.progress
+                      : incoming.progress
+                    : (incoming.progress ?? prev.progress);
+                return {
+                  ...incoming,
+                  stage: prevAhead ? prev.stage : (incoming.stage ?? prev.stage),
+                  progress: prevAhead ? (prev.progress ?? mergedProgress) : mergedProgress,
+                  usage: incoming.usage ?? prev.usage,
+                  message: prevAhead
+                    ? (prev.message ?? incoming.message)
+                    : (incoming.message ?? prev.message),
+                  last_heartbeat_at: incoming.last_heartbeat_at ?? prev.last_heartbeat_at,
+                  diagnostics:
+                    incoming.diagnostics.length > 0 ? incoming.diagnostics : prev.diagnostics,
+                  deferred_pages:
+                    incoming.deferred_pages.length > 0
+                      ? incoming.deferred_pages
+                      : prev.deferred_pages,
+                };
+              }),
+            };
+          }
+        }
+        return {
+          tasksById: { ...state.tasksById, [task.task_id]: mergedTask },
+          activeTaskId: state.activeTaskId ?? task.task_id,
+        };
+      }),
 
     upsertSourceDiagnostics: (diag) =>
       set((state) => ({
@@ -332,35 +388,80 @@ export const useAppStore = create<AppState>((set, get) => {
             units: [],
           };
 
+          const taskStatus =
+            event.type === "task.updated" && event.status ? event.status : existing.status;
+
           const updatedTask: RuntimeTaskDetail = {
             ...existing,
-            status: event.status ?? existing.status,
-            progress: event.progress ?? existing.progress,
+            status: taskStatus,
+            progress:
+              event.type === "task.updated" && event.progress ? event.progress : existing.progress,
             usage: event.usage ?? existing.usage,
             updated_at: event.ts,
             units: [...existing.units],
           };
 
-          if (event.source_id) {
-            const idx = updatedTask.units.findIndex((u) => u.source_id === event.source_id);
+          const normalizedEventStage = normalizePipelineStage(event.stage);
+          const payloadSource =
+            typeof event.payload?.current_source === "string"
+              ? event.payload.current_source
+              : typeof event.payload?.source === "string"
+                ? event.payload.source
+                : null;
+          const payloadName =
+            (typeof event.payload?.name === "string" && event.payload.name.trim()) ||
+            (payloadSource
+              ? (payloadSource.split(/[\\/]/).filter(Boolean).pop() ?? payloadSource)
+              : null);
+
+          let targetSourceId = event.source_id ?? null;
+          if (!targetSourceId && event.type === "task.updated") {
+            const runningUnit = updatedTask.units.find(
+              (u) => u.status === "RUNNING" || u.status === "PENDING",
+            );
+            if (runningUnit) {
+              targetSourceId = runningUnit.source_id;
+            } else if (
+              updatedTask.units.length === 0 &&
+              ["running", "queued", "waiting", "stopping"].includes(taskStatus.toLowerCase())
+            ) {
+              targetSourceId = "unit-0";
+            }
+          }
+
+          if (targetSourceId) {
+            let idx = updatedTask.units.findIndex((u) => u.source_id === targetSourceId);
+            // Upgrade placeholder `unit-*` in-place when a real source_id arrives for the active unit.
+            if (idx < 0 && !targetSourceId.startsWith("unit-")) {
+              idx = updatedTask.units.findIndex(
+                (u) =>
+                  u.source_id.startsWith("unit-") &&
+                  (u.status === "RUNNING" || u.status === "PENDING"),
+              );
+            }
             const currentUnit =
               idx >= 0
-                ? { ...updatedTask.units[idx] }
+                ? { ...updatedTask.units[idx], source_id: targetSourceId }
                 : {
-                    source_id: event.source_id,
-                    name:
-                      (typeof event.payload?.name === "string" && event.payload.name) ||
-                      event.source_id,
-                    stage: event.stage ?? null,
+                    source_id: targetSourceId,
+                    name: payloadName || targetSourceId,
+                    stage: normalizedEventStage ?? "acquiring",
                     status: "RUNNING",
                     diagnostics: [],
                     deferred_pages: [],
                   };
 
-            if (event.stage) currentUnit.stage = event.stage;
-            if (event.progress) currentUnit.progress = event.progress;
+            if (payloadName && (currentUnit.name === currentUnit.source_id || currentUnit.name.startsWith("unit-"))) {
+              currentUnit.name = payloadName;
+            }
+            if (normalizedEventStage) currentUnit.stage = normalizedEventStage;
+            if (event.type !== "task.updated" && event.progress) {
+              currentUnit.progress = event.progress;
+            }
             if (event.usage) currentUnit.usage = event.usage;
-            if (event.status) currentUnit.status = event.status;
+            if (event.status) {
+              currentUnit.status = normalizeUnitStatus(event.status);
+            }
             if (event.message) currentUnit.message = event.message;
             if (event.type === "unit.heartbeat") currentUnit.last_heartbeat_at = event.ts;
 
@@ -368,7 +469,7 @@ export const useAppStore = create<AppState>((set, get) => {
               const diagItem: DiagnosticItem = {
                 code: event.diagnostic.code,
                 severity: event.diagnostic.severity,
-                stage: event.diagnostic.stage ?? event.stage ?? "compiling_pages",
+                stage: event.diagnostic.stage ?? normalizedEventStage ?? "compiling_pages",
                 message: event.diagnostic.message,
                 target_path: event.diagnostic.target_path ?? null,
                 repair_action: event.diagnostic.repair_action ?? null,
@@ -377,14 +478,14 @@ export const useAppStore = create<AppState>((set, get) => {
               };
               currentUnit.diagnostics = [...currentUnit.diagnostics, diagItem];
 
-              const existingSourceDiag = nextDiagnostics[event.source_id] ?? {
+              const existingSourceDiag = nextDiagnostics[targetSourceId] ?? {
                 kb: event.kb_id ?? state.activeKb,
-                source_id: event.source_id,
+                source_id: targetSourceId,
                 source_name: currentUnit.name,
                 diagnostics: [],
                 deferred_pages: [],
               };
-              nextDiagnostics[event.source_id] = {
+              nextDiagnostics[targetSourceId] = {
                 ...existingSourceDiag,
                 diagnostics: [...existingSourceDiag.diagnostics, diagItem],
               };
