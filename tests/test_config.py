@@ -598,20 +598,26 @@ def test_kb_root_dir_global_when_no_env(_isolated_global, monkeypatch, tmp_path)
 
 
 def test_kb_root_dir_default_when_neither(_isolated_global, monkeypatch):
+    from ultrakb.config import default_kb_root_dir
+
     monkeypatch.delenv("ULTRAKB_KB_ROOT", raising=False)
-    # global.yaml is absent under _isolated_global -> the built-in default root.
-    assert kb_root_dir() == (_isolated_global / "kbs").resolve()
+    # global.yaml is absent under _isolated_global -> user-friendly ~/Documents/UltraKB default.
+    assert kb_root_dir() == default_kb_root_dir()
 
 
 def test_kb_root_dir_blank_global_falls_through_to_default(_isolated_global, monkeypatch):
+    from ultrakb.config import default_kb_root_dir
+
     monkeypatch.delenv("ULTRAKB_KB_ROOT", raising=False)
     save_global_config({"kb_root": "   "})  # whitespace-only == unset
-    assert kb_root_dir() == (_isolated_global / "kbs").resolve()
+    assert kb_root_dir() == default_kb_root_dir()
 
 
 def test_resolve_init_kb_dir_default_uses_root(_isolated_global, monkeypatch):
+    from ultrakb.config import default_kb_root_dir
+
     monkeypatch.delenv("ULTRAKB_KB_ROOT", raising=False)
-    assert resolve_init_kb_dir("my-kb") == (_isolated_global / "kbs" / "my-kb").resolve()
+    assert resolve_init_kb_dir("my-kb") == (default_kb_root_dir() / "my-kb").resolve()
 
 
 def test_resolve_init_kb_dir_absolute_path_used_verbatim(tmp_path):
@@ -717,13 +723,13 @@ def test_registered_kbs_hides_bare_known_kbs_colliding_with_root_child(
 def test_resolve_kb_alias_degrades_on_non_mapping_global_yaml(
     _isolated_global, monkeypatch, tmp_path
 ):
-    from ultrakb.config import resolve_kb_alias
+    from ultrakb.config import default_kb_root_dir, resolve_kb_alias
 
     # A hand-corrupted global.yaml (bare list) must not 500 resolution: the
     # loader coerces it to {} so resolve falls back to <kb_root>/<name>.
     monkeypatch.delenv("ULTRAKB_KB_ROOT", raising=False)
     (_isolated_global / "global.yaml").write_text("- a\n- b\n", encoding="utf-8")
-    assert resolve_kb_alias("mykb") == (_isolated_global / "kbs" / "mykb").resolve()
+    assert resolve_kb_alias("mykb") == (default_kb_root_dir() / "mykb").resolve()
 
 
 # --- delete_kb / unregister_kb -----------------------------------------------

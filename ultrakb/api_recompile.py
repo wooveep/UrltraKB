@@ -5,10 +5,8 @@ from __future__ import annotations
 import asyncio
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
-from ultrakb.application.execution import ExecutionContext
-from ultrakb.application.recompilation import recompile_document, select_recompilation
-from ultrakb.application.recompilation import refresh_schema as refresh_kb_schema
 from ultrakb.knowledge_scope import KnowledgeScope, resolve_scope
 from ultrakb.log import append_log
 
@@ -18,12 +16,16 @@ async def iter_recompile(
     doc_name: str | None = None,
     *,
     unit_id: str | None = None,
-    all_docs=False,
-    dry_run=False,
-    refresh_schema=False,
-    bundle=None,
+    all_docs: bool = False,
+    dry_run: bool = False,
+    refresh_schema: bool = False,
+    bundle: Any = None,
     scope: KnowledgeScope | None = None,
 ):
+    from ultrakb.application.execution import ExecutionContext
+    from ultrakb.application.recompilation import recompile_document, select_recompilation
+    from ultrakb.application.recompilation import refresh_schema as refresh_kb_schema
+
     selection = await asyncio.to_thread(
         select_recompilation,
         kb_dir,
@@ -79,6 +81,9 @@ async def iter_recompile(
             scope, version, _ = await asyncio.to_thread(refresh_compilation_schema, scope, version)
         else:
             await asyncio.to_thread(refresh_kb_schema, kb_dir, scope=scope)
+    from ultrakb.llm_execution import ensure_llm_runtime_configured
+
+    ensure_llm_runtime_configured()
     context = ExecutionContext()
     docs = []
     recompiled = skipped = blocked = partial = 0

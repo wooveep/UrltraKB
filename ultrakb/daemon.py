@@ -234,7 +234,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from ultrakb import config as cfg
 
-    history_dir = args.history_dir or (cfg.GLOBAL_CONFIG_DIR / "desktop" / "tasks")
+    history_dir = args.history_dir or (cfg.runtime_dir() / "tasks")
     outbox_dir = history_dir.parent / "chat-outbox"
     event_bus = RuntimeEventBus()
     chat_outbox = ChatOutbox(outbox_dir)
@@ -318,6 +318,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             sock.close()
         except OSError:
             pass
+        if args.handshake_file is not None:
+            try:
+                args.handshake_file.unlink(missing_ok=True)
+            except OSError:
+                pass
     return 0
 
 

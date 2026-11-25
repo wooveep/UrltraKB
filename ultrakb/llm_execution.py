@@ -16,18 +16,88 @@ import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any, Callable, Iterator
-
-import litellm
+from typing import TYPE_CHECKING, Any, Callable, Iterator
 
 from ultrakb.config import LlmCredentialBundle
-from ultrakb.llm_bindings import _SDK_AUTH_PROVIDERS as _SDK_AUTH_PROVIDERS
-from ultrakb.llm_bindings import ROLES, RoleBindings
 from ultrakb.llm_usage import UsageScope, active_scope
 from ultrakb.llm_usage_transport import observe_model_call
 from ultrakb.locks import LockCancelled
 from ultrakb.model_timing import ModelSlot
 from ultrakb.model_tokenizer import ContextCapacityError, TokenMeasure
+
+if TYPE_CHECKING:
+    from ultrakb.llm_bindings import RoleBindings
+
+ROLES = frozenset(
+    {
+        "compile",
+        "document_index",
+        "conversation_index",
+        "conversation_retrieval",
+        "knowledge_retrieval",
+        "answer",
+        "vision",
+    }
+)
+_SDK_AUTH_PROVIDERS = frozenset(
+    {
+        "chatgpt",
+        "github_copilot",
+        "bedrock",
+        "bedrock_converse",
+        "vertex_ai",
+        "vertex_ai_beta",
+        "sagemaker",
+        "ollama",
+        "ollama_chat",
+    }
+)
+
+
+def __getattr__(name: str) -> Any:
+    if name == "RoleBindings":
+        from ultrakb.llm_bindings import RoleBindings
+
+        return RoleBindings
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+_LITELLM_CONFIGURED = False
+_AGENTS_TRACING_CONFIGURED = False
+_LLM_INIT_LOCK = threading.Lock()
+
+
+def ensure_litellm_configured() -> Any:
+    """Lazily import ``litellm`` and suppress noisy debug logs once per process."""
+    global _LITELLM_CONFIGURED
+    import litellm
+
+    if not _LITELLM_CONFIGURED:
+        with _LLM_INIT_LOCK:
+            if not _LITELLM_CONFIGURED:
+                litellm.suppress_debug_info = True
+                _LITELLM_CONFIGURED = True
+    return litellm
+
+
+def ensure_agents_tracing_disabled() -> None:
+    """Lazily disable OpenAI Agents SDK tracing once per process."""
+    global _AGENTS_TRACING_CONFIGURED
+    if not _AGENTS_TRACING_CONFIGURED:
+        with _LLM_INIT_LOCK:
+            if not _AGENTS_TRACING_CONFIGURED:
+                from agents import set_tracing_disabled
+
+                set_tracing_disabled(True)
+                _AGENTS_TRACING_CONFIGURED = True
+
+
+def ensure_llm_runtime_configured() -> Any:
+    """Idempotently initialize LiteLLM and Agents SDK defaults on first LLM use."""
+    litellm = ensure_litellm_configured()
+    ensure_agents_tracing_disabled()
+    return litellm
+
 
 _GENERATION = frozenset(
     {
@@ -498,6 +568,7 @@ class CompletionExecutor:
         self.policy.check()
         from ultrakb.request_budget import PreparedRequest
 
+        litellm = ensure_litellm_configured()
         prepared = PreparedRequest.capture(self._kwargs(role, request))
         logical_id = logical_id or uuid.uuid4().hex
         with ModelSlot(self, request, logical_id):
@@ -549,6 +620,7 @@ class CompletionExecutor:
         self.policy.check()
         from ultrakb.request_budget import PreparedRequest
 
+        litellm = ensure_litellm_configured()
         prepared = PreparedRequest.capture(self._kwargs(role, request))
         logical_id = uuid.uuid4().hex
         async with ModelSlot(self, request, logical_id):
@@ -631,6 +703,8 @@ def executor_from_snapshot(snapshot, cancelled: Callable[[], bool], *, recogniti
         credentials["api_key"] = environment.get(provider + "_API_KEY") or environment.get(
             "OPENAI_API_KEY"
         )
+    from ultrakb.llm_bindings import RoleBindings
+
     bindings = RoleBindings(
         config["model"],
         LlmCredentialBundle(**credentials),
@@ -664,6 +738,7 @@ def compiler_executor(model: str, bundle, options: dict) -> CompletionExecutor:
     """Direct legacy calls capture once; application calls use their task binding."""
     if executor := active_executor():
         return executor
+    from ultrakb.llm_bindings import RoleBindings
     from ultrakb.llm_runtime import get_extra_headers, get_timeout
 
     bundle = bundle or LlmCredentialBundle(extra_headers=get_extra_headers(), timeout=get_timeout())

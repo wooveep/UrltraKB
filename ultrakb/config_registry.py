@@ -13,17 +13,19 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import yaml
 
-from ultrakb.parsing.contracts import ParserConfig
 from ultrakb.validation_policy import (
     DEFAULT_VALIDATION_MODE,
     ValidationMode,
     ValidationPolicy,
     parse_validation_mode,
 )
+
+if TYPE_CHECKING:
+    from ultrakb.parsing.contracts import ParserConfig
 
 logger = logging.getLogger(__name__)
 
@@ -78,11 +80,16 @@ def register_kb(kb_path: Path) -> None:
         cfg._atomic_yaml_dump(cfg.GLOBAL_CONFIG_PATH, gc)
 
 
+def default_kb_root_dir() -> Path:
+    """Return the user-friendly default KB root directory without creating it."""
+    return (Path.home() / "Documents" / "UltraKB").expanduser().resolve()
+
+
 def kb_root_dir() -> Path:
     """Return the root directory for API-addressable KB names.
 
     Precedence: env ``ULTRAKB_KB_ROOT`` > global.yaml ``kb_root`` > the default
-    ``<GLOBAL_CONFIG_DIR>/kbs``.
+    ``~/Documents/UltraKB``. Never creates the directory on disk.
     """
     cfg = _cfg()
     configured_root = os.environ.get("ULTRAKB_KB_ROOT")
@@ -91,7 +98,7 @@ def kb_root_dir() -> Path:
     global_root = cfg.load_global_config().get("kb_root")
     if isinstance(global_root, str) and global_root.strip():
         return Path(global_root).expanduser().resolve()
-    return (cfg.GLOBAL_CONFIG_DIR / "kbs").resolve()
+    return default_kb_root_dir()
 
 
 def _is_kb_dir(kb_dir: Path) -> bool:
@@ -150,8 +157,7 @@ def resolve_kb_alias(name: str) -> Path:
     """Resolve a portable KB name to its path, using the unified name→path map."""
     cfg = _cfg()
     alias = validate_kb_name(name)
-    with cfg._with_global_config_lock():
-        gc = cfg._load_global_config_unlocked()
+    gc = cfg.load_global_config()
     aliases = gc.get("kb_aliases", {})
     if isinstance(aliases, dict):
         raw = aliases.get(alias)
@@ -354,6 +360,8 @@ def resolve_parser_provider(config: Mapping[str, Any]) -> str:
 
 
 def _build_parser_config(provider_id: str, raw: Mapping[str, Any]) -> ParserConfig:
+    from ultrakb.parsing.contracts import ParserConfig
+
     env_keys = _ENV_PROVIDER_MAP.get(provider_id, {})
     endpoint = raw.get("endpoint") or (
         os.environ.get(env_keys["endpoint"]) if "endpoint" in env_keys else None
@@ -483,6 +491,7 @@ __all__ = [
     "SUPPORTED_PARSER_PROVIDERS",
     "_is_kb_dir",
     "_root_child_names",
+    "default_kb_root_dir",
     "kb_root_dir",
     "register_kb",
     "register_kb_alias",

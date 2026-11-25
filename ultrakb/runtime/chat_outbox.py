@@ -71,6 +71,8 @@ class ChatOutbox:
 
     def discard(self, root: Path, identity: str) -> None:
         directory = self._directory(root)
+        if not directory.is_dir():
+            return
         with file_write_lock(directory / ".lock"):
             (directory / (identity + ".json")).unlink(missing_ok=True)
 
@@ -84,7 +86,7 @@ class ChatOutbox:
     def list_pending(self, root: Path) -> list[dict[str, Any]]:
         """Return queued chat submission records for ``root`` ordered by sequence."""
         directory = self._directory(root)
-        if not directory.is_dir():
+        if not directory.is_dir() or not any(directory.glob("*.json")):
             return []
         with file_write_lock(directory / ".lock"):
             records: list[dict[str, Any]] = []

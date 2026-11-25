@@ -9,6 +9,7 @@ import re
 import shutil
 import stat
 import sys
+import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -94,38 +95,75 @@ def reap_orphaned_inputs(group: Path) -> None:
 
 
 class InputStore:
-    """One application's private roots, retained only while a parent/worker lives."""
+    """One application's private roots, lazily initialized on first task execution."""
 
     def __init__(self, history_dir: Path) -> None:
-        base = history_dir / ".inputs"
-        if not _local(base):
-            raise ValueError("Task input storage must remain in its history directory")
-        base.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with file_write_lock(base / ".collection.lock"):
-            for previous in base.iterdir():
-                if re.fullmatch(r"[0-9a-f]{32}", previous.name):
-                    try:
-                        _reap_locked(previous)
-                    except OSError:
-                        logging.getLogger(__name__).warning("Previous task input cleanup failed")
-            self.group = base / uuid.uuid4().hex
-            self.group.mkdir(mode=0o700)
-            (self.group / "leases").mkdir(mode=0o700)
-            self._owner = _lease(self.group / "leases/manager")
-            self._owner.acquire()
-            try:
-                atomic_write_json(
-                    self.group / "owner.json", {"version": 1, "owner": self.group.name}
-                )
-                (self.group / "data").mkdir(mode=0o700)
-            except BaseException:
-                self._owner.release()
-                raise
-        self.name = str(self.group / "data")
+        self._history_dir = history_dir
+        self._base = history_dir / ".inputs"
+        self._lock = threading.Lock()
+        self._initialized = False
+        self.group: Path | None = None
+        self._owner: portalocker.Lock | None = None
+        self._name: str | None = None
+
+    @property
+    def initialized(self) -> bool:
+        """Whether private input storage has been materialized on disk."""
+        return self._initialized
+
+    def ensure_initialized(self) -> Path:
+        """Materialize private input storage and acquire the manager lease lazily."""
+        with self._lock:
+            if self._initialized and self._name is not None:
+                return Path(self._name)
+            base = self._base
+            if not _local(base):
+                raise ValueError("Task input storage must remain in its history directory")
+            base.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with file_write_lock(base / ".collection.lock"):
+                for previous in base.iterdir():
+                    if re.fullmatch(r"[0-9a-f]{32}", previous.name):
+                        try:
+                            _reap_locked(previous)
+                        except OSError:
+                            logging.getLogger(__name__).warning(
+                                "Previous task input cleanup failed"
+                            )
+                group = base / uuid.uuid4().hex
+                group.mkdir(mode=0o700)
+                (group / "leases").mkdir(mode=0o700)
+                owner = _lease(group / "leases/manager")
+                owner.acquire()
+                try:
+                    atomic_write_json(group / "owner.json", {"version": 1, "owner": group.name})
+                    (group / "data").mkdir(mode=0o700)
+                except BaseException:
+                    owner.release()
+                    raise
+                self.group = group
+                self._owner = owner
+                self._name = str(group / "data")
+                self._initialized = True
+            return Path(self._name)
+
+    @property
+    def name(self) -> str:
+        return str(self.ensure_initialized())
 
     def cleanup(self) -> None:
-        self._owner.release()
-        reap_orphaned_inputs(self.group)
+        with self._lock:
+            if not self._initialized:
+                return
+            owner = self._owner
+            group = self.group
+            self._owner = None
+            self.group = None
+            self._name = None
+            self._initialized = False
+        if owner is not None:
+            owner.release()
+        if group is not None:
+            reap_orphaned_inputs(group)
 
 
 @contextmanager

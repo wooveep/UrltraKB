@@ -36,11 +36,17 @@ class LifecycleState:
     directory: tuple[int, int] | None = None
 
 
+def _lifecycle_dir() -> Path:
+    from ultrakb.config import state_dir
+
+    return state_dir() / "kb-lifecycle"
+
+
 def _paths(root: Path) -> tuple[Path, Path]:
     # Independent of KB/global config overrides and program installation paths.
     # All local entry points for this OS account use the same stable sidecar.
     name = hashlib.sha256(str(root).encode("utf-8")).hexdigest()
-    directory = Path.home() / ".ultrakb/kb-lifecycle"
+    directory = _lifecycle_dir()
     return directory / f"{name}.lock", directory / f"{name}.json"
 
 

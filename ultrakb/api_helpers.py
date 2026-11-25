@@ -10,7 +10,7 @@ import threading
 import uuid
 from contextlib import aclosing, nullcontext
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, AsyncGenerator, AsyncIterator, Callable
+from typing import TYPE_CHECKING, Any, AsyncGenerator, AsyncIterator, Callable, Literal
 
 import anyio
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, status
@@ -29,6 +29,7 @@ from ultrakb.api_models import (
     RecompileRequest,
     RemoveRequest,
     SkillRequest,
+    serialize_citations,
 )
 from ultrakb.api_recompile import iter_recompile
 from ultrakb.api_uploads import cleanup_uploads as _cleanup_uploads
@@ -445,6 +446,90 @@ async def _add_saved_file(
         return await run_in_threadpool(consume)
 
 
+def _resolve_chat_focus(
+    raw_focus: dict[str, Any] | list[Any] | str | None,
+) -> tuple[Any, ...]:
+    """Normalize structured ``ChatRequest.focus`` into typed ``DocumentIdentity`` tuples."""
+    if raw_focus is None:
+        return ()
+    from ultrakb.application.document_actions import DocumentIdentity
+
+    def _parse_item(item: Any) -> list[DocumentIdentity]:
+        if item is None:
+            return []
+        if isinstance(item, DocumentIdentity):
+            return [item]
+        if isinstance(item, str):
+            cleaned = item.strip()
+            if not cleaned:
+                return []
+            if cleaned.startswith("source:"):
+                val = cleaned.removeprefix("source:").strip()
+                if not val:
+                    raise ValueError("Invalid focus identifier")
+                return [DocumentIdentity("source", val)]
+            if cleaned.startswith("legacy:"):
+                val = cleaned.removeprefix("legacy:").strip()
+                if not val:
+                    raise ValueError("Invalid focus identifier")
+                return [DocumentIdentity("legacy", val)]
+            return [DocumentIdentity("source", cleaned)]
+        if isinstance(item, list):
+            parsed: list[DocumentIdentity] = []
+            for child in item:
+                parsed.extend(_parse_item(child))
+            return parsed
+        if isinstance(item, dict):
+            if not item:
+                return []
+            for collection_key in ("documents", "identities"):
+                if collection_key in item:
+                    collection = item[collection_key]
+                    if not isinstance(collection, list):
+                        raise ValueError(f"focus.{collection_key} must be a list")
+                    parsed_col: list[DocumentIdentity] = []
+                    for child in collection:
+                        parsed_col.extend(_parse_item(child))
+                    return parsed_col
+            if "source_ids" in item:
+                source_ids = item["source_ids"]
+                if not isinstance(source_ids, list):
+                    raise ValueError("focus.source_ids must be a list")
+                out: list[DocumentIdentity] = []
+                for sid in source_ids:
+                    if not isinstance(sid, str) or not sid.strip():
+                        raise ValueError("focus.source_ids entries must be non-empty strings")
+                    out.append(DocumentIdentity("source", sid.strip()))
+                return out
+            if "kind" in item or "value" in item:
+                raw_kind = item.get("kind")
+                kind: Literal["source", "legacy"]
+                if raw_kind is None or raw_kind == "source":
+                    kind = "source"
+                elif raw_kind == "legacy":
+                    kind = "legacy"
+                else:
+                    raise ValueError(f"Unsupported focus kind: {raw_kind!r}")
+                value = item.get("value") or item.get("id")
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError("focus value must be a non-empty string")
+                return [DocumentIdentity(kind, value.strip())]
+            if "source_id" in item:
+                sid = item["source_id"]
+                if not isinstance(sid, str) or not sid.strip():
+                    raise ValueError("focus.source_id must be a non-empty string")
+                return [DocumentIdentity("source", sid.strip())]
+            if "hash" in item:
+                digest = item["hash"]
+                if not isinstance(digest, str) or not digest.strip():
+                    raise ValueError("focus.hash must be a non-empty string")
+                return [DocumentIdentity("legacy", digest.strip())]
+            raise ValueError("Unsupported focus object shape")
+        raise ValueError("focus must be a string, object, or list of document identities")
+
+    return tuple(dict.fromkeys(_parse_item(raw_focus)))
+
+
 def _sse(event: str, data: dict[str, Any]) -> str:
     payload = json.dumps(data, ensure_ascii=False)
     return f"event: {event}\ndata: {payload}\n\n"
@@ -470,6 +555,7 @@ async def _answer_stream(operation, fastapi_request: Request) -> AsyncGenerator[
                         "model_usage": result.model_usage,
                         "context": result.context,
                         "answer_outcome": result.answer_outcome,
+                        "citations": serialize_citations(getattr(result, "citations", None)),
                     }
                     if result.session_id:
                         data.update(session_id=result.session_id, turn_count=result.turn_count)
@@ -491,7 +577,9 @@ async def _stream_query(
     fastapi_request: Request,
 ) -> AsyncIterator[str]:
     from ultrakb.application.conversations import ask_question
+    from ultrakb.llm_execution import ensure_llm_runtime_configured
 
+    ensure_llm_runtime_configured()
     scope = await resolve_api_scope(kb_dir, request.view_id)
     yield _sse("start", {"endpoint": "query"})
     stream = _answer_stream(
@@ -509,12 +597,17 @@ async def _stream_chat(
     request: ChatRequest,
     kb_dir: Path,
     fastapi_request: Request,
+    *,
+    focus: tuple[Any, ...] = (),
 ) -> AsyncIterator[str]:
     from ultrakb.application.conversations import continue_conversation
+    from ultrakb.llm_execution import ensure_llm_runtime_configured
 
+    ensure_llm_runtime_configured()
     scope = await resolve_api_scope(kb_dir, request.view_id)
     new_id = None if request.session_id else uuid.uuid4().hex
     yield _sse("start", {"endpoint": "chat", "session_id": request.session_id or new_id})
+    extra_kwargs: dict[str, Any] = {"focus": focus} if focus else {}
     stream = _answer_stream(
         lambda context: continue_conversation(
             kb_dir,
@@ -523,6 +616,7 @@ async def _stream_chat(
             new_session_id=new_id,
             scope=scope,
             context=context,
+            **extra_kwargs,
         ),
         fastapi_request,
     )

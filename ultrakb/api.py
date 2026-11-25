@@ -11,9 +11,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-import litellm
-from agents import set_tracing_disabled
-from dotenv import load_dotenv as load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from starlette.concurrency import run_in_threadpool
 
@@ -73,10 +70,6 @@ def create_app(
     task_history_dir: Path | None = None,
 ) -> FastAPI:
     """Create an isolated FastAPI app with REST and Sidecar runtime routers."""
-    set_tracing_disabled(True)
-    litellm.suppress_debug_info = True
-    load_dotenv()
-
     bus = event_bus or RuntimeEventBus()
     managed_tasks: list[TaskManager | None] = [task_manager]
     owns_task_manager = task_manager is None
@@ -87,7 +80,7 @@ def create_app(
         if current is None:
             from ultrakb import config as cfg
 
-            history = task_history_dir or (cfg.GLOBAL_CONFIG_DIR / "desktop" / "tasks")
+            history = task_history_dir or (cfg.runtime_dir() / "tasks")
             current = TaskManager(history_dir=history, event_bus=bus)
             managed_tasks[0] = current
         return current
@@ -100,7 +93,7 @@ def create_app(
             outbox_dir = (
                 task_history_dir.parent / "chat-outbox"
                 if task_history_dir is not None
-                else cfg.GLOBAL_CONFIG_DIR / "desktop" / "chat-outbox"
+                else cfg.runtime_dir() / "chat-outbox"
             )
             current = ChatOutbox(outbox_dir)
             managed_outbox[0] = current

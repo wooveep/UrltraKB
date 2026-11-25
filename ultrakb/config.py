@@ -7,6 +7,7 @@ import logging
 import math
 import os
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
@@ -30,6 +31,9 @@ from ultrakb.config_registry import (
 )
 from ultrakb.config_registry import (
     _root_child_names as _root_child_names,
+)
+from ultrakb.config_registry import (
+    default_kb_root_dir as default_kb_root_dir,
 )
 from ultrakb.config_registry import (
     kb_root_dir as kb_root_dir,
@@ -128,17 +132,96 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "parser_providers": {},
 }
 
-GLOBAL_CONFIG_DIR = (
-    Path(os.environ.get("ULTRAKB_CONFIG_DIR") or Path.home() / ".config" / "ultrakb")
-    .expanduser()
-    .resolve()
-)
+
+def default_config_dir() -> Path:
+    """Resolve the OS-standard UltraKB config directory without creating it."""
+    override = os.environ.get("ULTRAKB_CONFIG_DIR")
+    if override and override.strip():
+        return Path(override).expanduser().resolve()
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / "UltraKB"
+    elif sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        base = (
+            Path(appdata) / "UltraKB"
+            if appdata and appdata.strip()
+            else Path.home() / "AppData" / "Roaming" / "UltraKB"
+        )
+    else:
+        xdg = os.environ.get("XDG_CONFIG_HOME")
+        base = (Path(xdg) if xdg and xdg.strip() else Path.home() / ".config") / "ultrakb"
+    return base.expanduser().resolve()
+
+
+def state_dir() -> Path:
+    """Resolve the OS-standard UltraKB state directory without creating it."""
+    override = os.environ.get("ULTRAKB_STATE_DIR")
+    if override and override.strip():
+        return Path(override).expanduser().resolve()
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / "UltraKB"
+    elif sys.platform == "win32":
+        local_appdata = os.environ.get("LOCALAPPDATA")
+        base = (
+            Path(local_appdata) / "UltraKB"
+            if local_appdata and local_appdata.strip()
+            else Path.home() / "AppData" / "Local" / "UltraKB"
+        )
+    else:
+        xdg = os.environ.get("XDG_STATE_HOME")
+        base = (Path(xdg) if xdg and xdg.strip() else Path.home() / ".local" / "state") / "ultrakb"
+    return base.expanduser().resolve()
+
+
+def cache_dir() -> Path:
+    """Resolve the OS-standard UltraKB cache directory without creating it."""
+    override = os.environ.get("ULTRAKB_CACHE_DIR")
+    if override and override.strip():
+        return Path(override).expanduser().resolve()
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Caches" / "UltraKB"
+    elif sys.platform == "win32":
+        local_appdata = os.environ.get("LOCALAPPDATA")
+        base = (
+            Path(local_appdata) / "UltraKB" / "Cache"
+            if local_appdata and local_appdata.strip()
+            else Path.home() / "AppData" / "Local" / "UltraKB" / "Cache"
+        )
+    else:
+        xdg = os.environ.get("XDG_CACHE_HOME")
+        base = (Path(xdg) if xdg and xdg.strip() else Path.home() / ".cache") / "ultrakb"
+    return base.expanduser().resolve()
+
+
+def runtime_dir() -> Path:
+    """Resolve the UltraKB runtime state directory (separated from config)."""
+    return (state_dir() / "runtime").resolve()
+
+
+GLOBAL_CONFIG_DIR = default_config_dir()
 GLOBAL_CONFIG_PATH = GLOBAL_CONFIG_DIR / "global.yaml"
 GLOBAL_CONFIG_LOCK_PATH = GLOBAL_CONFIG_DIR / "global.lock"
 
 
+def _has_global_config_recovery_state(root: Path | None = None) -> bool:
+    """Whether ``root`` contains pending mutation journals or a repair marker."""
+    base = root if root is not None else GLOBAL_CONFIG_DIR
+    return (base / ".ultrakb" / "needs-repair.json").exists() or (
+        base / ".ultrakb" / "journal"
+    ).is_dir()
+
+
 @contextlib.contextmanager
-def _with_global_config_lock(*, recover=True, **wait_options) -> Iterator[None]:
+def _with_global_config_lock(*, recover: bool = True, **wait_options: Any) -> Iterator[None]:
+    if not recover and not GLOBAL_CONFIG_DIR.exists():
+        cancelled = wait_options.get("cancelled")
+        if cancelled and cancelled():
+            from ultrakb.locks import LockCancelled
+
+            raise LockCancelled("Stopped before reading shared settings")
+        yield
+        return
+
     from ultrakb.locks import LockCancelled, file_write_lock
     from ultrakb.mutation import recover_pending_journals
 
@@ -347,12 +430,19 @@ def resolve_connection_credentials(
     """Resolve credentials and their origins with the same precedence everywhere."""
     from dotenv import dotenv_values
 
-    with _with_global_config_lock():
-        layers = []
+    global_env_path = GLOBAL_CONFIG_DIR / ".env"
+    needs_global_lock = global_env_path.exists() or _has_global_config_recovery_state()
+    lock_cm = _with_global_config_lock() if needs_global_lock else contextlib.nullcontext()
+    with lock_cm:
+        layers: list[tuple[str, Any]] = []
         if kb_dir is not None:
-            layers.append(("kb", dotenv_values(kb_dir / ".env")))
+            kb_env_path = kb_dir / ".env"
+            layers.append(("kb", dotenv_values(kb_env_path) if kb_env_path.exists() else {}))
         layers.extend(
-            [("environment", os.environ), ("global", dotenv_values(GLOBAL_CONFIG_DIR / ".env"))]
+            [
+                ("environment", os.environ),
+                ("global", dotenv_values(global_env_path) if global_env_path.exists() else {}),
+            ]
         )
         values: dict[str, str | None] = {}
         sources: dict[str, str] = {}
@@ -430,7 +520,9 @@ def save_config(config_path: Path, config: dict) -> None:
 
 
 def load_global_config() -> dict[str, Any]:
-    """Load the global config from ~/.config/ultrakb/global.yaml."""
+    """Load global.yaml without creating directories or lock files when absent."""
+    if not GLOBAL_CONFIG_PATH.exists() and not _has_global_config_recovery_state():
+        return {}
     with _with_global_config_lock():
         return _load_global_config_unlocked()
 

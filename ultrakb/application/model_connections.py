@@ -97,14 +97,28 @@ def _connection_lock(root: Path):
     )
 
 
-def _identity(material: dict, root: Path) -> str:
-    """A private, keyed identity; neither secret nor derived material enters feedback."""
+def _identity(material: dict, root: Path, *, create: bool = True) -> str:
+    """A private, keyed identity; neither secret nor derived material enters feedback.
+
+    When ``create=False`` and the key file does not yet exist, returns ``""``
+    without creating any directory, lock file, or key material on disk.
+    """
     key_path = root / "connection-identity.key"
+    if not create:
+        if not key_path.exists():
+            return ""
+        key = bytes.fromhex(key_path.read_text(encoding="utf-8").strip())
+        if len(key) != 32:
+            raise ValueError("Connection identity state needs recovery")
+        return hmac.new(
+            key, json.dumps(material, sort_keys=True).encode(), hashlib.sha256
+        ).hexdigest()
     with _connection_lock(root):
         if not key_path.exists():
+            key_path.parent.mkdir(parents=True, exist_ok=True)
             key_path.touch(mode=0o600)
             atomic_write_text(key_path, secrets.token_hex(32))
-        key = bytes.fromhex(key_path.read_text().strip())
+        key = bytes.fromhex(key_path.read_text(encoding="utf-8").strip())
         if len(key) != 32:
             raise ValueError("Connection identity state needs recovery")
         return hmac.new(
@@ -112,28 +126,24 @@ def _identity(material: dict, root: Path) -> str:
         ).hexdigest()
 
 
-def connection_from_snapshot(snapshot: ConfigSnapshot) -> Connection:
+def connection_from_snapshot(
+    snapshot: ConfigSnapshot, *, create_identity: bool = False
+) -> Connection:
     """Use the immutable configuration actually captured after the execution lease."""
-    return _from_values(snapshot.values())
+    return _from_values(snapshot.values(), create_identity=create_identity)
 
 
-def _from_values(values: dict) -> Connection:
-    effective = values["effective"]
-    model = effective["model"]
-    credentials = dict(values["credentials"])
-    origins = dict(values.get("credential_sources", {}))
-    environment = values.get("environment", {})
-    provider = model.split("/", 1)[0] if "/" in model else "openai"
-    if credentials["api_key"] is None:
-        credentials["api_key"] = environment.get(provider.upper() + "_API_KEY") or environment.get(
-            "OPENAI_API_KEY"
-        )
-        if credentials["api_key"]:
-            origins["api_key"] = "environment"
-    bundle = LlmCredentialBundle(**credentials)
+def _evaluate_connection_checks(
+    model: str,
+    bundle: LlmCredentialBundle,
+    effective: dict,
+    *,
+    tokenizer_snapshot: dict | None = None,
+) -> tuple[tuple[str, ...], str | None]:
     from ultrakb.llm_execution import _SDK_AUTH_PROVIDERS
 
-    missing = []
+    provider = model.split("/", 1)[0] if "/" in model else "openai"
+    missing: list[str] = []
     if not model.strip():
         missing.append("填写模型名称")
     if not bundle.api_key and provider not in _SDK_AUTH_PROVIDERS:
@@ -152,7 +162,7 @@ def _from_values(values: dict) -> Connection:
                 capacity_policy(
                     effective,
                     custom_endpoint=bool(bundle.base_url),
-                    tokenizer_snapshot=values.get("tokenizer_asset"),
+                    tokenizer_snapshot=tokenizer_snapshot,
                     base_url=bundle.base_url,
                 )
             )
@@ -169,6 +179,31 @@ def _from_values(values: dict) -> Connection:
                 capacity_reason = (
                     f"模型容量未显式配置；宽松模式将使用保守默认窗口（{window} tokens）估算。"
                 )
+    return tuple(missing), capacity_reason
+
+
+def _from_values(values: dict, *, create_identity: bool = True) -> Connection:
+    effective = values["effective"]
+    model = effective["model"]
+    credentials = dict(values["credentials"])
+    origins = dict(values.get("credential_sources", {}))
+    environment = values.get("environment", {})
+    provider = model.split("/", 1)[0] if "/" in model else "openai"
+    if credentials["api_key"] is None:
+        credentials["api_key"] = environment.get(provider.upper() + "_API_KEY") or environment.get(
+            "OPENAI_API_KEY"
+        )
+        if credentials["api_key"]:
+            origins["api_key"] = "environment"
+    bundle = LlmCredentialBundle(**credentials)
+    from ultrakb.llm_execution import _SDK_AUTH_PROVIDERS
+
+    missing, capacity_reason = _evaluate_connection_checks(
+        model,
+        bundle,
+        effective,
+        tokenizer_snapshot=values.get("tokenizer_asset"),
+    )
     sources = {"model": values["sources"].get("model", "default"), **origins}
     generation = effective.get("role_generation") or {}
     # SDK/workload credentials are part of the actual connection as well. The
@@ -190,22 +225,26 @@ def _from_values(values: dict) -> Connection:
     }
     # Provenance explains a setting; it does not change the connection being
     # tested. Identical explicit and inherited values must reuse the same proof.
-    identity = _identity(material, state_dir)
-    legacy_identity = _identity({**material, "sources": sources}, state_dir)
+    identity = _identity(material, state_dir, create=create_identity)
+    legacy_identity = (
+        _identity({**material, "sources": sources}, state_dir, create=create_identity)
+        if identity
+        else None
+    )
     return Connection(
         model,
         bundle,
         generation,
         sources,
         identity,
-        tuple(missing),
+        missing,
         state_dir,
         legacy_identity,
         capacity_reason=capacity_reason,
     )
 
 
-def capture_connection(kb_dir: Path | None = None) -> Connection:
+def capture_connection(kb_dir: Path | None = None, *, create_identity: bool = True) -> Connection:
     with nullcontext():
         if kb_dir:
             from ultrakb.storage.database import open_database
@@ -214,11 +253,21 @@ def capture_connection(kb_dir: Path | None = None) -> Connection:
 
             with open_database(kb_dir, read_only=True) as db:
                 identity = db.identity
-            return connection_from_snapshot(capture_storage_config(kb_dir, identity))
+            return connection_from_snapshot(
+                capture_storage_config(kb_dir, identity),
+                create_identity=create_identity,
+            )
         from dotenv import dotenv_values
 
-        with config._with_global_config_lock():
-            global_values = config._load_global_config_unlocked()
+        global_env_path = config.GLOBAL_CONFIG_DIR / ".env"
+        needs_lock = (
+            config.GLOBAL_CONFIG_PATH.exists()
+            or global_env_path.exists()
+            or config._has_global_config_recovery_state()
+        )
+        lock_cm = config._with_global_config_lock() if needs_lock else nullcontext()
+        with lock_cm:
+            global_values = config._load_global_config_unlocked() if needs_lock else {}
             effective = dict(config.DEFAULT_CONFIG)
             sources = {key: "default" for key in config.GLOBAL_SCALAR_KEYS}
             for key in config.GLOBAL_SCALAR_KEYS:
@@ -231,9 +280,10 @@ def capture_connection(kb_dir: Path | None = None) -> Connection:
             effective["validation_mode"] = config.resolve_validation_mode(effective).value
             bundle, origins = config.resolve_connection_credentials(model=effective["model"])
             environment = dict(os.environ)
-            for key, value in dotenv_values(config.GLOBAL_CONFIG_DIR / ".env").items():
-                if value and not environment.get(key):
-                    environment[key] = value
+            if global_env_path.exists():
+                for key, value in dotenv_values(global_env_path).items():
+                    if value and not environment.get(key):
+                        environment[key] = value
             return _from_values(
                 {
                     "effective": effective,
@@ -241,7 +291,8 @@ def capture_connection(kb_dir: Path | None = None) -> Connection:
                     "credential_sources": origins,
                     "sources": sources,
                     "environment": environment,
-                }
+                },
+                create_identity=create_identity,
             )
 
 
@@ -250,18 +301,26 @@ def _record_path(connection: Connection) -> Path:
 
 
 def _read_record(connection: Connection) -> dict:
+    if not connection.identity:
+        return {}
     path = _record_path(connection)
-    legacy = connection.state_dir / "connections" / f"{connection.legacy_identity}.json"
+    legacy = (
+        connection.state_dir / "connections" / f"{connection.legacy_identity}.json"
+        if connection.legacy_identity
+        else None
+    )
     source = path if path.is_file() else legacy
-    if not source.is_file() and connection.state_dir == config.GLOBAL_CONFIG_DIR:
+    if (
+        source is None or not source.is_file()
+    ) and connection.state_dir == config.GLOBAL_CONFIG_DIR:
         # Existing installations may have tested the global connection before
         # adding identical KB overrides. Reuse that old proof during migration.
-        global_connection = capture_connection()
-        if global_connection.identity == connection.identity:
+        global_connection = capture_connection(create_identity=False)
+        if global_connection.identity == connection.identity and global_connection.legacy_identity:
             source = (
                 connection.state_dir / "connections" / f"{global_connection.legacy_identity}.json"
             )
-    if not source.is_file():
+    if source is None or not source.is_file():
         return {}
     try:
         record = _VerificationRecord.model_validate_json(source.read_text()).model_dump(
@@ -279,8 +338,15 @@ def connection_state(connection: Connection) -> ConnectionState:
         return ConnectionState(
             "missing", connection.model, "；".join(connection.missing), connection.sources
         )
-    with _connection_lock(connection.state_dir):
-        record = _read_record(connection)
+    connections_dir = connection.state_dir / "connections"
+    if not connection.identity or (
+        not connections_dir.is_dir()
+        and not config._has_global_config_recovery_state(connection.state_dir)
+    ):
+        record: dict = {}
+    else:
+        with _connection_lock(connection.state_dir):
+            record = _read_record(connection)
     state = record.get("state", "unverified")
     if (
         state == "passed"
@@ -319,7 +385,7 @@ def connection_state(connection: Connection) -> ConnectionState:
 
 
 def read_connection_state(kb_dir: Path | None = None) -> ConnectionState:
-    return connection_state(capture_connection(kb_dir))
+    return connection_state(capture_connection(kb_dir, create_identity=False))
 
 
 class ConnectionRequired(ValueError):
@@ -368,7 +434,14 @@ async def _probe(connection: Connection, cancelled: Callable[[], bool], timeout:
     from agents import Agent, ModelSettings, RunConfig, Runner, function_tool
 
     from ultrakb.agent.managed_model import ManagedAgentModel
-    from ultrakb.llm_execution import CompletionExecutor, ModelCallPolicy, RoleBindings
+    from ultrakb.llm_execution import (
+        CompletionExecutor,
+        ModelCallPolicy,
+        RoleBindings,
+        ensure_llm_runtime_configured,
+    )
+
+    ensure_llm_runtime_configured()
 
     called = []
 
@@ -422,19 +495,110 @@ async def _probe(connection: Connection, cancelled: Callable[[], bool], timeout:
         raise ConnectionCapabilityError("Text and tool round trip were not completed")
 
 
+def _build_draft_connection(
+    kb_dir: Path | None,
+    *,
+    model: str | None = None,
+    api_key: str | None = None,
+    api_base: str | None = None,
+) -> Connection:
+    """Build an ephemeral in-memory connection merging unsaved draft overrides."""
+    base = capture_connection(kb_dir, create_identity=False)
+    effective_model = model.strip() if model is not None else base.model
+    effective_key = (api_key.strip() or None) if api_key is not None else base.credentials.api_key
+    effective_base = (
+        (api_base.strip() or None) if api_base is not None else base.credentials.base_url
+    )
+    bundle = replace(base.credentials, api_key=effective_key, base_url=effective_base)
+    sources = dict(base.sources)
+    if model is not None:
+        sources["model"] = "draft"
+    if api_key is not None:
+        sources["api_key"] = "draft" if effective_key else "unset"
+    if api_base is not None:
+        sources["openai_api_base"] = "draft" if effective_base else "unset"
+    effective_cfg = dict(config.DEFAULT_CONFIG)
+    if kb_dir is not None:
+        effective_cfg, _ = config.resolve_effective_config(kb_dir)
+    else:
+        global_cfg = config.load_global_config()
+        effective_cfg.update({k: v for k, v in global_cfg.items() if v is not None})
+    effective_cfg["model"] = effective_model
+    missing, capacity_reason = _evaluate_connection_checks(
+        effective_model,
+        bundle,
+        effective_cfg,
+    )
+    return Connection(
+        model=effective_model,
+        credentials=bundle,
+        generation=base.generation,
+        sources=sources,
+        identity="",
+        missing=missing,
+        state_dir=base.state_dir,
+        legacy_identity=None,
+        capacity_reason=capacity_reason,
+    )
+
+
 def verify_model_connection(
     kb_dir: Path | None = None,
     *,
     cancelled: Callable[[], bool] = lambda: False,
     timeout: float = 20,
+    model: str | None = None,
+    api_key: str | None = None,
+    api_base: str | None = None,
 ) -> ConnectionState:
     """Capture once, test with bounded synthetic input, then compare current settings.
+
+    When any unsaved draft field (``model``, ``api_key``, or ``api_base``) is supplied,
+    runs an ephemeral in-memory probe without writing config, credentials, or
+    verification records to disk.
 
     No configuration/global lease is held across the network. A newer attempt or
     changed connection cannot be marked passed by this attempt's late result.
     """
     if not 0 < timeout <= 60:
         raise ValueError("Connection test timeout must be between 0 and 60 seconds")
+    if model is not None or api_key is not None or api_base is not None:
+        draft = _build_draft_connection(kb_dir, model=model, api_key=api_key, api_base=api_base)
+        if draft.missing:
+            return ConnectionState("missing", draft.model, "；".join(draft.missing), draft.sources)
+        from ultrakb.model_log_secrets import redact_model_logs
+
+        try:
+            with redact_model_logs(draft.credentials):
+                asyncio.run(_probe(draft, cancelled, timeout))
+            if cancelled():
+                return ConnectionState(
+                    "unverified",
+                    draft.model,
+                    "测试已取消；已保存的设置保留。",
+                    draft.sources,
+                    code="cancelled",
+                    capacity_ready=draft.capacity_reason is None,
+                )
+            return ConnectionState(
+                "passed",
+                draft.model,
+                "连接测试通过。" + (draft.capacity_reason or ""),
+                draft.sources,
+                datetime.now(timezone.utc).isoformat(),
+                CAPABILITIES,
+                capacity_ready=draft.capacity_reason is None,
+            )
+        except Exception as error:
+            failure = connection_failure(error)
+            return ConnectionState(
+                "unverified" if failure.code == "cancelled" else "failed",
+                draft.model,
+                failure.message,
+                draft.sources,
+                code=failure.code,
+                capacity_ready=draft.capacity_reason is None,
+            )
     connection = capture_connection(kb_dir)
     if connection.missing:
         return connection_state(connection)
