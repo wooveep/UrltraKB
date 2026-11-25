@@ -22,10 +22,14 @@ from ultrakb.parsing.libreoffice_provider import (
     LocalLibreOfficeParser,
     detect_libreoffice_binary,
 )
+from ultrakb.parsing.local_engines import DoclingLocalParser, RapidOcrLocalParser
+from ultrakb.parsing.mhtml_doc import is_mhtml_or_html_doc, parse_mhtml_or_html_doc
 from ultrakb.parsing.registry import ParserRegistry, create_default_parser_registry
+from ultrakb.parsing.spreadsheets import parse_spreadsheet
 
 __all__ = [
     "BuiltinLightParser",
+    "DoclingLocalParser",
     "DoclingServeParser",
     "DocumentParser",
     "ExtractedAsset",
@@ -40,7 +44,11 @@ __all__ = [
     "ParserProviderStatus",
     "ParserRegistry",
     "ProviderHealth",
+    "RapidOcrLocalParser",
     "VlmOcrParser",
     "create_default_parser_registry",
     "detect_libreoffice_binary",
+    "is_mhtml_or_html_doc",
+    "parse_mhtml_or_html_doc",
+    "parse_spreadsheet",
 ]

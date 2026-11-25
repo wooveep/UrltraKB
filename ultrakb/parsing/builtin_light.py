@@ -23,6 +23,13 @@ from typing import Any
 import pymupdf
 
 from ultrakb.locks import atomic_write_bytes
+from ultrakb.parsing.chunking import (
+    LOGICAL_CHUNK_MAX_CHARS,
+    LOGICAL_CHUNK_MIN_CHARS,
+    LONG_MARKDOWN_CHUNK_THRESHOLD,
+    build_logical_pages,
+    chunk_long_markdown,
+)
 from ultrakb.parsing.contracts import (
     ExtractedAsset,
     LayoutMode,
@@ -46,138 +53,6 @@ logger = logging.getLogger(__name__)
 _MIN_IMAGE_DIM = 32
 _MEDIA_PREFIXES = ("word/media/", "ppt/media/", "xl/media/")
 _DATA_URI_RE = re.compile(r"!\[([^\]]*)\]\(data:image/([a-zA-Z0-9.+-]+);base64,([^)]+)\)")
-_HEADING_1_2_RE = re.compile(r"^(#{1,2})\s+(.+?)\s*#*\s*$")
-_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
-
-LONG_MARKDOWN_CHUNK_THRESHOLD = 4000
-LOGICAL_CHUNK_MIN_CHARS = 2500
-LOGICAL_CHUNK_MAX_CHARS = 4000
-
-
-def _split_markdown_blocks(markdown: str) -> list[tuple[bool, str, str]]:
-    """Split Markdown into ``(is_h1_or_h2, heading_text, block_text)`` preserving code fences."""
-    blocks: list[tuple[bool, str, str]] = []
-    buf: list[str] = []
-    fence_char = ""
-
-    def _flush() -> None:
-        if buf:
-            text = "\n".join(buf).strip()
-            buf.clear()
-            if text:
-                blocks.append((False, "", text))
-
-    for line in markdown.splitlines():
-        if fence_match := _FENCE_RE.match(line):
-            marker = fence_match.group(1)[0]
-            fence_char = "" if fence_char == marker else (fence_char or marker)
-            buf.append(line)
-            continue
-        if not fence_char:
-            if heading_match := _HEADING_1_2_RE.match(line):
-                _flush()
-                blocks.append((True, heading_match.group(2).strip(), line.strip()))
-                continue
-            if not line.strip():
-                _flush()
-                continue
-        buf.append(line)
-    _flush()
-    return blocks
-
-
-def _split_oversized_block(text: str, max_chars: int) -> list[str]:
-    """Break a single block exceeding *max_chars* along line boundaries."""
-    if len(text) <= max_chars:
-        return [text]
-    pieces: list[str] = []
-    current: list[str] = []
-    current_len = 0
-    for line in text.splitlines():
-        if len(line) > max_chars:
-            if current:
-                pieces.append("\n".join(current).strip())
-                current, current_len = [], 0
-            pieces.extend(
-                seg
-                for start in range(0, len(line), max_chars)
-                if (seg := line[start : start + max_chars].strip())
-            )
-            continue
-        added = len(line) + (1 if current else 0)
-        if current and current_len + added > max_chars:
-            pieces.append("\n".join(current).strip())
-            current, current_len = [line], len(line)
-        else:
-            current.append(line)
-            current_len += added
-    if current:
-        pieces.append("\n".join(current).strip())
-    return [piece for piece in pieces if piece]
-
-
-def chunk_long_markdown(
-    markdown: str,
-    *,
-    threshold: int = LONG_MARKDOWN_CHUNK_THRESHOLD,
-    target_min: int = LOGICAL_CHUNK_MIN_CHARS,
-    target_max: int = LOGICAL_CHUNK_MAX_CHARS,
-) -> list[tuple[str, str]]:
-    """Split long Markdown (> *threshold* chars) into ``(heading, chunk_content)`` segments."""
-    stripped = markdown.strip()
-    if len(stripped) <= threshold:
-        return []
-    chunks: list[tuple[str, str]] = []
-    parts: list[str] = []
-    length = 0
-    active_heading = chunk_heading = ""
-
-    def _emit() -> None:
-        nonlocal length, chunk_heading
-        if parts and (body := "\n\n".join(parts).strip()):
-            chunks.append((chunk_heading or active_heading or f"Section {len(chunks) + 1}", body))
-        parts.clear()
-        length = 0
-        chunk_heading = ""
-
-    for is_heading, heading_text, block_text in _split_markdown_blocks(stripped):
-        if is_heading:
-            if parts and (length >= target_min or length + len(block_text) + 2 > target_max):
-                _emit()
-            active_heading = heading_text
-            chunk_heading = chunk_heading or heading_text
-            parts.append(block_text)
-            length += len(block_text) + (2 if len(parts) > 1 else 0)
-            continue
-        for piece in _split_oversized_block(block_text, target_max):
-            added = len(piece) + (2 if parts else 0)
-            if parts and length + added > target_max:
-                _emit()
-            chunk_heading = chunk_heading or active_heading
-            parts.append(piece)
-            length += len(piece) + (2 if len(parts) > 1 else 0)
-    _emit()
-    return chunks
-
-
-def build_logical_pages(
-    markdown: str,
-    *,
-    threshold: int = LONG_MARKDOWN_CHUNK_THRESHOLD,
-    target_min: int = LOGICAL_CHUNK_MIN_CHARS,
-    target_max: int = LOGICAL_CHUNK_MAX_CHARS,
-) -> tuple[tuple[ParsedPage, ...], tuple[str, ...]]:
-    """Convert long Markdown into consecutive 1-based logical ``ParsedPage`` objects and titles."""
-    chunks = chunk_long_markdown(
-        markdown, threshold=threshold, target_min=target_min, target_max=target_max
-    )
-    if not chunks:
-        return (), ()
-    pages = tuple(
-        ParsedPage(page_number=idx, markdown=body, text=body, has_images="![" in body)
-        for idx, (_title, body) in enumerate(chunks, start=1)
-    )
-    return pages, tuple(title for title, _body in chunks)
 
 
 def _decode_bytes(
@@ -263,6 +138,7 @@ def _extract_ooxml_media(
     diagnostics: list[DiagnosticItem] = []
     if not zipfile.is_zipfile(source_path):
         return assets, diagnostics
+    seen_hashes: set[str] = set()
     try:
         with zipfile.ZipFile(source_path, "r") as zf:
             counter = 0
@@ -273,8 +149,12 @@ def _extract_ooxml_media(
                 if not any(name_lower.startswith(prefix) for prefix in _MEDIA_PREFIXES):
                     continue
                 data = zf.read(info)
-                if not data:
+                if not data or len(data) < 64:
                     continue
+                digest = hashlib.sha256(data).hexdigest()
+                if digest in seen_hashes:
+                    continue
+                seen_hashes.add(digest)
                 counter += 1
                 basename = Path(info.filename).name
                 media_type = mimetypes.guess_type(basename)[0] or "application/octet-stream"
@@ -357,6 +237,13 @@ def _dominant_font_size(blocks: list[dict[str, Any]]) -> float:
 
 
 def _format_pdf_text_block(block: dict[str, Any], body_size: float) -> tuple[str, str]:
+    if block.get("source_role") == "table":
+        raw_lines = [
+            "".join(str(span.get("text", "")) for span in line.get("spans", ()))
+            for line in block.get("lines", ())
+        ]
+        table_html = "\n".join(line for line in raw_lines if line.strip()).strip()
+        return table_html, table_html
     md_lines: list[str] = []
     plain_lines: list[str] = []
     for line in block.get("lines", ()):
@@ -440,9 +327,12 @@ class BuiltinLightParser:
         return self._parse_text(path, options=options)
 
     def _parse_pdf(self, path: Path, *, options: ParseOptions) -> ParsedDocument:
+        from ultrakb.pdf_layout import native_pdf_blocks
+
         diagnostics: list[DiagnosticItem] = []
         pages: list[ParsedPage] = []
         assets: list[ExtractedAsset] = []
+        seen_img_hashes: dict[str, str] = {}
         strict = options.validation_mode is ValidationMode.STRICT
         img_counter = 0
 
@@ -461,8 +351,7 @@ class BuiltinLightParser:
             for page_num in range(start_page, end_page + 1):
                 try:
                     page = doc[page_num - 1]
-                    raw_dict = page.get_text("dict")
-                    blocks = raw_dict.get("blocks", [])
+                    blocks = native_pdf_blocks(page)
                     body_size = _dominant_font_size(blocks)
                     md_parts: list[str] = []
                     text_parts: list[str] = []
@@ -490,9 +379,13 @@ class BuiltinLightParser:
                                     if pix.colorspace is not None and pix.colorspace.n > 3:
                                         pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
                                     png_bytes = pix.tobytes("png")
+                                    digest = hashlib.sha256(png_bytes).hexdigest()
+                                    if digest in seen_img_hashes:
+                                        continue
                                     img_counter += 1
                                     asset_id = f"p{page_num}_img{img_counter}"
                                     filename = f"{asset_id}.png"
+                                    seen_img_hashes[digest] = filename
                                     assets.append(
                                         _persist_asset(
                                             asset_id,
@@ -582,12 +475,81 @@ class BuiltinLightParser:
         )
 
     def _parse_office(self, path: Path, *, options: ParseOptions) -> ParsedDocument:
+        from ultrakb.parsing.mhtml_doc import is_mhtml_or_html_doc, parse_mhtml_or_html_doc
+        from ultrakb.parsing.spreadsheets import parse_spreadsheet
+
         diagnostics: list[DiagnosticItem] = []
         assets: list[ExtractedAsset] = []
         ext = path.suffix.lower()
         strict = options.validation_mode is ValidationMode.STRICT
 
-        if options.extract_assets and ext in {".docx", ".pptx", ".xlsx"}:
+        # 1. Native merged-cell-aware spreadsheet parser (.xlsx / .xls)
+        if ext in {".xlsx", ".xls"}:
+            try:
+                markdown, sp_diags = parse_spreadsheet(path)
+                diagnostics.extend(sp_diags)
+                layout_mode = LayoutMode.STRUCTURED_MARKDOWN
+            except Exception as exc:
+                if strict:
+                    raise
+                diagnostics.append(
+                    DiagnosticItem(
+                        code="spreadsheet_parse_failed",
+                        severity=ValidationSeverity.SOFT_WARNING,
+                        stage=PipelineStage.PARSING.value,
+                        message=f"工作表解析失败，已保留原件：{exc}",
+                        target_path=str(path),
+                        recoverable=True,
+                        suggested_action=SuggestedAction.RETRY_ITEM.value,
+                    )
+                )
+                markdown = ""
+                layout_mode = LayoutMode.RETAINED_ONLY
+            return self._finalize_office(path, ext, markdown, assets, diagnostics, layout_mode)
+
+        # 2. Confluence / Word HTML / MHTML saved with `.doc` extension
+        if ext == ".doc" and is_mhtml_or_html_doc(path):
+            doc = parse_mhtml_or_html_doc(path, options=options)
+            return self._finalize_office(
+                path,
+                ext,
+                doc.markdown,
+                list(doc.assets),
+                list(doc.diagnostics),
+                doc.layout_mode,
+                extra_meta=dict(doc.metadata),
+            )
+
+        # 3. Binary legacy `.doc` / `.ppt` — use local LibreOffice when installed
+        if ext in {".doc", ".ppt"}:
+            from ultrakb.parsing.libreoffice_provider import (
+                LocalLibreOfficeParser,
+                detect_libreoffice_binary,
+            )
+
+            if detect_libreoffice_binary() is not None:
+                try:
+                    return LocalLibreOfficeParser(pdf_parser=self).parse(path, options=options)
+                except Exception as exc:
+                    logger.warning("LibreOffice helper failed for %s: %s", path.name, exc)
+                    if strict:
+                        raise
+                    diagnostics.append(
+                        DiagnosticItem(
+                            code="office_light_parse_fallback",
+                            severity=ValidationSeverity.SOFT_WARNING,
+                            stage=PipelineStage.PARSING.value,
+                            message=(f"本机 LibreOffice 转换 {ext} 失败，已保留原件：{exc}"),
+                            target_path=str(path),
+                            recoverable=True,
+                            suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
+                        )
+                    )
+                    return self._finalize_office(
+                        path, ext, "", assets, diagnostics, LayoutMode.RETAINED_ONLY
+                    )
+
+        if options.extract_assets and ext in {".docx", ".pptx"}:
             zip_assets, zip_diags = _extract_ooxml_media(path, output_dir=options.asset_output_dir)
             assets.extend(zip_assets)
             diagnostics.extend(zip_diags)
@@ -608,31 +570,39 @@ class BuiltinLightParser:
                 )
                 assets.extend(uri_assets)
         except Exception as exc:
-            if ext in {".xlsx", ".xls"}:
-                markdown, fb_diags = self._fallback_spreadsheet(path, exc, strict=strict)
-                diagnostics.extend(fb_diags)
-                layout_mode = LayoutMode.FALLBACK_TEXT
-            elif strict:
+            if strict:
                 raise
-            else:
-                diagnostics.append(
-                    DiagnosticItem(
-                        code="office_light_parse_fallback",
-                        severity=ValidationSeverity.SOFT_WARNING,
-                        stage=PipelineStage.PARSING.value,
-                        message=(
-                            f"内置轻量解析未能提取 {ext} 正文，已保留原件；"
-                            f"可启用本机 LibreOffice 或外部解析器：{exc}"
-                        ),
-                        target_path=str(path),
-                        recoverable=True,
-                        suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
-                    )
+            diagnostics.append(
+                DiagnosticItem(
+                    code="office_light_parse_fallback",
+                    severity=ValidationSeverity.SOFT_WARNING,
+                    stage=PipelineStage.PARSING.value,
+                    message=(
+                        f"内置轻量解析未能提取 {ext} 正文，已保留原件；"
+                        f"可启用本机 LibreOffice 或外部解析器：{exc}"
+                    ),
+                    target_path=str(path),
+                    recoverable=True,
+                    suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
                 )
-                layout_mode = LayoutMode.RETAINED_ONLY
+            )
+            layout_mode = LayoutMode.RETAINED_ONLY
 
+        return self._finalize_office(path, ext, markdown, assets, diagnostics, layout_mode)
+
+    def _finalize_office(
+        self,
+        path: Path,
+        ext: str,
+        markdown: str,
+        assets: list[ExtractedAsset],
+        diagnostics: list[DiagnosticItem],
+        layout_mode: LayoutMode,
+        *,
+        extra_meta: dict[str, Any] | None = None,
+    ) -> ParsedDocument:
         pages: tuple[ParsedPage, ...] = ()
-        metadata: dict[str, Any] = {"source_extension": ext}
+        metadata: dict[str, Any] = {"source_extension": ext, **(extra_meta or {})}
         if markdown and len(markdown) > LONG_MARKDOWN_CHUNK_THRESHOLD:
             pages, page_titles = build_logical_pages(markdown)
             if pages:
@@ -648,74 +618,6 @@ class BuiltinLightParser:
             diagnostics=tuple(diagnostics),
             metadata=metadata,
         )
-
-    def _fallback_spreadsheet(
-        self,
-        path: Path,
-        original_exc: Exception,
-        *,
-        strict: bool,
-    ) -> tuple[str, list[DiagnosticItem]]:
-        diagnostics: list[DiagnosticItem] = []
-        ext = path.suffix.lower()
-        sections: list[str] = []
-        try:
-            if ext == ".xlsx":
-                import openpyxl
-
-                wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-                try:
-                    for name in wb.sheetnames:
-                        ws = wb[name]
-                        buf = io.StringIO()
-                        writer = csv.writer(buf)
-                        for row in ws.iter_rows(values_only=True):
-                            writer.writerow(["" if cell is None else str(cell) for cell in row])
-                        table = _format_csv_markdown(buf.getvalue())
-                        if table:
-                            sections.append(f"## {name}\n\n{table}")
-                finally:
-                    wb.close()
-            else:
-                import xlrd
-
-                book = xlrd.open_workbook(str(path))
-                for sheet in book.sheets():
-                    buf = io.StringIO()
-                    writer = csv.writer(buf)
-                    for r in range(sheet.nrows):
-                        writer.writerow([str(sheet.cell_value(r, c)) for c in range(sheet.ncols)])
-                    table = _format_csv_markdown(buf.getvalue())
-                    if table:
-                        sections.append(f"## {sheet.name}\n\n{table}")
-            diagnostics.append(
-                DiagnosticItem(
-                    code="spreadsheet_native_fallback",
-                    severity=ValidationSeverity.AUTO_REPAIRED,
-                    stage=PipelineStage.PARSING.value,
-                    message=f"MarkItDown 解析表格失败，已自动回退原生工作表提取：{original_exc}",
-                    target_path=str(path),
-                    repair_action="openpyxl_xlrd_fallback",
-                    recoverable=False,
-                    suggested_action=SuggestedAction.NONE.value,
-                )
-            )
-            return "\n\n".join(sections), diagnostics
-        except Exception as fallback_exc:
-            if strict:
-                raise fallback_exc from original_exc
-            diagnostics.append(
-                DiagnosticItem(
-                    code="spreadsheet_parse_failed",
-                    severity=ValidationSeverity.SOFT_WARNING,
-                    stage=PipelineStage.PARSING.value,
-                    message=f"工作表解析失败，已跳过正文：{fallback_exc}",
-                    target_path=str(path),
-                    recoverable=True,
-                    suggested_action=SuggestedAction.RETRY_ITEM.value,
-                )
-            )
-            return "", diagnostics
 
     def _parse_html(self, path: Path, *, options: ParseOptions) -> ParsedDocument:
         strict = options.validation_mode is ValidationMode.STRICT
@@ -771,6 +673,8 @@ class BuiltinLightParser:
 
 __all__ = [
     "BuiltinLightParser",
+    "LOGICAL_CHUNK_MAX_CHARS",
+    "LOGICAL_CHUNK_MIN_CHARS",
     "LONG_MARKDOWN_CHUNK_THRESHOLD",
     "build_logical_pages",
     "chunk_long_markdown",

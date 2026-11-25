@@ -27,6 +27,7 @@ def processing_identity() -> dict:
             pymupdf=pymupdf.version[0],
             mupdf=pymupdf.version[1],
             engine=hashlib.sha256((root / "engine.py").read_bytes()).hexdigest(),
+            hn=hashlib.sha256((root / "hn.py").read_bytes()).hexdigest(),
             worker=hashlib.sha256((root / "worker.py").read_bytes()).hexdigest(),
         )
         native = Path(pymupdf.__file__).parent

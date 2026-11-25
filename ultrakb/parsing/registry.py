@@ -25,6 +25,7 @@ from ultrakb.parsing.external_providers import (
     VlmOcrParser,
 )
 from ultrakb.parsing.libreoffice_provider import LocalLibreOfficeParser
+from ultrakb.parsing.local_engines import DoclingLocalParser, RapidOcrLocalParser
 from ultrakb.validation_policy import (
     DiagnosticItem,
     PipelineStage,
@@ -324,6 +325,14 @@ def create_default_parser_registry(
     registry.register(
         LocalLibreOfficeParser(config=cfg_map.get("local_libreoffice"), pdf_parser=builtin),
         cfg_map.get("local_libreoffice"),
+    )
+    registry.register(
+        DoclingLocalParser(config=cfg_map.get("docling_local")),
+        cfg_map.get("docling_local"),
+    )
+    registry.register(
+        RapidOcrLocalParser(config=cfg_map.get("rapidocr_local")),
+        cfg_map.get("rapidocr_local"),
     )
     registry.register(
         MinerUApiParser(config=cfg_map.get("mineru_api")),

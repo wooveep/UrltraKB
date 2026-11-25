@@ -20,7 +20,9 @@ def detect_format(data: bytes) -> str:
         return "CAJ"
     if data.startswith(b"KDH "):
         return "KDH"
-    for signature, name in ((b"HN", "HN"), (b"\xc8", "C8"), (b"TEB", "TEB")):
+    if data.startswith(b"HN"):
+        return "HN"
+    for signature, name in ((b"\xc8", "C8"), (b"TEB", "TEB")):
         if data.startswith(signature):
             raise ValueError(f"Unsupported CNKI internal format: {name}")
     raise ValueError("Unsupported CNKI internal format: unknown signature")
@@ -161,6 +163,10 @@ def convert(source: Path, output: Path) -> dict:
     diagnostics: list[str] = []
     if kind == "CAJ":
         data, declared_pages, diagnostics = _caj_pdf(data)
+    elif kind == "HN":
+        from ultrakb.cnki.hn import hn_to_pdf
+
+        data, declared_pages, diagnostics = hn_to_pdf(data)
     elif kind == "KDH":
         if len(data) <= 254:
             raise ValueError("Truncated KDH content")

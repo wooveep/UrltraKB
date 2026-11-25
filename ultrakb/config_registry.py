@@ -38,6 +38,8 @@ DEFAULT_PARSER_PROVIDER: Final[str] = "builtin_light"
 SUPPORTED_PARSER_PROVIDERS: Final[tuple[str, ...]] = (
     "builtin_light",
     "local_libreoffice",
+    "docling_local",
+    "rapidocr_local",
     "mineru_api",
     "docling_serve",
     "vlm_ocr",

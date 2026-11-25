@@ -8,7 +8,7 @@ from ultrakb.source_records import Digest, Record
 
 
 class CNKIWorkerResult(Record):
-    internal_format: Literal["CAJ", "KDH", "PDF"]
+    internal_format: Literal["CAJ", "HN", "KDH", "PDF"]
     pages: int = Field(ge=1)
     declared_pages: int | None = Field(default=None, ge=1)
     diagnostics: list[str] = Field(default_factory=list)

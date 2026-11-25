@@ -50,6 +50,24 @@ def _native_body(page, minimum):
     return False
 
 
+def _visible_interior_chars(page) -> int:
+    """Count visible alphanumeric/CJK characters inside the 10%-90% vertical body band."""
+    total = 0
+    for block in page.get_text("dict")["blocks"]:
+        if block["type"] != 0:
+            continue
+        for line in block["lines"]:
+            middle = (line["bbox"][1] + line["bbox"][3]) / 2
+            if not (page.rect.height * 0.10 <= middle <= page.rect.height * 0.90):
+                continue
+            for span in line["spans"]:
+                if span.get("alpha", 255) > 0:
+                    total += sum(
+                        unicodedata.category(c)[0] in {"L", "N"} for c in span.get("text", "")
+                    )
+    return total
+
+
 def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: None):
     pages, evidence, gaps = [], [], []
     native_body = False
@@ -83,11 +101,22 @@ def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: 
             )
             has_hidden = any(span.get("type") == 3 for span in traces)
             pixel_verified = False
-            if quality and (has_hidden or large_image):
+            if quality and has_hidden:
                 from .native_layer import verified_native_pixels
 
                 pixel_verified = verified_native_pixels(page, pixmap, scale, traces)
                 visible = pixel_verified
+            elif quality and large_image and visible:
+                from .native_layer import verified_native_pixels
+
+                pixel_verified = verified_native_pixels(page, pixmap, scale, traces)
+                if not pixel_verified:
+                    # Slide decks and illustrated manuals draw visible vector text over full-bleed
+                    # background graphics with zero hidden OCR spans. Require substantial visible
+                    # interior text so scanned pages carrying only a header/footer stay gated.
+                    visible = _visible_interior_chars(page) >= max(
+                        24, settings.native_min_characters
+                    )
             body = visible and _native_body(page, settings.native_min_characters)
             reliable = visible and quality
             native_body = native_body or (body and reliable)
@@ -147,9 +176,19 @@ def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: 
                         reason="Necessary body recognition has not been attempted",
                     )
                 )
+    reliable_count = sum(1 for p in pages if p.native_reliable)
+    reliable_chars = sum(
+        sum(unicodedata.category(c)[0] in {"L", "N"} for c in p.native_text)
+        for p in pages
+        if p.native_reliable
+    )
+    slide_deck_native = (
+        len(pages) >= 3 and reliable_count * 2 >= len(pages) and reliable_chars >= 200
+    )
     classification = (
         "mixed_or_native"
         if native_body
+        or slide_deck_native
         or (
             any(p.native_reliable for p in pages)
             and all(p.native_reliable or not p.required_body for p in pages)

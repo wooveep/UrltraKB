@@ -45,7 +45,9 @@ from ultrakb.validation_policy import (
 
 logger = logging.getLogger(__name__)
 
-_EXTERNAL_PARSER_PROVIDERS = frozenset({"mineru_api", "docling_serve", "vlm_ocr"})
+_EXTERNAL_PARSER_PROVIDERS = frozenset(
+    {"docling_local", "rapidocr_local", "mineru_api", "docling_serve", "vlm_ocr"}
+)
 
 
 @dataclass
@@ -567,19 +569,18 @@ def _convert_prepared_document(
                     markdown = read_page_selection(note_relative_pages(page_records))["content"]
             atomic_write_json(sources_dir / f"{doc_name}.json", page_records, ensure_ascii=False)
         else:
-            # Non-PDF, non-MD: use markitdown (docx, pptx, html, etc.).
-            # Imported lazily: markitdown pulls in magika → onnxruntime (tens
-            # of MB, slow to import) that only this branch needs. Keeping it
-            # out of module import makes `import ultrakb` cheap and lets a
-            # packaged build drop those deps when Office-format ingest isn't
-            # required. markitdown appends warning filters on import but leaves
-            # the CLI's front "ignore" filter in place, so no re-suppress here.
-            from markitdown import MarkItDown
+            if ext in {".xlsx", ".xls"}:
+                from ultrakb.parsing.spreadsheets import parse_spreadsheet
 
-            mid = MarkItDown()
-            result = mid.convert(str(prepared), keep_data_uris=True)
-            markdown = result.text_content
-            markdown = extract_base64_images(markdown, doc_name, images_dir)
+                markdown, _ = parse_spreadsheet(prepared)
+            else:
+                # Non-PDF, non-MD: use markitdown (docx, pptx, etc.).
+                from markitdown import MarkItDown
+
+                mid = MarkItDown()
+                result = mid.convert(str(prepared), keep_data_uris=True)
+                markdown = result.text_content
+                markdown = extract_base64_images(markdown, doc_name, images_dir)
 
         dest_md = sources_dir / f"{doc_name}.md"
         atomic_write_text(dest_md, markdown)

@@ -131,8 +131,8 @@ def test_conversion_failure_retains_original_without_publishing_knowledge(
     from ultrakb.documents import read_document_source
 
     if failure == "unsupported":
-        cnki_source.write_bytes(b"HN\0\0unsupported container")
-        message = "Unsupported CNKI internal format: HN"
+        cnki_source.write_bytes(b"TEB\0unsupported container")
+        message = "Unsupported CNKI internal format: TEB"
     else:
         monkeypatch.setattr("pymupdf.version", ("0.0", "0.0", "fixture"))
         message = "CNKI runtime is unavailable"
