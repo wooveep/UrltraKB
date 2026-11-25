@@ -261,3 +261,53 @@ def test_provider_activation_syncs_model_capacity_and_matches_openai_prefix(
         gc2, custom_endpoint=True, base_url="https://api.test.ocloudmodel.com/v1"
     )
     assert switched_policy["unknown_reason"] is None
+
+
+@pytest.mark.unit
+def test_active_provider_credentials_beat_ambient_cwd_env_poisoning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    _isolate_global_config(tmp_path, monkeypatch)
+    upsert_model_provider(
+        "modelfusion",
+        display_name="ModelFusion",
+        declared=True,
+        api_protocol="openai-completions",
+        base_url="https://api.test.ocloudmodel.com/v1",
+        api_key="ocmf_provider_secret_12345",
+        models=[{"id": "deepseek-v4.1-flash-1017", "input_types": ["text"]}],
+        active_model="deepseek-v4.1-flash-1017",
+        set_active=True,
+    )
+
+    # Simulate stale repo .env loaded into os.environ by pageindex/dotenv
+    monkeypatch.setenv("OPENAI_API_BASE", "https://api.deepseek.com")
+    monkeypatch.setenv("LLM_API_KEY", "sk-stale-cwd-env-key")
+
+    kb = tmp_path / "kb"
+    kb.mkdir()
+    bundle, sources = cfg.resolve_connection_credentials(
+        kb, model="openai/deepseek-v4.1-flash-1017"
+    )
+    assert bundle.base_url == "https://api.test.ocloudmodel.com/v1"
+    assert bundle.api_key == "ocmf_provider_secret_12345"
+    assert sources["openai_api_base"] == "global"
+    assert sources["api_key"] == "global"
+
+    # A KB overriding `model` to another model should NOT inherit the unrelated provider URL/key
+    other_bundle, _ = cfg.resolve_connection_credentials(kb, model="deepseek/deepseek-chat")
+    assert other_bundle.base_url == "https://api.deepseek.com"
+    assert other_bundle.api_key == "sk-stale-cwd-env-key"
+
+    # Explicit per-KB .env override still takes highest precedence
+    (kb / ".env").write_text(
+        "OPENAI_API_BASE=https://kb.override.example/v1\nLLM_API_KEY=kb_secret_999\n",
+        encoding="utf-8",
+    )
+    kb_bundle, kb_sources = cfg.resolve_connection_credentials(
+        kb, model="openai/deepseek-v4.1-flash-1017"
+    )
+    assert kb_bundle.base_url == "https://kb.override.example/v1"
+    assert kb_bundle.api_key == "kb_secret_999"
+    assert kb_sources["openai_api_base"] == "kb"
+    assert kb_sources["api_key"] == "kb"

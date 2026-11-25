@@ -71,6 +71,10 @@ def read_snapshot(
                         environment[key] = selected_bundle.api_key
                     else:
                         environment.pop(key, None)
+                if selected_bundle.api_key:
+                    environment["LLM_API_KEY"] = selected_bundle.api_key
+            if selected_bundle.base_url:
+                environment["OPENAI_API_BASE"] = selected_bundle.base_url
             from litellm.litellm_core_utils.get_model_cost_map import get_model_cost_map_source_info
 
             model_table = get_model_cost_map_source_info()

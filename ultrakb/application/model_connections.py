@@ -284,6 +284,10 @@ def capture_connection(kb_dir: Path | None = None, *, create_identity: bool = Tr
                 for key, value in dotenv_values(global_env_path).items():
                     if value and not environment.get(key):
                         environment[key] = value
+            if bundle.api_key:
+                environment["LLM_API_KEY"] = bundle.api_key
+            if bundle.base_url:
+                environment["OPENAI_API_BASE"] = bundle.base_url
             return _from_values(
                 {
                     "effective": effective,

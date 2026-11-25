@@ -422,6 +422,43 @@ class LlmCredentialBundle:
     parallel_tool_calls_explicit: bool = False
 
 
+def _resolve_active_provider_env(
+    global_values: dict[str, Any],
+    global_env: dict[str, str | None],
+    *,
+    model: str | None,
+) -> dict[str, str]:
+    """Return explicit credentials for the globally activated provider profile.
+
+    Prevents ambient CWD ``.env`` variables (e.g. loaded into ``os.environ`` by
+    third-party SDKs) from silently overriding an explicitly activated named
+    provider's ``base_url`` and API key when the KB uses that provider's model.
+    """
+    active_pid = str(global_values.get("active_provider") or "").strip()
+    providers = global_values.get("model_providers")
+    if not active_pid or not isinstance(providers, dict):
+        return {}
+    profile = providers.get(active_pid)
+    if not isinstance(profile, dict):
+        return {}
+    global_model = str(global_values.get("model") or "").strip()
+    if model and global_model and model != global_model:
+        return {}
+    resolved: dict[str, str] = {}
+    base_url = str(profile.get("base_url") or "").strip()
+    if base_url:
+        resolved["OPENAI_API_BASE"] = base_url
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", active_pid).strip("_").upper()
+    provider_key_name = f"ULTRAKB_PROVIDER_{slug}_API_KEY"
+    provider_key = (
+        str(global_env.get(provider_key_name) or "").strip()
+        or str(global_env.get("LLM_API_KEY") or "").strip()
+    )
+    if provider_key:
+        resolved["LLM_API_KEY"] = provider_key
+    return resolved
+
+
 def resolve_connection_credentials(
     kb_dir: Path | None = None,
     *,
@@ -431,17 +468,30 @@ def resolve_connection_credentials(
     from dotenv import dotenv_values
 
     global_env_path = GLOBAL_CONFIG_DIR / ".env"
-    needs_global_lock = global_env_path.exists() or _has_global_config_recovery_state()
+    needs_global_lock = (
+        global_env_path.exists()
+        or GLOBAL_CONFIG_PATH.exists()
+        or _has_global_config_recovery_state()
+    )
     lock_cm = _with_global_config_lock() if needs_global_lock else contextlib.nullcontext()
     with lock_cm:
         layers: list[tuple[str, Any]] = []
         if kb_dir is not None:
             kb_env_path = kb_dir / ".env"
             layers.append(("kb", dotenv_values(kb_env_path) if kb_env_path.exists() else {}))
+        global_env = dotenv_values(global_env_path) if global_env_path.exists() else {}
+        if GLOBAL_CONFIG_PATH.exists():
+            active_provider_env = _resolve_active_provider_env(
+                _load_global_config_unlocked(),
+                global_env,
+                model=model,
+            )
+            if active_provider_env:
+                layers.append(("global", active_provider_env))
         layers.extend(
             [
                 ("environment", os.environ),
-                ("global", dotenv_values(global_env_path) if global_env_path.exists() else {}),
+                ("global", global_env),
             ]
         )
         values: dict[str, str | None] = {}
