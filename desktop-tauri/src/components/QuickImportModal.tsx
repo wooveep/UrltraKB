@@ -1,7 +1,11 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FileText, FolderOpen, Globe, Play, ShieldCheck, UploadCloud, X } from "lucide-react";
 import { apiClient } from "../api/client";
-import { pickImportPaths } from "../api/tauriBridge";
+import {
+  isTauriRuntime,
+  pickImportPaths,
+  subscribeNativeDragDrop,
+} from "../api/tauriBridge";
 import type { ValidationMode } from "../api/types";
 import { useAppStore } from "../store/useAppStore";
 import { Button, Modal, Select, type SelectOption } from "./ui";
@@ -42,6 +46,39 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
   const [pendingPaths, setPendingPaths] = useState<string[]>([]);
   const [urlInput, setUrlInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Tauri v2 native drag-drop listener when QuickImportModal is open on the local tab
+  useEffect(() => {
+    if (!open || modeTab !== "local" || !isTauriRuntime()) {
+      setDragOver(false);
+      return;
+    }
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+
+    void subscribeNativeDragDrop((ev) => {
+      if (disposed) return;
+      if (ev.type === "enter" || ev.type === "over") {
+        setDragOver(true);
+      } else if (ev.type === "leave") {
+        setDragOver(false);
+      } else if (ev.type === "drop") {
+        setDragOver(false);
+        if (ev.paths.length > 0) {
+          setPendingPaths((prev) => Array.from(new Set([...prev, ...ev.paths])));
+        }
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+
+    return () => {
+      disposed = true;
+      setDragOver(false);
+      unlisten?.();
+    };
+  }, [open, modeTab]);
 
   const parsedUrls = useMemo(
     () =>
@@ -174,11 +211,16 @@ export const QuickImportModal: React.FC<QuickImportModalProps> = ({ open, onOpen
         {modeTab === "local" ? (
           <div
             onDragOver={(e) => {
+              if (isTauriRuntime()) return;
               e.preventDefault();
               setDragOver(true);
             }}
-            onDragLeave={() => setDragOver(false)}
+            onDragLeave={() => {
+              if (isTauriRuntime()) return;
+              setDragOver(false);
+            }}
             onDrop={(e) => {
+              if (isTauriRuntime()) return;
               e.preventDefault();
               setDragOver(false);
               const added: string[] = [];

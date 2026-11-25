@@ -5,7 +5,9 @@ pub mod tray;
 
 use crate::asset_proxy::handle_asset_protocol;
 use crate::sidecar::SidecarManager;
-use tauri::{Manager, RunEvent};
+use tauri::{Emitter, Manager, RunEvent};
+
+pub const SIDECAR_READY_EVENT: &str = "sidecar://ready";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -25,7 +27,12 @@ pub fn run() {
         })
         .setup(move |app| {
             let resource_dir = app.path().resource_dir().ok();
-            setup_sidecar.initialize(resource_dir);
+            let app_handle = app.handle().clone();
+            // Non-blocking background Sidecar startup so the main window renders immediately.
+            std::thread::spawn(move || {
+                let conn = setup_sidecar.initialize(resource_dir);
+                let _ = app_handle.emit(SIDECAR_READY_EVENT, &conn);
+            });
             // System tray setup is best-effort on headless Linux environments.
             let _ = tray::setup_tray(app.handle());
             Ok(())

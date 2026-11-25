@@ -1,15 +1,27 @@
-import React, { useEffect } from "react";
+import React, { Suspense, useEffect } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { apiClient } from "./api/client";
 import { RuntimeEventStream } from "./api/events";
-import { getRuntimeEnvironment } from "./api/tauriBridge";
+import {
+  getRuntimeEnvironment,
+  isTauriRuntime,
+  listenSidecarReady,
+} from "./api/tauriBridge";
+import type { SidecarConnection } from "./api/types";
 import { LayoutShell } from "./components/LayoutShell";
-import { ToastCenter } from "./components/ui";
+import { SkeletonBlock, ToastCenter } from "./components/ui";
 import { ChatPage } from "./pages/ChatPage";
-import { LibraryWorkspacePage } from "./pages/LibraryWorkspacePage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { StudioPage } from "./pages/StudioPage";
 import { useAppStore } from "./store/useAppStore";
+
+const LibraryWorkspacePage = React.lazy(() =>
+  import("./pages/LibraryWorkspacePage").then((m) => ({ default: m.LibraryWorkspacePage })),
+);
+const SettingsPage = React.lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+const StudioPage = React.lazy(() =>
+  import("./pages/StudioPage").then((m) => ({ default: m.StudioPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,6 +31,18 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const SpaceLoadingFallback: React.FC = () => (
+  <div
+    aria-label="正在加载工作区"
+    className="flex h-full w-full items-start justify-center overflow-y-auto px-6 py-10"
+  >
+    <div className="ukb-frosted w-full max-w-4xl space-y-5 rounded-[22px] p-6">
+      <div className="h-6 w-48 rounded-lg bg-[var(--bg-elevated)] ukb-motion-pulse" />
+      <SkeletonBlock lines={5} />
+    </div>
+  </div>
+);
 
 const WorkbenchRoot: React.FC = () => {
   const {
@@ -58,14 +82,8 @@ const WorkbenchRoot: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-
-    void apiClient.ensureConnection().then((conn) => {
-      if (active) setConnection(conn);
-    });
-
-    void getRuntimeEnvironment().then((env) => {
-      if (active) setRuntimeEnv(env);
-    });
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let unlistenReady: (() => void) | null = null;
 
     const stream = new RuntimeEventStream({
       client: apiClient,
@@ -80,10 +98,59 @@ const WorkbenchRoot: React.FC = () => {
         getActiveKb: () => useAppStore.getState().activeKb || undefined,
       },
     });
+
+    const handleReadyConnection = (conn: SidecarConnection) => {
+      if (!active) return;
+      apiClient.setConnection(conn);
+      setConnection(conn);
+      if (conn.online) {
+        if (pollTimer !== null) {
+          clearTimeout(pollTimer);
+          pollTimer = null;
+        }
+        stream.triggerReconnect();
+        void queryClient.invalidateQueries({ queryKey: ["kbs"] });
+        void queryClient.invalidateQueries({ queryKey: ["global-config"] });
+      }
+    };
+
+    const pollUntilReady = async (attemptsLeft: number) => {
+      if (!active) return;
+      try {
+        const conn = await apiClient.ensureConnection(true);
+        if (!active) return;
+        handleReadyConnection(conn);
+        if (!conn.online && conn.version === "initializing" && attemptsLeft > 0) {
+          pollTimer = setTimeout(() => {
+            void pollUntilReady(attemptsLeft - 1);
+          }, 120);
+        }
+      } catch {
+        // Keep UI responsive; user can manually retry via Sidecar dot
+      }
+    };
+
+    void pollUntilReady(160);
+
+    if (isTauriRuntime()) {
+      void listenSidecarReady((conn) => {
+        handleReadyConnection(conn);
+      }).then((fn) => {
+        if (!active) fn();
+        else unlistenReady = fn;
+      });
+    }
+
+    void getRuntimeEnvironment().then((env) => {
+      if (active) setRuntimeEnv(env);
+    });
+
     stream.start();
 
     return () => {
       active = false;
+      if (pollTimer !== null) clearTimeout(pollTimer);
+      unlistenReady?.();
       stream.stop();
     };
   }, [
@@ -119,17 +186,33 @@ const WorkbenchRoot: React.FC = () => {
       case "wiki":
       case "graph":
       case "lint":
-        return <LibraryWorkspacePage />;
+        return (
+          <Suspense fallback={<SpaceLoadingFallback />}>
+            <LibraryWorkspacePage />
+          </Suspense>
+        );
       case "studio":
-        return <StudioPage />;
+        return (
+          <Suspense fallback={<SpaceLoadingFallback />}>
+            <StudioPage />
+          </Suspense>
+        );
       case "settings":
-        return <SettingsPage />;
+        return (
+          <Suspense fallback={<SpaceLoadingFallback />}>
+            <SettingsPage />
+          </Suspense>
+        );
     }
   };
 
   return (
     <>
-      <LayoutShell kbs={kbs} onRefreshKbs={() => void kbsQuery.refetch()}>
+      <LayoutShell
+        kbs={kbs}
+        kbRoot={kbsQuery.data?.root}
+        onRefreshKbs={() => void kbsQuery.refetch()}
+      >
         {renderSpace()}
       </LayoutShell>
       <ToastCenter />

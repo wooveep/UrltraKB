@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, normalizeRuntimeTask, UltraKbClient } from "./client";
+import { formatModShortcut } from "../utils/shortcuts";
+import {
+  ApiError,
+  formatFriendlyError,
+  normalizeCitationReferences,
+  normalizeRuntimeTask,
+  UltraKbClient,
+} from "./client";
 import type { SidecarConnection } from "./types";
 
 const mockConn: SidecarConnection = {
@@ -419,5 +426,87 @@ describe("UltraKbClient", () => {
       "POST http://127.0.0.1:9123/api/v1/admin/citations/verify",
       "POST http://127.0.0.1:9123/api/v1/admin/batch-remove/preview",
     ]);
+  });
+
+  it("forwards structured focus and parses SSE final citation snapshots + draft connection test", async () => {
+    const calls: Array<{ url: string; body?: string }> = [];
+    const encoder = new TextEncoder();
+    const sse =
+      `event: final\ndata: {"type":"final","session_id":"sess-cit","answer":"See doc [1]","citations":[{"target":"sources/a.md","path":"sources/a.md","kind":"source","identity":"src-a","name":"a.pdf","returned":true,"publication_id":"pub-1","digest":"sha256-1"}]}\n\n`;
+
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, body: typeof init?.body === "string" ? init.body : undefined });
+      if (url.includes("/api/v1/chat")) {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(sse));
+            controller.close();
+          },
+        });
+        return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+      }
+      return new Response(
+        JSON.stringify({
+          kb: "demo",
+          state: "passed",
+          model: "deepseek/deepseek-chat",
+          message: "ok",
+          sources: {},
+          capabilities: ["chat"],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const client = new UltraKbClient({
+      connectionProvider: async () => mockConn,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    let finalCitations: unknown = null;
+    await client.streamChat(
+      {
+        kb: "demo",
+        message: "核心结论是什么？",
+        focus: { kind: "document", id: "src-a", label: "a.pdf", source_id: "src-a" },
+      },
+      {
+        onDelta: () => {},
+        onFinal: (data) => {
+          finalCitations = data.citations;
+        },
+      },
+    );
+
+    expect(calls[0].body).toContain('"focus":{"kind":"document","id":"src-a"');
+    const normalized = normalizeCitationReferences(finalCitations);
+    expect(normalized).toHaveLength(1);
+    expect(normalized[0]).toMatchObject({
+      path: "sources/a.md",
+      returned: true,
+      publication_id: "pub-1",
+      digest: "sha256-1",
+    });
+
+    await client.testModelConnection({
+      kb: "demo",
+      model: "deepseek/deepseek-chat",
+      api_key: "sk-draft",
+      api_base: "https://api.deepseek.com/v1",
+    });
+    expect(calls[1].body).toContain('"api_key":"sk-draft"');
+    expect(calls[1].body).toContain('"api_base":"https://api.deepseek.com/v1"');
+
+    // Cross-platform shortcuts & friendly error mapping
+    expect(formatModShortcut("N", "macos")).toBe("⌘N");
+    expect(formatModShortcut("N", "linux")).toBe("Ctrl+N");
+    expect(formatModShortcut(",", "windows")).toBe("Ctrl+,");
+    expect(formatFriendlyError(new ApiError(401, "Invalid API key"))).toMatchObject({
+      action: "open_settings",
+    });
+    expect(formatFriendlyError(new TypeError("Failed to fetch"))).toMatchObject({
+      action: "restart_sidecar",
+    });
   });
 });

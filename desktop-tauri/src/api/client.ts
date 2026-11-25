@@ -1,13 +1,16 @@
+import { formatFriendlyError, type FriendlyErrorInfo } from "../utils/friendlyErrors";
 import { parseSseFrames } from "./events";
 import { normalizeRuntimeTask } from "./taskNormalizer";
 import { resolveSidecarConnection, restartSidecarHost } from "./tauriBridge";
 import type {
   BatchRemovalPreviewRequest,
   BatchRemovalPreviewResponse,
+  ChatFocusPayload,
   ChatResponse,
   ChatSessionListResponse,
   ChatSessionLoadResponse,
   CitationExtractResponse,
+  CitationReference,
   CitationVerifyRequest,
   CitationVerifyResponse,
   ConnectionStateResponse,
@@ -46,7 +49,57 @@ import type {
   WatchStatusResponse,
 } from "./types";
 
-export { normalizeRuntimeTask };
+export { formatFriendlyError, normalizeRuntimeTask };
+export type { FriendlyErrorInfo };
+
+/**
+ * Normalize backend citation snapshot payloads (flat list, `{ version, references }`,
+ * or grouped `{ references }[]`) into a clean flat array of `CitationReference`.
+ */
+export function normalizeCitationReferences(raw: unknown): CitationReference[] {
+  if (!raw) return [];
+  const collect = (items: unknown[]): CitationReference[] => {
+    const out: CitationReference[] = [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      if (Array.isArray(rec.references)) {
+        const groupHistorical = Boolean(rec.historical_unknown);
+        for (const sub of rec.references) {
+          if (sub && typeof sub === "object" && typeof (sub as Record<string, unknown>).path === "string") {
+            const ref = sub as CitationReference;
+            out.push({
+              ...ref,
+              returned: Boolean(ref.returned),
+              historical_unknown: ref.historical_unknown ?? groupHistorical,
+            });
+          }
+        }
+      } else if (typeof rec.path === "string" || typeof rec.target === "string") {
+        const ref = rec as unknown as CitationReference;
+        const path = typeof ref.path === "string" && ref.path ? ref.path : String(ref.target ?? "");
+        out.push({
+          ...ref,
+          target: typeof ref.target === "string" && ref.target ? ref.target : path,
+          path,
+          kind: typeof ref.kind === "string" ? ref.kind : "reference",
+          identity: typeof ref.identity === "string" ? ref.identity : path.replace(/\.md$/i, ""),
+          name: typeof ref.name === "string" ? ref.name : path,
+          returned: Boolean(ref.returned),
+        });
+      }
+    }
+    return out;
+  };
+
+  if (Array.isArray(raw)) {
+    return collect(raw);
+  }
+  if (typeof raw === "object" && Array.isArray((raw as { references?: unknown }).references)) {
+    return collect((raw as { references: unknown[] }).references);
+  }
+  return [];
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -76,7 +129,13 @@ export class UltraKbClient {
   }
 
   async ensureConnection(forceRefresh = false): Promise<SidecarConnection> {
-    if (!this.connection || forceRefresh) {
+    if (
+      !this.connection ||
+      forceRefresh ||
+      !this.connection.online ||
+      this.connection.port === 0 ||
+      this.connection.version === "initializing"
+    ) {
       this.connection = await this.connectionProvider();
     }
     return this.connection;
@@ -409,6 +468,7 @@ export class UltraKbClient {
     kb: string;
     message: string;
     session_id?: string | null;
+    focus?: ChatFocusPayload | Record<string, unknown> | string | null;
   }): Promise<ChatResponse> {
     return this.request<ChatResponse>("POST", "/api/v1/chat", {
       body: { ...payload, stream: false },
@@ -420,7 +480,12 @@ export class UltraKbClient {
    * Reuses the shared `parseSseFrames` parser (including `\r\n` normalization).
    */
   async streamChat(
-    payload: { kb: string; message: string; session_id?: string | null },
+    payload: {
+      kb: string;
+      message: string;
+      session_id?: string | null;
+      focus?: ChatFocusPayload | Record<string, unknown> | string | null;
+    },
     handlers: {
       onDelta: (chunk: string) => void;
       onToolCall?: (name: string, args?: string) => void;
@@ -446,8 +511,17 @@ export class UltraKbClient {
     });
 
     if (!res.ok) {
-      const text = await res.text().catch(() => res.statusText);
-      throw new ApiError(res.status, text);
+      let detail = res.statusText || "Request failed";
+      try {
+        const errJson = (await res.json()) as { detail?: unknown; message?: unknown };
+        if (typeof errJson.detail === "string") detail = errJson.detail;
+        else if (typeof errJson.message === "string") detail = errJson.message;
+        else if (errJson.detail !== undefined) detail = JSON.stringify(errJson.detail);
+      } catch {
+        const text = await res.text().catch(() => "");
+        if (text) detail = text;
+      }
+      throw new ApiError(res.status, detail);
     }
 
     const contentType = res.headers.get("content-type") ?? "";
@@ -483,7 +557,13 @@ export class UltraKbClient {
                 ? JSON.stringify(parsed.arguments)
                 : undefined,
           );
-        } else if (type === "done" || type === "chat.final" || typeof parsed.answer === "string") {
+        } else if (
+          type === "done" ||
+          type === "final" ||
+          type === "chat.final" ||
+          typeof parsed.answer === "string" ||
+          parsed.citations !== undefined
+        ) {
           handlers.onFinal?.(parsed as Partial<ChatResponse>);
         }
       } catch {
@@ -623,6 +703,9 @@ export class UltraKbClient {
   testModelConnection(payload?: {
     kb?: string;
     timeout?: number;
+    model?: string;
+    api_key?: string;
+    api_base?: string;
   }): Promise<ConnectionStateResponse> {
     return this.request<ConnectionStateResponse>("POST", "/api/v1/connections/test", {
       body: payload ?? {},

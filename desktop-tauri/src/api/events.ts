@@ -131,6 +131,20 @@ export class RuntimeEventStream {
     this.setState("idle");
   }
 
+  /**
+   * Immediately wake and reconnect the SSE stream (e.g. when `sidecar://ready` fires).
+   */
+  triggerReconnect(): void {
+    if (this.stopped) return;
+    if (this.state === "connected") return;
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempts = 0;
+    void this.connect();
+  }
+
   private setState(next: StreamConnectionState): void {
     if (this.state !== next) {
       this.state = next;
@@ -151,8 +165,8 @@ export class RuntimeEventStream {
     }
 
     if (!conn.online || conn.port === 0) {
-      this.setState("offline");
-      this.scheduleReconnect();
+      this.setState(conn.version === "initializing" ? "connecting" : "offline");
+      this.scheduleReconnect(conn.version === "initializing" ? 150 : undefined);
       return;
     }
 
@@ -315,14 +329,17 @@ export class RuntimeEventStream {
     ]);
   }
 
-  private scheduleReconnect(): void {
+  private scheduleReconnect(overrideDelayMs?: number): void {
     if (this.stopped) return;
-    this.setState("reconnecting");
-    const delay = Math.min(
-      this.baseReconnectMs * Math.pow(2, this.reconnectAttempts),
-      this.maxReconnectMs,
-    );
-    this.reconnectAttempts += 1;
+    if (overrideDelayMs === undefined) {
+      this.setState("reconnecting");
+    }
+    const delay =
+      overrideDelayMs ??
+      Math.min(this.baseReconnectMs * Math.pow(2, this.reconnectAttempts), this.maxReconnectMs);
+    if (overrideDelayMs === undefined) {
+      this.reconnectAttempts += 1;
+    }
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       void this.connect();

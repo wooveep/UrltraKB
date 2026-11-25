@@ -76,7 +76,7 @@ describe("SettingsPage (Modern Blue-White Config Center)", () => {
     });
   });
 
-  it("auto-fills DeepSeek preset and runs live connection test", async () => {
+  it("tests unsaved form draft credentials directly without saving and displays honest 0600 key copy", async () => {
     const user = userEvent.setup();
     const testSpy = vi.spyOn(apiClient, "testModelConnection").mockResolvedValue({
       kb: "ai-papers",
@@ -89,11 +89,22 @@ describe("SettingsPage (Modern Blue-White Config Center)", () => {
 
     renderSettings();
 
+    expect(await screen.findByText(/本地仅当前用户可读 \(0600\)，接口永不回传明文/)).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: /DeepSeek/ }));
     expect(screen.getByLabelText(/模型标识/)).toHaveValue("deepseek/deepseek-chat");
 
+    const keyInput = screen.getByLabelText(/API Key/);
+    await user.type(keyInput, "sk-unsaved-draft-999");
+
     await user.click(screen.getByRole("button", { name: "测试连接" }));
     expect(testSpy).toHaveBeenCalledTimes(1);
+    expect(testSpy).toHaveBeenCalledWith({
+      kb: "ai-papers",
+      model: "deepseek/deepseek-chat",
+      api_key: "sk-unsaved-draft-999",
+      api_base: "https://api.deepseek.com/v1",
+    });
     expect(await screen.findByText(/连接畅通：DeepSeek 响应正常/)).toBeInTheDocument();
   });
 
