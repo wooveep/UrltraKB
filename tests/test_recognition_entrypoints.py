@@ -20,10 +20,12 @@ def test_three_adapters_keep_paused_body_and_original_without_any_models(
 ):
     from ultrakb.api import create_app
     from ultrakb.cli import cli
-    from ultrakb.config import register_kb_alias
+    from ultrakb.config import load_config, register_kb_alias, save_config
     from ultrakb.runtime.requests import ContinueRecognition
     from ultrakb.runtime.tasks import TaskManager
 
+    cfg_path = kb_dir / ".ultrakb/config.yaml"
+    save_config(cfg_path, {**load_config(cfg_path), "validation_mode": "strict"})
     with open_database(kb_dir, read_only=True) as db:
         identity = db.identity
     original = make_pdf(tmp_path / "manual.pdf")
@@ -88,7 +90,10 @@ def test_three_adapters_keep_paused_body_and_original_without_any_models(
 
 def test_document_list_keeps_a_paused_pdf_readable_without_offering_knowledge(kb_dir, tmp_path):
     from ultrakb.application.document_actions import document_inventory
+    from ultrakb.config import load_config, save_config
 
+    cfg_path = kb_dir / ".ultrakb/config.yaml"
+    save_config(cfg_path, {**load_config(cfg_path), "validation_mode": "strict"})
     with open_database(kb_dir, read_only=True) as db:
         scope = storage_scope(kb_dir, db.identity)
     original = make_pdf(tmp_path / "scan.pdf")

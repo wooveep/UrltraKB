@@ -46,27 +46,29 @@ def source_pdf(tmp_path, *, scanned):
     return source
 
 
-def configure(kb_dir, main, vision, jobs, *, route, visual, main_enabled=True):
+def configure(
+    kb_dir, main, vision, jobs, *, route, visual, main_enabled=True, validation_mode=None
+):
     model = "openai/gpt-4o-mini"
-    save_config(
-        kb_dir / ".ultrakb/config.yaml",
-        {
-            "model": model,
-            "model_policy": {"max_calls": 32, "concurrency": 1, "retries": 0},
-            "model_capacity": {"max_input_tokens": 65536, "tokenizer_model": "gpt-4o-mini"},
-            "ocr": {
-                "mode": "off" if route == "off" else "auto",
-                "backend": "cloud_full" if route == "cloud" else "local_light",
-                "endpoint": jobs.url + "/jobs",
-            },
-            "vision": {
-                "enabled": visual,
-                "model": model,
-                "endpoint": vision.url,
-                "verified_connection": vision_connection_identity(model, vision.url),
-            },
+    cfg = {
+        "model": model,
+        "model_policy": {"max_calls": 32, "concurrency": 1, "retries": 0},
+        "model_capacity": {"max_input_tokens": 65536, "tokenizer_model": "gpt-4o-mini"},
+        "ocr": {
+            "mode": "off" if route == "off" else "auto",
+            "backend": "cloud_full" if route == "cloud" else "local_light",
+            "endpoint": jobs.url + "/jobs",
         },
-    )
+        "vision": {
+            "enabled": visual,
+            "model": model,
+            "endpoint": vision.url,
+            "verified_connection": vision_connection_identity(model, vision.url),
+        },
+    }
+    if validation_mode is not None:
+        cfg["validation_mode"] = validation_mode
+    save_config(kb_dir / ".ultrakb/config.yaml", cfg)
     (kb_dir / ".env").write_text(
         "LLM_API_KEY=" + ("offline-business-main" if main_enabled else "") + "\n"
         "OPENAI_API_BASE=" + main.url + "\n"
@@ -200,7 +202,7 @@ def test_enabling_ocr_continues_a_retained_scan_and_keeps_the_old_reader(kb_dir,
         ) as vision,
         StreamTransport(compilation_responses()) as main,
     ):
-        configure(kb_dir, main, vision, jobs, route="off", visual=visual)
+        configure(kb_dir, main, vision, jobs, route="off", visual=visual, validation_mode="strict")
         original = source_pdf(tmp_path, scanned=True)
         paused = import_document(kb_dir, original)
         [old_unit] = paused.units

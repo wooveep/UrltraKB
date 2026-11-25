@@ -234,6 +234,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point for ``ultrakb-daemon``."""
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
+    for noisy_logger in ("markdown_it", "PIL"):
+        logging.getLogger(noisy_logger).setLevel(logging.WARNING)
     import uvicorn
 
     from ultrakb import config as cfg

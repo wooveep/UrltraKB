@@ -347,6 +347,8 @@ def cli(ctx, verbose, kb_dir_override):
     )
     if verbose:
         logging.getLogger("ultrakb").setLevel(logging.DEBUG)
+    for noisy_logger in ("markdown_it", "PIL"):
+        logging.getLogger(noisy_logger).setLevel(logging.WARNING)
     ctx.ensure_object(dict)
     if kb_dir_override:
         ctx.obj["kb_dir_override"] = Path(kb_dir_override)

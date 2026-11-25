@@ -283,8 +283,11 @@ def test_a_new_completion_only_fills_missing_pages_and_does_not_change_old_resul
 def test_public_scan_import_retains_recognition_before_missing_main_model(kb_dir, tmp_path):
     from ultrakb.application.documents import import_document
     from ultrakb.application.views import storage_scope
+    from ultrakb.config import load_config, save_config
     from ultrakb.storage.database import open_database
 
+    cfg_path = kb_dir / ".ultrakb/config.yaml"
+    save_config(cfg_path, {**load_config(cfg_path), "validation_mode": "strict"})
     with open_database(kb_dir, read_only=True) as db:
         identity = db.identity
     result = import_document(

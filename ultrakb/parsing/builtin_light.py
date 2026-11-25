@@ -532,8 +532,9 @@ class BuiltinLightParser:
                 doc.markdown,
                 list(doc.assets),
                 list(doc.diagnostics),
-                doc.layout_mode,
+                LayoutMode(doc.layout_mode),
                 extra_meta=dict(doc.metadata),
+                options=options,
             )
 
         # 3. Binary legacy `.doc` / `.ppt` — use local LibreOffice when installed

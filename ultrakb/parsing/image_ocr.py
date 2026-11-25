@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import unicodedata
@@ -78,7 +79,7 @@ def annotate_document_images(
     for asset in doc.assets:
         if not asset.media_type.startswith("image/"):
             continue
-        if asset.sha256 in captions_by_sha:
+        if asset.sha256 and asset.sha256 in captions_by_sha:
             if captions_by_sha[asset.sha256]:
                 filename_captions[asset.filename] = captions_by_sha[asset.sha256]
             continue
@@ -86,23 +87,28 @@ def annotate_document_images(
         raw = _read_asset_bytes(asset)
         if not raw:
             continue
+        sha = asset.sha256 or hashlib.sha256(raw).hexdigest()
+        if sha in captions_by_sha:
+            if captions_by_sha[sha]:
+                filename_captions[asset.filename] = captions_by_sha[sha]
+            continue
         dims = _image_dimensions(asset, raw)
         if dims is not None and (dims[0] < min_dim or dims[1] < min_dim):
-            captions_by_sha[asset.sha256] = ""
+            captions_by_sha[sha] = ""
             continue
         try:
             lines = runner(raw)
         except Exception as exc:
             logger.debug("Image OCR skipped for %s: %s", asset.filename, exc)
-            captions_by_sha[asset.sha256] = ""
+            captions_by_sha[sha] = ""
             continue
         joined = " ".join(ln.strip() for ln in lines if ln.strip()).strip()
         meaningful = sum(unicodedata.category(c)[0] in {"L", "N"} for c in joined)
         if meaningful < min_chars:
-            captions_by_sha[asset.sha256] = ""
+            captions_by_sha[sha] = ""
             continue
         clipped = joined[:_MAX_OCR_CAPTION_CHARS]
-        captions_by_sha[asset.sha256] = clipped
+        captions_by_sha[sha] = clipped
         filename_captions[asset.filename] = clipped
 
     if not filename_captions:
