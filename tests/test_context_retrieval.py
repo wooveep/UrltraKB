@@ -48,7 +48,7 @@ def test_retrieval_fits_complementary_originals_and_reduces_navigation(kb_dir, m
     result = search.search("Give the complete steps for Alpha and Beta")
     assert result["status"] == "completed", result
     assert result["coverage"] == "selected_candidates"
-    assert 1 <= len(model_service.requests) <= 4
+    assert len(model_service.requests) == 0
     hits = {hit["doc_name"]: hit for hit in result["hits"]}
     assert all(paragraph in hits["alpha"]["content"] for paragraph in paragraphs)
     assert hits["alpha"]["coverage"] == "complete"
@@ -300,7 +300,7 @@ def test_knowledge_projection_retrieves_multiple_sources_and_invalidates_changed
     assert "Alpha requires 12 slots." in json.dumps(result)
     assert "Beta recommends 24 slots." in json.dumps(result)
     sent = len(model_service.requests)
-    assert 1 <= sent <= 4
+    assert sent == 0
     assert search.search("Compare slots")["cache_hit"] is True
     assert len(model_service.requests) == sent
     atomic_write_text(kb_dir / "wiki/sources/alpha.md", "Changed after selection")
@@ -350,12 +350,12 @@ async def test_application_uses_real_retrieval_and_reuses_tool_results(kb_dir, m
         for output in outputs
         if output["cache_hit"]
     )
-    assert context.executor.stage_calls["retrieval"] >= 1
+    assert context.executor.stage_calls.get("retrieval", 0) == 0
     assert context.executor.stage_calls["answer"] >= 2
     receipts = read_requests(kb_dir)
     assert len(receipts) == len(model_service.requests)
-    assert 3 <= len(receipts) <= 10
-    assert {r.operation for r in receipts} == {"knowledge_retrieval", "answer"}
+    assert 2 <= len(receipts) <= 10
+    assert {r.operation for r in receipts} == {"answer"}
     activities = [e["data"] for e in events if e.get("event") == "activity"]
     assert {a["stage"] for a in activities} >= {
         "preparing",

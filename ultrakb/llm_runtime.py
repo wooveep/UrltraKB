@@ -68,18 +68,39 @@ def get_parallel_tool_calls() -> tuple[bool | None, bool]:
     return _runtime_parallel_tool_calls
 
 
-def resolve_model_settings(*, default_parallel_tool_calls: bool | None = False) -> dict[str, Any]:
+_PARALLEL_TOOL_CALLS_INCOMPATIBLE_MARKERS = ("bedrock/", "converse")
+_UNSET: Any = object()
+
+
+def default_parallel_tool_calls_for_model(model: str | None = None) -> bool:
+    """Return True unless *model* targets a provider known to reject parallel tool calls."""
+    if not model:
+        return True
+    normalized = model.strip().lower()
+    return not any(marker in normalized for marker in _PARALLEL_TOOL_CALLS_INCOMPATIBLE_MARKERS)
+
+
+def resolve_model_settings(
+    *,
+    default_parallel_tool_calls: bool | None = _UNSET,
+    model: str | None = None,
+) -> dict[str, Any]:
     """Assemble the agents-SDK ``ModelSettings`` kwargs from the process-wide LLM
     runtime settings — the single place tool-using agent builders wire them in.
 
-    ``default_parallel_tool_calls`` (the caller's own historical default) is used
-    only when config didn't set ``parallel_tool_calls``; an explicit value always
-    wins. Tool-less agents (skill-eval graders) skip this and omit the setting —
-    the SDK forwards an explicit ``False`` even without tools, which strict
-    OpenAI-compatible endpoints reject.
+    When config didn't explicitly set ``parallel_tool_calls``, defaults to ``True``
+    (or ``False`` for providers known to reject parallel tool calls such as Bedrock
+    / Converse). Callers may still pass an explicit ``default_parallel_tool_calls``
+    override; an explicit config value always wins. Tool-less agents (skill-eval
+    graders) skip this and omit the setting.
     """
     value, was_explicit = get_parallel_tool_calls()
-    parallel_tool_calls = value if was_explicit else default_parallel_tool_calls
+    if was_explicit:
+        parallel_tool_calls = value
+    elif default_parallel_tool_calls is _UNSET:
+        parallel_tool_calls = default_parallel_tool_calls_for_model(model)
+    else:
+        parallel_tool_calls = default_parallel_tool_calls
     return {
         "extra_headers": get_extra_headers() or None,
         "extra_args": get_timeout_extra_args(),

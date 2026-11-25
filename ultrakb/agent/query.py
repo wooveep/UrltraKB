@@ -20,6 +20,7 @@ from ultrakb.agent.tools import (
 from ultrakb.application.query_views import QuerySelection, resolve_query_views
 from ultrakb.config import LlmCredentialBundle, resolve_model_settings
 from ultrakb.knowledge_scope import KnowledgeScope, resolve_scope
+from ultrakb.llm_runtime import default_parallel_tool_calls_for_model
 from ultrakb.schema import get_agents_md
 
 MAX_TURNS = 50
@@ -35,7 +36,6 @@ Answer the requested parts with explanations, comparisons and calculations suppo
 by the originals you actually read. State their objects, conditions and any assumptions
 used in derived estimates. Base recommendations on documented attributes and cite them.
 Read further for a necessary unanswered part; once those parts are addressed, finish.
-Before each tool call, output one short sentence explaining the reason.
 """
 
 
@@ -80,13 +80,15 @@ def build_query_agent(
     if bundle is not None:
         model_settings = {
             "parallel_tool_calls": (
-                bundle.parallel_tool_calls if bundle.parallel_tool_calls_explicit else False
+                bundle.parallel_tool_calls
+                if bundle.parallel_tool_calls_explicit
+                else default_parallel_tool_calls_for_model(model)
             ),
             "extra_headers": bundle.extra_headers or None,
             "extra_args": {"timeout": bundle.timeout} if bundle.timeout is not None else None,
         }
     else:
-        model_settings = resolve_model_settings()
+        model_settings = resolve_model_settings(model=model)
     model_settings["include_usage"] = True
 
     from ultrakb.agent.managed_model import ManagedAgentModel

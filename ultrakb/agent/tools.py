@@ -146,7 +146,13 @@ _MIME_TYPES = {
 }
 
 
-def read_wiki_image(path: str, wiki_root: str, *, expected_digest: str | None = None) -> dict:
+def read_wiki_image(
+    path: str,
+    wiki_root: str,
+    *,
+    expected_digest: str | None = None,
+    data: bytes | None = None,
+) -> dict:
     """Read an image file from the wiki and return as base64 data URL.
 
     Args:
@@ -155,6 +161,9 @@ def read_wiki_image(path: str, wiki_root: str, *, expected_digest: str | None = 
             as embedded in sources/ .md pages
             (``"images/doc/p1_img1.png"`` — retried under ``sources/``).
         wiki_root: Absolute path to the wiki root directory.
+        expected_digest: Optional SHA-256 hex digest pinned to the published snapshot.
+        data: Optional pre-loaded snapshot bytes; when supplied, skips disk reads
+            while still enforcing *expected_digest* and MIME encoding.
 
     Returns:
         A dict with ``type``, ``image_url`` keys for ``ToolOutputImage``,
@@ -162,6 +171,13 @@ def read_wiki_image(path: str, wiki_root: str, *, expected_digest: str | None = 
     """
     import base64
     import hashlib
+
+    if data is not None:
+        if expected_digest and hashlib.sha256(data).hexdigest() != expected_digest:
+            return {"type": "text", "text": "Image changed after selection; start a new question."}
+        mime = _MIME_TYPES.get(Path(path).suffix.lower(), "image/png")
+        b64 = base64.b64encode(data).decode()
+        return {"type": "image", "image_url": f"data:{mime};base64,{b64}"}
 
     root = Path(wiki_root).resolve()
     full_path = (root / path).resolve()

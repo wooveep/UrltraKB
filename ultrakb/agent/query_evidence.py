@@ -1,9 +1,14 @@
 """Attach independent, pinned read tools to query, chat and skill agents."""
 
-import json
-from typing import Literal
+from __future__ import annotations
 
-from agents import function_tool
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Literal
+
+from agents import ToolOutputImage, ToolOutputText, function_tool
 
 from ultrakb.application.query_views import (
     QuerySelection,
@@ -13,6 +18,86 @@ from ultrakb.application.query_views import (
     selection_current,
 )
 from ultrakb.source_context import ANSWER_SOURCE_RULES
+
+_VISION_MODEL_RE = re.compile(
+    r"(?:"
+    r"gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|gpt-4-vision|gpt-4-turbo|chatgpt-4o|"
+    r"\bo3\b|\bo4-mini\b|"
+    r"claude-3|claude-4|claude-(?:sonnet|opus|haiku)-4|"
+    r"gemini(?!-embedding)|"
+    r"qwen\d*(?:\.\d+)?-(?:vl|omni)|qvq|"
+    r"glm-4(?:\.\d+)?v|"
+    r"pixtral|internvl|deepseek-vl|kimi-vl|minicpm-v|step-1v|llava|"
+    r"(?:^|[-_/])(?:vl|vision|multimodal)(?:$|[-_/.])"
+    r")"
+)
+_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"})
+
+
+def is_vision_capable_model(model: str | None) -> bool:
+    """Return True when *model* identifies a vision/multimodal-capable model."""
+    if not isinstance(model, str) or not model.strip():
+        return False
+    normalized = model.strip().lower()
+    if normalized.startswith("litellm/"):
+        normalized = normalized.removeprefix("litellm/")
+    if "embedding" in normalized or "tts" in normalized or "whisper" in normalized:
+        return False
+    return bool(_VISION_MODEL_RE.search(normalized))
+
+
+def _resolve_vision_capability(
+    agent: Any,
+    executor: Any = None,
+    *,
+    vision_capable: bool | None = None,
+) -> bool:
+    """Determine whether the agent should receive the SHA-256-pinned ``get_image`` tool."""
+    if vision_capable is not None:
+        return bool(vision_capable)
+    env_flag = os.environ.get("ULTRAKB_VISION_ENABLED", "").strip().lower()
+    if env_flag in {"1", "true", "yes", "on"}:
+        return True
+    if env_flag in {"0", "false", "no", "off"}:
+        return False
+    settings = getattr(agent, "model_settings", None)
+    extra_args = getattr(settings, "extra_args", None) if settings is not None else None
+    if isinstance(extra_args, dict):
+        for key in ("multimodal", "supports_vision", "vision"):
+            if key in extra_args and isinstance(extra_args[key], bool):
+                return extra_args[key]
+    raw_model = getattr(agent, "model", None)
+    model_name: str | None = None
+    if isinstance(raw_model, str):
+        model_name = raw_model
+    elif raw_model is not None and isinstance(getattr(raw_model, "model", None), str):
+        model_name = raw_model.model
+    elif executor is not None:
+        try:
+            model_name = executor.bindings.model("answer")
+        except Exception:
+            model_name = None
+    return is_vision_capable_model(model_name)
+
+
+def _resolve_snapshot_image_path(view: QueryView, image_path: str) -> str:
+    """Resolve *image_path* strictly against the pinned publication manifest."""
+    cleaned = image_path.strip().replace("\\", "/")
+    if cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if (
+        not cleaned
+        or Path(cleaned).is_absolute()
+        or any(part in {"", ".", ".."} for part in cleaned.split("/"))
+    ):
+        raise ValueError("Access denied: image_path must be a relative path inside the snapshot.")
+    candidates = [cleaned]
+    if not cleaned.startswith("sources/"):
+        candidates.append(f"sources/{cleaned}")
+    for candidate in candidates:
+        if candidate in view.files and Path(candidate).suffix.lower() in _IMAGE_SUFFIXES:
+            return candidate
+    raise ValueError(f"Image not found in this reading snapshot: {image_path}")
 
 
 def evidence_input(input_data):
@@ -77,12 +162,16 @@ def _original_payload(selected: dict, offset: int) -> dict:
     return {
         **project_evidence(selected, offset=offset),
         "content_kind": "original_source",
-        "interpretation": "Original extraction and recorded native locators; generated "
-        "image interpretations are not original text. Partial reading does not establish absence.",
     }
 
 
-def restrict_query_agent(agent, selection: QuerySelection, *, checkpoints=None):
+def restrict_query_agent(
+    agent,
+    selection: QuerySelection,
+    *,
+    checkpoints=None,
+    vision_capable: bool | None = None,
+):
     """Replace every wiki reader; preserving artifact writers grants no extra knowledge reads."""
     if len(selection.views) > 1:
         raise ValueError("Multiple source collections are unsupported; bind one at the application")
@@ -94,6 +183,7 @@ def restrict_query_agent(agent, selection: QuerySelection, *, checkpoints=None):
     sources = source_capabilities(_selected(selection)) if selection.views else {}
     available = {tool for source in sources.values() for tool in source["readers"]}
     executor = active_executor()
+    allow_vision = _resolve_vision_capability(agent, executor, vision_capable=vision_capable)
     from ultrakb.image_coverage import ImageCoverage
     from ultrakb.original_context import original_context
 
@@ -258,6 +348,46 @@ def restrict_query_agent(agent, selection: QuerySelection, *, checkpoints=None):
             ensure_ascii=False,
         )
 
+    @function_tool(failure_error_function=_read_error)
+    def get_image(image_path: str) -> list[ToolOutputImage | ToolOutputText]:
+        """Inspect a snapshot-pinned original image (chart, diagram, formula, or scan).
+
+        image_path must be a relative path recorded in this publication snapshot
+        (e.g. 'sources/images/doc/p1_img1.png' or 'images/doc/p1_img1.png').
+        """
+        from ultrakb.agent.tools import read_wiki_image
+
+        view = _selected(selection)
+        resolved = _resolve_snapshot_image_path(view, image_path)
+        expected_digest = view.files[resolved]
+        pinned_bytes = read_selected_file(view, resolved)
+        encoded = read_wiki_image(
+            resolved,
+            str(view.scope.wiki_dir),
+            expected_digest=expected_digest,
+            data=pinned_bytes,
+        )
+        if encoded.get("type") != "image" or not encoded.get("image_url"):
+            raise ValueError(encoded.get("text", "Image could not be loaded."))
+        metadata: dict[str, Any] = {
+            "path": resolved,
+            "content_digest": expected_digest,
+            "content_kind": "original_image",
+        }
+        if images is not None:
+            matched = next(
+                (occ for occ in images.occurrences.values() if occ.get("path") == resolved),
+                None,
+            )
+            if matched is not None:
+                receipt = images.receipts.prepare({**matched, "content_digest": expected_digest})
+                metadata["delivery_id"] = receipt["delivery_id"]
+                metadata["occurrence_id"] = matched["occurrence_id"]
+        return [
+            ToolOutputImage(image_url=encoded["image_url"]),
+            ToolOutputText(text=json.dumps(metadata, ensure_ascii=False)),
+        ]
+
     readers = {
         "read_file",
         "get_page_content",
@@ -274,16 +404,20 @@ def restrict_query_agent(agent, selection: QuerySelection, *, checkpoints=None):
         "query_wiki",
     }
     extra_tools = [tool for tool in agent.tools if getattr(tool, "name", None) not in readers]
+    vision_note = (
+        " Use get_image(image_path) to verify charts, diagrams, formulas or scanned pages."
+        if allow_vision
+        else ""
+    )
     instructions = (
         "\n\n# Reading this knowledge base\n"
-        "Begin ordinary knowledge questions with search_knowledge(query). It uses the "
-        "published navigation to select multiple candidates and rereads their originals. "
-        "If you already have a valid exact source location, you may read it directly. "
-        "Generated navigation only locates evidence; it does not certify its statements. "
-        "Use read_file(index.md) for the document and concept index. "
-        "Execute the reading_action returned by the catalog or retrieval using its exact "
-        "tool and arguments, or its continuation_action to read the next range. "
+        "Begin ordinary knowledge questions with search_knowledge(query). It selects "
+        "relevant originals and wiki pages and rereads pinned originals. "
+        "If you already have a valid exact source location, read it directly. "
+        "Use read_file(index.md) for the document/concept/entity index. "
+        "Execute returned reading_action or continuation_action with exact arguments. "
         "Only registered tools apply to this source collection. Cite the originals used."
+        + vision_note
         + ANSWER_SOURCE_RULES
         + "\n# End knowledge-base reading\n"
     )
@@ -301,6 +435,8 @@ def restrict_query_agent(agent, selection: QuerySelection, *, checkpoints=None):
     ]
     if sources:
         selected_tools.append(search_originals)
+    if allow_vision and selection.views:
+        selected_tools.append(get_image)
     if executor:
         if checkpoints is not None:
             from ultrakb.storage.read_checkpoints import checkpoint_reader
@@ -321,25 +457,50 @@ def restrict_query_agent(agent, selection: QuerySelection, *, checkpoints=None):
                 )
                 with activity(stage, tool_call_id=getattr(context, "tool_call_id", None)) as data:
                     result = await invoke(context, arguments)
-                    try:
-                        body, marker, source_context = str(result).partition("\nSource context: ")
-                        # Markdown is authored content, not a reader payload. Only its
-                        # whole-result error envelope is JSON; never parse the body.
-                        payload = json.loads(
-                            str(result) if tool.name == "read_file" else body.split("\n\n", 1)[-1]
+                    if tool.name == "get_image" and isinstance(result, list):
+                        meta_text = next(
+                            (
+                                getattr(item, "text", "")
+                                for item in result
+                                if getattr(item, "type", "") == "text"
+                            ),
+                            "",
                         )
-                        if not isinstance(payload, dict):
+                        try:
+                            payload = json.loads(meta_text) if meta_text else {}
+                            if not isinstance(payload, dict):
+                                payload = {}
+                        except (ValueError, TypeError):
                             payload = {}
-                        if marker and tool.name != "read_file":
-                            payload["source_context"] = json.loads(
-                                source_context.split("\nImage coverage:", 1)[0]
+                        capacity_probe: Any = {"tool": "get_image", **payload}
+                    else:
+                        capacity_probe = result
+                        try:
+                            body, marker, source_context = str(result).partition(
+                                "\nSource context: "
                             )
-                    except (ValueError, TypeError):
-                        payload = {}
+                            # Markdown is authored content, not a reader payload. Only its
+                            # whole-result error envelope is JSON; never parse the body.
+                            payload = json.loads(
+                                str(result)
+                                if tool.name == "read_file"
+                                else body.split("\n\n", 1)[-1]
+                            )
+                            if not isinstance(payload, dict):
+                                payload = {}
+                            if marker and tool.name != "read_file":
+                                payload["source_context"] = json.loads(
+                                    source_context.split("\nImage coverage:", 1)[0]
+                                )
+                        except (ValueError, TypeError):
+                            payload = {}
                     if payload.get("status") == "error":
                         data["status"] = "failed"
                         data["reason_code"] = payload.get("reason_code", "read_failed")
-                    if not executor.reserve_tool_output(result, minimum_tokens=0):
+                    min_tokens = (
+                        1024 if tool.name == "get_image" and isinstance(result, list) else 0
+                    )
+                    if not executor.reserve_tool_output(capacity_probe, minimum_tokens=min_tokens):
                         from ultrakb.source_reading import ReaderFailure
 
                         data["status"] = "failed"

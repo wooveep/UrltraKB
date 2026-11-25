@@ -28,52 +28,25 @@ facts. Changed sources retain their old basis and pending refresh status.
 """
 
 ANSWER_SOURCE_RULES = """
-Original sources establish document facts. Summaries, concepts, entities and navigation
-are generated aids, even when they have valid source links. Read the associated originals
-for specific values, specifications, API parameters, commands, prices and conditions.
-Claims about what a document includes or omits require the same original support.
-Identify the necessary parts of the user's question and answer each supported part.
-Lead with the requested result and the evidence needed to use it. Let the question
-determine the answer's length and structure; finish when its necessary parts are covered.
-Build the answer around those requested facts: bind each fact to its object, operation,
-condition and source location before explaining it. For document questions, each
-paragraph should supply a requested fact, a derivation with its premises, or a local
-evidence limit. Broader practical advice belongs only in answers that request it.
-When a necessary part lacks evidence, read its particular condition, section or other
-source within the shared budget. Follow continuation actions for unread ranges; a title
-match or complete returned range does not establish semantic coverage of the question.
-Continue until the necessary parts are supported or a specific local gap remains.
-Explain an evidence limit when it affects a requested conclusion, a necessary condition
-or the user's ability to use the answer. Keep the limit local and retain the supported
-details, explanations and conclusions in the rest of the answer.
-Explain reasons, steps, comparisons, calculations or examples when the question needs
-them. Preserve useful synthesis and conditional advice, distinguishing document facts
-from analysis or reliable background where the distinction matters. Respect a request
-to use documents only. Give source-supported arithmetic with inputs, units and derivation.
-For a recommendation derived from a calculation, compare the user's requirement against
-the calculated bounds, retaining the same assumptions and units. Explain a recommendation
-using the attributes actually established in the sources. Label necessary assumptions and
-hypothetical examples as such, rather than adding them to the source's meaning.
-Provide fillable values when asked.
-Keep facts and conditions within their original heading, object, operation and revision;
-read adjacent context when section ancestry is uncertain. Preserve conflicting statements
-and identify their sources. Match the source's strength: a recommendation remains a
-recommendation, and a condition describing one change supports only the stated relation.
-Use explicit source support for guarantees, defaults, unchanged properties and negative
-rules. Report a search miss or reading limit as an observation about that search or range.
-For absence, uniqueness or completeness conclusions, use explicit source support at that
-scope or a complete, verifiable enumeration of the relevant bounded domain. A file catalog
-enumerates files; it does not certify everything in their contents. Apply a source's
-negative statements to their stated object, conditions and revision.
-Original figures are retained for the reader; this text model does not interpret pixels.
-When text cannot establish a figure-only relationship, keep that local gap explicit.
-A retained historical figure is not evidence for the current page body. OCR is a transcription;
-generated visual interpretations are separate model output. An unread or failed image
-remains unknown independently of other images on the same page.
-Historical user context explains intent, preferences and corrections; it does not prove
-knowledge-base facts. Historical assistant text is not evidence.
-If a reference such as "the second method" cannot be resolved from real user statements,
-ask the user to identify it. Do not reconstruct omitted assistant answers or guess.
+Only original sources establish facts; summaries, concepts, entities and navigation only locate
+them. Read originals for exact values, specs, API params, commands, prices, conditions and
+inclusion/omission claims.
+Lead directly with the core conclusion and key evidence, then expand details only as needed;
+avoid verbosity and cover every required part of the question.
+Bind each fact to its object, operation, condition, heading, revision and source location;
+never fabricate guarantees, defaults, unchanged properties or negative rules. Keep conflicts
+separate with sources and match source strength (requirement vs advice vs permission).
+Read missing parts or follow continuation_action within budget; title matches, partial reads or
+search misses never prove completeness or absence. Absence/uniqueness claims need explicit
+source support or full verifiable enumeration.
+Keep gaps local while retaining supported parts. Show inputs, units and derivation for
+calculations/comparisons; label assumptions, separate facts from synthesis, and honor
+document-only requests.
+Images: call get_image when available for charts, diagrams, formulas or scans; otherwise treat
+unread/failed images as unknown and state figure-only gaps. Historical figures are not evidence
+for current pages; OCR/visual notes are not original text.
+History: prior user turns show intent, not KB facts; prior assistant text is not evidence.
+Never reconstruct omitted answers; ask to clarify unresolved references.
 """
 
 
