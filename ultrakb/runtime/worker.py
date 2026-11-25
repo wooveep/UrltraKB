@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 from dataclasses import asdict, replace
@@ -37,6 +38,7 @@ from ultrakb.runtime.scheduler import (
 )
 from ultrakb.validation_policy import parse_validation_mode
 
+logger = logging.getLogger(__name__)
 HEARTBEAT_INTERVAL_SECONDS: float = 15.0
 
 
@@ -584,11 +586,22 @@ def _execute(
                 source_root=root / "raw" if request.wait_for_stable else None,
                 download_remote_assets=request.download_remote_assets,
             )
+        mapped_status = _import_status(result.status)
+        error_text = result.message or (
+            "Document import failed" if result.status == "failed" else None
+        )
+        if mapped_status in {"failed", "blocked"}:
+            logger.warning(
+                "Worker import %s for %s (task=%s): %s",
+                mapped_status,
+                getattr(request, "source", getattr(request, "url", "")),
+                identity.task_id,
+                error_text or "no error detail",
+            )
         return UnitResult(
-            _import_status(result.status),
+            mapped_status,
             resources=result.resources,
-            error=result.message
-            or ("Document import failed" if result.status == "failed" else None),
+            error=error_text,
             quality=result.quality,
             model_usage=result.model_usage,
             unfinished=result.unfinished,

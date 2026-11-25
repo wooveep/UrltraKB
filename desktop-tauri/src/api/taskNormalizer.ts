@@ -52,6 +52,53 @@ function normalizeUnitStatus(rawStatus: unknown, hasQualityNotes: boolean): stri
   }
 }
 
+function extractSourceIdFromChanges(changes: unknown): string | undefined {
+  if (!Array.isArray(changes)) return undefined;
+  for (const line of changes) {
+    if (typeof line !== "string") continue;
+    const m = /^Source:\s*([0-9a-f]{16,})/i.exec(line.trim());
+    if (m?.[1]) return m[1];
+  }
+  return undefined;
+}
+
+function extractDiagnosticLineFromChanges(changes: unknown): string | undefined {
+  if (!Array.isArray(changes)) return undefined;
+  for (const line of changes) {
+    if (typeof line !== "string") continue;
+    const trimmed = line.trim();
+    if (trimmed.startsWith("Diagnostic:")) {
+      return trimmed.slice("Diagnostic:".length).trim();
+    }
+  }
+  return undefined;
+}
+
+function extractUsageFromModelUsage(
+  modelUsage: unknown,
+): RuntimeTaskDetail["usage"] {
+  if (!modelUsage || typeof modelUsage !== "object") return null;
+  const rec = modelUsage as Record<string, unknown>;
+  const bucket =
+    (rec.current && typeof rec.current === "object"
+      ? (rec.current as Record<string, unknown>)
+      : null) ??
+    (rec.cumulative && typeof rec.cumulative === "object"
+      ? (rec.cumulative as Record<string, unknown>)
+      : null);
+  if (!bucket) return null;
+  const promptTokens = Number(bucket.input_total ?? 0);
+  const completionTokens = Number(bucket.output_total ?? 0);
+  const calls = Number(bucket.requests ?? bucket.actual_sends ?? 0);
+  if (!Number.isFinite(promptTokens) || !Number.isFinite(completionTokens)) return null;
+  if (promptTokens === 0 && completionTokens === 0 && calls === 0) return null;
+  return {
+    prompt_tokens: promptTokens,
+    completion_tokens: completionTokens,
+    calls,
+  };
+}
+
 function normalizeRuntimeTaskUnit(
   rawUnit: Record<string, unknown>,
   index: number,
@@ -67,9 +114,24 @@ function normalizeRuntimeTaskUnit(
     : [];
   const firstResource = resources[0];
 
+  const modelUsage =
+    (firstImportUnit?.model_usage && typeof firstImportUnit.model_usage === "object"
+      ? (firstImportUnit.model_usage as Record<string, unknown>)
+      : undefined) ??
+    (rawUnit.model_usage && typeof rawUnit.model_usage === "object"
+      ? (rawUnit.model_usage as Record<string, unknown>)
+      : undefined);
+  const usageSourceIds = Array.isArray(modelUsage?.source_ids) ? modelUsage.source_ids : [];
+  const firstUsageSourceId =
+    usageSourceIds.length > 0 && typeof usageSourceIds[0] === "string"
+      ? usageSourceIds[0]
+      : undefined;
+
   const sourceId = String(
     rawUnit.source_id ??
       firstImportUnit?.source_id ??
+      firstUsageSourceId ??
+      extractSourceIdFromChanges(rawUnit.changes) ??
       firstImportUnit?.unit_id ??
       rawUnit.id ??
       firstResource ??
@@ -100,22 +162,61 @@ function normalizeRuntimeTaskUnit(
     : [];
   const lastCompletedStage =
     completedStages.length > 0 ? completedStages[completedStages.length - 1] : undefined;
+  const unfinished = Array.isArray(rawUnit.unfinished)
+    ? rawUnit.unfinished.filter((x): x is string => typeof x === "string")
+    : [];
   const stage =
     normalizePipelineStage(rawUnit.stage) ??
     normalizePipelineStage(lastCompletedStage) ??
+    (unfinished.includes("compilation") ? "compiling_pages" : null) ??
     fallbackStage;
 
-  const message =
+  const rawErrorText =
     typeof rawUnit.message === "string"
       ? rawUnit.message
       : typeof rawUnit.error === "string"
         ? rawUnit.error
-        : typeof firstImportUnit?.message === "string"
-          ? firstImportUnit.message
-          : null;
+        : null;
+  const unitDetailText =
+    typeof firstImportUnit?.message === "string" ? firstImportUnit.message : null;
+  const message =
+    rawErrorText && unitDetailText && !rawErrorText.includes(unitDetailText)
+      ? `${rawErrorText}（${unitDetailText}）`
+      : (rawErrorText ?? unitDetailText);
 
   const inputPath =
     typeof rawUnit.input_path === "string" ? rawUnit.input_path : (firstResource ?? null);
+
+  let diagnostics: DiagnosticItem[] = Array.isArray(rawUnit.diagnostics)
+    ? (rawUnit.diagnostics as DiagnosticItem[])
+    : [];
+
+  if (diagnostics.length === 0 && status === "FAILED") {
+    const errorType =
+      typeof firstImportUnit?.error_type === "string" && firstImportUnit.error_type.trim()
+        ? firstImportUnit.error_type.trim()
+        : "import_failed";
+    const diagLine = extractDiagnosticLineFromChanges(rawUnit.changes);
+    const fallbackMessage =
+      message ||
+      diagLine ||
+      "导入未完成，未能生成完整知识，请检查任务详情或点击重试文档继续执行。";
+    diagnostics = [
+      {
+        code: errorType,
+        severity: "hard_error",
+        stage: stage ?? "compiling_pages",
+        message: fallbackMessage,
+        target_path: name,
+        repair_action: null,
+        recoverable: true,
+        suggested_action: "retry_item",
+      },
+    ];
+  }
+
+  const unitUsage =
+    (rawUnit.usage as RuntimeTaskUnit["usage"]) ?? extractUsageFromModelUsage(modelUsage);
 
   return {
     source_id: sourceId,
@@ -124,10 +225,8 @@ function normalizeRuntimeTaskUnit(
     stage,
     status,
     progress: (rawUnit.progress as RuntimeTaskUnit["progress"]) ?? null,
-    usage: (rawUnit.usage as RuntimeTaskUnit["usage"]) ?? null,
-    diagnostics: Array.isArray(rawUnit.diagnostics)
-      ? (rawUnit.diagnostics as DiagnosticItem[])
-      : [],
+    usage: unitUsage,
+    diagnostics,
     deferred_pages: Array.isArray(rawUnit.deferred_pages)
       ? (rawUnit.deferred_pages as DeferredPageItem[])
       : [],
@@ -195,6 +294,12 @@ export function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskD
         }
       : null);
 
+  const inferredUsage =
+    (raw.usage as RuntimeTaskDetail["usage"]) ??
+    extractUsageFromModelUsage(raw.model_usage) ??
+    units.find((u) => u.usage && u.usage.calls > 0)?.usage ??
+    null;
+
   return {
     task_id: taskId,
     kb,
@@ -208,7 +313,7 @@ export function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskD
           : undefined,
     updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
     progress: inferredProgress,
-    usage: (raw.usage as RuntimeTaskDetail["usage"]) ?? null,
+    usage: inferredUsage,
     units,
     summary: inferredSummary,
   };

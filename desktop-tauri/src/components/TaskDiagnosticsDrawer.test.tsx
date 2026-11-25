@@ -95,4 +95,98 @@ describe("TaskDiagnosticsDrawer", () => {
     await user.click(screen.getByRole("button", { name: "关闭任务与诊断抽屉" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("synthesizes hard_error diagnostics, real source_id, and usage for blocked deadline tasks", async () => {
+    const { normalizeRuntimeTask } = await import("../api/taskNormalizer");
+    const blockedRaw = {
+      id: "7582ad77eb444a5584659e82f7bd9319",
+      kb_dir: "/home/cloudyi/Documents/KB/test20261125",
+      operation: "ImportFile",
+      state: "blocked",
+      stage: "blocked",
+      total: 1,
+      error: "执行预算或时限已用尽；已提交结果保留，请手动重试剩余项。",
+      results: [
+        {
+          status: "blocked",
+          error: "执行预算或时限已用尽；已提交结果保留，请手动重试剩余项。",
+          resources: [],
+          quality: [],
+          unfinished: ["compilation"],
+          changes: [
+            "Source: 27993a38444347599ef4b983b3df8c79; revision: befb1da2; blocked",
+            "Diagnostic: ModelDeadlineExceeded; Model execution deadline expired",
+          ],
+          import_units: [
+            {
+              unit_id: "5fc7b7caae1e41fe90a4b0921d484a3f",
+              status: "blocked",
+              name: "glusterfs 的那些事.pdf",
+              error_type: "ModelDeadlineExceeded",
+              message: "Model execution deadline expired",
+              model_usage: {
+                source_ids: ["27993a38444347599ef4b983b3df8c79"],
+                current: {
+                  input_total: 140224,
+                  output_total: 101875,
+                  requests: 34,
+                },
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const normalized = normalizeRuntimeTask(blockedRaw);
+    expect(normalized.units[0].source_id).toBe("27993a38444347599ef4b983b3df8c79");
+    expect(normalized.usage?.prompt_tokens).toBe(140224);
+    expect(normalized.usage?.calls).toBe(34);
+    expect(normalized.units[0].diagnostics).toHaveLength(1);
+    expect(normalized.units[0].diagnostics[0].code).toBe("ModelDeadlineExceeded");
+
+    useAppStore.setState({
+      activeKb: "test20261125",
+      activeTaskId: normalized.task_id,
+      tasksById: { [normalized.task_id]: normalized },
+      diagnosticsBySource: {
+        // Empty SQLite diagnostics must NOT wipe out synthesized task error diagnostics
+        "27993a38444347599ef4b983b3df8c79": {
+          source_id: "27993a38444347599ef4b983b3df8c79",
+          kb: "test20261125",
+          diagnostics: [],
+          deferred_pages: [],
+        },
+      },
+      liveUsage: { prompt_tokens: 0, completion_tokens: 0, calls: 0 },
+      lastHeartbeatAt: Date.now(),
+    });
+
+    vi.spyOn(apiClient, "listRuntimeTasks").mockResolvedValue({
+      tasks: [normalized],
+      total: 1,
+    });
+    const retrySpy = vi.spyOn(apiClient, "retrySourcePages").mockResolvedValue({
+      task_id: "task-retry-1",
+      source_id: "27993a38444347599ef4b983b3df8c79",
+      kb: "test20261125",
+      mode: "retry_source",
+      page_paths: [],
+      task: normalized,
+    });
+
+    const user = userEvent.setup();
+    renderWithQuery(<TaskDiagnosticsDrawer open={true} onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText(/140,224 in/)).toBeInTheDocument();
+    expect(screen.getByText(/ModelDeadlineExceeded/)).toBeInTheDocument();
+    expect(screen.getAllByText(/执行预算或时限已用尽/).length).toBeGreaterThanOrEqual(1);
+
+    const retryButtons = screen.getAllByRole("button", { name: "重试文档" });
+    await user.click(retryButtons[0]);
+    expect(retrySpy).toHaveBeenCalledWith("27993a38444347599ef4b983b3df8c79", {
+      kb: "test20261125",
+      full_source: true,
+    });
+  });
 });

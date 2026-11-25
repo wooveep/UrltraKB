@@ -390,16 +390,23 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
         ) : (
           currentTask.units.map((unit) => {
             const persisted = diagnosticsBySource[unit.source_id];
-            const mergedDiags = persisted?.diagnostics ?? unit.diagnostics;
-            const mergedDeferred = persisted?.deferred_pages ?? unit.deferred_pages;
+            const mergedDiags =
+              persisted && persisted.diagnostics.length > 0
+                ? persisted.diagnostics
+                : unit.diagnostics;
+            const mergedDeferred =
+              persisted && persisted.deferred_pages.length > 0
+                ? persisted.deferred_pages
+                : unit.deferred_pages;
             const stageIdx = unit.stage ? STAGE_ORDER.indexOf(unit.stage) : -1;
-            const expanded =
-              expandedSourceId === unit.source_id ||
-              mergedDiags.length > 0 ||
-              mergedDeferred.length > 0;
             const canRetry = isUnitRetryable(unit.status, mergedDeferred.length);
             const succeeded = isUnitSucceeded(unit.status);
             const failed = isUnitFailed(unit.status);
+            const expanded =
+              expandedSourceId === unit.source_id ||
+              failed ||
+              mergedDiags.length > 0 ||
+              mergedDeferred.length > 0;
 
             return (
               <div
@@ -503,6 +510,16 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                     );
                   })}
                 </div>
+
+                {/* Inline failure message callout when unit failed */}
+                {failed && unit.message && (
+                  <div
+                    role="alert"
+                    className="mt-3 rounded-xl border border-[var(--status-error)]/30 bg-[var(--status-error)]/8 px-3.5 py-2.5 text-[0.8125rem] leading-relaxed text-[var(--status-error)]"
+                  >
+                    {unit.message}
+                  </div>
+                )}
 
                 {expanded && (
                   <div className="mt-3.5">

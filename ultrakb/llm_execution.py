@@ -689,8 +689,9 @@ def executor_from_snapshot(snapshot, cancelled: Callable[[], bool], *, recogniti
     if recognition:
         from ultrakb.recognition_config import settings_from_values
 
-        seconds = settings_from_values(config).max_seconds
-        deadline_seconds = min(deadline_seconds or float("inf"), seconds)
+        rec_settings = settings_from_values(config)
+        if rec_settings.ocr != "off" or rec_settings.vision:
+            deadline_seconds = min(deadline_seconds or float("inf"), rec_settings.max_seconds)
     policy = ModelCallPolicy(
         **options,
         cancelled=cancelled,

@@ -1,6 +1,7 @@
 """Managed originals, retained normalization and the shared compiler import operation."""
 
 import asyncio
+import logging
 from contextlib import ExitStack
 from dataclasses import asdict, replace
 from urllib.parse import quote
@@ -28,6 +29,52 @@ from .connection_failures import operation_error_message
 from .execution import ExecutionContext
 from .recompilation import RecompileResult, recompile_document
 from .task_stages import task_stage
+
+logger = logging.getLogger(__name__)
+
+
+def _record_failure_diagnostic(
+    root,
+    identity,
+    *,
+    source_id: str,
+    source_revision_id: str | None = None,
+    unit_id: str | None = None,
+    unit_revision_id: str | None = None,
+    execution_id: str | None = None,
+    code: str,
+    stage: str,
+    message: str,
+    target_path: str | None = None,
+) -> None:
+    """Persist a hard-error diagnostic so UI & API always show actionable failure details."""
+    try:
+        from ultrakb.storage.diagnostics_store import DiagnosticsStore
+        from ultrakb.validation_policy import (
+            DiagnosticItem,
+            SuggestedAction,
+            ValidationSeverity,
+        )
+
+        item = DiagnosticItem(
+            code=code or "import_failed",
+            severity=ValidationSeverity.HARD_ERROR,
+            stage=stage,
+            message=message,
+            target_path=target_path,
+            recoverable=True,
+            suggested_action=SuggestedAction.RETRY_ITEM.value,
+        )
+        DiagnosticsStore(root, identity).record_diagnostics(
+            source_id,
+            [item],
+            source_revision_id=source_revision_id,
+            unit_id=unit_id,
+            unit_revision_id=unit_revision_id,
+            execution_id=execution_id,
+        )
+    except Exception:
+        logger.debug("Failed to persist failure diagnostic for source %s", source_id, exc_info=True)
 
 
 def import_stored_document(
@@ -285,15 +332,38 @@ def _import_body(
     except (Exception, asyncio.CancelledError) as error:
         if revision is None:
             raise
+        is_stopped = isinstance(error, (LockCancelled, asyncio.CancelledError))
+        err_msg = operation_error_message(error)
+        if not is_stopped:
+            logger.warning(
+                "Import blocked for %s (source=%s): %s: %s",
+                ready.source.name,
+                revision.source_id,
+                type(error).__name__,
+                err_msg,
+            )
+            _record_failure_diagnostic(
+                root,
+                identity,
+                source_id=revision.source_id,
+                source_revision_id=revision.revision_id,
+                execution_id=(
+                    context.storage_execution.execution_id if context.storage_execution else None
+                ),
+                code=type(error).__name__,
+                stage="parsing",
+                message=err_msg,
+                target_path=str(ready.identity),
+            )
         return IngestResult(
             str(ready.identity),
-            "stopped" if isinstance(error, (LockCancelled, asyncio.CancelledError)) else "blocked",
+            "stopped" if is_stopped else "blocked",
             (),
             source_id=revision.source_id,
             source_revision_id=revision.revision_id,
             input_version=ready.digest,
             unfinished=("processing",),
-            message=operation_error_message(error),
+            message=err_msg,
         )
 
 
@@ -549,6 +619,33 @@ def compile_stored_unit(scope, ready, context, catalog, revision, target, *, nam
             message=result.message,
         )
     )
+    if not compiled and not reused and result.status != "stopped":
+        fail_code = unit_outcome.error_type or f"compile_{result.status}"
+        fail_msg = result.message or unit_outcome.message or f"编译未完成（状态：{result.status}）"
+        logger.warning(
+            "Compilation %s for %s (source=%s, unit=%s): %s — %s",
+            result.status,
+            unit_outcome.name or ready.source.name,
+            revision.source_id,
+            target.unit_id,
+            fail_code,
+            fail_msg,
+        )
+        _record_failure_diagnostic(
+            root,
+            catalog.identity,
+            source_id=revision.source_id,
+            source_revision_id=revision.revision_id,
+            unit_id=target.unit_id,
+            unit_revision_id=target.unit_revision_id,
+            execution_id=(
+                context.storage_execution.execution_id if context.storage_execution else None
+            ),
+            code=fail_code,
+            stage="compiling_pages",
+            message=fail_msg,
+            target_path=unit_outcome.name or ready.source.name,
+        )
     outcome = IngestResult(
         str(ready.identity),
         "skipped"

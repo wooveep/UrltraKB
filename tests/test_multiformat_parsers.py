@@ -613,3 +613,39 @@ def test_builtin_light_docx_extracts_missing_word_textboxes(tmp_path: Path):
     enriched = _extract_docx_missing_textboxes(docx, "Main body paragraph")
     assert "### 文本框内容" in enriched
     assert enriched.count("日期：2024-03-15 版本：V9.3.1") == 1
+
+
+def test_pdf_compilation_executor_does_not_apply_ocr_deadline_when_ocr_and_vision_off(
+    tmp_path: Path,
+):
+    from ultrakb.config import save_config
+    from ultrakb.config_snapshot import read_snapshot
+    from ultrakb.llm_execution import executor_from_snapshot
+
+    kb_off = tmp_path / "kb_off"
+    create_database(kb_off)
+    save_config(
+        kb_off / ".ultrakb/config.yaml",
+        {
+            "model": "openai/gpt-4o-mini",
+            "ocr": {"mode": "off"},
+            "vision": {"enabled": False},
+        },
+    )
+    snap_off = read_snapshot(kb_off)
+    exec_off = executor_from_snapshot(snap_off, lambda: False, recognition=True)
+    assert exec_off.policy.deadline is None
+
+    kb_on = tmp_path / "kb_on"
+    create_database(kb_on)
+    save_config(
+        kb_on / ".ultrakb/config.yaml",
+        {
+            "model": "openai/gpt-4o-mini",
+            "ocr": {"mode": "auto", "limits": {"max_seconds": 120.0}},
+            "vision": {"enabled": False},
+        },
+    )
+    snap_on = read_snapshot(kb_on)
+    exec_on = executor_from_snapshot(snap_on, lambda: False, recognition=True)
+    assert exec_on.policy.deadline is not None
