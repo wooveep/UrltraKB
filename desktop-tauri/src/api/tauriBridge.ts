@@ -63,6 +63,48 @@ export async function pickDirectory(title?: string): Promise<string | null> {
   return null;
 }
 
+export async function pickFile(options?: {
+  title?: string;
+  filterName?: string;
+  extensions?: string[];
+}): Promise<string | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const selected = await open({
+    title: options?.title ?? "选择文件",
+    multiple: false,
+    directory: false,
+    filters:
+      options?.extensions && options.extensions.length > 0
+        ? [{ name: options.filterName ?? "文件", extensions: options.extensions }]
+        : undefined,
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function saveFile(options?: {
+  title?: string;
+  defaultPath?: string;
+  filterName?: string;
+  extensions?: string[];
+}): Promise<string | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const selected = await save({
+    title: options?.title ?? "保存文件",
+    defaultPath: options?.defaultPath,
+    filters:
+      options?.extensions && options.extensions.length > 0
+        ? [{ name: options.filterName ?? "文件", extensions: options.extensions }]
+        : undefined,
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
 export async function getRuntimeEnvironment(): Promise<RuntimeEnvironmentInfo> {
   if (isTauriRuntime()) {
     return tauriInvoke<RuntimeEnvironmentInfo>("get_runtime_environment");

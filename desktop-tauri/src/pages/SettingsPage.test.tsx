@@ -106,6 +106,22 @@ describe("SettingsPage (DeepSeek-Harness-Inspired Model Provider Flow)", () => {
       active_provider: "builtin_light",
       providers: [],
     });
+    vi.spyOn(apiClient, "getLocalOcrStatus").mockResolvedValue({
+      available: false,
+      active_source: "none",
+      locked_profile: {
+        installed: false,
+        profile_id: "rapidocr-3.4.0-ppocrv4-cpu-v1",
+        path: "/tmp/rapidocr-profile",
+        engine_version: "3.4.0",
+        runtime_version: "1.23.2",
+        reason: "未安装",
+      },
+      python_package: { installed: false, module: null },
+      can_install_online: false,
+      online_install_reason: "建议直接导入预构建离线包 (.zip)",
+      install_hint: "未安装本地离线 OCR。推荐导入 RapidOCR 离线包 (.zip)。",
+    });
     vi.spyOn(apiClient, "getWatchStatus").mockResolvedValue({
       kb: "ai-papers",
       active: false,
@@ -243,26 +259,100 @@ describe("SettingsPage (DeepSeek-Harness-Inspired Model Provider Flow)", () => {
       }),
     });
 
-    const updateParserSpy = vi.spyOn(apiClient, "updateParserProviders").mockResolvedValue({
-      kb: "ai-papers",
-      active_provider: "docling_local",
-      providers: [],
+    const importOcrSpy = vi.spyOn(apiClient, "importLocalOcrPackage").mockResolvedValue({
+      available: true,
+      active_source: "offline_package",
+      locked_profile: {
+        installed: true,
+        profile_id: "rapidocr-3.4.0-ppocrv4-cpu-v1",
+        path: "/tmp/rapidocr-profile",
+        engine_version: "3.4.0",
+        runtime_version: "1.23.2",
+        reason: null,
+      },
+      python_package: { installed: false, module: null },
+      can_install_online: false,
+      online_install_reason: null,
+      install_hint: "已安装锁定版离线 CPU OCR 包",
+    });
+    const testPaddleSpy = vi.spyOn(apiClient, "testPaddleOcrConnection").mockResolvedValue({
+      ok: true,
+      endpoint: "https://paddleocr.aistudio-app.com/api/v2/ocr/jobs",
+      model: "PP-StructureV3",
+      status_code: 404,
+      latency_ms: 48,
+      message: "已连通百度飞桨 OCR 接口且鉴权通过（PP-StructureV3，48 ms）",
+    });
+    const testVisionSpy = vi.spyOn(apiClient, "testVisionConnection").mockResolvedValue({
+      verified: true,
+      verified_connection: "sha256:verified-red-blue",
+      source: "reuse_main",
+      model: "openai/gpt-4.1-mini",
+      message: "红蓝测试图识别通过（openai/gpt-4.1-mini），视觉理解能力已验证",
     });
 
     await user.click(screen.getByRole("button", { name: /文档解析器/ }));
     expect(screen.getByText(/内置轻量解析器/)).toBeInTheDocument();
-    expect(screen.getByText(/本地 Docling/)).toBeInTheDocument();
-    expect(screen.getByText(/本地 RapidOCR/)).toBeInTheDocument();
+    expect(screen.getByText(/本地离线 OCR（RapidOCR/)).toBeInTheDocument();
+    // Heavy Docling / MinerU cards are intentionally removed from the lightweight desktop UI
+    expect(screen.queryByText(/本地 Docling/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/MinerU API/)).not.toBeInTheDocument();
 
-    // Clicking "设为首选" on local Docling persists the active parser provider
-    const activateBtns = screen.getAllByRole("button", { name: "设为首选" });
-    await user.click(activateBtns[1]);
-    expect(updateParserSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kb: "ai-papers",
-        parser_provider: "docling_local",
-      }),
+    // Import offline RapidOCR package via manual path disclosure
+    await user.click(screen.getByText("手动指定离线包路径 / 导出路径"));
+    await user.type(
+      screen.getByLabelText("导入离线包绝对路径 (.zip)"),
+      "/data/offline/rapidocr-cpu.zip",
     );
+    await user.click(screen.getByRole("button", { name: "导入" }));
+    expect(importOcrSpy).toHaveBeenCalledWith("/data/offline/rapidocr-cpu.zip");
+
+    // Enable auto OCR -> select Baidu PaddleOCR -> choose PP-StructureV3 -> test connection
+    await user.click(screen.getByLabelText(/自动识别扫描页/));
+    await user.click(screen.getByLabelText(/在线飞桨 OCR/));
+    await user.click(screen.getByLabelText(/PP-StructureV3/));
+    await user.type(screen.getByLabelText("飞桨 API Token"), "paddle-tok-999");
+    await user.click(screen.getByRole("button", { name: "测试飞桨连接" }));
+    expect(testPaddleSpy).toHaveBeenCalledWith({
+      kb: "ai-papers",
+      endpoint: "https://paddleocr.aistudio-app.com/api/v2/ocr/jobs",
+      api_key: "paddle-tok-999",
+      model: "PP-StructureV3",
+    });
+    expect(await screen.findByText(/已连通百度飞桨 OCR 接口/)).toBeInTheDocument();
+
+    // Enable optional Vision LLM -> run red/blue image verification -> save settings
+    await user.click(screen.getByRole("switch", { name: /启用多模态 LLM 视觉理解/ }));
+    await user.click(screen.getByRole("button", { name: /实测视觉能力/ }));
+    expect(testVisionSpy).toHaveBeenCalledWith({
+      kb: "ai-papers",
+      source: "reuse_main",
+      model: undefined,
+      endpoint: undefined,
+      api_key: undefined,
+    });
+    expect(await screen.findByText(/红蓝测试图识别通过/)).toBeInTheDocument();
+
+    patchKbSpy.mockClear();
+    await user.click(screen.getByRole("button", { name: "保存设置" }));
+    expect(patchKbSpy).toHaveBeenCalledWith({
+      kb: "ai-papers",
+      config: {
+        ocr: {
+          mode: "auto",
+          backend: "cloud_full",
+          endpoint: "https://paddleocr.aistudio-app.com/api/v2/ocr/jobs",
+          model: "PP-StructureV3",
+        },
+        vision: expect.objectContaining({
+          enabled: true,
+          source: "reuse_main",
+          verified_connection: "sha256:verified-red-blue",
+          max_calls: 16,
+        }),
+      },
+      ocr_api_key: "paddle-tok-999",
+    });
 
     await user.click(screen.getByRole("button", { name: /知识库与外观/ }));
     await user.click(screen.getByRole("button", { name: /静谧石墨/ }));

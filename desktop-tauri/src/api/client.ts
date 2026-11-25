@@ -34,6 +34,9 @@ import type {
   KbRecoverResponse,
   LintResponse,
   ListResponse,
+  LocalOcrExportResponse,
+  LocalOcrStatusResponse,
+  PaddleOcrTestResponse,
   PageEditResponse,
   PageLinksResponse,
   PageResponse,
@@ -50,6 +53,7 @@ import type {
   StatusResponse,
   ValidationMode,
   ValidationSettingsResponse,
+  VisionTestResponse,
   WatchStatusResponse,
 } from "./types";
 
@@ -606,6 +610,8 @@ export class UltraKbClient {
     config?: Record<string, unknown>;
     api_key?: string | null;
     openai_api_base?: string | null;
+    ocr_api_key?: string | null;
+    vision_api_key?: string | null;
     kb_root?: string | null;
   }): Promise<GlobalConfigResponse> {
     return this.request<GlobalConfigResponse>("PATCH", "/api/v1/config", { body: payload });
@@ -620,6 +626,8 @@ export class UltraKbClient {
     config?: Record<string, unknown>;
     api_key?: string | null;
     openai_api_base?: string | null;
+    ocr_api_key?: string | null;
+    vision_api_key?: string | null;
   }): Promise<KbConfigResponse> {
     return this.request<KbConfigResponse>("PATCH", "/api/v1/kb/config", { body: payload });
   }
@@ -687,6 +695,53 @@ export class UltraKbClient {
     providers?: Record<string, Partial<ParserConfig>>;
   }): Promise<ParserProvidersResponse> {
     return this.request<ParserProvidersResponse>("PUT", "/api/v1/parsers/providers", {
+      body: payload,
+    });
+  }
+
+  /* ==================== Recognition Setup (Local RapidOCR / PaddleOCR / Vision) ==================== */
+
+  getLocalOcrStatus(): Promise<LocalOcrStatusResponse> {
+    return this.request<LocalOcrStatusResponse>("GET", "/api/v1/recognition/local-ocr/status");
+  }
+
+  installLocalOcr(payload?: { wheelhouse?: string }): Promise<LocalOcrStatusResponse> {
+    return this.request<LocalOcrStatusResponse>("POST", "/api/v1/recognition/local-ocr/install", {
+      body: payload ?? {},
+    });
+  }
+
+  importLocalOcrPackage(packagePath: string): Promise<LocalOcrStatusResponse> {
+    return this.request<LocalOcrStatusResponse>("POST", "/api/v1/recognition/local-ocr/import", {
+      body: { package_path: packagePath },
+    });
+  }
+
+  exportLocalOcrPackage(destinationPath: string): Promise<LocalOcrExportResponse> {
+    return this.request<LocalOcrExportResponse>("POST", "/api/v1/recognition/local-ocr/export", {
+      body: { destination_path: destinationPath },
+    });
+  }
+
+  testPaddleOcrConnection(payload: {
+    kb?: string;
+    endpoint?: string;
+    api_key?: string;
+    model?: string;
+  }): Promise<PaddleOcrTestResponse> {
+    return this.request<PaddleOcrTestResponse>("POST", "/api/v1/recognition/ocr/test", {
+      body: payload,
+    });
+  }
+
+  testVisionConnection(payload: {
+    kb?: string;
+    source: "reuse_main" | "dedicated";
+    model?: string;
+    endpoint?: string;
+    api_key?: string;
+  }): Promise<VisionTestResponse> {
+    return this.request<VisionTestResponse>("POST", "/api/v1/recognition/vision/test", {
       body: payload,
     });
   }

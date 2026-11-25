@@ -4,9 +4,22 @@ import { Cpu, FileStack, Palette, Save, ShieldCheck } from "lucide-react";
 import { apiClient } from "../api/client";
 import { providersApi } from "../api/providersApi";
 import type { ProviderUpsertPayload } from "../api/providerTypes";
-import type { CompileProfile, IndexReasoningEffort, ValidationMode } from "../api/types";
+import { pickFile, saveFile } from "../api/tauriBridge";
+import type {
+  CompileProfile,
+  IndexReasoningEffort,
+  OcrConfigValues,
+  PaddleOcrTestResponse,
+  ValidationMode,
+  VisionConfigValues,
+  VisionTestResponse,
+} from "../api/types";
 import { ModelSettingsPanel } from "../components/settings/ModelSettingsPanel";
-import { DEFAULT_PARSERS, ParserSettingsPanel } from "../components/settings/ParserSettingsPanel";
+import {
+  DEFAULT_PARSERS,
+  PADDLE_OCR_DEFAULT_ENDPOINT,
+  ParserSettingsPanel,
+} from "../components/settings/ParserSettingsPanel";
 import {
   CONCURRENCY_PRESETS,
   inferConcurrencyTier,
@@ -19,6 +32,23 @@ import { Button, SegmentedControl } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 
 type SettingsSection = "model" | "validation" | "parsers" | "appearance";
+
+const DEFAULT_OCR_CONFIG: OcrConfigValues = {
+  mode: "off",
+  backend: "local_light",
+  endpoint: PADDLE_OCR_DEFAULT_ENDPOINT,
+  model: "PaddleOCR-VL-1.6",
+};
+
+const DEFAULT_VISION_CONFIG: VisionConfigValues = {
+  enabled: false,
+  source: "reuse_main",
+  model: "openai/gpt-4.1-mini",
+  endpoint: null,
+  verified_connection: null,
+  max_calls: 16,
+  max_output_tokens: 1024,
+};
 
 export const SettingsPage: React.FC = () => {
   const { activeKb, setPreferredValidationMode, pushToast } = useAppStore();
@@ -42,10 +72,27 @@ export const SettingsPage: React.FC = () => {
   const [indexReasoningEffort, setIndexReasoningEffort] =
     useState<IndexReasoningEffort>("default");
 
+  // OCR & Vision recognition settings
+  const [ocrConfig, setOcrConfig] = useState<OcrConfigValues>(DEFAULT_OCR_CONFIG);
+  const [ocrHasKey, setOcrHasKey] = useState(false);
+  const [ocrApiKeyDraft, setOcrApiKeyDraft] = useState("");
+  const [clearOcrKey, setClearOcrKey] = useState(false);
+  const [testingPaddleOcr, setTestingPaddleOcr] = useState(false);
+  const [paddleTestResult, setPaddleTestResult] = useState<PaddleOcrTestResponse | null>(null);
+
+  const [visionConfig, setVisionConfig] = useState<VisionConfigValues>(DEFAULT_VISION_CONFIG);
+  const [visionHasKey, setVisionHasKey] = useState(false);
+  const [visionApiKeyDraft, setVisionApiKeyDraft] = useState("");
+  const [clearVisionKey, setClearVisionKey] = useState(false);
+  const [testingVision, setTestingVision] = useState(false);
+  const [visionTestResult, setVisionTestResult] = useState<VisionTestResponse | null>(null);
+
   const [saving, setSaving] = useState(false);
   const [probingParserId, setProbingParserId] = useState<string | null>(null);
-  const [activatingParserId, setActivatingParserId] = useState<string | null>(null);
-  const [parserEndpoints, setParserEndpoints] = useState<Record<string, string>>({});
+  const [resettingProvider, setResettingProvider] = useState(false);
+  const [installingLocalOcr, setInstallingLocalOcr] = useState(false);
+  const [importingLocalOcr, setImportingLocalOcr] = useState(false);
+  const [exportingLocalOcr, setExportingLocalOcr] = useState(false);
 
   const globalQuery = useQuery({
     queryKey: ["global-config"],
@@ -78,6 +125,12 @@ export const SettingsPage: React.FC = () => {
     retry: false,
   });
 
+  const localOcrQuery = useQuery({
+    queryKey: ["local-ocr-status"],
+    queryFn: () => apiClient.getLocalOcrStatus(),
+    retry: false,
+  });
+
   useEffect(() => {
     const cfg = scope === "kb" ? kbQuery.data : globalQuery.data;
     if (!cfg) return;
@@ -93,6 +146,41 @@ export const SettingsPage: React.FC = () => {
         ? cfg.index_reasoning_effort
         : "default",
     );
+
+    if (cfg.ocr) {
+      setOcrConfig({
+        mode: cfg.ocr.mode === "auto" ? "auto" : "off",
+        backend: cfg.ocr.backend === "cloud_full" ? "cloud_full" : "local_light",
+        endpoint: cfg.ocr.endpoint || PADDLE_OCR_DEFAULT_ENDPOINT,
+        model: cfg.ocr.model || "PaddleOCR-VL-1.6",
+        profile: cfg.ocr.profile,
+        discovered_attachments: cfg.ocr.discovered_attachments,
+      });
+    } else {
+      setOcrConfig(DEFAULT_OCR_CONFIG);
+    }
+    setOcrHasKey(Boolean(cfg.ocr_has_key));
+    setOcrApiKeyDraft("");
+    setClearOcrKey(false);
+    setPaddleTestResult(null);
+
+    if (cfg.vision) {
+      setVisionConfig({
+        enabled: Boolean(cfg.vision.enabled),
+        source: cfg.vision.source === "dedicated" ? "dedicated" : "reuse_main",
+        model: cfg.vision.model || "openai/gpt-4.1-mini",
+        endpoint: cfg.vision.endpoint ?? null,
+        verified_connection: cfg.vision.verified_connection ?? null,
+        max_calls: typeof cfg.vision.max_calls === "number" ? cfg.vision.max_calls : 16,
+        max_output_tokens: cfg.vision.max_output_tokens ?? 1024,
+      });
+    } else {
+      setVisionConfig(DEFAULT_VISION_CONFIG);
+    }
+    setVisionHasKey(Boolean(cfg.vision_has_key));
+    setVisionApiKeyDraft("");
+    setClearVisionKey(false);
+    setVisionTestResult(null);
   }, [scope, kbQuery.data, globalQuery.data]);
 
   useEffect(() => {
@@ -155,21 +243,64 @@ export const SettingsPage: React.FC = () => {
     setSaving(true);
     try {
       if (section === "parsers") {
-        const providersPayload: Record<string, Record<string, unknown>> = {};
-        for (const [pid, endpoint] of Object.entries(parserEndpoints)) {
-          if (endpoint.trim()) {
-            providersPayload[pid] = { enabled: true, endpoint: endpoint.trim() };
-          }
+        const ocrPayload: Record<string, unknown> = {
+          mode: ocrConfig.mode,
+          backend: ocrConfig.backend,
+          endpoint: (ocrConfig.endpoint || PADDLE_OCR_DEFAULT_ENDPOINT).trim(),
+          model: (ocrConfig.model || "PaddleOCR-VL-1.6").trim(),
+        };
+        const visionPayload: Record<string, unknown> = {
+          enabled: visionConfig.enabled,
+          source: visionConfig.source,
+          model: visionConfig.model.trim() || "openai/gpt-4.1-mini",
+          endpoint:
+            visionConfig.source === "dedicated" && visionConfig.endpoint?.trim()
+              ? visionConfig.endpoint.trim()
+              : null,
+          verified_connection: visionConfig.verified_connection ?? null,
+          max_calls: visionConfig.max_calls,
+          max_output_tokens: visionConfig.max_output_tokens ?? 1024,
+        };
+
+        const patchBody: {
+          config: Record<string, unknown>;
+          ocr_api_key?: string | null;
+          vision_api_key?: string | null;
+        } = {
+          config: { ocr: ocrPayload, vision: visionPayload },
+        };
+
+        if (clearOcrKey) {
+          patchBody.ocr_api_key = null;
+        } else if (ocrApiKeyDraft.trim()) {
+          patchBody.ocr_api_key = ocrApiKeyDraft.trim();
         }
-        await apiClient.updateParserProviders({
-          kb: scope === "kb" ? activeKb : undefined,
-          parser_provider: parsersQuery.data?.active_provider || "builtin_light",
-          providers: Object.keys(providersPayload).length > 0 ? providersPayload : undefined,
-        });
-        await queryClient.invalidateQueries({ queryKey: ["parsers"] });
-        pushToast({ title: "解析器配置已保存", tone: "success" });
+
+        if (clearVisionKey) {
+          patchBody.vision_api_key = null;
+        } else if (visionApiKeyDraft.trim()) {
+          patchBody.vision_api_key = visionApiKeyDraft.trim();
+        }
+
+        if (scope === "kb" && activeKb) {
+          await apiClient.patchKbConfig({ kb: activeKb, ...patchBody });
+        } else {
+          await apiClient.patchGlobalConfig(patchBody);
+        }
+
+        setOcrApiKeyDraft("");
+        setClearOcrKey(false);
+        setVisionApiKeyDraft("");
+        setClearVisionKey(false);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["global-config"] }),
+          queryClient.invalidateQueries({ queryKey: ["kb-config"] }),
+          queryClient.invalidateQueries({ queryKey: ["parsers"] }),
+        ]);
+        pushToast({ title: "文档解析、OCR 与视觉设置已保存", tone: "success" });
         return;
       }
+
       await apiClient.updateValidationSettings({
         kb: scope === "kb" ? activeKb : undefined,
         mode: validationMode,
@@ -209,25 +340,23 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleSelectActiveParser = async (providerId: string) => {
-    setActivatingParserId(providerId);
+  const handleResetToBuiltin = async () => {
+    setResettingProvider(true);
     try {
-      const endpoint = parserEndpoints[providerId]?.trim();
       await apiClient.updateParserProviders({
         kb: scope === "kb" ? activeKb : undefined,
-        parser_provider: providerId,
-        providers: endpoint ? { [providerId]: { enabled: true, endpoint } } : undefined,
+        parser_provider: "builtin_light",
       });
       await queryClient.invalidateQueries({ queryKey: ["parsers"] });
-      pushToast({ title: `已将「${providerId}」设为首选解析器`, tone: "success" });
+      pushToast({ title: "已切回内置轻量解析器默认配置", tone: "success" });
     } catch (err) {
       pushToast({
-        title: "切换首选解析器失败",
+        title: "切换解析器失败",
         description: err instanceof Error ? err.message : String(err),
         tone: "error",
       });
     } finally {
-      setActivatingParserId(null);
+      setResettingProvider(false);
     }
   };
 
@@ -236,18 +365,17 @@ export const SettingsPage: React.FC = () => {
     try {
       const res = await apiClient.probeParser(providerId, {
         kb: scope === "kb" ? activeKb : undefined,
-        endpoint: parserEndpoints[providerId] || undefined,
       });
       pushToast({
-        title: `解析器 ${providerId} 探活：${res.health}`,
+        title: `本机解析器 ${providerId} 检测：${res.available ? "就绪" : res.health}`,
         description:
-          res.reason || (res.latency_ms != null ? `响应延迟 ${res.latency_ms} ms` : undefined),
+          res.reason || (res.latency_ms != null ? `响应耗时 ${res.latency_ms} ms` : undefined),
         tone: res.available ? "success" : "warning",
       });
       void parsersQuery.refetch();
     } catch (err) {
       pushToast({
-        title: `探活 ${providerId} 失败`,
+        title: `检测 ${providerId} 失败`,
         description: err instanceof Error ? err.message : String(err),
         tone: "error",
       });
@@ -256,10 +384,181 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
+  const handleInstallLocalOcr = async () => {
+    setInstallingLocalOcr(true);
+    try {
+      await apiClient.installLocalOcr();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["local-ocr-status"] }),
+        queryClient.invalidateQueries({ queryKey: ["parsers"] }),
+      ]);
+      pushToast({ title: "本地 RapidOCR 离线包安装完成并通过自检", tone: "success" });
+    } catch (err) {
+      pushToast({
+        title: "在线安装本地 OCR 失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setInstallingLocalOcr(false);
+    }
+  };
+
+  const handleImportLocalOcr = async (manualPath?: string) => {
+    let selectedPath = manualPath;
+    if (!selectedPath) {
+      const picked = await pickFile({
+        title: "选择本地 RapidOCR 离线包 (.zip)",
+        filterName: "RapidOCR 离线包",
+        extensions: ["zip"],
+      });
+      if (!picked) {
+        pushToast({
+          title: "未选择离线包",
+          description: "若处于浏览器调试模式，可展开下方「手动指定离线包路径」填写 .zip 路径。",
+          tone: "info",
+        });
+        return;
+      }
+      selectedPath = picked;
+    }
+
+    setImportingLocalOcr(true);
+    try {
+      await apiClient.importLocalOcrPackage(selectedPath);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["local-ocr-status"] }),
+        queryClient.invalidateQueries({ queryKey: ["parsers"] }),
+      ]);
+      pushToast({ title: "已校验并导入本地 RapidOCR 离线包", tone: "success" });
+    } catch (err) {
+      pushToast({
+        title: "导入本地 OCR 离线包失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setImportingLocalOcr(false);
+    }
+  };
+
+  const handleExportLocalOcr = async (manualPath?: string) => {
+    let destinationPath = manualPath;
+    if (!destinationPath) {
+      const picked = await saveFile({
+        title: "导出本地 RapidOCR 离线包",
+        defaultPath: "ultrakb-rapidocr-cpu-profile.zip",
+        filterName: "RapidOCR 离线包",
+        extensions: ["zip"],
+      });
+      if (!picked) {
+        return;
+      }
+      destinationPath = picked;
+    }
+
+    setExportingLocalOcr(true);
+    try {
+      const res = await apiClient.exportLocalOcrPackage(destinationPath);
+      pushToast({
+        title: "本地 OCR 离线包导出成功",
+        description: `${res.path}（SHA256: ${res.sha256.slice(0, 12)}…）`,
+        tone: "success",
+      });
+    } catch (err) {
+      pushToast({
+        title: "导出本地 OCR 离线包失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setExportingLocalOcr(false);
+    }
+  };
+
+  const handleTestPaddleOcr = async () => {
+    setTestingPaddleOcr(true);
+    setPaddleTestResult(null);
+    try {
+      const res = await apiClient.testPaddleOcrConnection({
+        kb: scope === "kb" ? activeKb : undefined,
+        endpoint: (ocrConfig.endpoint || PADDLE_OCR_DEFAULT_ENDPOINT).trim(),
+        api_key: ocrApiKeyDraft.trim() || undefined,
+        model: (ocrConfig.model || "PaddleOCR-VL-1.6").trim(),
+      });
+      setPaddleTestResult(res);
+      pushToast({
+        title: res.ok ? "飞桨 OCR 连接测试通过" : "飞桨 OCR 连接测试失败",
+        description: res.message,
+        tone: res.ok ? "success" : "warning",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setPaddleTestResult({
+        ok: false,
+        endpoint: ocrConfig.endpoint || PADDLE_OCR_DEFAULT_ENDPOINT,
+        model: ocrConfig.model || "PaddleOCR-VL-1.6",
+        latency_ms: 0,
+        message: msg,
+      });
+      pushToast({ title: "飞桨 OCR 测试失败", description: msg, tone: "error" });
+    } finally {
+      setTestingPaddleOcr(false);
+    }
+  };
+
+  const handleTestVision = async () => {
+    setTestingVision(true);
+    setVisionTestResult(null);
+    try {
+      const res = await apiClient.testVisionConnection({
+        kb: scope === "kb" ? activeKb : undefined,
+        source: visionConfig.source,
+        model: visionConfig.source === "dedicated" ? visionConfig.model.trim() : undefined,
+        endpoint:
+          visionConfig.source === "dedicated"
+            ? visionConfig.endpoint?.trim() || undefined
+            : undefined,
+        api_key:
+          visionConfig.source === "dedicated" ? visionApiKeyDraft.trim() || undefined : undefined,
+      });
+      setVisionTestResult(res);
+      if (res.verified && res.verified_connection) {
+        setVisionConfig((prev) => ({ ...prev, verified_connection: res.verified_connection }));
+      }
+      pushToast({
+        title: res.verified ? "视觉能力实测通过（请点击右上角保存设置）" : "视觉能力实测未通过",
+        description: res.message,
+        tone: res.verified ? "success" : "warning",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setVisionTestResult({
+        verified: false,
+        verified_connection: null,
+        source: visionConfig.source,
+        model: visionConfig.model,
+        message: msg,
+      });
+      pushToast({ title: "视觉能力实测失败", description: msg, tone: "error" });
+    } finally {
+      setTestingVision(false);
+    }
+  };
+
   const parsers =
     parsersQuery.data?.providers && parsersQuery.data.providers.length > 0
       ? parsersQuery.data.providers
       : DEFAULT_PARSERS;
+
+  const activeProviderRecord = providersQuery.data?.providers.find((p) => p.is_active);
+  const activeModelEntry = activeProviderRecord?.models.find(
+    (m) => m.id === activeProviderRecord.active_model,
+  );
+  const mainModelName =
+    providersQuery.data?.effective_model ||
+    (scope === "kb" ? kbQuery.data?.model : globalQuery.data?.model);
+  const mainModelDeclaresImage = Boolean(activeModelEntry?.input_types?.includes("image"));
 
   const navItems: Array<{
     id: SettingsSection;
@@ -269,21 +568,20 @@ export const SettingsPage: React.FC = () => {
   }> = [
     { id: "model", label: "模型", desc: "提供商 / 自定义 API / 模型目录", icon: Cpu },
     { id: "validation", label: "导入与容错", desc: "智能容错 vs 严格审计", icon: ShieldCheck },
-    { id: "parsers", label: "文档解析器", desc: "内置轻量 / MinerU / OCR", icon: FileStack },
+    { id: "parsers", label: "文档解析器", desc: "本地解析 / 飞桨 OCR / 视觉理解", icon: FileStack },
     { id: "appearance", label: "知识库与外观", desc: "主题 / 存储修复 / 快捷键", icon: Palette },
   ];
 
   return (
     <div className="h-full overflow-y-auto px-6 py-6">
       <div className="mx-auto max-w-6xl space-y-6 pb-12">
-        {/* Serene Minimal Header + Sliding Scope SegmentedControl */}
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-divider)] pb-5">
           <div>
             <h1 className="text-[1.375rem] font-medium tracking-[-0.015em] text-[var(--text-primary)]">
               配置中心
             </h1>
             <p className="mt-1 text-sm font-normal text-[var(--text-muted)]">
-              管理模型服务与自定义接口、导入容错策略、可插拔文档解析器与工作区外观
+              管理模型服务与自定义接口、导入容错策略、本地与飞桨文档解析及工作区外观
             </p>
           </div>
 
@@ -316,7 +614,6 @@ export const SettingsPage: React.FC = () => {
           </div>
         </header>
 
-        {/* Clean DeepSeek-Harness Split-Pane Settings Layout */}
         <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
           <nav aria-label="配置中心分类" className="space-y-1 lg:col-span-3">
             {navItems.map(({ id, label, desc, icon: Icon }) => {
@@ -403,13 +700,44 @@ export const SettingsPage: React.FC = () => {
                 parsers={parsers}
                 activeProvider={parsersQuery.data?.active_provider || "builtin_light"}
                 probingParserId={probingParserId}
-                activatingParserId={activatingParserId}
-                parserEndpoints={parserEndpoints}
-                onEndpointChange={(pid, url) =>
-                  setParserEndpoints((prev) => ({ ...prev, [pid]: url }))
-                }
                 onProbeParser={(pid) => void handleProbeParser(pid)}
-                onSelectActiveProvider={(pid) => void handleSelectActiveParser(pid)}
+                onResetToBuiltin={() => void handleResetToBuiltin()}
+                resettingProvider={resettingProvider}
+                localOcrStatus={localOcrQuery.data ?? null}
+                installingLocalOcr={installingLocalOcr}
+                importingLocalOcr={importingLocalOcr}
+                exportingLocalOcr={exportingLocalOcr}
+                onInstallLocalOcr={() => void handleInstallLocalOcr()}
+                onImportLocalOcr={(p) => void handleImportLocalOcr(p)}
+                onExportLocalOcr={(p) => void handleExportLocalOcr(p)}
+                ocrConfig={ocrConfig}
+                ocrHasKey={ocrHasKey}
+                ocrApiKeyDraft={ocrApiKeyDraft}
+                clearOcrKey={clearOcrKey}
+                onOcrConfigChange={(patch) => {
+                  setOcrConfig((prev) => ({ ...prev, ...patch }));
+                  setPaddleTestResult(null);
+                }}
+                onOcrApiKeyDraftChange={setOcrApiKeyDraft}
+                onClearOcrKeyToggle={setClearOcrKey}
+                testingPaddleOcr={testingPaddleOcr}
+                paddleTestResult={paddleTestResult}
+                onTestPaddleOcr={() => void handleTestPaddleOcr()}
+                visionConfig={visionConfig}
+                visionHasKey={visionHasKey}
+                visionApiKeyDraft={visionApiKeyDraft}
+                clearVisionKey={clearVisionKey}
+                mainModelName={mainModelName}
+                mainModelDeclaresImage={mainModelDeclaresImage}
+                onVisionConfigChange={(patch) => {
+                  setVisionConfig((prev) => ({ ...prev, ...patch }));
+                  setVisionTestResult(null);
+                }}
+                onVisionApiKeyDraftChange={setVisionApiKeyDraft}
+                onClearVisionKeyToggle={setClearVisionKey}
+                testingVision={testingVision}
+                visionTestResult={visionTestResult}
+                onTestVision={() => void handleTestVision()}
               />
             )}
 

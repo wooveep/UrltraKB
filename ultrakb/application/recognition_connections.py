@@ -6,7 +6,13 @@ import json
 
 from PIL import Image, ImageDraw
 
-from ultrakb.config import LlmCredentialBundle, resolve_credential_bundle, resolve_effective_config
+from ultrakb.config import (
+    DEFAULT_CONFIG,
+    LlmCredentialBundle,
+    load_global_config,
+    resolve_credential_bundle,
+    resolve_effective_config,
+)
 from ultrakb.llm_execution import CompletionExecutor, ModelCallPolicy, ModelRequest, RoleBindings
 from ultrakb.recognition_config import endpoint_identity, vision_connection_identity
 
@@ -15,12 +21,17 @@ def verify_vision_connection(
     model, endpoint, key, *, reuse_main=False, root=None, cancelled=lambda: False
 ):
     if reuse_main:
-        model = resolve_effective_config(root)[0]["model"]
+        effective = (
+            {**DEFAULT_CONFIG, **load_global_config()}
+            if root is None
+            else resolve_effective_config(root)[0]
+        )
+        model = effective["model"]
         if root is None:
             from ultrakb.config import resolve_connection_credentials
 
             credentials, _ = resolve_connection_credentials(None, model=model)
-            bundle = LlmCredentialBundle(**credentials)
+            bundle = credentials
         else:
             bundle = resolve_credential_bundle(root)
     else:

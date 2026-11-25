@@ -671,6 +671,68 @@ export interface ModelPolicyConfig {
   deadline_seconds?: number | null;
 }
 
+export interface OcrConfigValues {
+  mode: "off" | "auto";
+  backend: "local_light" | "cloud_full";
+  profile?: string;
+  endpoint: string;
+  model: string;
+  discovered_attachments?: "deferred" | "allowed";
+}
+
+export interface VisionConfigValues {
+  enabled: boolean;
+  source: "reuse_main" | "dedicated";
+  model: string;
+  endpoint?: string | null;
+  verified_connection?: string | null;
+  max_calls: number;
+  max_output_tokens?: number;
+}
+
+export interface LocalOcrStatusResponse {
+  available: boolean;
+  active_source: "offline_package" | "python_env" | "none";
+  locked_profile: {
+    installed: boolean;
+    profile_id: string;
+    path: string;
+    engine_version: string;
+    runtime_version: string;
+    reason?: string | null;
+  };
+  python_package: {
+    installed: boolean;
+    module?: string | null;
+  };
+  can_install_online: boolean;
+  online_install_reason?: string | null;
+  install_hint: string;
+}
+
+export interface LocalOcrExportResponse {
+  path: string;
+  profile_id: string;
+  sha256: string;
+}
+
+export interface PaddleOcrTestResponse {
+  ok: boolean;
+  endpoint: string;
+  model: string;
+  status_code?: number | null;
+  latency_ms: number;
+  message: string;
+}
+
+export interface VisionTestResponse {
+  verified: boolean;
+  verified_connection?: string | null;
+  source: "reuse_main" | "dedicated";
+  model: string;
+  message: string;
+}
+
 export interface GlobalConfigResponse {
   model: string;
   index_model?: string | null;
@@ -679,6 +741,8 @@ export interface GlobalConfigResponse {
   compile_concurrency?: number;
   document_summary_concurrency?: number;
   model_policy?: ModelPolicyConfig | null;
+  ocr?: OcrConfigValues;
+  vision?: VisionConfigValues;
   language: string;
   pageindex_threshold: number;
   pdf_short_max_pages: number;
@@ -702,6 +766,8 @@ export interface KbConfigResponse {
   compile_concurrency?: number;
   document_summary_concurrency?: number;
   model_policy?: ModelPolicyConfig | null;
+  ocr?: OcrConfigValues;
+  vision?: VisionConfigValues;
   language: string;
   pageindex_threshold: number;
   pdf_short_max_pages: number;
@@ -711,6 +777,8 @@ export interface KbConfigResponse {
   entity_types: string[];
   openai_api_base?: string | null;
   has_api_key: boolean;
+  ocr_has_key?: boolean;
+  vision_has_key?: boolean;
   sources: Record<string, "kb" | "global" | "default">;
   global_values: Record<string, unknown>;
 }

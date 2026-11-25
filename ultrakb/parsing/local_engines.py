@@ -145,11 +145,18 @@ class RapidOcrLocalParser:
     def is_available(self, config: ParserConfig) -> tuple[bool, str | None]:
         if not config.enabled:
             return False, "provider disabled in configuration"
+        try:
+            from ultrakb.recognition.local import LocalOcrUnavailable, installed_profile
+
+            installed_profile()
+            return True, None
+        except LocalOcrUnavailable:
+            pass
         if self._find_engine_module() is None:
             return (
                 False,
-                "未安装 rapidocr-onnxruntime，可执行 "
-                "`pip install rapidocr-onnxruntime` 启用离线 OCR",
+                "未安装本地离线 OCR，请导入 RapidOCR 离线包 (.zip) 或执行 "
+                "`pip install rapidocr-onnxruntime`",
             )
         return True, None
 
