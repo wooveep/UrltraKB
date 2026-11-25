@@ -134,7 +134,7 @@ export const Modal: React.FC<ModalProps> = ({
         dialog.removeEventListener("pointerup", onPointerUp);
       }
     };
-  }, [onOpenChange]);
+  }, [open, onOpenChange]);
 
   if (!open) return null;
 

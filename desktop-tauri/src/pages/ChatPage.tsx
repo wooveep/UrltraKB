@@ -31,6 +31,7 @@ import { SourceVerificationDrawer } from "../components/SourceVerificationDrawer
 import { Badge, Button } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 import type { FriendlyErrorInfo } from "../utils/friendlyErrors";
+import { inferKbNameFromPath } from "../utils/kbName";
 
 interface ChatMessageItem {
   id: string;
@@ -236,11 +237,21 @@ export const ChatPage: React.FC = () => {
 
   const handleColdStartSelectKb = async () => {
     if (isTauriRuntime()) {
-      const dir = await pickDirectory("选择本地文件夹创建或打开知识库");
-      if (dir) {
-        const baseName = dir.split(/[\\/]/).filter(Boolean).pop() ?? "my-kb";
-        openNewKbModal({ name: baseName, path: dir });
-        return;
+      try {
+        const dir = await pickDirectory("选择本地文件夹创建或打开知识库");
+        if (dir) {
+          openNewKbModal({ name: inferKbNameFromPath(dir), path: dir });
+          return;
+        }
+      } catch (err) {
+        pushToast({
+          title: "无法调起系统文件夹选择器",
+          description:
+            err instanceof Error
+              ? `${err.message}；您可直接在弹窗中输入本地目录路径。`
+              : "您可直接在弹窗中输入本地目录路径。",
+          tone: "warning",
+        });
       }
     }
     openNewKbModal();

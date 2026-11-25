@@ -300,6 +300,9 @@ class InitRequest(BaseModel):
     # path is a 400). Absent → created under kb_root_dir() / kb. Either way the
     # KB is registered under `kb` so it resolves by name afterwards.
     path: str | None = None
+    # When True and `path` already points to a valid v2 KB directory, register
+    # and open it instead of raising FileExistsError.
+    open_existing: bool = False
 
 
 class EnvWritten(BaseModel):

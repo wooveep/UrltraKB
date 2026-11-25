@@ -243,6 +243,7 @@ def create_app(
                 model=request.model,
                 api_key=request.api_key,
                 openai_api_base=request.openai_api_base,
+                open_existing=request.open_existing,
             )
         except (ValueError, FileExistsError) as exc:
             raise HTTPException(

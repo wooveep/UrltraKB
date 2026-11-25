@@ -4,6 +4,7 @@ import { apiClient } from "../api/client";
 import { pickDirectory } from "../api/tauriBridge";
 import type { KbIntegrityReport } from "../api/types";
 import { useAppStore } from "../store/useAppStore";
+import { inferKbNameFromPath, sanitizeKbName } from "../utils/kbName";
 import { Badge, Button, Modal } from "./ui";
 
 export interface WorkspaceDialogsProps {
@@ -59,12 +60,19 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
   }, [kbRoot, newKbName, newKbPath]);
 
   const handlePickKbFolder = async () => {
-    const dir = await pickDirectory("选择知识库存放目录或已有知识库文件夹");
-    if (!dir) return;
-    setNewKbPath(dir);
-    if (!newKbName.trim()) {
-      const inferred = dir.split(/[\\/]/).filter(Boolean).pop();
-      if (inferred) setNewKbName(inferred);
+    try {
+      const dir = await pickDirectory("选择知识库存放目录或已有知识库文件夹");
+      if (!dir) return;
+      setNewKbPath(dir);
+      if (!newKbName.trim()) {
+        setNewKbName(inferKbNameFromPath(dir));
+      }
+    } catch (err) {
+      setCreateErr(
+        err instanceof Error
+          ? `无法打开系统目录选择器：${err.message}，您可手动输入绝对路径。`
+          : "无法打开系统目录选择器，您可手动输入绝对路径。",
+      );
     }
   };
 
@@ -106,21 +114,32 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
 
   const handleCreateKb = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = newKbName.trim();
-    if (!trimmed) return;
+    const rawTrimmed = newKbName.trim();
+    if (!rawTrimmed) return;
+    const safeName = sanitizeKbName(rawTrimmed, "");
+    if (!safeName) {
+      setCreateErr("知识库名称需包含至少一个中英文字符、数字、下划线或连字符。");
+      return;
+    }
     setCreating(true);
     setCreateErr(null);
     try {
-      await apiClient.initKb({
-        kb: trimmed,
+      const res = await apiClient.initKb({
+        kb: safeName,
         path: newKbPath.trim() ? newKbPath.trim() : null,
+        open_existing: true,
       });
-      setActiveKb(trimmed);
+      setActiveKb(res.kb || safeName);
       onRefreshKbs();
       onNewKbOpenChange(false);
       setNewKbName("");
       setNewKbPath("");
-      pushToast({ title: `知识库 “${trimmed}” 已就绪`, tone: "success" });
+      pushToast({
+        title: res.created
+          ? `知识库 “${res.kb || safeName}” 已创建并切换`
+          : `已打开本地知识库 “${res.kb || safeName}”`,
+        tone: "success",
+      });
     } catch (err) {
       setCreateErr(err instanceof Error ? err.message : "创建知识库失败");
     } finally {

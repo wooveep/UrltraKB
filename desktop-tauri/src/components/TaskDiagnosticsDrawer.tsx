@@ -154,7 +154,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
         dialog.removeEventListener("pointerup", onPointerUp);
       }
     };
-  }, [onOpenChange]);
+  }, [open, onOpenChange]);
 
   const allTasks = useMemo(
     () =>

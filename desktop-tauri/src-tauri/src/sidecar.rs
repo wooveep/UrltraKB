@@ -119,7 +119,7 @@ pub fn resolve_sidecar_command(
         };
 
         let mut dir_opt = Some(start_dir);
-        for _ in 0..3 {
+        for _ in 0..5 {
             let Some(dir) = dir_opt else { break };
             for parts in rel_candidates {
                 let mut candidate = dir.to_path_buf();

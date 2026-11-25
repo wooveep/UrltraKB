@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
+from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
 
 from ultrakb import __version__
@@ -211,7 +212,10 @@ def build_sidecar_app(
     )
     token = api_token if api_token is not None else os.environ.get("ULTRAKB_API_TOKEN")
     if token:
-        app.add_middleware(_BearerTokenMiddleware, token=token)
+        # Place Bearer auth INSIDE CORSMiddleware (which is at user_middleware[0])
+        # so preflight OPTIONS and 401 responses always include CORS headers.
+        app.user_middleware.append(Middleware(_BearerTokenMiddleware, token=token))
+        app.middleware_stack = None
     return app
 
 

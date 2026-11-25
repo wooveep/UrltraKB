@@ -120,6 +120,7 @@ export interface ClientOptions {
 
 export class UltraKbClient {
   private connection: SidecarConnection | null = null;
+  private readyWaiters: Array<(conn: SidecarConnection) => void> = [];
   private readonly connectionProvider: () => Promise<SidecarConnection>;
   private readonly fetchImpl: typeof fetch;
 
@@ -147,11 +148,55 @@ export class UltraKbClient {
 
   setConnection(conn: SidecarConnection): void {
     this.connection = conn;
+    if (conn.online || conn.version !== "initializing") {
+      const waiters = this.readyWaiters.splice(0, this.readyWaiters.length);
+      for (const resolve of waiters) {
+        resolve(conn);
+      }
+    }
+  }
+
+  /**
+   * Wait briefly while deferred Rust Sidecar startup is still in `"initializing"` state
+   * so user clicks right after launch never fire requests against `http://127.0.0.1:0`.
+   */
+  private async waitForReadyConnection(
+    signal?: AbortSignal,
+    timeoutMs = 15_000,
+  ): Promise<SidecarConnection> {
+    let conn = await this.ensureConnection();
+    const deadline = Date.now() + timeoutMs;
+
+    while (!conn.online && conn.version === "initializing" && Date.now() < deadline) {
+      if (signal?.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
+      const next = await new Promise<SidecarConnection | null>((resolve) => {
+        const timer = setTimeout(() => {
+          const idx = this.readyWaiters.indexOf(onReady);
+          if (idx >= 0) this.readyWaiters.splice(idx, 1);
+          resolve(null);
+        }, 120);
+        const onReady = (readyConn: SidecarConnection) => {
+          clearTimeout(timer);
+          resolve(readyConn);
+        };
+        this.readyWaiters.push(onReady);
+      });
+      conn = next ?? (await this.ensureConnection(true));
+    }
+
+    if (!conn.online || conn.port === 0) {
+      throw new Error(
+        conn.statusMessage || "本地引擎 (Sidecar) 尚未就绪或已离线，请点击左下角状态点重启引擎。",
+      );
+    }
+    return conn;
   }
 
   async restartSidecar(): Promise<SidecarConnection> {
     const conn = await restartSidecarHost();
-    this.connection = conn;
+    this.setConnection(conn);
     return conn;
   }
 
@@ -164,7 +209,7 @@ export class UltraKbClient {
       signal?: AbortSignal;
     } = {},
   ): Promise<T> {
-    const conn = await this.ensureConnection();
+    const conn = await this.waitForReadyConnection(options.signal);
     const base = conn.baseUrl.replace(/\/+$/, "");
     const search = new URLSearchParams();
     if (options.query) {
@@ -236,6 +281,7 @@ export class UltraKbClient {
     model?: string | null;
     api_key?: string | null;
     openai_api_base?: string | null;
+    open_existing?: boolean;
   }): Promise<InitResponse> {
     return this.request<InitResponse>("POST", "/api/v1/init", { body: payload });
   }
@@ -493,7 +539,7 @@ export class UltraKbClient {
       signal?: AbortSignal;
     },
   ): Promise<void> {
-    const conn = await this.ensureConnection();
+    const conn = await this.waitForReadyConnection(handlers.signal);
     const url = `${conn.baseUrl.replace(/\/+$/, "")}/api/v1/chat`;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cpu, FileStack, Palette, Save, ShieldCheck } from "lucide-react";
 import { apiClient } from "../api/client";
 import type { ValidationMode } from "../api/types";
@@ -14,8 +14,15 @@ type SettingsSection = "model" | "validation" | "parsers" | "appearance";
 
 export const SettingsPage: React.FC = () => {
   const { activeKb, setPreferredValidationMode, pushToast } = useAppStore();
+  const queryClient = useQueryClient();
   const [section, setSection] = useState<SettingsSection>("model");
   const [scope, setScope] = useState<"global" | "kb">(activeKb ? "kb" : "global");
+
+  useEffect(() => {
+    if (scope === "kb" && !activeKb) {
+      setScope("global");
+    }
+  }, [activeKb, scope]);
   const [model, setModel] = useState("");
   const [apiBase, setApiBase] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -85,18 +92,26 @@ export const SettingsPage: React.FC = () => {
   const handleSaveConfig = async () => {
     setSaving(true);
     try {
+      const trimmedModel = model.trim();
+      const trimmedApiBase = apiBase.trim();
+      const trimmedApiKey = apiKey.trim();
+      const configPatch: Record<string, unknown> = { language };
+      if (trimmedModel) {
+        configPatch.model = trimmedModel;
+      }
+
       if (scope === "kb" && activeKb) {
         await apiClient.patchKbConfig({
           kb: activeKb,
-          config: { model: model || undefined, language },
-          openai_api_base: apiBase || null,
-          ...(apiKey ? { api_key: apiKey } : {}),
+          config: configPatch,
+          openai_api_base: trimmedApiBase || null,
+          ...(trimmedApiKey ? { api_key: trimmedApiKey } : {}),
         });
       } else {
         await apiClient.patchGlobalConfig({
-          config: { model: model || undefined, language },
-          openai_api_base: apiBase || null,
-          ...(apiKey ? { api_key: apiKey } : {}),
+          config: configPatch,
+          openai_api_base: trimmedApiBase || null,
+          ...(trimmedApiKey ? { api_key: trimmedApiKey } : {}),
         });
       }
       await apiClient
@@ -111,9 +126,11 @@ export const SettingsPage: React.FC = () => {
       setPreferredValidationMode(validationMode);
       setApiKey("");
       pushToast({ title: "配置已保存并立即生效", tone: "success" });
-      void globalQuery.refetch();
-      void kbQuery.refetch();
-      void policyQuery.refetch();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["global-config"] }),
+        queryClient.invalidateQueries({ queryKey: ["kb-config"] }),
+        queryClient.invalidateQueries({ queryKey: ["validation-policy"] }),
+      ]);
     } catch (err) {
       pushToast({
         title: "保存配置失败",

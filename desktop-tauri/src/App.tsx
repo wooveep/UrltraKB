@@ -109,8 +109,7 @@ const WorkbenchRoot: React.FC = () => {
           pollTimer = null;
         }
         stream.triggerReconnect();
-        void queryClient.invalidateQueries({ queryKey: ["kbs"] });
-        void queryClient.invalidateQueries({ queryKey: ["global-config"] });
+        void queryClient.invalidateQueries();
       }
     };
 

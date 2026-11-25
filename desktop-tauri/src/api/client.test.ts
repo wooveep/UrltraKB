@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { inferKbNameFromPath, sanitizeKbName } from "../utils/kbName";
 import { formatModShortcut } from "../utils/shortcuts";
 import {
   ApiError,
@@ -508,5 +509,58 @@ describe("UltraKbClient", () => {
     expect(formatFriendlyError(new TypeError("Failed to fetch"))).toMatchObject({
       action: "restart_sidecar",
     });
+  });
+
+  it("waits for deferred Sidecar initialization before firing HTTP requests and sanitizes KB names", async () => {
+    const fetchCalls: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      fetchCalls.push(String(input));
+      return new Response(JSON.stringify({ root: "/tmp/kbs", knowledge_bases: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    const initializingConn: SidecarConnection = {
+      baseUrl: "http://127.0.0.1:0",
+      token: "",
+      port: 0,
+      pid: 0,
+      version: "initializing",
+      devMode: false,
+      online: false,
+      statusMessage: "Sidecar 正在初始化...",
+    };
+
+    const client = new UltraKbClient({
+      connectionProvider: async () => initializingConn,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    const pendingReq = client.listKbs();
+    // Simulate Rust background thread emitting `sidecar://ready` shortly after launch
+    setTimeout(() => {
+      client.setConnection(mockConn);
+    }, 25);
+
+    const res = await pendingReq;
+    expect(res.knowledge_bases).toEqual([]);
+    expect(fetchCalls).toEqual(["http://127.0.0.1:9123/api/v1/kbs"]);
+
+    // Offline sidecar settles immediately with actionable error instead of hitting :0
+    const offlineClient = new UltraKbClient({
+      connectionProvider: async () => ({
+        ...initializingConn,
+        version: "offline",
+        statusMessage: "无法启动本地 Sidecar",
+      }),
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(offlineClient.listKbs()).rejects.toThrow("无法启动本地 Sidecar");
+
+    // Folder name sanitization for spaces, dots, and CJK paths
+    expect(inferKbNameFromPath("/home/user/My Notes v2.0")).toBe("My-Notes-v2-0");
+    expect(inferKbNameFromPath("/home/user/研究资料 2026")).toBe("研究资料-2026");
+    expect(sanitizeKbName("   ...   ")).toBe("my-kb");
   });
 });

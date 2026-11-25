@@ -29,4 +29,25 @@ describe("Modal (native <dialog>)", () => {
     await user.click(screen.getByRole("button", { name: "关闭对话框" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("attaches native close listener when transitioning from closed to open", () => {
+    const onOpenChange = vi.fn();
+    const { container, rerender } = render(
+      <Modal open={false} onOpenChange={onOpenChange} title="新建知识库">
+        <p>内容</p>
+      </Modal>,
+    );
+    expect(container.querySelector("dialog")).not.toBeInTheDocument();
+
+    rerender(
+      <Modal open={true} onOpenChange={onOpenChange} title="新建知识库">
+        <p>内容</p>
+      </Modal>,
+    );
+
+    const dialog = container.querySelector("dialog");
+    expect(dialog).toBeInTheDocument();
+    dialog?.dispatchEvent(new Event("close"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });

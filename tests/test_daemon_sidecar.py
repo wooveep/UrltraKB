@@ -454,3 +454,86 @@ def test_write_handshake_file_atomic(tmp_path: Path):
     saved = json.loads(target.read_text(encoding="utf-8"))
     assert saved["pid"] == 1234
     assert saved["version"] == "2.0.0"
+
+
+@pytest.mark.integration
+def test_sidecar_allows_tauri_cors_origins_and_open_existing_kb(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from ultrakb import config as cfg
+
+    monkeypatch.delenv("ULTRAKB_CORS_ORIGINS", raising=False)
+    monkeypatch.setattr(cfg, "GLOBAL_CONFIG_DIR", tmp_path / "global-cfg")
+    monkeypatch.setattr(cfg, "GLOBAL_CONFIG_PATH", tmp_path / "global-cfg" / "global.yaml")
+    monkeypatch.setattr(cfg, "GLOBAL_CONFIG_LOCK_PATH", tmp_path / "global-cfg" / "global.lock")
+    token = "tauri-cors-token-0123456789abcdef"
+    app = build_sidecar_app(task_history_dir=tmp_path / "tasks", api_token=token)
+
+    with TestClient(app) as client:
+        for origin in (
+            "http://127.0.0.1:1420",
+            "http://localhost:1420",
+            "tauri://localhost",
+            "http://tauri.localhost",
+            "https://tauri.localhost",
+        ):
+            preflight = client.options(
+                "/api/v1/init",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "authorization,content-type",
+                },
+            )
+            assert preflight.status_code == 200, (origin, preflight.text)
+            assert preflight.headers.get("access-control-allow-origin") == origin
+
+            # Even 401 unauthorized carries CORS headers so the desktop UI sees a real 401
+            unauth = client.get("/api/v1/kbs", headers={"Origin": origin})
+            assert unauth.status_code == 401
+            assert unauth.headers.get("access-control-allow-origin") == origin
+
+        headers = {
+            "Origin": "http://127.0.0.1:1420",
+            "Authorization": f"Bearer {token}",
+        }
+        target_dir = tmp_path / "my-local-kb"
+        created = client.post(
+            "/api/v1/init",
+            headers=headers,
+            json={"kb": "my-local-kb", "path": str(target_dir), "open_existing": True},
+        )
+        assert created.status_code == 200, created.text
+        assert created.headers.get("access-control-allow-origin") == "http://127.0.0.1:1420"
+        assert created.json()["created"] is True
+
+        # Default open_existing=False still rejects an existing KB with 400
+        dup_fail = client.post(
+            "/api/v1/init",
+            headers=headers,
+            json={"kb": "my-local-kb", "path": str(target_dir)},
+        )
+        assert dup_fail.status_code == 400
+
+        # open_existing=True re-opens and registers the existing KB cleanly
+        reopened = client.post(
+            "/api/v1/init",
+            headers=headers,
+            json={"kb": "my-local-kb-alias", "path": str(target_dir), "open_existing": True},
+        )
+        assert reopened.status_code == 200, reopened.text
+        assert reopened.json()["created"] is False
+
+        # Global model config PATCH also succeeds with Tauri origin
+        patched = client.patch(
+            "/api/v1/config",
+            headers=headers,
+            json={
+                "config": {"model": "deepseek/deepseek-chat", "language": "zh-CN"},
+                "openai_api_base": "https://api.deepseek.com/v1",
+                "api_key": "sk-test-local-only",
+            },
+        )
+        assert patched.status_code == 200, patched.text
+        assert patched.headers.get("access-control-allow-origin") == "http://127.0.0.1:1420"
+        assert patched.json()["has_api_key"] is True

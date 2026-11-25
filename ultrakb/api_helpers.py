@@ -59,19 +59,27 @@ MAX_UPLOAD_REQUEST_BYTES = int(
 )
 
 
+DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:7566",
+    "http://127.0.0.1:7566",
+    "http://localhost:1420",
+    "http://127.0.0.1:1420",
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+)
+
+
 def _configure_cors(app: FastAPI) -> None:
-    """Allow browser frontends to call the API (configurable via env)."""
+    """Allow browser and Tauri v2 desktop frontends to call the API."""
     raw = os.environ.get("ULTRAKB_CORS_ORIGINS", "")
     wildcard = raw.strip() == "*"
     if wildcard:
         origins = ["*"]
     else:
-        origins = [o.strip() for o in raw.split(",") if o.strip()] or [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:7566",
-            "http://127.0.0.1:7566",
-        ]
+        origins = [o.strip() for o in raw.split(",") if o.strip()] or list(DEFAULT_CORS_ORIGINS)
     # A wildcard origin with credentials is insecure: any site can issue
     # credentialed cross-origin requests. Reject this combination by forcing
     # credentials off for wildcards, which still allows unauthenticated
@@ -158,14 +166,26 @@ def _init_kb_for_api(
     model: str | None,
     api_key: str | None,
     openai_api_base: str | None,
+    open_existing: bool = False,
 ) -> dict:
-    """Run ``initialize_kb`` + ``register_kb_alias`` off the event loop.
+    """Run ``initialize_kb`` (or ``open_kb`` if ``open_existing``) + ``register_kb_alias``.
 
     Both touch file locks (``register_kb_alias`` holds the global-config
     lock); running them in a threadpool gives each request its own
     ``threading.local`` so ``kb_ingest_lock``'s reentrancy bookkeeping is
     correct, and avoids blocking the event loop.
     """
+    if open_existing and _is_kb_dir(kb_dir):
+        from ultrakb.application.knowledge_bases import open_kb
+
+        opened_root = open_kb(kb_dir)
+        register_kb_alias(kb_name, opened_root)
+        return {
+            "kb_dir": str(opened_root),
+            "created": False,
+            "env_written": {"api_key": False, "openai_api_base": False},
+            "message": "Opened existing knowledge base.",
+        }
     result = initialize_kb(
         kb_dir,
         model=model,

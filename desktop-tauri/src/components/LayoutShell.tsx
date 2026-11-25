@@ -9,6 +9,7 @@ import {
 } from "../api/tauriBridge";
 import type { KbSummaryItem, NavSection, ValidationMode } from "../api/types";
 import { useAppStore } from "../store/useAppStore";
+import { inferKbNameFromPath } from "../utils/kbName";
 import { CommandPalette } from "./CommandPalette";
 import { QuickImportModal } from "./QuickImportModal";
 import { SidebarNav } from "./SidebarNav";
@@ -109,10 +110,24 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   }, [setActiveNav, setQuickImportOpen, startNewChat, toggleSidebar]);
 
   const handleOpenNativeDir = async () => {
-    const dir = await pickDirectory("打开已有知识库目录或选择新位置");
-    if (!dir) return;
-    const baseName = dir.split(/[\\/]/).filter(Boolean).pop() ?? "custom-kb";
-    openNewKbModal({ name: baseName, path: dir });
+    try {
+      const dir = await pickDirectory("打开已有知识库目录或选择新位置");
+      if (!dir) {
+        openNewKbModal();
+        return;
+      }
+      openNewKbModal({ name: inferKbNameFromPath(dir, "custom-kb"), path: dir });
+    } catch (err) {
+      pushToast({
+        title: "无法调起系统文件夹选择器",
+        description:
+          err instanceof Error
+            ? `${err.message}；您可直接在弹窗中输入本地目录路径。`
+            : "您可直接在弹窗中输入本地目录路径。",
+        tone: "warning",
+      });
+      openNewKbModal();
+    }
   };
 
   const submitDroppedOrPickedPaths = useCallback(
