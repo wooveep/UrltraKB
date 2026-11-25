@@ -34,7 +34,6 @@ def isolated_application(kb_dir, tmp_path, monkeypatch):
     for key in ("LLM_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_BASE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("ULTRAKB_API_TOKEN", "local-error-test-token")
-    monkeypatch.setattr("ultrakb.api.load_dotenv", lambda: False)
     monkeypatch.setattr("ultrakb.api_helpers.resolve_kb_alias", lambda _: kb_dir)
     real_env = Path(__file__).resolve().parents[1] / ".env"
     original_open = Path.open

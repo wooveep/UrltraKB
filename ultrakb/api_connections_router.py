@@ -6,7 +6,7 @@ import asyncio
 from dataclasses import asdict
 from pathlib import Path
 from threading import Event
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -24,8 +24,9 @@ from ultrakb.config_registry import (
     update_validation_mode,
 )
 from ultrakb.context.workers import run_blocking
-from ultrakb.parsing.contracts import ParserConfig
-from ultrakb.parsing.registry import create_default_parser_registry
+
+if TYPE_CHECKING:
+    from ultrakb.parsing.contracts import ParserConfig
 
 connections_router = APIRouter(dependencies=[Depends(require_bearer_token)])
 
@@ -33,6 +34,10 @@ connections_router = APIRouter(dependencies=[Depends(require_bearer_token)])
 class ConnectionTestRequest(BaseModel):
     kb: str | None = None
     timeout: float = Field(default=20.0, gt=0.0, le=60.0)
+    model: str | None = None
+    api_key: str | None = None
+    api_base: str | None = None
+    openai_api_base: str | None = None
 
 
 class ParserProbeRequest(BaseModel):
@@ -108,12 +113,16 @@ async def connection_test_endpoint(
     req = request or ConnectionTestRequest()
     kb_dir = await _optional_kb_dir(req.kb)
     cancelled = Event()
+    draft_api_base = req.api_base if req.api_base is not None else req.openai_api_base
     try:
         state = await run_blocking(
             lambda: verify_model_connection(
                 kb_dir,
                 cancelled=cancelled.is_set,
                 timeout=req.timeout,
+                model=req.model,
+                api_key=req.api_key,
+                api_base=draft_api_base,
             ),
             on_cancel=cancelled.set,
         )
@@ -138,6 +147,8 @@ async def parser_providers_get_endpoint(
     kb_dir = await _optional_kb_dir(kb)
 
     def _collect() -> dict[str, Any]:
+        from ultrakb.parsing.registry import create_default_parser_registry
+
         active, configs = resolve_parser_configs(kb_dir)
         registry = create_default_parser_registry(configs=configs, preferred_provider=active)
         statuses = registry.probe_all(active_network_probe=False)
@@ -163,6 +174,8 @@ async def parser_providers_put_endpoint(
     kb_dir = await _optional_kb_dir(request.kb)
 
     def _save() -> dict[str, Any]:
+        from ultrakb.parsing.registry import create_default_parser_registry
+
         active, configs = update_parser_settings(
             request.parser_provider,
             request.providers,
@@ -195,6 +208,9 @@ async def parser_probe_endpoint(
     kb_dir = await _optional_kb_dir(request.kb)
 
     def _probe() -> dict[str, Any]:
+        from ultrakb.parsing.contracts import ParserConfig
+        from ultrakb.parsing.registry import create_default_parser_registry
+
         active, configs = resolve_parser_configs(kb_dir)
         registry = create_default_parser_registry(configs=configs, preferred_provider=active)
         base_cfg = configs.get(request.provider_id) or ParserConfig(provider_id=request.provider_id)

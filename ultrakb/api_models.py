@@ -31,6 +31,51 @@ from ultrakb.application.settings_data import (
 from ultrakb.ingest_result import ImportUnitOutcome
 
 
+class CitationReference(BaseModel):
+    """Serialized answer citation reference aligned with ``answer_citations.py``."""
+
+    target: str
+    path: str
+    kind: Literal["source", "legacy", "reference"] = "reference"
+    identity: str
+    name: str
+    returned: bool = False
+    view_id: str = "legacy"
+    source_revision_id: str | None = None
+    unit_id: str | None = None
+    knowledge_revision_id: str | None = None
+    stored_path: str | None = None
+    stored_root: str | None = None
+    digest: str | None = None
+    locations: list[dict[str, Any]] = Field(default_factory=list)
+    storage_identity: dict[str, str] | None = None
+    publication_id: str | None = None
+    provenance_storage_identity: dict[str, str] | None = None
+
+
+def serialize_citations(snapshot: Any) -> list[dict[str, Any]]:
+    """Convert an ``answer_citations.py`` snapshot (or list) into wire dicts."""
+    if snapshot is None:
+        return []
+    if isinstance(snapshot, dict):
+        raw_refs = snapshot.get("references")
+        if not isinstance(raw_refs, list):
+            return []
+    elif isinstance(snapshot, (list, tuple)):
+        raw_refs = list(snapshot)
+    else:
+        return []
+    items: list[dict[str, Any]] = []
+    for ref in raw_refs:
+        if not isinstance(ref, dict):
+            continue
+        try:
+            items.append(CitationReference.model_validate(ref).model_dump(mode="json"))
+        except Exception:
+            continue
+    return items
+
+
 class QueryRequest(ViewRequest):
     kb: str = Field(..., min_length=1)
     question: str = Field(..., min_length=1)
@@ -44,6 +89,7 @@ class QueryResponse(BaseModel):
     model_usage: dict | None = None
     image_coverage: tuple[dict, ...] = Field(default=(), exclude_if=lambda value: not value)
     saved_path: str | None = None
+    citations: list[CitationReference] = Field(default_factory=list)
     answer_outcome: (
         Literal["answered", "partial", "insufficient_evidence", "evidence_rejected"] | None
     ) = Field(default=None, exclude_if=lambda value: value is None)
@@ -54,6 +100,7 @@ class ChatRequest(ViewRequest):
     message: str = Field(..., min_length=1)
     session_id: str | None = None
     stream: bool = True
+    focus: dict[str, Any] | list[dict[str, Any] | str] | str | None = None
 
 
 class ChatResponse(BaseModel):
@@ -64,6 +111,7 @@ class ChatResponse(BaseModel):
     model_usage: dict | None = None
     image_coverage: tuple[dict, ...] = Field(default=(), exclude_if=lambda value: not value)
     context: dict | None = None
+    citations: list[CitationReference] = Field(default_factory=list)
     answer_outcome: (
         Literal["answered", "partial", "insufficient_evidence", "evidence_rejected"] | None
     ) = Field(default=None, exclude_if=lambda value: value is None)
@@ -116,6 +164,8 @@ class ChatSessionLoadResponse(BaseModel):
     # Parallel to assistant_texts (1:1 by index); an empty inner list means
     # "no trace for this turn — render the flat assistant_texts entry instead".
     assistant_traces: list[list[ChatTraceStep]] = Field(default_factory=list)
+    # Parallel to assistant_texts (1:1 by index); serialized answer_citations snapshots.
+    citations: list[list[CitationReference]] = Field(default_factory=list)
     version: str
     start_ordinal: int = 0
     older_before: int | None = None

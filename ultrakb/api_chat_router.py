@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ultrakb.api_helpers import (
     _answer_error_response,
+    _resolve_chat_focus,
     _sse,
     _stream_chat,
     _stream_query,
@@ -31,6 +32,7 @@ from ultrakb.api_models import (
     ChatSessionLoadResponse,
     QueryRequest,
     QueryResponse,
+    serialize_citations,
 )
 from ultrakb.api_views import resolve_api_scope
 from ultrakb.runtime.events import RuntimeEventType
@@ -133,7 +135,9 @@ async def query_endpoint(
             _stream_query(request, kb_dir, fastapi_request), media_type="text/event-stream"
         )
     from ultrakb.application.conversations import ask_question
+    from ultrakb.llm_execution import ensure_llm_runtime_configured
 
+    ensure_llm_runtime_configured()
     try:
         result = await ask_question(kb_dir, request.question, save=request.save, scope=selected)
     except Exception as exc:
@@ -146,6 +150,7 @@ async def query_endpoint(
         model_usage=result.model_usage,
         image_coverage=result.image_coverage,
         saved_path=result.saved_path,
+        citations=serialize_citations(getattr(result, "citations", None)),
         answer_outcome=result.answer_outcome,
     )
 
@@ -194,13 +199,27 @@ async def chat_endpoint(
         if queued is not None:
             return queued
 
+    try:
+        focus_identities = _resolve_chat_focus(request.focus)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     if request.stream:
         return StreamingResponse(
-            _stream_chat(request, kb_dir, fastapi_request), media_type="text/event-stream"
+            _stream_chat(request, kb_dir, fastapi_request, focus=focus_identities),
+            media_type="text/event-stream",
         )
+    from ultrakb.llm_execution import ensure_llm_runtime_configured
+
+    ensure_llm_runtime_configured()
+    extra_kwargs: dict[str, Any] = {"focus": focus_identities} if focus_identities else {}
     try:
         result = await continue_conversation(
-            kb_dir, request.message, session_id=request.session_id, scope=selected
+            kb_dir,
+            request.message,
+            session_id=request.session_id,
+            scope=selected,
+            **extra_kwargs,
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -218,6 +237,7 @@ async def chat_endpoint(
         usage=result.usage,
         model_usage=result.model_usage,
         image_coverage=result.image_coverage,
+        citations=serialize_citations(getattr(result, "citations", None)),
         answer_outcome=result.answer_outcome,
     )
 
@@ -300,6 +320,9 @@ async def chat_session_load_endpoint(
         user_turns=[user for user, _ in session.turns],
         assistant_texts=[answer for _, answer in session.turns],
         assistant_traces=[answer.trace for answer in session.answers],
+        citations=[
+            serialize_citations(getattr(answer, "citations", None)) for answer in session.answers
+        ],
         answer_outcomes=session.answer_outcomes,
         version=session.version,
         start_ordinal=session.start_ordinal,

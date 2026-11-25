@@ -2545,6 +2545,8 @@ def test_kb_config_patch_does_not_materialize_defaults(monkeypatch, kb_dir):
 
 
 def test_global_config_get_defaults_when_absent(monkeypatch, tmp_path):
+    from ultrakb.config import default_kb_root_dir
+
     monkeypatch.setattr("ultrakb.config.GLOBAL_CONFIG_PATH", tmp_path / "global.yaml")
     monkeypatch.setattr("ultrakb.config.GLOBAL_CONFIG_DIR", tmp_path)
     monkeypatch.delenv("ULTRAKB_KB_ROOT", raising=False)
@@ -2557,8 +2559,8 @@ def test_global_config_get_defaults_when_absent(monkeypatch, tmp_path):
         # Default entity-type vocabulary when global.yaml sets none.
         "entity_types": ["person", "organization", "place", "product", "work", "event", "other"],
         # kb_root reports the EFFECTIVE root; with no env/global override it is
-        # the default <GLOBAL_CONFIG_DIR>/kbs, and env_pinned is False.
-        "kb_root": str((tmp_path / "kbs").resolve()),
+        # the user-friendly default ~/Documents/UltraKB, and env_pinned is False.
+        "kb_root": str(default_kb_root_dir()),
         "kb_root_env_pinned": False,
         "openai_api_base": None,
         "has_api_key": False,
@@ -2833,8 +2835,10 @@ def test_global_config_patch_sets_and_clears_kb_root(monkeypatch, tmp_path):
 
     clear_resp = client.patch("/api/v1/config", json={"kb_root": None}, headers=_auth())
     assert clear_resp.status_code == 200
-    # Cleared -> effective root reverts to the default <GLOBAL_CONFIG_DIR>/kbs.
-    assert clear_resp.json()["kb_root"] == str((tmp_path / "kbs").resolve())
+    # Cleared -> effective root reverts to the user-friendly default ~/Documents/UltraKB.
+    from ultrakb.config import default_kb_root_dir
+
+    assert clear_resp.json()["kb_root"] == str(default_kb_root_dir())
     assert "kb_root" not in yaml.safe_load(gp.read_text())
 
 
@@ -3073,7 +3077,9 @@ def test_global_config_patch_rejects_relative_kb_root(monkeypatch, tmp_path):
 
     clear = client.patch("/api/v1/config", json={"kb_root": None}, headers=_auth())
     assert clear.status_code == 200
-    assert clear.json()["kb_root"] == str((tmp_path / "kbs").resolve())
+    from ultrakb.config import default_kb_root_dir
+
+    assert clear.json()["kb_root"] == str(default_kb_root_dir())
 
 
 # ---------------------------------------------------------------------------

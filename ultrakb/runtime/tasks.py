@@ -67,7 +67,6 @@ class TaskManager:
         if not 1 <= max_workers <= 8:
             raise ValueError("Worker limit must be between 1 and 8")
         self.history_dir = history_dir.expanduser().resolve()
-        self.history_dir.mkdir(parents=True, exist_ok=True)
         self.receipt_dir = self.history_dir / "units"
         self._preparations = InputStore(self.history_dir)
         self.max_workers = max_workers
@@ -87,9 +86,12 @@ class TaskManager:
         self._thread.start()
 
     def _load_history(self) -> None:
+        if not self.history_dir.is_dir():
+            return
         self._tasks.update(load_task_history(self.history_dir, self.receipt_dir))
 
     def _persist(self, task: _Task) -> None:
+        self.history_dir.mkdir(parents=True, exist_ok=True)
         persist_task(self.history_dir, task)
 
     def update_task(self, task: _Task, *, persist: bool = True, **values: Any) -> None:
@@ -464,6 +466,8 @@ class TaskManager:
 
     def discard_task_inputs(self, task_id: str, unit_id: str | None = None) -> None:
         """Remove temporary prepared inputs for a task or unit."""
+        if not self._preparations.initialized:
+            return
         root = Path(self._preparations.name) / task_id
         if unit_id is not None:
             root /= unit_id
