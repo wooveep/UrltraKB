@@ -113,9 +113,11 @@ def verify_vision_connection(
             ],
             operation="vision_connection_test",
             stage="capability",
-            generation_options={"max_tokens": 256},
+            generation_options={"max_tokens": 2048},
         ),
     )
+    if response.finish_reason == "length" and not (response.text or "").strip():
+        raise ValueError("模型思考或输出超过长度上限（finish_reason=length），未生成最终 JSON")
     value = _parse_vision_json(response.text)
     left = str(value.get("left", "")).strip().lower()
     right = str(value.get("right", "")).strip().lower()
