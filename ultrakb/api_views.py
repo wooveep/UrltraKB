@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from ultrakb.application.views import view_scope
 from ultrakb.knowledge_scope import KnowledgeScope
 from ultrakb.source_records import RecordId, ViewId
+from ultrakb.storage.database import StorageFormatError
 
 
 class ViewRequest(BaseModel):
@@ -28,6 +29,8 @@ async def resolve_api_scope(root: Path, view_id: str | None) -> KnowledgeScope:
             lambda: view_scope(root, view_id or "legacy", cancelled=stopped.is_set),
             on_cancel=stopped.set,
         )
+    except StorageFormatError as exc:
+        raise HTTPException(status_code=503, detail=f"StorageFormatError: {exc}") from exc
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=400, detail="Unknown knowledge view") from exc
 
@@ -75,6 +78,8 @@ async def resolve_api_read_scope(
 
     try:
         return await run_blocking(bind, on_cancel=stopped.set)
+    except StorageFormatError as exc:
+        raise HTTPException(status_code=503, detail=f"StorageFormatError: {exc}") from exc
     except (OSError, ValueError) as exc:
         raise HTTPException(
             status_code=404, detail="Requested knowledge snapshot unavailable"

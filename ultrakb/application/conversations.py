@@ -252,6 +252,14 @@ async def ask_question(
             )
         stopped = isinstance(exc, (LockCancelled, asyncio.CancelledError))
         context._storage_result = "cancelled" if stopped else "failed"
+        detail = " ".join(str(exc).split())[:300]
+        error_text = (
+            str(exc)
+            if isinstance(exc, ContextCapacityError)
+            else f"{type(exc).__name__}: {detail}"
+            if detail
+            else f"Question did not complete ({type(exc).__name__})"
+        )
         return AnswerResult(
             "blocked"
             if isinstance(exc, (RecoveryRequired, ContextCapacityError))
@@ -262,9 +270,8 @@ async def ask_question(
             str(path) if path else None,
             resources=(str(path),) if path else (),
             changes=(f"created: {path.relative_to(root).as_posix()}",) if path else (),
-            error=str(exc)
-            if isinstance(exc, ContextCapacityError)
-            else f"Question did not complete ({type(exc).__name__})",
+            error=error_text,
+            reason_code=type(exc).__name__,
             unfinished=(unfinished_stage,),
             usage=execution_usage(),
         )

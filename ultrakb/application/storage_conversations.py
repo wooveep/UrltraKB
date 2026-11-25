@@ -100,6 +100,15 @@ async def continue_stored_conversation(
         return _failed(error, "", identity, 0, "prepare context")
 
 
+def _format_failure_error(error: BaseException) -> str:
+    if isinstance(error, ContextCapacityError):
+        return str(error)
+    detail = " ".join(str(error).split())[:300]
+    if detail:
+        return f"{type(error).__name__}: {detail}"
+    return f"Conversation did not complete ({type(error).__name__})"
+
+
 def _failed(error, answer, identity, count, stage, diagnostics=None):
     return AnswerResult(
         "stopped"
@@ -111,9 +120,8 @@ def _failed(error, answer, identity, count, stage, diagnostics=None):
         session_id=identity,
         turn_count=count,
         context=diagnostics,
-        error=str(error)
-        if isinstance(error, ContextCapacityError)
-        else f"Conversation did not complete ({type(error).__name__})",
+        error=_format_failure_error(error),
+        reason_code=type(error).__name__,
         unfinished=(stage,),
     )
 

@@ -563,4 +563,124 @@ describe("UltraKbClient", () => {
     expect(inferKbNameFromPath("/home/user/研究资料 2026")).toBe("研究资料-2026");
     expect(sanitizeKbName("   ...   ")).toBe("my-kb");
   });
+
+  it("propagates SSE error events with code, handles tool_done without duplicating tool_call, and supports queued streams", async () => {
+    const encoder = new TextEncoder();
+
+    // 1. SSE `event: error` must throw instead of silently completing with blank content
+    const errSse =
+      `event: start\ndata: {"endpoint":"chat","session_id":"s-err"}\n\n` +
+      `event: error\ndata: {"message":"StorageFormatError: Active WAL coordination is missing","status":"failed","code":"StorageFormatError"}\n\n` +
+      `event: done\ndata: {}\n\n`;
+    const errClient = new UltraKbClient({
+      connectionProvider: async () => mockConn,
+      fetchImpl: vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(encoder.encode(errSse));
+            c.close();
+          },
+        });
+        return new Response(body, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }) as unknown as typeof fetch,
+    });
+
+    const onError = vi.fn();
+    await expect(
+      errClient.streamChat(
+        { kb: "demo", message: "hello" },
+        { onDelta: () => {}, onError },
+      ),
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      detail: "StorageFormatError: Active WAL coordination is missing",
+      code: "StorageFormatError",
+    });
+    expect(onError).toHaveBeenCalledWith(
+      "StorageFormatError: Active WAL coordination is missing",
+      "StorageFormatError",
+    );
+    expect(
+      formatFriendlyError(
+        new ApiError(0, "StorageFormatError: Active WAL coordination is missing", "StorageFormatError"),
+      ),
+    ).toMatchObject({
+      action: "repair_kb",
+      actionLabel: "一键体检并恢复",
+    });
+
+    // 2. `progress`, `tool_call`, `tool_done` (must NOT duplicate onToolCall), and `final`
+    const toolSse =
+      `event: progress\ndata: {"stage":"preparing"}\n\n` +
+      `event: tool_call\ndata: {"name":"search_wiki","arguments":"{\\"q\\":\\"x\\"}","tool_call_id":"tc-1"}\n\n` +
+      `event: tool_done\ndata: {"name":"search_wiki","tool_call_id":"tc-1"}\n\n` +
+      `event: delta\ndata: {"text":"Answer text"}\n\n` +
+      `event: final\ndata: {"session_id":"s-ok","answer":"Answer text"}\n\n` +
+      `event: done\ndata: {}\n\n`;
+    const toolClient = new UltraKbClient({
+      connectionProvider: async () => mockConn,
+      fetchImpl: vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(encoder.encode(toolSse));
+            c.close();
+          },
+        });
+        return new Response(body, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }) as unknown as typeof fetch,
+    });
+
+    const stages: string[] = [];
+    const calls: string[] = [];
+    const dones: string[] = [];
+    let text = "";
+    await toolClient.streamChat(
+      { kb: "demo", message: "hello" },
+      {
+        onStage: (s) => stages.push(s),
+        onToolCall: (name) => calls.push(name),
+        onToolDone: (name, id) => dones.push(`${name}:${id}`),
+        onDelta: (chunk) => {
+          text += chunk;
+        },
+      },
+    );
+    expect(stages).toEqual(["preparing"]);
+    expect(calls).toEqual(["search_wiki"]);
+    expect(dones).toEqual(["search_wiki:tc-1"]);
+    expect(text).toBe("Answer text");
+
+    // 3. `queued` event completes cleanly via onQueued without throwing empty_stream
+    const queuedSse =
+      `event: start\ndata: {"endpoint":"chat","session_id":"s-q","queued":true}\n\n` +
+      `event: queued\ndata: {"status":"queued","session_id":"s-q","message":"KB busy"}\n\n` +
+      `event: done\ndata: {}\n\n`;
+    const queuedClient = new UltraKbClient({
+      connectionProvider: async () => mockConn,
+      fetchImpl: vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(encoder.encode(queuedSse));
+            c.close();
+          },
+        });
+        return new Response(body, {
+          status: 202,
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }) as unknown as typeof fetch,
+    });
+    const onQueued = vi.fn();
+    await queuedClient.streamChat(
+      { kb: "demo", message: "queued msg" },
+      { onDelta: () => {}, onQueued },
+    );
+    expect(onQueued).toHaveBeenCalledWith("KB busy", "s-q");
+  });
 });

@@ -573,6 +573,8 @@ export interface ChatTraceStep {
   text?: string | null;
   name?: string | null;
   arguments?: string | null;
+  tool_call_id?: string | null;
+  status?: "running" | "done" | "error";
 }
 
 export interface ChatSessionLoadResponse {

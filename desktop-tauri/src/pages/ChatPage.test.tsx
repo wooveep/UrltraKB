@@ -255,4 +255,42 @@ describe("ChatPage (Default Blue-White AI Home, Focus, Cold-Start & Error Recove
     await user.click(screen.getByRole("button", { name: "前往模型设置" }));
     expect(useAppStore.getState().activeNav).toBe("settings");
   });
+
+  it("shows live running status while streaming and inline WAL recovery action on StorageFormatError", async () => {
+    const user = userEvent.setup();
+    let releaseStream!: () => void;
+
+    vi.spyOn(apiClient, "streamChat").mockImplementationOnce(async (_payload, handlers) => {
+      handlers.onStage?.("preparing");
+      await new Promise<void>((resolve) => {
+        releaseStream = resolve;
+      });
+      throw new ApiError(
+        0,
+        "StorageFormatError: Active WAL coordination is missing; restore a verified backup",
+        "StorageFormatError",
+      );
+    });
+
+    renderChat();
+    await screen.findByText(/已索引 1 篇资料/);
+
+    const input = screen.getByLabelText("输入问题");
+    await user.type(input, "检测 WAL 错误恢复{Enter}");
+
+    // Live DeepSeek-Harness-style running status strip is visible while waiting
+    expect(await screen.findByTestId("chat-running-status")).toBeInTheDocument();
+    expect(screen.getByText(/正在准备会话与知识上下文/)).toBeInTheDocument();
+
+    releaseStream();
+
+    // Inline TurnErrorRow surfaces the real root cause and 1-click KB repair button
+    expect(
+      await screen.findByText("知识库存储协调文件缺失，需要安全恢复"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Active WAL coordination is missing/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "一键体检并恢复" }));
+    expect(useAppStore.getState().kbRepairOpen).toBe(true);
+  });
 });

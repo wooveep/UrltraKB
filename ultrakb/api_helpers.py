@@ -483,7 +483,13 @@ async def _answer_stream(operation, fastapi_request: Request) -> AsyncGenerator[
                 if event.get("event") == "result":
                     result = event["data"]
                     if result.status != "completed":
-                        yield _sse("error", {"message": result.error or result.status})
+                        err_payload: dict[str, Any] = {
+                            "message": result.error or result.status,
+                            "status": result.status,
+                        }
+                        if getattr(result, "reason_code", None):
+                            err_payload["code"] = result.reason_code
+                        yield _sse("error", err_payload)
                         continue
                     data = {
                         "answer": result.answer,
@@ -503,7 +509,14 @@ async def _answer_stream(operation, fastapi_request: Request) -> AsyncGenerator[
                 elif "stage" in event:
                     yield _sse("progress", event)
     except Exception as exc:
-        yield _sse("error", {"message": str(exc)})
+        detail = " ".join(str(exc).split())[:300]
+        yield _sse(
+            "error",
+            {
+                "message": f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,
+                "code": type(exc).__name__,
+            },
+        )
     yield _sse("done", {})
 
 
@@ -515,9 +528,25 @@ async def _stream_query(
     from ultrakb.application.conversations import ask_question
     from ultrakb.llm_execution import ensure_llm_runtime_configured
 
-    ensure_llm_runtime_configured()
-    scope = await resolve_api_scope(kb_dir, request.view_id)
     yield _sse("start", {"endpoint": "query"})
+    try:
+        ensure_llm_runtime_configured()
+        scope = await resolve_api_scope(kb_dir, request.view_id)
+    except HTTPException as exc:
+        yield _sse("error", {"message": str(exc.detail), "code": f"http_{exc.status_code}"})
+        yield _sse("done", {})
+        return
+    except Exception as exc:
+        detail = " ".join(str(exc).split())[:300]
+        yield _sse(
+            "error",
+            {
+                "message": f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,
+                "code": type(exc).__name__,
+            },
+        )
+        yield _sse("done", {})
+        return
     stream = _answer_stream(
         lambda context: ask_question(
             kb_dir, request.question, save=request.save, scope=scope, context=context
@@ -539,10 +568,26 @@ async def _stream_chat(
     from ultrakb.application.conversations import continue_conversation
     from ultrakb.llm_execution import ensure_llm_runtime_configured
 
-    ensure_llm_runtime_configured()
-    scope = await resolve_api_scope(kb_dir, request.view_id)
     new_id = None if request.session_id else uuid.uuid4().hex
     yield _sse("start", {"endpoint": "chat", "session_id": request.session_id or new_id})
+    try:
+        ensure_llm_runtime_configured()
+        scope = await resolve_api_scope(kb_dir, request.view_id)
+    except HTTPException as exc:
+        yield _sse("error", {"message": str(exc.detail), "code": f"http_{exc.status_code}"})
+        yield _sse("done", {})
+        return
+    except Exception as exc:
+        detail = " ".join(str(exc).split())[:300]
+        yield _sse(
+            "error",
+            {
+                "message": f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__,
+                "code": type(exc).__name__,
+            },
+        )
+        yield _sse("done", {})
+        return
     extra_kwargs: dict[str, Any] = {"focus": focus} if focus else {}
     stream = _answer_stream(
         lambda context: continue_conversation(

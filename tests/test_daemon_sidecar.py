@@ -537,3 +537,51 @@ def test_sidecar_allows_tauri_cors_origins_and_open_existing_kb(
         assert patched.status_code == 200, patched.text
         assert patched.headers.get("access-control-allow-origin") == "http://127.0.0.1:1420"
         assert patched.json()["has_api_key"] is True
+
+
+def test_chat_stream_error_preserves_storage_format_details(monkeypatch, tmp_path):
+    """SSE chat stream and scope resolution preserve actionable StorageFormatError details."""
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from ultrakb.api_helpers import _answer_stream
+    from ultrakb.api_views import resolve_api_scope
+    from ultrakb.application.storage_conversations import _failed
+    from ultrakb.storage.database import StorageFormatError
+
+    err = StorageFormatError("Active WAL coordination is missing; restore a verified backup")
+    failed = _failed(err, "", "sess-1", 0, "prepare context")
+    assert failed.status == "failed"
+    assert failed.reason_code == "StorageFormatError"
+    assert "Active WAL coordination is missing" in (failed.error or "")
+
+    class _FakeRequest:
+        async def is_disconnected(self) -> bool:
+            return False
+
+    async def _op(_context):
+        return failed
+
+    async def _collect():
+        frames = []
+        async for chunk in _answer_stream(_op, _FakeRequest()):
+            frames.append(chunk)
+        return frames
+
+    frames = asyncio.run(_collect())
+    error_frames = [f for f in frames if f.startswith("event: error\n")]
+    assert len(error_frames) == 1
+    payload = json.loads(error_frames[0].split("data: ", 1)[1])
+    assert payload["code"] == "StorageFormatError"
+    assert payload["status"] == "failed"
+    assert "Active WAL coordination is missing" in payload["message"]
+
+    monkeypatch.setattr(
+        "ultrakb.api_views.view_scope",
+        lambda *_a, **_kw: (_ for _ in ()).throw(err),
+    )
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(resolve_api_scope(tmp_path, "legacy"))
+    assert exc_info.value.status_code == 503
+    assert "StorageFormatError" in str(exc_info.value.detail)

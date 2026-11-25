@@ -512,6 +512,35 @@ details[open] > .ukb-disclosure-summary::before {
   transform: rotate(45deg) translate(-1px, -1px);
 }
 
+@keyframes ukb-text-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: -100% 50%;
+  }
+}
+
+.ukb-shimmer-text {
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ukb-shimmer-text {
+    background: linear-gradient(
+      90deg,
+      var(--text-muted) 0%,
+      var(--accent) 48%,
+      var(--text-muted) 100%
+    );
+    background-size: 220% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: ukb-text-shimmer 2.1s linear infinite;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ukb-segmented-indicator,
   .ukb-disclosure-summary::before {

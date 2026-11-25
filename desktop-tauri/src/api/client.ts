@@ -1,5 +1,9 @@
 import { formatFriendlyError, type FriendlyErrorInfo } from "../utils/friendlyErrors";
-import { parseSseFrames } from "./events";
+import {
+  runChatSseStream,
+  type StreamChatHandlers,
+  type StreamChatPayload,
+} from "./chatStream";
 import { normalizeRuntimeTask } from "./taskNormalizer";
 import { resolveSidecarConnection, restartSidecarHost } from "./tauriBridge";
 import type {
@@ -104,12 +108,14 @@ export function normalizeCitationReferences(raw: unknown): CitationReference[] {
 export class ApiError extends Error {
   readonly status: number;
   readonly detail: string;
+  readonly code?: string;
 
-  constructor(status: number, detail: string) {
-    super(`HTTP ${status}: ${detail}`);
+  constructor(status: number, detail: string, code?: string) {
+    super(status > 0 ? `HTTP ${status}: ${detail}` : detail);
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;
+    this.code = code;
   }
 }
 
@@ -537,125 +543,15 @@ export class UltraKbClient {
    * Stream chat over SSE via POST /api/v1/chat with stream: true.
    * Reuses the shared `parseSseFrames` parser (including `\r\n` normalization).
    */
-  async streamChat(
-    payload: {
-      kb: string;
-      message: string;
-      session_id?: string | null;
-      focus?: ChatFocusPayload | Record<string, unknown> | string | null;
-    },
-    handlers: {
-      onDelta: (chunk: string) => void;
-      onToolCall?: (name: string, args?: string) => void;
-      onFinal?: (data: Partial<ChatResponse>) => void;
-      signal?: AbortSignal;
-    },
-  ): Promise<void> {
+  async streamChat(payload: StreamChatPayload, handlers: StreamChatHandlers): Promise<void> {
     const conn = await this.waitForReadyConnection(handlers.signal);
-    const url = `${conn.baseUrl.replace(/\/+$/, "")}/api/v1/chat`;
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
-    };
-    if (conn.token) {
-      headers.Authorization = `Bearer ${conn.token}`;
-    }
-
-    const res = await this.fetchImpl(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ ...payload, stream: true }),
-      signal: handlers.signal,
-    });
-
-    if (!res.ok) {
-      let detail = res.statusText || "Request failed";
-      try {
-        const errJson = (await res.json()) as { detail?: unknown; message?: unknown };
-        if (typeof errJson.detail === "string") detail = errJson.detail;
-        else if (typeof errJson.message === "string") detail = errJson.message;
-        else if (errJson.detail !== undefined) detail = JSON.stringify(errJson.detail);
-      } catch {
-        const text = await res.text().catch(() => "");
-        if (text) detail = text;
-      }
-      throw new ApiError(res.status, detail);
-    }
-
-    const contentType = res.headers.get("content-type") ?? "";
-    if (contentType.includes("application/json")) {
-      const json = (await res.json()) as ChatResponse;
-      handlers.onDelta(json.answer);
-      handlers.onFinal?.(json);
-      return;
-    }
-
-    if (!res.body) {
-      return;
-    }
-
-    const dispatchFrame = (eventName: string | undefined, raw: string) => {
-      if (!raw || raw === "[DONE]") return;
-      try {
-        const parsed = JSON.parse(raw) as Record<string, unknown>;
-        const type = (parsed.type as string) || eventName || "";
-        if (type === "delta" || type === "chat.delta" || typeof parsed.delta === "string") {
-          const text =
-            (parsed.delta as string) ??
-            (parsed.text as string) ??
-            (parsed.message as string) ??
-            "";
-          if (text) handlers.onDelta(text);
-        } else if (type === "tool" || type === "chat.tool_call" || typeof parsed.name === "string") {
-          handlers.onToolCall?.(
-            String(parsed.name ?? "tool"),
-            typeof parsed.arguments === "string"
-              ? parsed.arguments
-              : parsed.arguments
-                ? JSON.stringify(parsed.arguments)
-                : undefined,
-          );
-        } else if (
-          type === "done" ||
-          type === "final" ||
-          type === "chat.final" ||
-          typeof parsed.answer === "string" ||
-          parsed.citations !== undefined
-        ) {
-          handlers.onFinal?.(parsed as Partial<ChatResponse>);
-        }
-      } catch {
-        handlers.onDelta(raw);
-      }
-    };
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let buffer = "";
-
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const { frames, remainder } = parseSseFrames(buffer);
-        buffer = remainder;
-        for (const frame of frames) {
-          dispatchFrame(frame.event, frame.data);
-        }
-      }
-
-      // Flush any complete trailing frame when stream closes without a trailing blank line
-      const trailing = buffer.trim();
-      if (trailing) {
-        const { frames } = parseSseFrames(`${buffer}\n\n`);
-        for (const frame of frames) {
-          dispatchFrame(frame.event, frame.data);
-        }
-      }
-    } finally {
-      reader.releaseLock();
-    }
+    await runChatSseStream(
+      conn,
+      this.fetchImpl,
+      (status, detail, code) => new ApiError(status, detail, code),
+      payload,
+      handlers,
+    );
   }
 
   /* ==================== Graph ==================== */
