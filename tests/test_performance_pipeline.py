@@ -152,6 +152,38 @@ def test_extract_verified_pdf_outline_rejects_corrupt_or_mismatched_bookmarks():
     )
 
 
+def test_extract_verified_pdf_outline_prefers_body_heading_over_stale_bookmark():
+    pages = [f"Body content page {i}" for i in range(1, 21)]
+    pages[0] = "1.1 系统架构总览\n正文详细描述。"
+    pages[6] = "1.2 存储引擎高可用设计\n正文详细描述存储引擎。"
+    pages[12] = "2.1 集群部署与运维\n正文详细描述部署。"  # actual heading is on page 13 (idx 12)
+    pages[17] = "2.2 故障排查指南\n正文排查步骤。"
+
+    toc = [
+        [1, "1.1 系统架构总览", 1],
+        # Stale bookmark title with same section number -> body heading must win
+        [1, "1.2 旧版过时书签标题", 7],
+        # Off-by-one page drift (bookmark says 12, actual heading is on 13) -> snap to 13
+        [1, "2.1 集群部署与运维", 12],
+        # Phantom bookmark absent from body -> dropped without corrupting tree
+        [2, "完全不存在的幽灵章节", 15],
+        [1, "2.2 故障排查指南", 18],
+    ]
+    tree = extract_verified_pdf_outline(_make_pdf_with_toc(pages, toc), pages)
+    assert tree is not None
+    titles = [node["title"] for node in tree]
+    assert titles == [
+        "1.1 系统架构总览",
+        "1.2 存储引擎高可用设计",
+        "2.1 集群部署与运维",
+        "2.2 故障排查指南",
+    ]
+    assert tree[1]["title_origin"] == "body_reconciled"
+    assert tree[1]["title_correction"]["from"] == "1.2 旧版过时书签标题"
+    assert tree[2]["start_index"] == 13
+    assert tree[-1]["end_index"] == 20
+
+
 @pytest.mark.asyncio
 async def test_run_node_batches_executes_batches_concurrently_and_preserves_order():
     from pageindex.config import max_concurrency_scope
