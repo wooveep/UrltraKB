@@ -108,6 +108,37 @@ def _is_sparse_form_block(rows: list[list[str]]) -> bool:
     return section_rows >= 2 and (empty_cells / total_cells) >= 0.45
 
 
+_SYMMETRIC_HEADER_PAIRS = frozenset(
+    {
+        frozenset({"计划", "实际"}),
+        frozenset({"预计", "实际"}),
+        frozenset({"预算", "实际"}),
+        frozenset({"开始", "结束"}),
+        frozenset({"开始时间", "结束时间"}),
+        frozenset({"计划时间", "实际时间"}),
+        frozenset({"是", "否"}),
+    }
+)
+_SYMMETRIC_HEADER_SUFFIXES = (
+    "（人时）",
+    "(人时)",
+    "（人天）",
+    "(人天)",
+    "成本",
+    "费用",
+    "工时",
+    "偏差",
+)
+
+
+def _is_symmetric_header_pair(left: str, right: str) -> bool:
+    if frozenset({left, right}) in _SYMMETRIC_HEADER_PAIRS:
+        return True
+    return any(
+        left.endswith(suffix) and right.endswith(suffix) for suffix in _SYMMETRIC_HEADER_SUFFIXES
+    )
+
+
 def _render_form_block(rows: list[list[str]]) -> str:
     """Render a sparse enterprise form block as clean section headings and key-value bullets."""
     lines: list[str] = []
@@ -119,8 +150,13 @@ def _render_form_block(rows: list[list[str]]) -> str:
         if len(distinct) == 1:
             lines.append(f"\n### {distinct[0]}\n")
             continue
-        if len(non_empty) % 2 == 0 and all(
-            len(non_empty[i]) <= 24 for i in range(0, len(non_empty), 2)
+        if (
+            len(non_empty) % 2 == 0
+            and all(len(non_empty[i]) <= 24 for i in range(0, len(non_empty), 2))
+            and not any(
+                _is_symmetric_header_pair(non_empty[i], non_empty[i + 1])
+                for i in range(0, len(non_empty), 2)
+            )
         ):
             pairs = [f"**{non_empty[i]}**：{non_empty[i + 1]}" for i in range(0, len(non_empty), 2)]
             lines.append("- " + " ｜ ".join(pairs))
@@ -202,7 +238,9 @@ def _read_xlsx_sheets(path: Path) -> list[tuple[str, list[list[str]]]]:
             for merged in ws.merged_cells.ranges:
                 r1, c1, r2, c2 = merged.min_row, merged.min_col, merged.max_row, merged.max_col
                 anchor = grid[r1 - 1][c1 - 1]
-                if not anchor:
+                # Propagate short category/header labels across merged spans, but never
+                # duplicate long prose/instruction boxes across every cell in a merge.
+                if not anchor or len(anchor) > 40:
                     continue
                 for r in range(r1 - 1, min(r2, max_row)):
                     for c in range(c1 - 1, min(c2, max_col)):
@@ -239,7 +277,7 @@ def _read_xls_sheets(path: Path) -> list[tuple[str, list[list[str]]]]:
             )
         for rlo, rhi, clo, chi in getattr(sh, "merged_cells", ()):
             anchor = grid[rlo][clo]
-            if not anchor:
+            if not anchor or len(anchor) > 40:
                 continue
             for r in range(rlo, min(rhi, sh.nrows)):
                 for c in range(clo, min(chi, sh.ncols)):

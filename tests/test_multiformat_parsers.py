@@ -404,3 +404,129 @@ def test_image_ocr_annotation_and_rapidocr_recognition_bridge(tmp_path: Path):
     assert frozen.classification == "scan_only"
     assert frozen.gate == "ready"
     assert any("主备管理节点分离部署" in ev.text for ev in frozen.evidence)
+
+
+def test_recognition_prepare_pdf_cleans_headers_footers_and_preserves_tables(tmp_path: Path):
+    from ultrakb.recognition import project_result
+    from ultrakb.recognition.models import RecognitionSettings
+    from ultrakb.recognition.projection import native_pages, normalized_selection
+
+    pdf_path = tmp_path / "manual.pdf"
+    with pymupdf.open() as pdf:
+        for i in range(1, 5):
+            pg = pdf.new_page(width=595, height=842)
+            pg.insert_text((50, 40), "CNware WinStack Best Practices", fontsize=9)
+            if i == 1:
+                pg.insert_text((50, 120), "1.1 Overview ............... 12", fontsize=11)
+                pg.insert_text(
+                    (50, 160),
+                    "This manual describes production cluster sizing. "
+                    "Validate all limits before deployment.",
+                    fontsize=11,
+                )
+            elif i == 2:
+                # Draw a 3x3 bordered table so native_pdf_blocks emits <table>
+                xs = [50, 180, 340, 500]
+                ys = [120, 150, 180, 210]
+                for x in xs:
+                    pg.draw_line((x, ys[0]), (x, ys[-1]))
+                for y in ys:
+                    pg.draw_line((xs[0], y), (xs[-1], y))
+                rows = [
+                    ["Module", "Feature", "Status"],
+                    ["Storage", "NVMe Cache", "Enabled"],
+                    ["Network", "Bond LACP", "Enabled"],
+                ]
+                for r_idx, row in enumerate(rows):
+                    for c_idx, cell in enumerate(row):
+                        pg.insert_text((xs[c_idx] + 6, ys[r_idx] + 20), cell, fontsize=10)
+                pg.insert_text(
+                    (50, 260),
+                    "All modules pass integration checks. Refer to the table above for defaults.",
+                    fontsize=11,
+                )
+            else:
+                pg.insert_text(
+                    (50, 140),
+                    f"Section {i} operational guidance. Keep redundant management nodes isolated.",
+                    fontsize=11,
+                )
+            pg.insert_text((50, 810), "Copyright Acme Corp", fontsize=9)
+            pg.insert_text((520, 810), f"Page {i} of 4", fontsize=9)
+        pdf.save(pdf_path)
+
+    root = tmp_path / "pdf_clean_kb"
+    identity = create_database(root)
+    rev = CatalogStore(root, identity).admit(pdf_path, source_key="manual")
+    res = prepare_pdf(
+        root,
+        identity,
+        rev.revision_id,
+        operation_id="pdf-clean-table-test",
+        settings=RecognitionSettings(ocr="off"),
+    )
+    frozen = read_result(root, identity, res.request_id)
+    projection = project_result(frozen)
+    assert "Copyright Acme Corp" not in projection.text
+    assert "CNware WinStack Best Practices" not in projection.text
+    assert "1.1 Overview — 12" in projection.text
+    assert "<table" in projection.text
+    assert "NVMe Cache" in projection.text
+    # Strict recognition projection invariant must remain 100% intact
+    pages_payload = native_pages(frozen, res.manifest_digest, "manual")
+    selected = normalized_selection(pages_payload, projection.text)
+    assert selected is not None
+    assert selected["content"] == projection.text
+
+
+def test_cleaner_preserves_standalone_section_headings():
+    from ultrakb.parsing.cleaner import clean_markdown_text
+
+    raw = (
+        "实时网络流量异常检测算法研究和系统实现\n"
+        "摘要\n"
+        "近年来随着互联网的快速发展，网络\n"
+        "流量异常检测变得越来越重要。"
+    )
+    cleaned, _ = clean_markdown_text(raw)
+    lines = [ln for ln in cleaned.splitlines() if ln.strip()]
+    assert lines[0] == "实时网络流量异常检测算法研究和系统实现"
+    assert lines[1] == "摘要"
+    assert lines[2] == "近年来随着互联网的快速发展，网络流量异常检测变得越来越重要。"
+
+
+def test_spreadsheet_form_does_not_mispair_symmetric_column_headers(tmp_path: Path):
+    xlsx = tmp_path / "symmetric_form.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "成本汇总"
+    ws.cell(1, 5, "填写人")
+    ws.cell(1, 6, "张三")
+    ws.cell(2, 1, "项目成本")
+    ws.cell(3, 2, "生产成本（人时）")
+    ws.cell(3, 4, "验证成本（人时）")
+    ws.cell(4, 2, "计划")
+    ws.cell(4, 3, "实际")
+    wb.save(xlsx)
+
+    md, _ = parse_spreadsheet(xlsx)
+    assert "**填写人**：张三" in md
+    assert "**计划**：实际" not in md
+    assert "**生产成本（人时）**：验证成本（人时）" not in md
+    assert "- 计划 ｜ 实际" in md
+
+
+def test_connection_failure_classifies_model_rejection_bad_request_as_model():
+    from ultrakb.application.connection_failures import connection_failure
+
+    class BadRequestError(Exception):
+        status_code = 400
+
+    err = BadRequestError(
+        "The supported API model names are deepseek-flash, deepseek-v4-pro, "
+        "but you passed deepseek-v4.1-flash-1017."
+    )
+    failure = connection_failure(err)
+    assert failure.code == "model"
+    assert failure.stops_batch is True
+    assert "deepseek-v4.1-flash-1017" not in failure.message

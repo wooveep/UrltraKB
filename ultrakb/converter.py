@@ -441,6 +441,27 @@ def _convert_prepared_document(
 
         pdf_input = prepared if ext == ".pdf" else None
         internal_pdf = office_path = cnki_path = None
+        if ext == ".doc":
+            from ultrakb.parsing.mhtml_doc import is_mhtml_or_html_doc
+
+            if is_mhtml_or_html_doc(prepared):
+                sources_dir.mkdir(parents=True, exist_ok=True)
+                images_dir.mkdir(parents=True, exist_ok=True)
+                return _convert_with_parser_registry(
+                    prepared,
+                    src,
+                    kb_dir,
+                    doc_name=doc_name,
+                    raw_dest=raw_dest,
+                    file_hash=file_hash,
+                    source_identity=source_identity,
+                    sources_dir=sources_dir,
+                    images_dir=images_dir,
+                    config=config,
+                    validation_mode=validation_mode,
+                    preferred_provider="builtin_light",
+                    parser_configs=parser_configs,
+                )
         if ext in OFFICE_SOURCE_EXTENSIONS:
             from ultrakb.office.convert import convert_office
 

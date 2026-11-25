@@ -328,15 +328,28 @@ def process_admitted(
         and not workbook
         and needs_reprocessing(catalog, target, reprocessing)
     )
-    if ready.source.suffix.lower() == ".pdf" and (
-        target is None or target.source_revision_id != revision.revision_id or forced
+    active_parser = (
+        context.snapshot.values().get("effective", {}).get("parser_provider")
+        if context.snapshot is not None
+        else None
+    )
+    use_external_pdf_parser = ready.source.suffix.lower() == ".pdf" and active_parser in {
+        "docling_local",
+        "docling_serve",
+        "mineru_api",
+        "vlm_ocr",
+    }
+    if (
+        ready.source.suffix.lower() == ".pdf"
+        and not use_external_pdf_parser
+        and (target is None or target.source_revision_id != revision.revision_id or forced)
     ):
         from .recognition import import_recognized_pdf
 
         return import_recognized_pdf(
             scope, ready, context, catalog, revision, target, reprocessing=reprocessing
         )
-    if (
+    if not use_external_pdf_parser and (
         text_assessment is not None
         or (not workbook and (target is None or target.source_revision_id != revision.revision_id))
         or forced

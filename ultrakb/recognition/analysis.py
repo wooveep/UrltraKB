@@ -68,8 +68,33 @@ def _visible_interior_chars(page) -> int:
     return total
 
 
+def _extract_table_aware_text(page, fallback_text: str) -> str:
+    """Preserve structured HTML ``<table>`` blocks when present, else keep raw page text."""
+    try:
+        from ultrakb.pdf_layout import native_pdf_blocks
+
+        blocks = native_pdf_blocks(page)
+    except Exception:
+        return fallback_text
+    if not any(block.get("source_role") == "table" for block in blocks):
+        return fallback_text
+    parts: list[str] = []
+    for block in blocks:
+        if block.get("type") != 0:
+            continue
+        lines = [
+            "".join(str(span.get("text", "")) for span in line.get("spans", ()))
+            for line in block.get("lines", ())
+        ]
+        rendered = "\n".join(ln for ln in lines if ln.strip()).strip()
+        if rendered:
+            parts.append(rendered)
+    return "\n\n".join(parts) if parts else fallback_text
+
+
 def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: None):
     pages, evidence, gaps = [], [], []
+    reliable_drafts: list[tuple[int, str]] = []
     native_body = False
     if len(original) > settings.max_bytes:
         raise ValueError("PDF exceeds the frozen input byte limit")
@@ -147,14 +172,7 @@ def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: 
                 )
             )
             if reliable:
-                evidence.append(
-                    Evidence(
-                        evidence_id=digest([ordinal, "native_text", text]),
-                        page=ordinal,
-                        kind="native_text",
-                        text=text.strip(),
-                    )
-                )
+                reliable_drafts.append((ordinal, _extract_table_aware_text(page, text)))
             elif blank:
                 gaps.append(
                     RecognitionGap(
@@ -176,6 +194,20 @@ def analyze(original, store, request_id, settings, owner, *, check_stop=lambda: 
                         reason="Necessary body recognition has not been attempted",
                     )
                 )
+    if reliable_drafts:
+        from ultrakb.parsing.cleaner import clean_pages_markdown
+
+        cleaned_pages, _ = clean_pages_markdown([raw for _, raw in reliable_drafts])
+        for (ordinal, raw_text), cleaned in zip(reliable_drafts, cleaned_pages, strict=True):
+            final_text = cleaned.strip() or raw_text.strip()
+            evidence.append(
+                Evidence(
+                    evidence_id=digest([ordinal, "native_text", final_text]),
+                    page=ordinal,
+                    kind="native_text",
+                    text=final_text,
+                )
+            )
     reliable_count = sum(1 for p in pages if p.native_reliable)
     reliable_chars = sum(
         sum(unicodedata.category(c)[0] in {"L", "N"} for c in p.native_text)

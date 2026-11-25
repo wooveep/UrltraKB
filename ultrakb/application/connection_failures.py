@@ -87,6 +87,24 @@ def _billing_failure(error: BaseException, status: int | None) -> bool:
     )
 
 
+def _model_not_supported_failure(error: BaseException) -> bool:
+    """Classify provider 400 errors that explicitly reject the requested model name."""
+    lowered = str(error).lower()
+    return any(
+        needle in lowered
+        for needle in (
+            "supported api model names",
+            "model_not_found",
+            "model not found",
+            "invalid model",
+            "unknown model",
+            "unsupported model",
+            "model does not exist",
+            "no such model",
+        )
+    )
+
+
 def connection_failure(error: BaseException) -> ConnectionFailure:
     """Classify internally; never copy provider error text or credentials to feedback."""
     category = type(error).__name__
@@ -108,7 +126,7 @@ def connection_failure(error: BaseException) -> ConnectionFailure:
     elif category in {"APIConnectionError", "ConnectError", "ConnectionError"}:
         code = "network"
     elif category in {"BadRequestError", "UnsupportedParamsError"}:
-        code = "parameters"
+        code = "model" if _model_not_supported_failure(error) else "parameters"
     elif category in {"ConnectionCapabilityError", "MaxTurnsExceeded", "ModelBehaviorError"}:
         code = "capability"
     return failure_for_code(code)

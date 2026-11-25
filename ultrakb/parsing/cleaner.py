@@ -39,6 +39,13 @@ _PAGE_NUMBER_ONLY_RE = re.compile(
     r"^(?:第\s*\d+\s*页(?:\s*/\s*共\s*\d+\s*页)?|page\s*\d+(?:\s*of\s*\d+)?|\d+\s*/\s*\d+|-\s*\d+\s*-)$",
     re.IGNORECASE,
 )
+_STANDALONE_SECTION_HEADING_RE = re.compile(
+    r"^(?:摘\s*要|关键词|关键字|目\s*录|前\s*言|引\s*言|绪\s*论|结\s*论|结\s*语|致\s*谢|参考文献|附\s*录|"
+    r"abstract|keywords?|contents|introduction|conclusion|references|acknowledgements?|"
+    r"第[一二三四五六七八九十百0-9]+[章节部分篇].{0,40}|"
+    r"\d+(?:\.\d+){0,3}\s+\S.{0,40})$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -116,6 +123,9 @@ def _should_merge_prose_lines(prev: str, curr: str) -> bool:
     if not prev_s or not curr_s:
         return False
     if prev_s[-1] in _SENTENCE_END_CHARS:
+        return False
+    # Never glue standalone section headings (e.g., "摘要", "Abstract", "第1章 ...", "1.1 ...")
+    if _STANDALONE_SECTION_HEADING_RE.match(prev_s) or _STANDALONE_SECTION_HEADING_RE.match(curr_s):
         return False
     # Preserve short title-like / label lines (e.g., "日期：2024-12-26" or short isolated captions)
     if len(prev_s) < 18 and not _is_cjk(prev_s[-1]):
