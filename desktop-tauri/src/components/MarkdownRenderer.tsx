@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import MarkdownIt from "markdown-it";
-import katex from "katex";
+import type { HighlighterCore, LanguageRegistration } from "shiki/core";
 import { buildAssetUrl } from "../api/tauriBridge";
 import { useAppStore, type ResolvedTheme } from "../store/useAppStore";
 
@@ -24,14 +24,82 @@ function escapeHtml(text: string): string {
 
 const PLAIN_TEXT_LANGS = new Set(["", "text", "txt", "plain", "plaintext"]);
 
-type ShikiHighlighter = Awaited<ReturnType<(typeof import("shiki"))["createHighlighter"]>>;
-let shikiHighlighterPromise: Promise<ShikiHighlighter> | null = null;
+type LangModule = { default: LanguageRegistration[] | LanguageRegistration };
 
-async function getShikiHighlighter(): Promise<ShikiHighlighter> {
+/**
+ * Curated 20 languages loaded strictly on demand via `shiki/core` to avoid bundling
+ * all 400+ Shiki grammars (~12MB+ savings).
+ */
+const SHIKI_LANG_LOADERS = {
+  python: () => import("shiki/langs/python.mjs") as Promise<LangModule>,
+  typescript: () => import("shiki/langs/typescript.mjs") as Promise<LangModule>,
+  javascript: () => import("shiki/langs/javascript.mjs") as Promise<LangModule>,
+  tsx: () => import("shiki/langs/tsx.mjs") as Promise<LangModule>,
+  jsx: () => import("shiki/langs/jsx.mjs") as Promise<LangModule>,
+  rust: () => import("shiki/langs/rust.mjs") as Promise<LangModule>,
+  go: () => import("shiki/langs/go.mjs") as Promise<LangModule>,
+  java: () => import("shiki/langs/java.mjs") as Promise<LangModule>,
+  c: () => import("shiki/langs/c.mjs") as Promise<LangModule>,
+  cpp: () => import("shiki/langs/cpp.mjs") as Promise<LangModule>,
+  bash: () => import("shiki/langs/bash.mjs") as Promise<LangModule>,
+  json: () => import("shiki/langs/json.mjs") as Promise<LangModule>,
+  yaml: () => import("shiki/langs/yaml.mjs") as Promise<LangModule>,
+  toml: () => import("shiki/langs/toml.mjs") as Promise<LangModule>,
+  sql: () => import("shiki/langs/sql.mjs") as Promise<LangModule>,
+  html: () => import("shiki/langs/html.mjs") as Promise<LangModule>,
+  css: () => import("shiki/langs/css.mjs") as Promise<LangModule>,
+  markdown: () => import("shiki/langs/markdown.mjs") as Promise<LangModule>,
+  diff: () => import("shiki/langs/diff.mjs") as Promise<LangModule>,
+  xml: () => import("shiki/langs/xml.mjs") as Promise<LangModule>,
+} as const;
+
+export type SupportedShikiLang = keyof typeof SHIKI_LANG_LOADERS;
+
+const SHIKI_LANG_ALIASES: Record<string, SupportedShikiLang> = {
+  py: "python",
+  python3: "python",
+  ts: "typescript",
+  mts: "typescript",
+  cts: "typescript",
+  js: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  rs: "rust",
+  golang: "go",
+  "c++": "cpp",
+  cc: "cpp",
+  cxx: "cpp",
+  hpp: "cpp",
+  sh: "bash",
+  shell: "bash",
+  zsh: "bash",
+  jsonc: "json",
+  yml: "yaml",
+  md: "markdown",
+  htm: "html",
+  svg: "xml",
+};
+
+export function resolveShikiLang(lang: string): SupportedShikiLang | null {
+  const normalized = lang.trim().toLowerCase();
+  if (!normalized || PLAIN_TEXT_LANGS.has(normalized)) return null;
+  if (normalized in SHIKI_LANG_LOADERS) return normalized as SupportedShikiLang;
+  return SHIKI_LANG_ALIASES[normalized] ?? null;
+}
+
+let shikiHighlighterPromise: Promise<HighlighterCore> | null = null;
+const loadedLangPromises = new Map<SupportedShikiLang, Promise<void>>();
+
+async function getShikiHighlighter(): Promise<HighlighterCore> {
   if (!shikiHighlighterPromise) {
-    shikiHighlighterPromise = import("shiki").then(({ createHighlighter, createJavaScriptRegexEngine }) =>
-      createHighlighter({
-        themes: ["github-light", "github-dark"],
+    shikiHighlighterPromise = Promise.all([
+      import("shiki/core"),
+      import("shiki/engine/javascript"),
+      import("shiki/themes/github-light.mjs"),
+      import("shiki/themes/github-dark.mjs"),
+    ]).then(([{ createHighlighterCore }, { createJavaScriptRegexEngine }, lightTheme, darkTheme]) =>
+      createHighlighterCore({
+        themes: [lightTheme.default, darkTheme.default],
         langs: [],
         engine: createJavaScriptRegexEngine(),
       }),
@@ -41,9 +109,9 @@ async function getShikiHighlighter(): Promise<ShikiHighlighter> {
 }
 
 /**
- * Highlight code asynchronously using Shiki's pure-JS regex engine (CSP-safe, no WASM)
- * with light/dark dual-theme support.
- * Returns `null` for plain text, unknown languages, or restricted environments so
+ * Highlight code asynchronously using `shiki/core` + pure-JS regex engine (CSP-safe, no WASM)
+ * with 20 curated languages and light/dark dual-theme support.
+ * Returns `null` for plain text, unsupported languages, or restricted environments so
  * callers cleanly retain the escaped `<pre><code>` fallback.
  */
 export async function highlightCodeWithShiki(
@@ -51,32 +119,48 @@ export async function highlightCodeWithShiki(
   lang: string,
   theme: ResolvedTheme,
 ): Promise<string | null> {
-  const normalizedLang = lang.trim().toLowerCase();
-  if (PLAIN_TEXT_LANGS.has(normalizedLang)) {
+  const resolvedLang = resolveShikiLang(lang);
+  if (!resolvedLang) {
     return null;
   }
 
   try {
-    const shiki = await import("shiki");
-    if (!(normalizedLang in shiki.bundledLanguages)) {
-      return null;
-    }
-
-    const langKey = normalizedLang as keyof typeof shiki.bundledLanguages;
     const highlighter = await getShikiHighlighter();
-    const loaded = highlighter.getLoadedLanguages();
-    if (!loaded.includes(langKey)) {
-      await highlighter.loadLanguage(langKey);
+    if (!highlighter.getLoadedLanguages().includes(resolvedLang)) {
+      let pending = loadedLangPromises.get(resolvedLang);
+      if (!pending) {
+        pending = SHIKI_LANG_LOADERS[resolvedLang]()
+          .then((mod) => highlighter.loadLanguage(mod.default))
+          .catch((err) => {
+            loadedLangPromises.delete(resolvedLang);
+            throw err;
+          });
+        loadedLangPromises.set(resolvedLang, pending);
+      }
+      await pending;
     }
 
     const shikiTheme = theme === "dark" ? "github-dark" : "github-light";
     return highlighter.codeToHtml(code, {
-      lang: langKey,
+      lang: resolvedLang,
       theme: shikiTheme,
     });
   } catch {
     return null;
   }
+}
+
+type KatexModule = typeof import("katex");
+let katexLoaderPromise: Promise<KatexModule["default"]> | null = null;
+
+async function loadKatex(): Promise<KatexModule["default"]> {
+  if (!katexLoaderPromise) {
+    katexLoaderPromise = Promise.all([
+      import("katex"),
+      import("katex/dist/katex.min.css"),
+    ]).then(([mod]) => mod.default);
+  }
+  return katexLoaderPromise;
 }
 
 /**
@@ -126,10 +210,10 @@ export function stripFrontmatter(markdown: string): string {
 }
 
 /**
- * Render markdown with KaTeX math (`$...$` / `$$...$$`), `[[wikilink]]` pills,
- * enhanced code blocks with language badge + copy button + Shiki hydration markers,
- * Mermaid placeholders, optional numbered citation chips `[1]`, and rewritten
- * `ultrakb-asset://` images.
+ * Render markdown with lazy-hydrated KaTeX math markers (`$...$` / `$$...$$`),
+ * `[[wikilink]]` pills, enhanced code blocks with language badge + copy button + Shiki
+ * hydration markers, Mermaid placeholders, optional numbered citation chips `[1]`,
+ * and rewritten `ultrakb-asset://` images.
  */
 export function renderMarkdownToHtml(
   markdown: string,
@@ -138,17 +222,13 @@ export function renderMarkdownToHtml(
   const mathTokens: string[] = [];
   const stashMath = (expr: string, displayMode: boolean): string => {
     const idx = mathTokens.length;
-    try {
-      mathTokens.push(
-        katex.renderToString(expr.trim(), {
-          displayMode,
-          throwOnError: false,
-          strict: false,
-        }),
-      );
-    } catch {
-      mathTokens.push(`<code>${escapeHtml(expr)}</code>`);
-    }
+    const trimmed = expr.trim();
+    const encoded = encodeURIComponent(trimmed);
+    const tag = displayMode ? "div" : "span";
+    const cls = displayMode ? "ukb-math-block" : "ukb-math-inline";
+    mathTokens.push(
+      `<${tag} class="${cls}" data-katex-expr="${escapeHtml(encoded)}" data-katex-display="${displayMode ? "true" : "false"}"><code>${escapeHtml(trimmed)}</code></${tag}>`,
+    );
     return `UKBMATHTOKEN${idx}ENDTOKEN`;
   };
 
@@ -160,15 +240,18 @@ export function renderMarkdownToHtml(
     return `UKBCODEFENCE${idx}ENDFENCE`;
   });
 
-  // Block math $$...$$
-  preprocessed = preprocessed.replace(/\$\$([\s\S]+?)\$\$/g, (_m, expr: string) =>
-    stashMath(expr, true),
-  );
-  // Inline math $...$
-  preprocessed = preprocessed.replace(
-    /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g,
-    (_m, expr: string) => stashMath(expr, false),
-  );
+  // Only scan math markers when `$` actually appears outside fenced code
+  if (preprocessed.includes("$")) {
+    // Block math $$...$$
+    preprocessed = preprocessed.replace(/\$\$([\s\S]+?)\$\$/g, (_m, expr: string) =>
+      stashMath(expr, true),
+    );
+    // Inline math $...$
+    preprocessed = preprocessed.replace(
+      /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g,
+      (_m, expr: string) => stashMath(expr, false),
+    );
+  }
 
   // Convert [[target]] or [[target|label]] outside code blocks
   preprocessed = preprocessed.replace(/\[\[([^[\]]+)\]\]/g, (_m, inner: string) => {
@@ -265,6 +348,43 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     () => renderMarkdownToHtml(content, { kb, apiBaseUrl, enableCitations }),
     [content, kb, apiBaseUrl, enableCitations],
   );
+
+  // Lazily hydrate KaTeX math only when `$`/`$$` markers exist in the rendered markdown
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    const mathNodes = root.querySelectorAll<HTMLElement>("[data-katex-expr]");
+    if (mathNodes.length === 0) return;
+
+    let cancelled = false;
+    void loadKatex()
+      .then((katex) => {
+        if (cancelled) return;
+        for (const el of Array.from(mathNodes)) {
+          if (cancelled) break;
+          const encoded = el.getAttribute("data-katex-expr") ?? "";
+          const displayMode = el.getAttribute("data-katex-display") === "true";
+          try {
+            const expr = decodeURIComponent(encoded);
+            el.innerHTML = katex.renderToString(expr, {
+              displayMode,
+              throwOnError: false,
+              strict: false,
+            });
+            el.setAttribute("data-katex-rendered", "true");
+          } catch {
+            // Keep inline code fallback on malformed expression
+          }
+        }
+      })
+      .catch(() => {
+        // Keep code fallback if KaTeX fails to load
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [html]);
 
   // Hydrate Shiki syntax highlighting with light/dark theme support and graceful fallback
   useEffect(() => {

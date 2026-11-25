@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileSearch,
   FileText,
+  Info,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -19,10 +21,66 @@ import { apiClient } from "../api/client";
 import { buildAssetUrl } from "../api/tauriBridge";
 import type {
   CitationExtractTarget,
+  CitationReference,
   CitationVerifyResponse,
   DocumentItem,
 } from "../api/types";
-import { Badge, Button, EmptyState, Select, SkeletonBlock, type SelectOption } from "./ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Select,
+  SkeletonBlock,
+  type BadgeTone,
+  type SelectOption,
+} from "./ui";
+
+export type CitationVerificationTier = "verified_read" | "mentioned_only" | "historical_live";
+
+export interface CitationStatusMeta {
+  tier: CitationVerificationTier;
+  label: string;
+  tone: BadgeTone;
+  semanticClass: string;
+  description: string;
+}
+
+/**
+ * Honest 3-state citation verification badge resolver (eliminates false green badges):
+ * 1. `returned && !historical_unknown` -> 已回读核验 (repaired / teal-green)
+ * 2. `!returned && !historical_unknown` -> 仅提及未回读 (accent / mist-blue)
+ * 3. `historical_unknown` -> 实时快照（未绑定生成时版本） (warning / amber)
+ */
+export function resolveCitationStatus(ref: {
+  returned?: boolean;
+  historical_unknown?: boolean;
+}): CitationStatusMeta {
+  if (ref.historical_unknown) {
+    return {
+      tier: "historical_live",
+      label: "实时快照（未绑定生成时版本）",
+      tone: "warning",
+      semanticClass: "ukb-semantic-warning",
+      description: "历史老会话缺少生成时快照，当前展示的是知识库实时内容。",
+    };
+  }
+  if (ref.returned) {
+    return {
+      tier: "verified_read",
+      label: "已回读核验",
+      tone: "repaired",
+      semanticClass: "ukb-semantic-repaired",
+      description: "回答生成时已实际回读该原文版本，并已锁定摘要与发布快照。",
+    };
+  }
+  return {
+    tier: "mentioned_only",
+    label: "仅提及未回读",
+    tone: "accent",
+    semanticClass: "ukb-semantic-accent",
+    description: "回答文本引用了该目标，但生成过程未直接回读对应原文片段，请人工核对。",
+  };
+}
 
 export function highlightText(content: string, keyword: string): React.ReactNode {
   const q = keyword.trim();
@@ -57,6 +115,63 @@ export function extractLocalCitationTargets(markdown: string): CitationExtractTa
   return results;
 }
 
+function buildFallbackCitationReference(target: string, path: string): CitationReference {
+  const cleanPath = path.trim();
+  return {
+    target: target || cleanPath,
+    path: cleanPath,
+    kind: "reference",
+    identity: cleanPath.replace(/\.md$/i, ""),
+    name: cleanPath,
+    returned: false,
+    stored_path: null,
+    digest: null,
+    view_id: "legacy",
+    historical_unknown: true,
+  };
+}
+
+function buildVerifyReferencePayload(ref: CitationReference): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    target: ref.target || ref.path,
+    path: ref.path,
+    kind: ref.kind || "reference",
+    identity: ref.identity || ref.path.replace(/\.md$/i, ""),
+    name: ref.name || ref.path,
+    returned: Boolean(ref.returned),
+    view_id: ref.view_id || "legacy",
+    stored_path: ref.stored_path ?? null,
+    digest: ref.digest ?? null,
+  };
+  if (ref.stored_root !== undefined) payload.stored_root = ref.stored_root;
+  if (ref.publication_id !== undefined && ref.publication_id !== null) {
+    payload.publication_id = ref.publication_id;
+  }
+  if (ref.storage_identity !== undefined && ref.storage_identity !== null) {
+    payload.storage_identity = ref.storage_identity;
+  }
+  if (ref.locations !== undefined) payload.locations = ref.locations;
+  if (ref.source_revision_id !== undefined) payload.source_revision_id = ref.source_revision_id;
+  if (ref.unit_id !== undefined) payload.unit_id = ref.unit_id;
+  if (ref.knowledge_revision_id !== undefined) {
+    payload.knowledge_revision_id = ref.knowledge_revision_id;
+  }
+  return payload;
+}
+
+function formatLocations(locations?: Array<Record<string, unknown>>): string | null {
+  if (!locations || locations.length === 0) return null;
+  const labels = locations
+    .map((loc) => {
+      if (typeof loc.pages === "string" && loc.pages) return `p.${loc.pages}`;
+      if (typeof loc.page === "number" || typeof loc.page === "string") return `p.${loc.page}`;
+      if (typeof loc.section === "string" && loc.section) return loc.section;
+      return null;
+    })
+    .filter((v): v is string => Boolean(v));
+  return labels.length > 0 ? Array.from(new Set(labels)).join(", ") : null;
+}
+
 export interface SourceVerificationDrawerProps {
   activeKb: string;
   apiBaseUrl?: string;
@@ -67,6 +182,7 @@ export interface SourceVerificationDrawerProps {
   onSourcePageChange: (page: number) => void;
   anchorMessageId: string | null;
   anchorMessageContent: string;
+  anchorCitations?: CitationReference[];
   selectedCitationIndex: number | null;
   onScrollBackToAnswer: () => void;
   onClose: () => void;
@@ -82,6 +198,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
   onSourcePageChange,
   anchorMessageId,
   anchorMessageContent,
+  anchorCitations,
   selectedCitationIndex,
   onScrollBackToAnswer,
   onClose,
@@ -89,26 +206,38 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
   const [zoomScale, setZoomScale] = useState<100 | 125 | 150>(100);
   const [highlightQuery, setHighlightQuery] = useState("");
   const [selectedTargetPath, setSelectedTargetPath] = useState("");
+  const [activeRef, setActiveRef] = useState<CitationReference | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<CitationVerifyResponse | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
+  const hasRealSnapshot = Boolean(anchorCitations && anchorCitations.length > 0);
+
   const localTargets = useMemo(
-    () => extractLocalCitationTargets(anchorMessageContent),
-    [anchorMessageContent],
+    () => (hasRealSnapshot ? [] : extractLocalCitationTargets(anchorMessageContent)),
+    [hasRealSnapshot, anchorMessageContent],
   );
 
+  // Only call legacy markdown extraction when real backend citation snapshots are absent
   const extractedTargetsQuery = useQuery({
     queryKey: ["citations-extract", anchorMessageContent],
     queryFn: () => apiClient.extractCitations(anchorMessageContent),
-    enabled: Boolean(anchorMessageContent.trim()),
+    enabled: !hasRealSnapshot && Boolean(anchorMessageContent.trim()),
     retry: false,
   });
 
-  const citationTargets = useMemo(() => {
+  const citationItems = useMemo<CitationReference[]>(() => {
+    if (hasRealSnapshot && anchorCitations) {
+      return anchorCitations.map((ref) => ({
+        ...ref,
+        returned: Boolean(ref.returned),
+        historical_unknown: Boolean(ref.historical_unknown),
+      }));
+    }
     const remote = extractedTargetsQuery.data?.targets ?? [];
-    return remote.length > 0 ? remote : localTargets;
-  }, [extractedTargetsQuery.data?.targets, localTargets]);
+    const fallbackTargets = remote.length > 0 ? remote : localTargets;
+    return fallbackTargets.map((item) => buildFallbackCitationReference(item.target, item.path));
+  }, [hasRealSnapshot, anchorCitations, extractedTargetsQuery.data?.targets, localTargets]);
 
   const sourcePageQuery = useQuery({
     queryKey: ["doc-source-page", activeKb, selectedDoc?.hash, sourcePage],
@@ -134,26 +263,19 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
     [documents],
   );
 
-  const runVerifyCitation = async (targetPath: string, rawTarget?: string) => {
-    const cleanPath = targetPath.trim();
+  const runVerifyReference = async (ref: CitationReference) => {
+    const cleanPath = ref.path.trim();
     if (!activeKb || !cleanPath) return;
+    setActiveRef(ref);
+    setSelectedTargetPath(cleanPath);
     setVerifying(true);
     setVerifyError(null);
+    const isHistoricalUnknown = Boolean(ref.historical_unknown);
     try {
       const res = await apiClient.verifyCitation({
         kb: activeKb,
-        historical_unknown: true,
-        reference: {
-          target: rawTarget || cleanPath,
-          path: cleanPath,
-          kind: "reference",
-          identity: cleanPath.replace(/\.md$/i, ""),
-          name: cleanPath,
-          returned: false,
-          stored_path: null,
-          digest: null,
-          view_id: "legacy",
-        },
+        historical_unknown: isHistoricalUnknown,
+        reference: buildVerifyReferencePayload(ref),
       });
       setVerifyResult(res);
     } catch (err) {
@@ -164,19 +286,37 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
     }
   };
 
+  const runVerifyManualPath = async (rawPath: string) => {
+    const cleanPath = rawPath.trim();
+    if (!cleanPath) return;
+    const matched = citationItems.find(
+      (item) => item.path === cleanPath || item.target === cleanPath,
+    );
+    await runVerifyReference(matched ?? buildFallbackCitationReference(cleanPath, cleanPath));
+  };
+
   useEffect(() => {
-    if (citationTargets.length === 0) return;
+    if (citationItems.length === 0) return;
     const idx =
       selectedCitationIndex && selectedCitationIndex >= 1
-        ? Math.min(selectedCitationIndex - 1, citationTargets.length - 1)
+        ? Math.min(selectedCitationIndex - 1, citationItems.length - 1)
         : 0;
-    const picked = citationTargets[idx];
-    if (picked && picked.path !== selectedTargetPath) {
-      setSelectedTargetPath(picked.path);
-      void runVerifyCitation(picked.path, picked.target);
+    const picked = citationItems[idx];
+    if (picked) {
+      void runVerifyReference(picked);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [citationTargets, selectedCitationIndex, activeKb]);
+  }, [citationItems, selectedCitationIndex, activeKb, anchorMessageId]);
+
+  const activeStatus = useMemo(
+    () =>
+      activeRef
+        ? resolveCitationStatus(activeRef)
+        : resolveCitationStatus({ historical_unknown: true }),
+    [activeRef],
+  );
+
+  const activeLocationsLabel = useMemo(() => formatLocations(activeRef?.locations), [activeRef]);
 
   const totalPages = sourcePageQuery.data?.pages ?? selectedDoc?.pages ?? 1;
   const renderedSourceText = useMemo(
@@ -256,31 +396,39 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             loading={verifying}
             disabled={!activeKb || !selectedTargetPath.trim()}
             icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
-            onClick={() => void runVerifyCitation(selectedTargetPath)}
+            onClick={() => void runVerifyManualPath(selectedTargetPath)}
           >
             核验引文
           </Button>
         </div>
 
-        {citationTargets.length > 0 && (
+        {citationItems.length > 0 && (
           <div className="flex flex-wrap gap-1.5" aria-label="提取到的引文目标">
-            {citationTargets.slice(0, 6).map((item, idx) => {
+            {citationItems.slice(0, 8).map((item, idx) => {
               const active = selectedTargetPath === item.path;
+              const statusMeta = resolveCitationStatus(item);
+              const dotColor =
+                statusMeta.tone === "repaired"
+                  ? "bg-[var(--status-repaired)]"
+                  : statusMeta.tone === "warning"
+                    ? "bg-[var(--status-warning)]"
+                    : "bg-[var(--accent)]";
               return (
                 <button
                   key={`${item.path}-${idx}`}
                   type="button"
-                  onClick={() => {
-                    setSelectedTargetPath(item.path);
-                    void runVerifyCitation(item.path, item.target);
-                  }}
-                  className={`max-w-full cursor-pointer truncate rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium ${
+                  title={`${item.name || item.path} · ${statusMeta.label}`}
+                  onClick={() => void runVerifyReference(item)}
+                  className={`inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium ${
                     active
                       ? "border-transparent bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  [{idx + 1}] {item.path}
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+                  <span className="truncate">
+                    [{idx + 1}] {item.name || item.path}
+                  </span>
                 </button>
               );
             })}
@@ -354,23 +502,31 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
         {(verifying || verifyResult || verifyError) && (
           <section
             aria-label="引文核验结果"
+            data-testid="citation-verify-panel"
             className={`ukb-semantic-card space-y-2.5 rounded-2xl p-4 ${
               verifyError
                 ? "ukb-semantic-error"
                 : verifying
                   ? "ukb-semantic-accent"
-                  : "ukb-semantic-repaired"
+                  : activeStatus.semanticClass
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                 {verifyError ? (
                   <AlertCircle className="h-4 w-4 text-[var(--status-error)]" aria-hidden="true" />
-                ) : (
+                ) : activeStatus.tier === "verified_read" ? (
                   <CheckCircle2
                     className="h-4 w-4 text-[var(--status-repaired)]"
                     aria-hidden="true"
                   />
+                ) : activeStatus.tier === "historical_live" ? (
+                  <AlertTriangle
+                    className="h-4 w-4 text-[var(--status-warning)]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Info className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                 )}
                 <span>引文核验结果</span>
               </div>
@@ -380,14 +536,23 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
                 ) : verifyError ? (
                   <Badge tone="error">核验未通过</Badge>
                 ) : (
-                  <Badge tone="repaired" dot>
-                    已核验
+                  <Badge
+                    tone={activeStatus.tone}
+                    dot
+                    data-testid="citation-status-badge"
+                    data-citation-tier={activeStatus.tier}
+                  >
+                    {activeStatus.label}
                   </Badge>
                 )}
                 {selectedTargetPath && !verifying && (
                   <button
                     type="button"
-                    onClick={() => void runVerifyCitation(selectedTargetPath)}
+                    onClick={() =>
+                      void (activeRef
+                        ? runVerifyReference(activeRef)
+                        : runVerifyManualPath(selectedTargetPath))
+                    }
                     aria-label="重新核验引文"
                     className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   >
@@ -406,8 +571,20 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             ) : verifyResult ? (
               <>
                 <p className="rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-[0.8125rem] leading-normal text-[var(--text-secondary)]">
-                  {verifyResult.note}
+                  {verifyResult.note || activeStatus.description}
                 </p>
+                {(activeLocationsLabel || activeRef?.publication_id) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                    {activeLocationsLabel && (
+                      <Badge tone="neutral">定位：{activeLocationsLabel}</Badge>
+                    )}
+                    {activeRef?.publication_id && (
+                      <Badge tone="neutral" className="font-mono">
+                        快照 {activeRef.publication_id.slice(0, 8)}
+                      </Badge>
+                    )}
+                  </div>
+                )}
                 <div className="max-h-48 overflow-y-auto rounded-xl bg-[var(--bg-canvas)]/70 p-3">
                   <pre className="whitespace-pre-wrap font-sans text-[0.8125rem] leading-relaxed text-[var(--text-primary)]">
                     {renderedVerifiedExcerpt}

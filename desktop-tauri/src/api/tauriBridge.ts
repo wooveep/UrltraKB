@@ -79,6 +79,64 @@ export async function getRuntimeEnvironment(): Promise<RuntimeEnvironmentInfo> {
   };
 }
 
+export type NativeDragDropEvent =
+  | { type: "enter"; paths: string[] }
+  | { type: "over" }
+  | { type: "drop"; paths: string[] }
+  | { type: "leave" };
+
+/**
+ * Subscribe to Tauri v2 native Webview drag-and-drop events (`enter`/`over`/`drop`/`leave`)
+ * which provide true absolute local filesystem paths (`event.payload.paths`) for zero-copy import.
+ * Returns an async unsubscribe handle; safely no-ops in browser dev mode.
+ */
+export async function subscribeNativeDragDrop(
+  handler: (event: NativeDragDropEvent) => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) {
+    return () => {};
+  }
+  try {
+    const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+    const unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+      const payload = event.payload;
+      if (payload.type === "enter") {
+        handler({ type: "enter", paths: Array.isArray(payload.paths) ? payload.paths : [] });
+      } else if (payload.type === "over") {
+        handler({ type: "over" });
+      } else if (payload.type === "drop") {
+        handler({ type: "drop", paths: Array.isArray(payload.paths) ? payload.paths : [] });
+      } else {
+        handler({ type: "leave" });
+      }
+    });
+    return unlisten;
+  } catch {
+    return () => {};
+  }
+}
+
+/**
+ * Listen for Rust background Sidecar initialization completion (`sidecar://ready`).
+ */
+export async function listenSidecarReady(
+  handler: (conn: SidecarConnection) => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) {
+    return () => {};
+  }
+  try {
+    const { listen } = await import("@tauri-apps/api/event");
+    return await listen<SidecarConnection>("sidecar://ready", (event) => {
+      if (event.payload) {
+        handler(event.payload);
+      }
+    });
+  } catch {
+    return () => {};
+  }
+}
+
 /**
  * Build a secure asset URL routed through Rust custom protocol `ultrakb-asset://`
  * when inside Tauri (so the Bearer token is injected by Rust and never leaks into URLs).

@@ -21,6 +21,7 @@ import { apiClient } from "../api/client";
 import type { StreamConnectionState } from "../api/events";
 import type { KbSummaryItem, NavSection, SidecarConnection } from "../api/types";
 import { useAppStore, type TaskStatusCapsule } from "../store/useAppStore";
+import { formatModShortcut } from "../utils/shortcuts";
 import { KbSwitcherDropdown } from "./KbSwitcherDropdown";
 import { Kbd } from "./ui";
 
@@ -68,8 +69,15 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
     setTaskDrawerOpen,
     setQuickImportOpen,
     setCommandPaletteOpen,
+    runtimeEnv,
     pushToast,
   } = useAppStore();
+
+  const modK = formatModShortcut("K", runtimeEnv?.os);
+  const modN = formatModShortcut("N", runtimeEnv?.os);
+  const modI = formatModShortcut("I", runtimeEnv?.os);
+  const modB = formatModShortcut("B", runtimeEnv?.os);
+  const modComma = formatModShortcut(",", runtimeEnv?.os);
 
   const queryClient = useQueryClient();
   const [kbMenuOpen, setKbMenuOpen] = useState(false);
@@ -217,11 +225,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
                 aria-label="打开全局命令面板"
-                title="命令面板 (⌘K)"
+                title={`命令面板 (${modK})`}
                 className="ukb-field inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <Kbd className="border-0 bg-transparent px-0 py-0 shadow-none">⌘K</Kbd>
+                <Kbd className="border-0 bg-transparent px-0 py-0 shadow-none">{modK}</Kbd>
               </button>
             )}
             <button
@@ -229,6 +237,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               onClick={onToggleCollapsed}
               aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
               aria-expanded={!collapsed}
+              title={`${collapsed ? "展开侧边栏" : "折叠侧边栏"} (${modB})`}
               className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               {collapsed ? (
@@ -260,7 +269,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <button
             type="button"
             onClick={startNewChat}
-            title={collapsed ? "新建对话" : undefined}
+            title={`新建对话 (${modN})`}
             className={`ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] text-sm font-medium ${
               collapsed ? "w-full px-0" : "px-3"
             }`}
@@ -272,7 +281,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <button
             type="button"
             onClick={() => setQuickImportOpen(true)}
-            title={collapsed ? "导入资料" : undefined}
+            title={`导入资料 (${modI})`}
             className={`ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] text-sm font-medium ${
               collapsed ? "w-full px-0" : "px-3"
             }`}
@@ -493,7 +502,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             type="button"
             onClick={() => setActiveNav("settings")}
             aria-current={isSettingsActive ? "page" : undefined}
-            title={collapsed ? "配置中心" : undefined}
+            title={`配置中心 (${modComma})`}
             className={`ukb-interactive flex min-h-9 cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium ${
               collapsed ? "w-full justify-center px-0" : "flex-1"
             } ${

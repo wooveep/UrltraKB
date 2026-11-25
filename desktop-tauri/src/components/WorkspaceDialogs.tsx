@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { FolderOpen } from "lucide-react";
 import { apiClient } from "../api/client";
 import { pickDirectory } from "../api/tauriBridge";
 import type { KbIntegrityReport } from "../api/types";
@@ -7,6 +8,7 @@ import { Badge, Button, Modal } from "./ui";
 
 export interface WorkspaceDialogsProps {
   activeKb: string;
+  kbRoot?: string;
   newKbOpen: boolean;
   onNewKbOpenChange: (open: boolean) => void;
   initialKbName?: string;
@@ -18,6 +20,7 @@ export interface WorkspaceDialogsProps {
 
 export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
   activeKb,
+  kbRoot,
   newKbOpen,
   onNewKbOpenChange,
   initialKbName = "",
@@ -45,6 +48,25 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
       setCreateErr(null);
     }
   }, [newKbOpen, initialKbName, initialKbPath]);
+
+  const previewTargetPath = useMemo(() => {
+    const explicit = newKbPath.trim();
+    if (explicit) return explicit;
+    const baseRoot = (kbRoot || "~/Documents/UltraKB").replace(/[\\/]+$/, "");
+    const folder = newKbName.trim() || "<知识库名称>";
+    const sep = baseRoot.includes("\\") ? "\\" : "/";
+    return `${baseRoot}${sep}${folder}`;
+  }, [kbRoot, newKbName, newKbPath]);
+
+  const handlePickKbFolder = async () => {
+    const dir = await pickDirectory("选择知识库存放目录或已有知识库文件夹");
+    if (!dir) return;
+    setNewKbPath(dir);
+    if (!newKbName.trim()) {
+      const inferred = dir.split(/[\\/]/).filter(Boolean).pop();
+      if (inferred) setNewKbName(inferred);
+    }
+  };
 
   const handleRunDiagnose = async () => {
     if (!activeKb) return;
@@ -138,9 +160,9 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
       <Modal
         open={newKbOpen}
         onOpenChange={onNewKbOpenChange}
-        title="新建或挂载本地知识库"
-        description="在默认根目录初始化新知识库，或指定任意本机绝对路径直接挂载。"
-        size="sm"
+        title="新建或打开本地知识库"
+        description="显式选择本机文件夹位置；确认后仅向下方显示的完整路径写入数据。"
+        size="md"
       >
         <form onSubmit={(e) => void handleCreateKb(e)} className="space-y-4">
           <div>
@@ -158,30 +180,47 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
               className="ukb-field min-h-9 w-full rounded-[10px] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
+
           <div>
-            <label htmlFor="ukb-new-kb-path" className="mb-1.5 block text-sm font-medium">
-              自定义绝对目录（可选）
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="ukb-new-kb-path"
-                type="text"
-                value={newKbPath}
-                onChange={(e) => setNewKbPath(e.target.value)}
-                placeholder="留空则使用默认 kb_root"
-                className="ukb-field min-h-9 flex-1 rounded-[10px] px-3 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-              />
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label htmlFor="ukb-new-kb-path" className="text-sm font-medium">
+                本地存放目录
+              </label>
               <Button
-                variant="secondary"
-                size="sm"
-                onClick={async () => {
-                  const d = await pickDirectory("选择知识库目录");
-                  if (d) setNewKbPath(d);
-                }}
+                variant="subtle"
+                size="xs"
+                icon={<FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => void handlePickKbFolder()}
               >
-                浏览
+                选择本地文件夹
               </Button>
             </div>
+            <input
+              id="ukb-new-kb-path"
+              type="text"
+              value={newKbPath}
+              onChange={(e) => setNewKbPath(e.target.value)}
+              placeholder="点击上方“选择本地文件夹”，或输入本机绝对路径"
+              className="ukb-field min-h-9 w-full rounded-[10px] px-3 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+
+          <div
+            data-testid="kb-target-path-preview"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/65 px-3.5 py-2.5 text-[0.8125rem]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-[var(--text-secondary)]">即将使用的完整目标路径</span>
+              <Badge tone={newKbPath.trim() ? "accent" : "neutral"}>
+                {newKbPath.trim() ? "已显式指定" : "建议文档目录"}
+              </Badge>
+            </div>
+            <p className="mt-1 break-all font-mono text-xs text-[var(--text-primary)]">
+              {previewTargetPath}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              仅在您点击下方确认按钮后创建或挂载该目录，绝不暗自写入隐藏配置目录。
+            </p>
           </div>
 
           {createErr && (
@@ -198,7 +237,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
               取消
             </Button>
             <Button type="submit" variant="primary" size="sm" loading={creating}>
-              {creating ? "创建中..." : "创建并切换"}
+              {creating ? "创建中..." : "确认创建并切换"}
             </Button>
           </div>
         </form>

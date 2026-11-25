@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { apiClient } from "../api/client";
+import { ApiError, apiClient } from "../api/client";
 import { useAppStore } from "../store/useAppStore";
 import { ChatPage } from "./ChatPage";
 
@@ -15,7 +15,7 @@ function renderChat() {
   );
 }
 
-describe("ChatPage (Default Blue-White AI Home)", () => {
+describe("ChatPage (Default Blue-White AI Home, Focus, Cold-Start & Error Recovery)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     useAppStore.setState({
@@ -25,8 +25,46 @@ describe("ChatPage (Default Blue-White AI Home)", () => {
       chatFocusContext: null,
       chatDraftPrompt: "",
       preferredValidationMode: "lenient",
+      newKbModalOpen: false,
       themeMode: "light",
       theme: "light",
+      connection: {
+        baseUrl: "http://127.0.0.1:8765",
+        token: "tok",
+        port: 8765,
+        pid: 1,
+        version: "2.0.0",
+        devMode: true,
+        online: true,
+      },
+    });
+
+    vi.spyOn(apiClient, "getGlobalConfig").mockResolvedValue({
+      model: "deepseek/deepseek-chat",
+      language: "zh-CN",
+      pageindex_threshold: 10000,
+      pdf_short_max_pages: 15,
+      office_timeout_seconds: 120,
+      download_remote_assets: false,
+      entity_types: ["Concept"],
+      kb_root: "/home/user/Documents/UltraKB",
+      kb_root_env_pinned: false,
+      openai_api_base: "https://api.deepseek.com/v1",
+      has_api_key: true,
+    });
+
+    vi.spyOn(apiClient, "getKbConfig").mockResolvedValue({
+      model: "deepseek/deepseek-chat",
+      language: "zh-CN",
+      pageindex_threshold: 10000,
+      pdf_short_max_pages: 15,
+      office_timeout_seconds: 120,
+      download_remote_assets: false,
+      entity_types: ["Concept"],
+      openai_api_base: "https://api.deepseek.com/v1",
+      has_api_key: true,
+      sources: { model: "global" },
+      global_values: {},
     });
 
     vi.spyOn(apiClient, "listDocuments").mockResolvedValue({
@@ -49,7 +87,7 @@ describe("ChatPage (Default Blue-White AI Home)", () => {
     });
   });
 
-  it("renders hero welcome composer, streams answer with tool trace, and opens citation drawer", async () => {
+  it("renders hero welcome composer, streams answer with tool trace, and opens citation drawer with real snapshots", async () => {
     const user = userEvent.setup();
 
     vi.spyOn(apiClient, "streamChat").mockImplementation(async (_payload, handlers) => {
@@ -60,9 +98,28 @@ describe("ChatPage (Default Blue-White AI Home)", () => {
         answer: "FlashAttention-3 通过异步 Warp 流水线提升了 FP8 吞吐 [1]。",
         turn_count: 1,
         answer_outcome: "answered",
+        citations: [
+          {
+            target: "sources/flash-attention-3.content.json",
+            path: "sources/flash-attention-3.content.json",
+            kind: "source",
+            identity: "src-1",
+            name: "FlashAttention-3.pdf",
+            returned: true,
+            publication_id: "pub-abc12345",
+            storage_identity: { kb_id: "kb-1", generation: 1 },
+            digest: "sha256-ok",
+            view_id: "default",
+          },
+        ],
       });
     });
-    vi.spyOn(apiClient, "extractCitations").mockResolvedValue({ targets: [] });
+    vi.spyOn(apiClient, "verifyCitation").mockResolvedValue({
+      kb: "ai-papers",
+      content: "Verified excerpt from FlashAttention-3.",
+      note: "已绑定生成时版本",
+      assets: [],
+    });
     vi.spyOn(apiClient, "readDocumentSource").mockResolvedValue({
       hash: "doc-1",
       name: "FlashAttention-3.pdf",
@@ -87,8 +144,89 @@ describe("ChatPage (Default Blue-White AI Home)", () => {
     expect(screen.getByText(/思考与检索轨迹/)).toBeInTheDocument();
     expect(screen.getByText("证据充分")).toBeInTheDocument();
 
-    // Clicking inline citation badge [1] slides open SourceVerificationDrawer
+    // Clicking inline citation badge [1] slides open SourceVerificationDrawer with verified_read badge
     await user.click(screen.getByRole("button", { name: "核对出处 1" }));
     expect(screen.getByLabelText("原文核对与引文验证抽屉")).toBeInTheDocument();
+    expect(await screen.findByText("已回读核验")).toBeInTheDocument();
+  });
+
+  it("passes structured focus field to streamChat without injecting [聚焦上下文：...] into user message", async () => {
+    const user = userEvent.setup();
+    useAppStore.setState({
+      chatFocusContext: {
+        id: "src-1",
+        label: "FlashAttention-3.pdf",
+        kind: "document",
+      },
+    });
+
+    const streamSpy = vi.spyOn(apiClient, "streamChat").mockImplementation(async (_payload, handlers) => {
+      handlers.onDelta("已聚焦该文档作答。");
+      handlers.onFinal?.({ session_id: "sess-focus", answer: "已聚焦该文档作答。", turn_count: 1 });
+    });
+
+    renderChat();
+    await screen.findByText(/已索引 1 篇资料/);
+
+    const input = screen.getByLabelText("输入问题");
+    await user.type(input, "总结 FP8 量化细节{Enter}");
+
+    expect(streamSpy).toHaveBeenCalledTimes(1);
+    const sentPayload = streamSpy.mock.calls[0][0];
+    expect(sentPayload.message).toBe("总结 FP8 量化细节");
+    expect(sentPayload.message).not.toContain("[聚焦上下文");
+    expect(sentPayload.focus).toEqual({
+      kind: "document",
+      id: "src-1",
+      label: "FlashAttention-3.pdf",
+      source_id: "src-1",
+      hash: "doc-1",
+    });
+  });
+
+  it("shows zero-config Cold-Start 2-step guide card when activeKb or API key is missing", async () => {
+    const user = userEvent.setup();
+    useAppStore.setState({ activeKb: "" });
+    vi.spyOn(apiClient, "getGlobalConfig").mockResolvedValue({
+      model: "",
+      language: "zh-CN",
+      pageindex_threshold: 10000,
+      pdf_short_max_pages: 15,
+      office_timeout_seconds: 120,
+      download_remote_assets: false,
+      entity_types: ["Concept"],
+      kb_root: "/home/user/Documents/UltraKB",
+      kb_root_env_pinned: false,
+      openai_api_base: null,
+      has_api_key: false,
+    });
+
+    renderChat();
+
+    const guide = await screen.findByTestId("cold-start-guide-card");
+    expect(guide).toBeInTheDocument();
+    expect(screen.getByText("选择本地文件夹创建 / 打开知识库")).toBeInTheDocument();
+    expect(screen.getByText("配置模型 API Key 或本地 Ollama")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "选择本地文件夹" }));
+    expect(useAppStore.getState().newKbModalOpen).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: /前往配置模型/ }));
+    expect(useAppStore.getState().activeNav).toBe("settings");
+  });
+
+  it("displays friendly Chinese error banner with one-click settings recovery on 401 auth failure", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "streamChat").mockRejectedValue(new ApiError(401, "Invalid API key"));
+
+    renderChat();
+    await screen.findByText(/已索引 1 篇资料/);
+
+    const input = screen.getByLabelText("输入问题");
+    await user.type(input, "测试鉴权错误恢复{Enter}");
+
+    expect(await screen.findByText("模型鉴权失败或尚未配置 API Key")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "前往模型设置" }));
+    expect(useAppStore.getState().activeNav).toBe("settings");
   });
 });

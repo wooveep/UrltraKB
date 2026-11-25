@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   BookOpen,
   Check,
   ChevronDown,
@@ -9,17 +10,27 @@ import {
   FileSearch,
   FileText,
   Layers,
+  RefreshCw,
   Sparkles,
   UploadCloud,
   Wrench,
 } from "lucide-react";
-import { apiClient } from "../api/client";
-import type { ChatTraceStep, DocumentItem, ValidationMode } from "../api/types";
+import { apiClient, formatFriendlyError, normalizeCitationReferences } from "../api/client";
+import { isTauriRuntime, pickDirectory } from "../api/tauriBridge";
+import type {
+  ChatFocusPayload,
+  ChatTraceStep,
+  CitationReference,
+  DocumentItem,
+  ValidationMode,
+} from "../api/types";
 import { ChatComposer } from "../components/ChatComposer";
+import { ColdStartGuideCard } from "../components/ColdStartGuideCard";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import { SourceVerificationDrawer } from "../components/SourceVerificationDrawer";
 import { Badge, Button } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
+import type { FriendlyErrorInfo } from "../utils/friendlyErrors";
 
 interface ChatMessageItem {
   id: string;
@@ -27,6 +38,7 @@ interface ChatMessageItem {
   content: string;
   traces?: ChatTraceStep[];
   outcome?: string | null;
+  citations?: CitationReference[];
 }
 
 const OUTCOME_LABELS: Record<string, { label: string; tone: "repaired" | "warning" | "error" }> = {
@@ -61,6 +73,7 @@ export const ChatPage: React.FC = () => {
   const {
     activeKb,
     connection,
+    setConnection,
     activeChatSessionId,
     setActiveChatSessionId,
     chatNewSessionNonce,
@@ -70,8 +83,10 @@ export const ChatPage: React.FC = () => {
     setChatDraftPrompt,
     preferredValidationMode,
     setPreferredValidationMode,
+    setActiveNav,
     navigateToWikiPage,
     openLibrarySpace,
+    openNewKbModal,
     setQuickImportOpen,
     pushToast,
   } = useAppStore();
@@ -81,7 +96,9 @@ export const ChatPage: React.FC = () => {
   const [sessionTitle, setSessionTitle] = useState<string>("");
   const [input, setInput] = useState(chatDraftPrompt);
   const [streaming, setStreaming] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorInfo, setErrorInfo] = useState<FriendlyErrorInfo | null>(null);
+  const [lastPrompt, setLastPrompt] = useState<string>("");
+  const [recovering, setRecovering] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Right-side Source & Citation Verification Drawer
@@ -90,6 +107,9 @@ export const ChatPage: React.FC = () => {
   const [sourcePage, setSourcePage] = useState(1);
   const [anchorMessageId, setAnchorMessageId] = useState<string | null>(null);
   const [anchorMessageContent, setAnchorMessageContent] = useState("");
+  const [anchorCitations, setAnchorCitations] = useState<CitationReference[] | undefined>(
+    undefined,
+  );
   const [selectedCitationIndex, setSelectedCitationIndex] = useState<number | null>(null);
 
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -104,11 +124,32 @@ export const ChatPage: React.FC = () => {
     retry: false,
   });
 
+  const globalConfigQuery = useQuery({
+    queryKey: ["global-config"],
+    queryFn: () => apiClient.getGlobalConfig(),
+    retry: false,
+  });
+
+  const kbConfigQuery = useQuery({
+    queryKey: ["kb-config", activeKb],
+    queryFn: () => apiClient.getKbConfig(activeKb),
+    enabled: Boolean(activeKb),
+    retry: false,
+  });
+
   const documents = docsQuery.data?.documents ?? [];
   const conceptCount =
     (docsQuery.data?.concepts.length ?? 0) +
     (docsQuery.data?.entities.length ?? 0) +
     (docsQuery.data?.summaries.length ?? 0);
+
+  const effectiveModel = kbConfigQuery.data?.model || globalConfigQuery.data?.model || "";
+  const isOllamaModel = effectiveModel.trim().toLowerCase().startsWith("ollama/");
+  const configResolved = globalConfigQuery.isSuccess || kbConfigQuery.isSuccess;
+  const hasApiKey = Boolean(
+    kbConfigQuery.data?.has_api_key || globalConfigQuery.data?.has_api_key || isOllamaModel,
+  );
+  const showColdStartGuide = !activeKb || (configResolved && !hasApiKey);
 
   // Sync draft prompt injected from external focus triggers
   useEffect(() => {
@@ -122,8 +163,9 @@ export const ChatPage: React.FC = () => {
   useEffect(() => {
     setMessages([]);
     setSessionTitle("");
-    setErrorMsg(null);
+    setErrorInfo(null);
     setDrawerOpen(false);
+    setAnchorCitations(undefined);
     lastLoadedSessionRef.current = null;
   }, [activeKb, chatNewSessionNonce]);
 
@@ -134,23 +176,26 @@ export const ChatPage: React.FC = () => {
 
     let cancelled = false;
     lastLoadedSessionRef.current = activeChatSessionId;
-    setErrorMsg(null);
+    setErrorInfo(null);
 
     void apiClient
       .loadChatSession(activeKb, activeChatSessionId)
       .then((loaded) => {
         if (cancelled) return;
         setSessionTitle(loaded.title || activeChatSessionId);
+        const perTurnCitations = loaded.assistant_citations ?? loaded.citations ?? [];
         const next: ChatMessageItem[] = [];
         for (let i = 0; i < loaded.user_turns.length; i++) {
           next.push({ id: `u-${i}`, role: "user", content: loaded.user_turns[i] });
           if (loaded.assistant_texts[i] !== undefined) {
+            const turnCitations = normalizeCitationReferences(perTurnCitations[i]);
             next.push({
               id: `a-${i}`,
               role: "assistant",
               content: loaded.assistant_texts[i],
               traces: loaded.assistant_traces?.[i],
               outcome: loaded.answer_outcomes?.[i] ?? null,
+              citations: turnCitations.length > 0 ? turnCitations : undefined,
             });
           }
         }
@@ -158,14 +203,19 @@ export const ChatPage: React.FC = () => {
       })
       .catch((err) => {
         if (!cancelled) {
-          setErrorMsg(err instanceof Error ? err.message : "加载历史对话失败");
+          setErrorInfo(
+            formatFriendlyError(err, {
+              activeKb,
+              sidecarOnline: connection?.online,
+            }),
+          );
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [activeKb, activeChatSessionId]);
+  }, [activeKb, activeChatSessionId, connection?.online]);
 
   const handleToggleValidationMode = async (mode: ValidationMode) => {
     setPreferredValidationMode(mode);
@@ -184,10 +234,23 @@ export const ChatPage: React.FC = () => {
     }
   };
 
+  const handleColdStartSelectKb = async () => {
+    if (isTauriRuntime()) {
+      const dir = await pickDirectory("选择本地文件夹创建或打开知识库");
+      if (dir) {
+        const baseName = dir.split(/[\\/]/).filter(Boolean).pop() ?? "my-kb";
+        openNewKbModal({ name: baseName, path: dir });
+        return;
+      }
+    }
+    openNewKbModal();
+  };
+
   const openVerificationDrawer = (msg?: ChatMessageItem, citationNum?: number) => {
     if (msg) {
       setAnchorMessageId(msg.id);
       setAnchorMessageContent(msg.content);
+      setAnchorCitations(msg.citations);
     }
     setSelectedCitationIndex(citationNum ?? null);
     setDrawerOpen(true);
@@ -204,16 +267,41 @@ export const ChatPage: React.FC = () => {
     messageRefs.current[anchorMessageId]?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
+  const buildStructuredFocus = (): ChatFocusPayload | undefined => {
+    if (!chatFocusContext) return undefined;
+    const matchedDoc =
+      chatFocusContext.kind === "document"
+        ? documents.find(
+            (d) => d.source_id === chatFocusContext.id || d.hash === chatFocusContext.id,
+          )
+        : undefined;
+    return {
+      kind: chatFocusContext.kind,
+      id: chatFocusContext.id,
+      label: chatFocusContext.label,
+      ...(chatFocusContext.kind === "document"
+        ? {
+            source_id: matchedDoc?.source_id ?? chatFocusContext.id,
+            hash: matchedDoc?.hash ?? null,
+          }
+        : {
+            path: chatFocusContext.id,
+          }),
+    };
+  };
+
   const sendPrompt = async (rawText: string) => {
     const prompt = rawText.trim();
-    if (!prompt || !activeKb || streaming) return;
+    if (!prompt || streaming) return;
+    if (!activeKb) {
+      setErrorInfo(formatFriendlyError(null, { activeKb: "" }));
+      return;
+    }
 
-    const effectiveMessage = chatFocusContext
-      ? `[聚焦上下文：${chatFocusContext.label}] ${prompt}`
-      : prompt;
-
+    const structuredFocus = buildStructuredFocus();
+    setLastPrompt(prompt);
     setInput("");
-    setErrorMsg(null);
+    setErrorInfo(null);
     const userMsg: ChatMessageItem = { id: `u-${Date.now()}`, role: "user", content: prompt };
     const assistantId = `a-${Date.now()}`;
     const assistantMsg: ChatMessageItem = {
@@ -231,7 +319,12 @@ export const ChatPage: React.FC = () => {
 
     try {
       await apiClient.streamChat(
-        { kb: activeKb, message: effectiveMessage, session_id: activeChatSessionId },
+        {
+          kb: activeKb,
+          message: prompt,
+          session_id: activeChatSessionId,
+          ...(structuredFocus ? { focus: structuredFocus } : {}),
+        },
         {
           signal: controller.signal,
           onDelta: (chunk) => {
@@ -256,24 +349,59 @@ export const ChatPage: React.FC = () => {
               lastLoadedSessionRef.current = finalData.session_id;
               setActiveChatSessionId(finalData.session_id);
             }
-            if (finalData.answer_outcome) {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantId ? { ...m, outcome: finalData.answer_outcome } : m,
-                ),
-              );
-            }
+            const parsedCitations = normalizeCitationReferences(finalData.citations);
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? {
+                      ...m,
+                      content: m.content || finalData.answer || m.content,
+                      outcome: finalData.answer_outcome ?? m.outcome,
+                      citations: parsedCitations.length > 0 ? parsedCitations : m.citations,
+                    }
+                  : m,
+              ),
+            );
           },
         },
       );
       await queryClient.invalidateQueries({ queryKey: ["chat-sessions", activeKb] });
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        setErrorMsg(err instanceof Error ? err.message : "发送消息失败");
+        setErrorInfo(
+          formatFriendlyError(err, {
+            activeKb,
+            sidecarOnline: connection?.online,
+          }),
+        );
       }
     } finally {
       abortRef.current = null;
       setStreaming(false);
+    }
+  };
+
+  const handleRecoveryAction = async (action?: FriendlyErrorInfo["action"]) => {
+    if (!action) return;
+    if (action === "open_settings") {
+      setActiveNav("settings");
+    } else if (action === "create_kb") {
+      await handleColdStartSelectKb();
+    } else if (action === "restart_sidecar") {
+      setRecovering(true);
+      try {
+        const next = await apiClient.restartSidecar();
+        setConnection(next);
+        if (next.online) {
+          setErrorInfo(null);
+          pushToast({ title: `Sidecar 已恢复在线 (:${next.port})`, tone: "success" });
+        }
+      } finally {
+        setRecovering(false);
+      }
+    } else if (action === "retry" && lastPrompt) {
+      setErrorInfo(null);
+      await sendPrompt(lastPrompt);
     }
   };
 
@@ -347,33 +475,46 @@ export const ChatPage: React.FC = () => {
                 </p>
 
                 {/* Quick Context Capsules */}
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => openLibrarySpace("import")}
-                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    <FileText className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                    <span className="tabular-nums">已索引 {documents.length} 篇资料</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openLibrarySpace("wiki")}
-                    className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    <BookOpen className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                    <span className="tabular-nums">{conceptCount} 个 Wiki 页面</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setQuickImportOpen(true)}
-                    className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium"
-                  >
-                    <UploadCloud className="h-4 w-4" aria-hidden="true" />
-                    <span>零拷贝导入资料</span>
-                  </button>
-                </div>
+                {activeKb && (
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openLibrarySpace("import")}
+                      className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      <FileText className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                      <span className="tabular-nums">已索引 {documents.length} 篇资料</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openLibrarySpace("wiki")}
+                      className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      <BookOpen className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                      <span className="tabular-nums">{conceptCount} 个 Wiki 页面</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickImportOpen(true)}
+                      className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium"
+                    >
+                      <UploadCloud className="h-4 w-4" aria-hidden="true" />
+                      <span>零拷贝导入资料</span>
+                    </button>
+                  </div>
+                )}
               </div>
+
+              {/* Zero-Config Cold-Start 2-Step Onboarding Card */}
+              {showColdStartGuide && (
+                <ColdStartGuideCard
+                  hasActiveKb={Boolean(activeKb)}
+                  activeKb={activeKb}
+                  hasModelKey={hasApiKey}
+                  onSelectOrCreateKb={() => void handleColdStartSelectKb()}
+                  onConfigureModel={() => setActiveNav("settings")}
+                />
+              )}
 
               {/* Hero Frosted Floating Composer Island */}
               <ChatComposer
@@ -394,30 +535,32 @@ export const ChatPage: React.FC = () => {
               />
 
               {/* 3 Clickable Smart Suggestion Cards */}
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                {SUGGESTION_CARDS.map((card) => {
-                  const Icon = card.icon;
-                  return (
-                    <button
-                      key={card.title}
-                      type="button"
-                      disabled={!activeKb}
-                      onClick={() => void sendPrompt(card.prompt)}
-                      className="ukb-card-interactive ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl p-4.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <span className="ukb-interactive flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-text-soft)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div className="mt-3 text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                        {card.title}
-                      </div>
-                      <p className="mt-1.5 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
-                        {card.subtitle}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+              {!showColdStartGuide && (
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                  {SUGGESTION_CARDS.map((card) => {
+                    const Icon = card.icon;
+                    return (
+                      <button
+                        key={card.title}
+                        type="button"
+                        disabled={!activeKb}
+                        onClick={() => void sendPrompt(card.prompt)}
+                        className="ukb-card-interactive ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl p-4.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <span className="ukb-interactive flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-text-soft)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div className="mt-3 text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                          {card.title}
+                        </div>
+                        <p className="mt-1.5 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
+                          {card.subtitle}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -428,6 +571,7 @@ export const ChatPage: React.FC = () => {
                 {messages.map((msg) => {
                   const toolTraces = (msg.traces ?? []).filter((t) => t.kind === "tool");
                   const outcomeMeta = msg.outcome ? OUTCOME_LABELS[msg.outcome] : null;
+                  const citationCount = msg.citations?.length ?? 0;
                   return (
                     <div
                       key={msg.id}
@@ -466,7 +610,11 @@ export const ChatPage: React.FC = () => {
                                   className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium"
                                 >
                                   <FileSearch className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>核对出处</span>
+                                  <span>
+                                    {citationCount > 0
+                                      ? `核对出处 (${citationCount})`
+                                      : "核对出处"}
+                                  </span>
                                 </button>
                                 <button
                                   type="button"
@@ -539,12 +687,41 @@ export const ChatPage: React.FC = () => {
               </div>
             </div>
 
-            {errorMsg && (
+            {errorInfo && (
               <div
                 role="alert"
-                className="ukb-semantic-card ukb-semantic-error mx-auto mb-2 w-full max-w-[820px] rounded-xl px-4 py-3 text-sm text-[var(--status-error)]"
+                data-testid="chat-error-banner"
+                className="ukb-semantic-card ukb-semantic-error mx-auto mb-2 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
               >
-                {errorMsg}
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <AlertCircle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-error)]"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[var(--status-error)]">
+                      {errorInfo.title}
+                    </div>
+                    <p className="mt-0.5 text-[0.8125rem] leading-normal text-[var(--text-secondary)]">
+                      {errorInfo.description}
+                    </p>
+                  </div>
+                </div>
+                {errorInfo.action && errorInfo.actionLabel && (
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    loading={recovering}
+                    icon={
+                      errorInfo.action === "retry" || errorInfo.action === "restart_sidecar" ? (
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : undefined
+                    }
+                    onClick={() => void handleRecoveryAction(errorInfo.action)}
+                  >
+                    {errorInfo.actionLabel}
+                  </Button>
+                )}
               </div>
             )}
 
@@ -585,6 +762,7 @@ export const ChatPage: React.FC = () => {
             onSourcePageChange={setSourcePage}
             anchorMessageId={anchorMessageId}
             anchorMessageContent={anchorMessageContent}
+            anchorCitations={anchorCitations}
             selectedCitationIndex={selectedCitationIndex}
             onScrollBackToAnswer={scrollBackToAnswer}
             onClose={() => setDrawerOpen(false)}

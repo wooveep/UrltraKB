@@ -25,7 +25,7 @@ use std::time::{Duration, Instant};
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(15);
-const POLL_INTERVAL: Duration = Duration::from_millis(100);
+const POLL_INTERVAL: Duration = Duration::from_millis(15);
 const SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -369,10 +369,13 @@ impl SidecarManager {
     }
 
     /// Initialize a deferred manager with Tauri's resolved `resource_dir` and launch Sidecar.
-    pub fn initialize(&self, resource_dir: Option<PathBuf>) {
+    /// Returns the resulting `SidecarConnection` so callers can emit `sidecar://ready`.
+    pub fn initialize(&self, resource_dir: Option<PathBuf>) -> SidecarConnection {
         let managed = Self::launch_internal(resource_dir);
+        let conn = managed.connection.clone();
         let mut guard = self.inner.lock().expect("sidecar mutex poisoned");
         *guard = managed;
+        conn
     }
 
     /// Start or attach to the Sidecar backend immediately (without Tauri `resource_dir`).
@@ -734,5 +737,15 @@ mod tests {
         wait_for_health(&base, &token, Duration::from_secs(3)).expect("health ok");
         request_graceful_shutdown(&base, &token).expect("shutdown ok");
         server.join().expect("server thread");
+    }
+
+    #[test]
+    fn poll_interval_is_low_latency_and_deferred_starts_initializing() {
+        assert_eq!(POLL_INTERVAL, Duration::from_millis(15));
+        let deferred = SidecarManager::new_deferred();
+        let conn = deferred.connection();
+        assert!(!conn.online);
+        assert_eq!(conn.version, "initializing");
+        assert_eq!(conn.port, 0);
     }
 }

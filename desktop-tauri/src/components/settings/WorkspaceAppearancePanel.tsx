@@ -13,18 +13,24 @@ import {
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { useAppStore, type ThemeMode } from "../../store/useAppStore";
+import { getModShortcutKeys } from "../../utils/shortcuts";
 import { Badge, Button, Card, CardHeader, Kbd } from "../ui";
 
-const SHORTCUTS = [
-  { keys: ["⌘", "K"], desc: "唤起全局命令面板（跳转空间、切库、切主题）" },
-  { keys: ["⌘", "S"], desc: "在 Wiki 笔记编辑模式中安全保存当前页面" },
-  { keys: ["↵"], desc: "在 AI 输入浮岛中直接发送问题" },
-  { keys: ["⇧", "↵"], desc: "在 AI 输入浮岛中插入换行" },
-  { keys: ["Esc"], desc: "快速关闭抽屉、命令面板或对话框" },
-];
-
 export const WorkspaceAppearancePanel: React.FC = () => {
-  const { activeKb, themeMode, setThemeMode, setKbRepairOpen, pushToast } = useAppStore();
+  const { activeKb, themeMode, setThemeMode, setKbRepairOpen, runtimeEnv, pushToast } =
+    useAppStore();
+
+  const shortcuts = [
+    { keys: getModShortcutKeys("K", runtimeEnv?.os), desc: "唤起全局命令面板（跳转空间、切库、切主题）" },
+    { keys: getModShortcutKeys("N", runtimeEnv?.os), desc: "新建 AI 对话会话" },
+    { keys: getModShortcutKeys("I", runtimeEnv?.os), desc: "打开快速导入资料弹窗" },
+    { keys: getModShortcutKeys("B", runtimeEnv?.os), desc: "折叠 / 展开左侧导航栏" },
+    { keys: getModShortcutKeys(",", runtimeEnv?.os), desc: "直达配置中心" },
+    { keys: getModShortcutKeys("S", runtimeEnv?.os), desc: "在 Wiki 笔记编辑模式中安全保存当前页面" },
+    { keys: ["↵"], desc: "在 AI 输入浮岛中直接发送问题" },
+    { keys: ["⇧", "↵"], desc: "在 AI 输入浮岛中插入换行" },
+    { keys: ["Esc"], desc: "快速关闭抽屉、命令面板或对话框" },
+  ];
 
   const watchQuery = useQuery({
     queryKey: ["watch-status", activeKb],
@@ -248,15 +254,15 @@ export const WorkspaceAppearancePanel: React.FC = () => {
           icon={<Keyboard className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
         />
         <div className="divide-y divide-[var(--border-divider)]">
-          {SHORTCUTS.map((row) => (
+          {shortcuts.map((row) => (
             <div
               key={row.desc}
               className="flex items-center justify-between gap-3 py-3 text-sm"
             >
               <span className="text-[var(--text-secondary)]">{row.desc}</span>
               <span className="inline-flex shrink-0 items-center gap-1">
-                {row.keys.map((k) => (
-                  <Kbd key={k}>{k}</Kbd>
+                {row.keys.map((k, idx) => (
+                  <Kbd key={`${k}-${idx}`}>{k}</Kbd>
                 ))}
               </span>
             </div>

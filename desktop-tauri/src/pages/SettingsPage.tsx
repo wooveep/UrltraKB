@@ -132,6 +132,9 @@ export const SettingsPage: React.FC = () => {
     try {
       const res = await apiClient.testModelConnection({
         kb: scope === "kb" ? activeKb : undefined,
+        model: model.trim() || undefined,
+        api_key: apiKey.trim() || undefined,
+        api_base: apiBase.trim() || undefined,
       });
       const latencyMs = Math.max(1, Math.round(performance.now() - started));
       setProbeStatus({

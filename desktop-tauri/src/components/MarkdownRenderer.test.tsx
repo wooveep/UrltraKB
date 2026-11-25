@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   highlightCodeWithShiki,
   MarkdownRenderer,
   renderMarkdownToHtml,
+  resolveShikiLang,
   rewriteAssetImageSrc,
 } from "./MarkdownRenderer";
 
@@ -24,7 +25,7 @@ describe("MarkdownRenderer & asset rewriting", () => {
     );
   });
 
-  it("renders KaTeX math, Mermaid blocks, code headers, and strips YAML frontmatter", () => {
+  it("emits lazy KaTeX math markers, Mermaid blocks, code headers, strips frontmatter, and hydrates KaTeX on demand", async () => {
     const md = [
       "---",
       "type: Concept",
@@ -43,13 +44,18 @@ describe("MarkdownRenderer & asset rewriting", () => {
 
     const html = renderMarkdownToHtml(md, { kb: "demo" });
     expect(html).not.toContain("type: Concept");
-    expect(html).toContain("katex");
+    expect(html).toContain("data-katex-expr=");
     expect(html).toContain("ukb-code-block");
     expect(html).toContain("ukb-code-lang");
     expect(html).toContain("python");
     expect(html).toContain("data-copy-code=");
     expect(html).toContain("data-mermaid=");
     expect(html).toContain("graph LR; A--&gt;B;");
+
+    const { container } = render(<MarkdownRenderer kb="demo" content={md} />);
+    await waitFor(() => {
+      expect(container.querySelector(".katex")).not.toBeNull();
+    });
   });
 
   it("fires onWikilinkClick when clicking [[wikilink]] chips", async () => {
@@ -89,16 +95,22 @@ describe("MarkdownRenderer & asset rewriting", () => {
     expect(onCitationClick).toHaveBeenCalledWith(2);
   });
 
-  it("highlights known languages with Shiki and gracefully falls back for unknown or plain text", async () => {
+  it("highlights curated shiki/core languages with aliases and gracefully falls back for unknown or plain text", async () => {
+    expect(resolveShikiLang("ts")).toBe("typescript");
+    expect(resolveShikiLang("py")).toBe("python");
+    expect(resolveShikiLang("rs")).toBe("rust");
+    expect(resolveShikiLang("sh")).toBe("bash");
+    expect(resolveShikiLang("unknown-fake-lang-xyz")).toBeNull();
+
     const lightHtml = await highlightCodeWithShiki("const x = 42;", "ts", "light");
     expect(lightHtml).toContain("shiki");
     expect(lightHtml).toContain("github-light");
 
-    const darkHtml = await highlightCodeWithShiki("const x = 42;", "ts", "dark");
+    const darkHtml = await highlightCodeWithShiki("fn main() {}", "rust", "dark");
     expect(darkHtml).toContain("shiki");
     expect(darkHtml).toContain("github-dark");
 
-    // Plain text and unknown languages return null so escaped <pre><code> fallback stays intact
+    // Plain text and unsupported languages return null so escaped <pre><code> fallback stays intact
     expect(await highlightCodeWithShiki("plain notes", "text", "light")).toBeNull();
     expect(await highlightCodeWithShiki("some code", "unknown-fake-lang-xyz", "dark")).toBeNull();
 

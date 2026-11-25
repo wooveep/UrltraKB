@@ -256,11 +256,11 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
       <Card padding="lg" className="space-y-4">
         <CardHeader
           title="连接凭证与实时测试"
-          subtitle="API Key 仅加密保存在本地配置中，服务端接口永不回传明文"
+          subtitle="API Key 保存在本地仅当前用户可读 (0600)，接口永不回传明文"
           icon={<KeyRound className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
           actions={
             <Badge tone={hasApiKey ? "repaired" : "warning"} dot>
-              {hasApiKey ? "密钥已加密存储" : "尚未配置密钥"}
+              {hasApiKey ? "本地仅当前用户可读 (0600)" : "尚未配置密钥"}
             </Badge>
           }
         />
@@ -380,7 +380,7 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
               <>
                 <Wifi className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
                 <span className="text-[0.8125rem] text-[var(--text-muted)]">
-                  保存配置后点击右侧按钮即时验证模型连通性与响应延迟
+                  填写模型或密钥后无需先保存，点击右侧按钮即可以当前表单草稿实时测连
                 </span>
               </>
             )}

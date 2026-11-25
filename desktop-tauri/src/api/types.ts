@@ -321,6 +321,47 @@ export interface CitationExtractResponse {
   targets: CitationExtractTarget[];
 }
 
+export interface CitationStorageIdentity {
+  kb_id: string;
+  generation: number;
+}
+
+export interface CitationReference {
+  target: string;
+  path: string;
+  kind: "source" | "legacy" | "reference" | string;
+  identity: string;
+  name: string;
+  returned: boolean;
+  source_revision_id?: string | null;
+  unit_id?: string | null;
+  view_id?: string | null;
+  knowledge_revision_id?: string | null;
+  stored_path?: string | null;
+  stored_root?: string | null;
+  digest?: string | null;
+  locations?: Array<Record<string, unknown>>;
+  publication_id?: string | null;
+  storage_identity?: CitationStorageIdentity | null;
+  historical_unknown?: boolean;
+}
+
+export interface CitationSnapshotPayload {
+  version?: number;
+  references: CitationReference[];
+}
+
+export type ChatCitationsField = CitationReference[] | CitationSnapshotPayload | null;
+
+export interface ChatFocusPayload {
+  kind: "document" | "wiki";
+  id: string;
+  label: string;
+  source_id?: string | null;
+  hash?: string | null;
+  path?: string | null;
+}
+
 export interface CitationVerifyRequest {
   kb: string;
   reference: Record<string, unknown>;
@@ -541,6 +582,8 @@ export interface ChatSessionLoadResponse {
   assistant_texts: string[];
   answer_outcomes?: Array<string | null>;
   assistant_traces?: ChatTraceStep[][];
+  assistant_citations?: ChatCitationsField[];
+  citations?: ChatCitationsField[];
   version: string;
 }
 
@@ -550,6 +593,7 @@ export interface ChatResponse {
   turn_count: number;
   usage?: Record<string, number | null> | null;
   answer_outcome?: "answered" | "partial" | "insufficient_evidence" | "evidence_rejected" | null;
+  citations?: ChatCitationsField;
 }
 
 /* ==================== Graph ==================== */

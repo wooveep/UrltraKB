@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { KbSummaryItem, NavSection, ValidationMode } from "../api/types";
 import { useAppStore, type ThemeMode } from "../store/useAppStore";
+import { formatModShortcut } from "../utils/shortcuts";
 import { Kbd, Modal } from "./ui";
 
 export interface CommandItem {
@@ -30,6 +31,7 @@ export interface CommandItem {
   group: "导航空间" | "切换知识库" | "快捷操作" | "外观与校验策略";
   label: string;
   subtitle?: string;
+  shortcut?: string;
   keywords?: string[];
   active?: boolean;
   icon: React.ReactNode;
@@ -124,8 +126,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     startNewChat,
     setTaskDrawerOpen,
     setQuickImportOpen,
+    runtimeEnv,
     pushToast,
   } = useAppStore();
+
+  const runtimeOs = runtimeEnv?.os;
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -162,6 +167,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: "导航空间" as const,
         label: nav.label,
         subtitle: nav.subtitle,
+        shortcut: nav.id === "settings" ? formatModShortcut(",", runtimeOs) : undefined,
         keywords: nav.keywords,
         active: activeNav === nav.id,
         icon: nav.icon,
@@ -185,6 +191,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: "快捷操作",
         label: "新建 AI 对话",
         subtitle: "回到纯净问答首页并开启新会话",
+        shortcut: formatModShortcut("N", runtimeOs),
         keywords: ["new", "chat", "ask", "新建对话"],
         icon: <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />,
         onSelect: closeAnd(() => startNewChat()),
@@ -203,6 +210,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: "快捷操作",
         label: "快速导入本地文件",
         subtitle: "打开原生选择器零拷贝导入 PDF / Office / Markdown",
+        shortcut: formatModShortcut("I", runtimeOs),
         keywords: ["import", "file", "pdf", "导入文件"],
         icon: <UploadCloud className="h-4 w-4" aria-hidden="true" />,
         onSelect: closeAnd(() => {
@@ -245,6 +253,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: "快捷操作",
         label: "折叠 / 展开左侧边栏",
         subtitle: "进入更宽敞的阅读、对话或图谱视野",
+        shortcut: formatModShortcut("B", runtimeOs),
         keywords: ["sidebar", "collapse", "expand", "侧边栏"],
         icon: <PanelLeft className="h-4 w-4" aria-hidden="true" />,
         onSelect: closeAnd(() => toggleSidebar()),
@@ -313,6 +322,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onQuickImportFolder,
     onSwitchValidationMode,
     pushToast,
+    runtimeOs,
     setActiveKb,
     setActiveNav,
     setQuickImportOpen,
@@ -436,6 +446,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                             </div>
                           )}
                         </div>
+                        {item.shortcut && <Kbd>{item.shortcut}</Kbd>}
                         {item.active && (
                           <Check
                             className="h-4 w-4 shrink-0 stroke-[2.2] text-[var(--accent)]"

@@ -50,6 +50,8 @@ interface AppState {
   taskDrawerOpen: boolean;
   quickImportOpen: boolean;
   kbRepairOpen: boolean;
+  newKbModalOpen: boolean;
+  newKbPrefill: { name: string; path: string };
   activeNav: NavSection;
   lastLibraryTab: LibraryTab;
   activeKb: string;
@@ -80,6 +82,8 @@ interface AppState {
   setTaskDrawerOpen: (open: boolean) => void;
   setQuickImportOpen: (open: boolean) => void;
   setKbRepairOpen: (open: boolean) => void;
+  setNewKbModalOpen: (open: boolean) => void;
+  openNewKbModal: (prefill?: { name?: string; path?: string }) => void;
   setActiveNav: (nav: NavSection) => void;
   openLibrarySpace: (tab?: LibraryTab) => void;
   setActiveKb: (kb: string) => void;
@@ -162,6 +166,8 @@ export const useAppStore = create<AppState>((set, get) => {
     taskDrawerOpen: false,
     quickImportOpen: false,
     kbRepairOpen: false,
+    newKbModalOpen: false,
+    newKbPrefill: { name: "", path: "" },
     activeNav: "chat",
     lastLibraryTab: "import",
     activeKb: "",
@@ -216,6 +222,17 @@ export const useAppStore = create<AppState>((set, get) => {
     setQuickImportOpen: (quickImportOpen) => set({ quickImportOpen }),
 
     setKbRepairOpen: (kbRepairOpen) => set({ kbRepairOpen }),
+
+    setNewKbModalOpen: (newKbModalOpen) => set({ newKbModalOpen }),
+
+    openNewKbModal: (prefill) =>
+      set({
+        newKbPrefill: {
+          name: prefill?.name ?? "",
+          path: prefill?.path ?? "",
+        },
+        newKbModalOpen: true,
+      }),
 
     setActiveNav: (activeNav) =>
       set((s) => ({
