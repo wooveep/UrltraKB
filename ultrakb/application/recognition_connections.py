@@ -3,6 +3,8 @@
 import base64
 import io
 import json
+import re
+from typing import Any
 
 from PIL import Image, ImageDraw
 
@@ -15,6 +17,32 @@ from ultrakb.config import (
 )
 from ultrakb.llm_execution import CompletionExecutor, ModelCallPolicy, ModelRequest, RoleBindings
 from ultrakb.recognition_config import endpoint_identity, vision_connection_identity
+
+
+def _parse_vision_json(text: str) -> dict[str, Any]:
+    """Parse JSON from a vision model response, tolerating markdown fences or <think> tags."""
+    cleaned = (text or "").strip()
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL | re.IGNORECASE).strip()
+    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned, flags=re.IGNORECASE)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end > start:
+        try:
+            parsed = json.loads(cleaned[start : end + 1])
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+    snippet = cleaned[:120].replace("\n", " ")
+    raise ValueError(f"模型返回内容无法解析为颜色 JSON（收到：{snippet or '空响应'}）")
 
 
 def verify_vision_connection(
@@ -69,8 +97,8 @@ def verify_vision_connection(
                         {
                             "type": "text",
                             "text": (
-                                "Return JSON with left and right containing "
-                                "the visible colors in English."
+                                "Return ONLY a raw JSON object (no markdown fences) with keys "
+                                '"left" and "right" containing the visible colors in English.'
                             ),
                         },
                         {
@@ -85,14 +113,15 @@ def verify_vision_connection(
             ],
             operation="vision_connection_test",
             stage="capability",
-            generation_options={"max_tokens": 64},
+            generation_options={"max_tokens": 256},
         ),
     )
-    value = json.loads(response.text)
-    if (
-        response.finish_reason != "stop"
-        or value.get("left", "").lower() != "red"
-        or value.get("right", "").lower() != "blue"
-    ):
-        raise ValueError("The response did not verify actual image capability")
+    value = _parse_vision_json(response.text)
+    left = str(value.get("left", "")).strip().lower()
+    right = str(value.get("right", "")).strip().lower()
+    if response.finish_reason != "stop" or left != "red" or right != "blue":
+        raise ValueError(
+            f"模型未正确识别红蓝测试图（finish_reason={response.finish_reason}, "
+            f"left={left!r}, right={right!r}）"
+        )
     return vision_connection_identity(model, bundle.base_url)

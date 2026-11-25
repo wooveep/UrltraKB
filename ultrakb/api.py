@@ -216,17 +216,38 @@ def create_app(
         kb: str = Query(...),
         _: None = Depends(require_bearer_token),
     ) -> KbConfigResponse:
-        return await run_in_threadpool(read_kb_config, (await asyncio.to_thread(resolve_kb, kb)))
+        from ultrakb.storage.database import StorageFormatError
+
+        try:
+            return await run_in_threadpool(
+                read_kb_config, (await asyncio.to_thread(resolve_kb, kb))
+            )
+        except StorageFormatError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"知识库「{kb}」存储状态异常（{exc}），"
+                    "请前往「配置中心 → 知识库与外观」执行存储修复，或切换其他知识库。"
+                ),
+            ) from exc
 
     @app.patch("/api/v1/kb/config", response_model=KbConfigResponse)
     async def kb_config_patch_endpoint(
         request: KbConfigPatchRequest,
         _: None = Depends(require_bearer_token),
     ) -> KbConfigResponse:
+        from ultrakb.storage.database import StorageFormatError
+
         kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
-        async with _kb_mutation_lock(request.kb):
-            await run_in_threadpool(apply_kb_config_patch, kb_dir, request)
-        return await run_in_threadpool(read_kb_config, kb_dir)
+        try:
+            async with _kb_mutation_lock(request.kb):
+                await run_in_threadpool(apply_kb_config_patch, kb_dir, request)
+            return await run_in_threadpool(read_kb_config, kb_dir)
+        except StorageFormatError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"知识库「{request.kb}」存储状态异常（{exc}），请先执行存储修复。",
+            ) from exc
 
     @app.post("/api/v1/init", response_model=InitResponse)
     async def init_endpoint(

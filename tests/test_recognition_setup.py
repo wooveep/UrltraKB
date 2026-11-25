@@ -137,6 +137,24 @@ def test_paddle_ocr_connection_probe_auth_and_secret_redaction(monkeypatch):
         )
 
 
+def test_parse_vision_json_tolerates_markdown_fences_and_think_tags():
+    from ultrakb.application.recognition_connections import _parse_vision_json
+
+    assert _parse_vision_json('{"left":"red","right":"blue"}') == {
+        "left": "red",
+        "right": "blue",
+    }
+    assert _parse_vision_json('```json\n{\n  "left": "red",\n  "right": "blue"\n}\n```') == {
+        "left": "red",
+        "right": "blue",
+    }
+    assert _parse_vision_json(
+        '<think>checking image</think>\nResult: {"left": "Red", "right": "Blue"}'
+    ) == {"left": "Red", "right": "Blue"}
+    with pytest.raises(ValueError, match="无法解析为颜色 JSON"):
+        _parse_vision_json("")
+
+
 def test_vision_verification_handles_pass_and_failure(monkeypatch):
     monkeypatch.setattr(
         recognition_setup,
