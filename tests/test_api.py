@@ -2978,6 +2978,34 @@ def test_kbs_discovery_root_child_shadows_colliding_off_root_kb(monkeypatch, tmp
     assert paths["notes"] == str(root_notes.resolve())
 
 
+def test_kbs_discovery_degrades_gracefully_when_one_kb_misses_wal_files(monkeypatch, tmp_path):
+    """A single registered KB missing its WAL/SHM coordination files must NOT
+    500 the whole ``GET /api/v1/kbs`` list; healthy KBs stay accessible and the
+    damaged KB remains listed so the user can open storage recovery."""
+    root = tmp_path / "root"
+    monkeypatch.setenv("ULTRAKB_KB_ROOT", str(root))
+    monkeypatch.setattr("ultrakb.config.GLOBAL_CONFIG_PATH", tmp_path / "global.yaml")
+    monkeypatch.setattr("ultrakb.config.GLOBAL_CONFIG_DIR", tmp_path)
+
+    healthy = root / "healthy"
+    _make_kb(healthy)
+    damaged = root / "damaged"
+    _make_kb(damaged)
+    # Remove WAL/SHM coordination files to reproduce StorageFormatError
+    for suffix in ("-wal", "-shm"):
+        side = damaged / ".ultrakb" / f"kb.sqlite{suffix}"
+        if side.exists():
+            side.unlink()
+
+    client = _client(monkeypatch)
+    resp = client.get("/api/v1/kbs", headers=_auth())
+    assert resp.status_code == 200
+    by_name = {k["name"]: k for k in resp.json()["knowledge_bases"]}
+    assert "healthy" in by_name
+    assert "damaged" in by_name
+    assert by_name["damaged"]["document_count"] == 0
+
+
 # ---------------------------------------------------------------------------
 # Credential guard matches the .env parser (splitlines, not just CR/LF)
 # ---------------------------------------------------------------------------

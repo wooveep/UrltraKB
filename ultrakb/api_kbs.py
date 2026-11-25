@@ -9,23 +9,39 @@ wherever it is run — is still surfaced.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
 from ultrakb.api_helpers import _is_kb_dir
 from ultrakb.config import kb_root_dir, registered_kbs
+from ultrakb.storage.database import StorageFormatError
+
+logger = logging.getLogger(__name__)
 
 
 def _kb_list_item(kb_dir: Path, name: str) -> dict[str, Any]:
-    """Read rollup counters from the committed main-store publication."""
+    """Read rollup counters from the committed main-store publication.
+
+    Degrades gracefully when a single KB has storage issues (e.g. missing WAL
+    coordination) so one damaged KB never takes down ``GET /api/v1/kbs`` for
+    every other healthy KB or blocks the user from reaching the recovery UI.
+    """
     from ultrakb.application.knowledge_bases import get_kb_status
 
-    status = get_kb_status(kb_dir)
+    try:
+        status = get_kb_status(kb_dir)
+        document_count = status["total_indexed"]
+        last_compile = status["last_compile"]
+    except (StorageFormatError, OSError) as exc:
+        logger.warning("Skipping live status for KB %r (%s): %s", name, kb_dir, exc)
+        document_count = 0
+        last_compile = None
     return {
         "name": name,
         "path": str(kb_dir),
-        "document_count": status["total_indexed"],
-        "last_compile": status["last_compile"],
+        "document_count": document_count,
+        "last_compile": last_compile,
         "has_raw": (kb_dir / "raw").is_dir(),
     }
 
