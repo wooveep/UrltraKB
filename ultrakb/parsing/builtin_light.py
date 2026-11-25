@@ -133,12 +133,13 @@ def _extract_ooxml_media(
     source_path: Path,
     *,
     output_dir: Path | None,
+    seen_hashes: dict[str, str] | None = None,
 ) -> tuple[list[ExtractedAsset], list[DiagnosticItem]]:
     assets: list[ExtractedAsset] = []
     diagnostics: list[DiagnosticItem] = []
     if not zipfile.is_zipfile(source_path):
         return assets, diagnostics
-    seen_hashes: set[str] = set()
+    hash_map = seen_hashes if seen_hashes is not None else {}
     try:
         with zipfile.ZipFile(source_path, "r") as zf:
             counter = 0
@@ -152,17 +153,18 @@ def _extract_ooxml_media(
                 if not data or len(data) < 64:
                     continue
                 digest = hashlib.sha256(data).hexdigest()
-                if digest in seen_hashes:
+                if digest in hash_map:
                     continue
-                seen_hashes.add(digest)
                 counter += 1
                 basename = Path(info.filename).name
                 media_type = mimetypes.guess_type(basename)[0] or "application/octet-stream"
                 asset_id = f"office_img_{counter:03d}"
+                filename = f"{asset_id}_{basename}"
+                hash_map[digest] = filename
                 assets.append(
                     _persist_asset(
                         asset_id,
-                        f"{asset_id}_{basename}",
+                        filename,
                         media_type,
                         data,
                         output_dir=output_dir,
@@ -188,9 +190,11 @@ def _extract_markdown_data_uris(
     *,
     output_dir: Path | None,
     start_index: int = 0,
+    seen_hashes: dict[str, str] | None = None,
 ) -> tuple[str, list[ExtractedAsset]]:
     assets: list[ExtractedAsset] = []
     counter = start_index
+    hash_map = seen_hashes if seen_hashes is not None else {}
 
     def _replace(match: re.Match[str]) -> str:
         nonlocal counter
@@ -201,10 +205,14 @@ def _extract_markdown_data_uris(
                 return match.group(0)
         except Exception:
             return "[嵌入图片解码失败]"
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in hash_map:
+            return f"![{alt}]({hash_map[digest]})"
         counter += 1
         ext_clean = {"svg+xml": "svg", "jpeg": "jpg"}.get(ext, ext)
         asset_id = f"img_{counter:03d}"
         filename = f"{asset_id}.{ext_clean}"
+        hash_map[digest] = filename
         assets.append(
             _persist_asset(
                 asset_id,
@@ -464,7 +472,7 @@ class BuiltinLightParser:
             layout_mode = LayoutMode.FIXED_LAYOUT
 
         markdown = "\n\n---\n\n".join(page.markdown for page in pages if page.markdown.strip())
-        return ParsedDocument(
+        parsed = ParsedDocument(
             markdown=markdown,
             pages=tuple(pages),
             assets=tuple(assets),
@@ -473,6 +481,14 @@ class BuiltinLightParser:
             diagnostics=tuple(diagnostics),
             metadata={"page_count": len(pages), "source_extension": ".pdf"},
         )
+        from ultrakb.parsing.cleaner import clean_parsed_document
+
+        parsed = clean_parsed_document(parsed, target_path=path)
+        if options.enable_ocr or bool(options.extra.get("ocr_images")):
+            from ultrakb.parsing.image_ocr import annotate_document_images
+
+            parsed = annotate_document_images(parsed)
+        return parsed
 
     def _parse_office(self, path: Path, *, options: ParseOptions) -> ParsedDocument:
         from ultrakb.parsing.mhtml_doc import is_mhtml_or_html_doc, parse_mhtml_or_html_doc
@@ -549,8 +565,13 @@ class BuiltinLightParser:
                         path, ext, "", assets, diagnostics, LayoutMode.RETAINED_ONLY
                     )
 
+        seen_media_hashes: dict[str, str] = {}
         if options.extract_assets and ext in {".docx", ".pptx"}:
-            zip_assets, zip_diags = _extract_ooxml_media(path, output_dir=options.asset_output_dir)
+            zip_assets, zip_diags = _extract_ooxml_media(
+                path,
+                output_dir=options.asset_output_dir,
+                seen_hashes=seen_media_hashes,
+            )
             assets.extend(zip_assets)
             diagnostics.extend(zip_diags)
 
@@ -567,6 +588,7 @@ class BuiltinLightParser:
                     markdown,
                     output_dir=options.asset_output_dir,
                     start_index=len(assets),
+                    seen_hashes=seen_media_hashes,
                 )
                 assets.extend(uri_assets)
         except Exception as exc:
@@ -588,7 +610,9 @@ class BuiltinLightParser:
             )
             layout_mode = LayoutMode.RETAINED_ONLY
 
-        return self._finalize_office(path, ext, markdown, assets, diagnostics, layout_mode)
+        return self._finalize_office(
+            path, ext, markdown, assets, diagnostics, layout_mode, options=options
+        )
 
     def _finalize_office(
         self,
@@ -600,16 +624,24 @@ class BuiltinLightParser:
         layout_mode: LayoutMode,
         *,
         extra_meta: dict[str, Any] | None = None,
+        options: ParseOptions | None = None,
     ) -> ParsedDocument:
+        from ultrakb.parsing.cleaner import clean_markdown_text
+
+        clean_meta: dict[str, Any] = {}
+        if markdown:
+            markdown, clean_stats = clean_markdown_text(markdown)
+            clean_meta["cleaning"] = clean_stats.to_dict()
+
         pages: tuple[ParsedPage, ...] = ()
-        metadata: dict[str, Any] = {"source_extension": ext, **(extra_meta or {})}
+        metadata: dict[str, Any] = {"source_extension": ext, **(extra_meta or {}), **clean_meta}
         if markdown and len(markdown) > LONG_MARKDOWN_CHUNK_THRESHOLD:
             pages, page_titles = build_logical_pages(markdown)
             if pages:
                 metadata["page_titles"] = list(page_titles)
                 metadata["page_count"] = len(pages)
 
-        return ParsedDocument(
+        parsed = ParsedDocument(
             markdown=markdown,
             pages=pages,
             assets=tuple(assets),
@@ -618,6 +650,11 @@ class BuiltinLightParser:
             diagnostics=tuple(diagnostics),
             metadata=metadata,
         )
+        if options is not None and (options.enable_ocr or bool(options.extra.get("ocr_images"))):
+            from ultrakb.parsing.image_ocr import annotate_document_images
+
+            parsed = annotate_document_images(parsed)
+        return parsed
 
     def _parse_html(self, path: Path, *, options: ParseOptions) -> ParsedDocument:
         strict = options.validation_mode is ValidationMode.STRICT

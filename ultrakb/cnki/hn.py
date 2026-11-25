@@ -61,7 +61,10 @@ def _normalize_hn_text(text: str) -> str:
                 compact.append("")
         else:
             compact.append(line)
-    return "\n".join(compact).strip()
+    from ultrakb.parsing.cleaner import clean_markdown_text
+
+    cleaned, _ = clean_markdown_text("\n".join(compact).strip())
+    return cleaned
 
 
 def decode_hn_compresstext(raw: bytes) -> str:

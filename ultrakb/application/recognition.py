@@ -235,7 +235,24 @@ def import_recognized_pdf(
         try:
             adapter = LocalOCR()
         except LocalOcrUnavailable:
-            adapter = None
+            from ultrakb.recognition.rapidocr_bridge import (
+                RapidOcrRecognitionAdapter,
+                is_rapidocr_installed,
+            )
+
+            adapter = RapidOcrRecognitionAdapter() if is_rapidocr_installed() else None
+    if (
+        adapter is None
+        and context.recognition_permission == "allowed"
+        and context.snapshot.values()["effective"].get("parser_provider") == "rapidocr_local"
+    ):
+        from ultrakb.recognition.rapidocr_bridge import (
+            RapidOcrRecognitionAdapter,
+            is_rapidocr_installed,
+        )
+
+        if is_rapidocr_installed():
+            adapter = RapidOcrRecognitionAdapter()
     if action == "reparse_local":
         adapter = None
     if action == "collect_assets" and settings.route != "cloud_full":

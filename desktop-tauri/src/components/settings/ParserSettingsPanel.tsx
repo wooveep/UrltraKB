@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, FileStack, Globe, HardDrive, Radar } from "lucide-react";
+import { Check, ChevronDown, FileStack, Globe, HardDrive, Radar } from "lucide-react";
 import type { ParserProviderStatus } from "../../api/types";
 import { Badge, Button, Card, CardHeader, type BadgeTone } from "../ui";
 
@@ -122,18 +122,22 @@ export interface ParserSettingsPanelProps {
   parsers: ParserProviderStatus[];
   activeProvider: string;
   probingParserId: string | null;
+  activatingParserId?: string | null;
   parserEndpoints: Record<string, string>;
   onEndpointChange: (providerId: string, url: string) => void;
   onProbeParser: (providerId: string) => void;
+  onSelectActiveProvider?: (providerId: string) => void;
 }
 
 export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
   parsers,
   activeProvider,
   probingParserId,
+  activatingParserId = null,
   parserEndpoints,
   onEndpointChange,
   onProbeParser,
+  onSelectActiveProvider,
 }) => {
   return (
     <Card padding="lg" className="space-y-4">
@@ -218,15 +222,30 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
                     <span className="text-[0.8125rem] text-[var(--text-muted)]">免配置即用</span>
                   )}
 
-                  <Button
-                    variant="subtle"
-                    size="xs"
-                    loading={probingParserId === p.provider_id}
-                    icon={<Radar className="h-3.5 w-3.5" aria-hidden="true" />}
-                    onClick={() => onProbeParser(p.provider_id)}
-                  >
-                    探活测试
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {onSelectActiveProvider && (
+                      <Button
+                        variant={isActive ? "primary" : "secondary"}
+                        size="xs"
+                        disabled={isActive}
+                        loading={activatingParserId === p.provider_id}
+                        icon={isActive ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : undefined}
+                        onClick={() => onSelectActiveProvider(p.provider_id)}
+                      >
+                        {isActive ? "当前首选" : "设为首选"}
+                      </Button>
+                    )}
+
+                    <Button
+                      variant="subtle"
+                      size="xs"
+                      loading={probingParserId === p.provider_id}
+                      icon={<Radar className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onClick={() => onProbeParser(p.provider_id)}
+                    >
+                      探活测试
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>

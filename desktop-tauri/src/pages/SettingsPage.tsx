@@ -33,6 +33,7 @@ export const SettingsPage: React.FC = () => {
 
   const [saving, setSaving] = useState(false);
   const [probingParserId, setProbingParserId] = useState<string | null>(null);
+  const [activatingParserId, setActivatingParserId] = useState<string | null>(null);
   const [parserEndpoints, setParserEndpoints] = useState<Record<string, string>>({});
 
   const globalQuery = useQuery({
@@ -132,6 +133,22 @@ export const SettingsPage: React.FC = () => {
   const handleSaveValidationOrParserConfig = async () => {
     setSaving(true);
     try {
+      if (section === "parsers") {
+        const providersPayload: Record<string, Record<string, unknown>> = {};
+        for (const [pid, endpoint] of Object.entries(parserEndpoints)) {
+          if (endpoint.trim()) {
+            providersPayload[pid] = { enabled: true, endpoint: endpoint.trim() };
+          }
+        }
+        await apiClient.updateParserProviders({
+          kb: scope === "kb" ? activeKb : undefined,
+          parser_provider: parsersQuery.data?.active_provider || "builtin_light",
+          providers: Object.keys(providersPayload).length > 0 ? providersPayload : undefined,
+        });
+        await queryClient.invalidateQueries({ queryKey: ["parsers"] });
+        pushToast({ title: "解析器配置已保存", tone: "success" });
+        return;
+      }
       await apiClient.updateValidationSettings({
         kb: scope === "kb" ? activeKb : undefined,
         mode: validationMode,
@@ -149,6 +166,28 @@ export const SettingsPage: React.FC = () => {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSelectActiveParser = async (providerId: string) => {
+    setActivatingParserId(providerId);
+    try {
+      const endpoint = parserEndpoints[providerId]?.trim();
+      await apiClient.updateParserProviders({
+        kb: scope === "kb" ? activeKb : undefined,
+        parser_provider: providerId,
+        providers: endpoint ? { [providerId]: { enabled: true, endpoint } } : undefined,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["parsers"] });
+      pushToast({ title: `已将「${providerId}」设为首选解析器`, tone: "success" });
+    } catch (err) {
+      pushToast({
+        title: "切换首选解析器失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setActivatingParserId(null);
     }
   };
 
@@ -308,11 +347,13 @@ export const SettingsPage: React.FC = () => {
                 parsers={parsers}
                 activeProvider={parsersQuery.data?.active_provider || "builtin_light"}
                 probingParserId={probingParserId}
+                activatingParserId={activatingParserId}
                 parserEndpoints={parserEndpoints}
                 onEndpointChange={(pid, url) =>
                   setParserEndpoints((prev) => ({ ...prev, [pid]: url }))
                 }
                 onProbeParser={(pid) => void handleProbeParser(pid)}
+                onSelectActiveProvider={(pid) => void handleSelectActiveParser(pid)}
               />
             )}
 

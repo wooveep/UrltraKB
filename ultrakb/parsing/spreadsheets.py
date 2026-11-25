@@ -1,7 +1,8 @@
 """Merged-cell-aware native spreadsheet parser for `.xlsx` (openpyxl) and `.xls` (xlrd).
 
 Replaces noisy ``pandas.read_excel`` / ``markitdown`` output (``Unnamed: N``, ``NaN``,
-broken merged cells) with clean, trimmed GitHub-Flavored Markdown tables per worksheet.
+broken merged cells) with clean block-segmented Markdown tables and key-value form
+sections per worksheet.
 """
 
 from __future__ import annotations
@@ -45,9 +46,9 @@ def _format_cell_value(value: Any, *, datemode: int | None = None, ctype: int | 
     return " ".join(part.strip() for part in text.splitlines() if part.strip())
 
 
-def _trim_grid(grid: list[list[str]]) -> list[list[str]]:
-    """Drop completely empty rows and completely empty columns."""
-    non_empty_rows = [row for row in grid if any(cell for cell in row)]
+def _trim_block(rows: list[list[str]]) -> list[list[str]]:
+    """Drop completely empty rows and completely empty columns inside a single block."""
+    non_empty_rows = [row for row in rows if any(cell for cell in row)]
     if not non_empty_rows:
         return []
     max_cols = max(len(row) for row in non_empty_rows)
@@ -58,46 +59,127 @@ def _trim_grid(grid: list[list[str]]) -> list[list[str]]:
     return [[row[c] for c in keep_cols] for row in padded]
 
 
+def _split_blocks_by_blank_rows(grid: list[list[str]]) -> list[list[list[str]]]:
+    """Split a worksheet grid by completely empty rows into independent logical blocks."""
+    blocks: list[list[list[str]]] = []
+    current: list[list[str]] = []
+    for row in grid:
+        if any(cell for cell in row):
+            current.append(row)
+        elif current:
+            trimmed = _trim_block(current)
+            if trimmed:
+                blocks.append(trimmed)
+            current = []
+    if current:
+        trimmed = _trim_block(current)
+        if trimmed:
+            blocks.append(trimmed)
+    return blocks
+
+
 def _escape_md_cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
 
-def _grid_to_markdown(sheet_name: str, raw_grid: list[list[str]]) -> str:
-    grid = _trim_grid(raw_grid)
-    if not grid:
-        return ""
+def _is_banner_row(row: list[str]) -> str | None:
+    distinct = {cell for cell in row if cell}
+    if len(distinct) == 1 and len(row) >= 2:
+        return next(iter(distinct))
+    return None
 
-    # Detect single-banner title rows (e.g., all non-empty cells identical across merged title row)
-    # placed above the real multi-column table header.
+
+def _is_sparse_form_block(rows: list[list[str]]) -> bool:
+    """Detect form-like key/value sheets (e.g. approval headers, project summary forms)."""
+    if len(rows) < 2:
+        return False
+    width = len(rows[0])
+    if width < 4:
+        return False
+    # If the first row has >= 40% empty cells (typical of shifted form metadata like
+    # "| | | | 填写人 | 张三 | 填写日期 | 2020/04/25 |"), treat as sparse key-value form.
+    first_empty_ratio = sum(1 for cell in rows[0] if not cell) / width
+    if first_empty_ratio >= 0.4:
+        return True
+    # Also detect sheets with section divider rows (1 non-empty cell) interleaved with short KV rows
+    section_rows = sum(1 for r in rows if len({c for c in r if c}) == 1)
+    total_cells = len(rows) * width
+    empty_cells = sum(1 for r in rows for c in r if not c)
+    return section_rows >= 2 and (empty_cells / total_cells) >= 0.45
+
+
+def _render_form_block(rows: list[list[str]]) -> str:
+    """Render a sparse enterprise form block as clean section headings and key-value bullets."""
+    lines: list[str] = []
+    for row in rows:
+        non_empty = [cell for cell in row if cell]
+        if not non_empty:
+            continue
+        distinct = list(dict.fromkeys(non_empty))
+        if len(distinct) == 1:
+            lines.append(f"\n### {distinct[0]}\n")
+            continue
+        if len(non_empty) % 2 == 0 and all(
+            len(non_empty[i]) <= 24 for i in range(0, len(non_empty), 2)
+        ):
+            pairs = [f"**{non_empty[i]}**：{non_empty[i + 1]}" for i in range(0, len(non_empty), 2)]
+            lines.append("- " + " ｜ ".join(pairs))
+        else:
+            lines.append("- " + " ｜ ".join(non_empty))
+    return "\n".join(lines).strip()
+
+
+def _render_table_block(rows: list[list[str]], *, sheet_name: str) -> str:
     preamble: list[str] = []
-    while len(grid) > 1:
-        distinct = {cell for cell in grid[0] if cell}
-        if len(distinct) == 1 and len(grid[0]) >= 2:
-            title_text = next(iter(distinct))
-            if title_text != sheet_name:
-                preamble.append(f"**{title_text}**")
-            grid = grid[1:]
+    work = list(rows)
+    while len(work) > 1:
+        banner = _is_banner_row(work[0])
+        if banner is not None:
+            if banner != sheet_name:
+                preamble.append(f"**{banner}**")
+            work = work[1:]
         else:
             break
 
-    header = grid[0]
-    body = grid[1:]
+    if len(work) == 1:
+        distinct = list(dict.fromkeys(cell for cell in work[0] if cell))
+        if len(distinct) == 1:
+            return f"**{distinct[0]}**" if distinct[0] != sheet_name else ""
+        return " ｜ ".join(distinct)
+
+    if _is_sparse_form_block(work):
+        body = _render_form_block(work)
+        return "\n\n".join([*preamble, body]) if preamble else body
+
+    header = work[0]
+    body_rows = work[1:]
     col_count = len(header)
     header_cells = [
         _escape_md_cell(cell) if cell else f"列{idx + 1}" for idx, cell in enumerate(header)
     ]
 
-    lines = [f"## {sheet_name}"]
+    lines: list[str] = []
     if preamble:
-        lines.append("")
         lines.extend(preamble)
-    lines.append("")
+        lines.append("")
     lines.append("| " + " | ".join(header_cells) + " |")
     lines.append("| " + " | ".join(["---"] * col_count) + " |")
-    for row in body:
+    for row in body_rows:
         cells = [_escape_md_cell(row[c] if c < len(row) else "") for c in range(col_count)]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
+
+
+def _grid_to_markdown(sheet_name: str, raw_grid: list[list[str]]) -> str:
+    blocks = _split_blocks_by_blank_rows(raw_grid)
+    if not blocks:
+        return ""
+    rendered = [
+        part for block in blocks if (part := _render_table_block(block, sheet_name=sheet_name))
+    ]
+    if not rendered:
+        return ""
+    return f"## {sheet_name}\n\n" + "\n\n".join(rendered)
 
 
 def _read_xlsx_sheets(path: Path) -> list[tuple[str, list[list[str]]]]:
@@ -168,7 +250,7 @@ def _read_xls_sheets(path: Path) -> list[tuple[str, list[list[str]]]]:
 
 
 def parse_spreadsheet(path: Path) -> tuple[str, list[DiagnosticItem]]:
-    """Parse ``.xlsx`` or ``.xls`` into merged-cell-preserving Markdown tables."""
+    """Parse ``.xlsx`` or ``.xls`` into merged-cell-preserving Markdown tables and forms."""
     ext = path.suffix.lower()
     if ext == ".xlsx":
         sheets = _read_xlsx_sheets(path)

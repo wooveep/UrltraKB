@@ -227,3 +227,180 @@ def test_builtin_light_pdf_preserves_tables_and_slide_deck_passes_recognition(tm
     parsed = BuiltinLightParser().parse(slide_pdf, options=ParseOptions())
     # Identical slide background image across 4 slides is deduplicated to 1 asset
     assert len(parsed.assets) == 1
+
+
+def test_mhtml_magic_byte_sniffing_extracts_octet_stream_confluence_screenshots(tmp_path: Path):
+    png_1x1 = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    img_bytes = png_1x1 + b"\x00" * 32
+    mhtml = (
+        "Date: Tue, 23 Aug 2022 16:30:05 +0800 (CST)\r\n"
+        "Subject: Exported From Confluence\r\n"
+        "MIME-Version: 1.0\r\n"
+        'Content-Type: multipart/related; boundary="----=_Part_2"\r\n'
+        "\r\n"
+        "------=_Part_2\r\n"
+        "Content-Type: text/html; charset=UTF-8\r\n\r\n"
+        '<html><body><h1>SystemdCgroup</h1><img src="f4cf35ce0c001656"/></body></html>\r\n'
+        "------=_Part_2\r\n"
+        "Content-Type: application/octet-stream\r\n"
+        "Content-Transfer-Encoding: base64\r\n"
+        "Content-Location: file:///C:/f4cf35ce0c001656\r\n\r\n"
+        + base64.b64encode(img_bytes).decode("ascii")
+        + "\r\n------=_Part_2--\r\n"
+    )
+    doc_path = tmp_path / "systemd.doc"
+    doc_path.write_text(mhtml, encoding="utf-8")
+
+    parsed = parse_mhtml_or_html_doc(doc_path, options=ParseOptions())
+    assert len(parsed.assets) == 1
+    assert parsed.assets[0].media_type == "image/png"
+    assert parsed.assets[0].filename == "mhtml_img_001.png"
+    assert "mhtml_img_001.png" in parsed.markdown
+
+
+def test_post_parse_cleaner_strips_headers_footers_toc_dots_and_merges_cjk_wraps():
+    from ultrakb.parsing.cleaner import clean_pages_markdown
+
+    pages = [
+        (
+            "CNware WinStack 最佳实践\n第 1 页\n\n"
+            "# 目录\n1.1 集群规划............... 5\n\n©云宏信息科技"
+        ),
+        (
+            "CNware WinStack 最佳实践\n第 2 页\n\n"
+            "随着云计算的高速发展，各种网络\n应用层出不穷，系统稳定性越来越\n重要。\n\n"
+            "```bash\necho keep\n  indented\n```\n\n©云宏信息科技"
+        ),
+        (
+            "CNware WinStack 最佳实践\n第 3 页\n\n"
+            "<table>\n<tr><td>A</td><td>B</td></tr>\n</table>\n\n©云宏信息科技"
+        ),
+        "CNware WinStack 最佳实践\n第 4 页\n\n总结与建议内容。\n\n©云宏信息科技",
+    ]
+    cleaned, stats = clean_pages_markdown(pages)
+    assert stats.headers_footers_removed >= 8
+    assert stats.toc_dots_compressed == 1
+    assert stats.soft_wraps_merged >= 2
+    assert "云宏信息科技" not in "\n".join(cleaned)
+    assert "1.1 集群规划 — 5" in cleaned[0]
+    assert "随着云计算的高速发展，各种网络应用层出不穷，系统稳定性越来越重要。" in cleaned[1]
+    assert "```bash\necho keep\n  indented\n```" in cleaned[1]
+    assert "<table>\n<tr><td>A</td><td>B</td></tr>\n</table>" in cleaned[2]
+
+
+def test_spreadsheet_sparse_form_renders_key_value_sections_without_placeholder_columns(
+    tmp_path: Path,
+):
+    xlsx = tmp_path / "form.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "项目汇总"
+    ws.cell(1, 2, "项目数据汇总表")
+    ws.merge_cells("B1:H1")
+    ws.cell(3, 5, "填写人")
+    ws.cell(3, 6, "张三")
+    ws.cell(3, 7, "填写日期")
+    ws.cell(3, 8, "2024-05-01")
+    ws.cell(4, 2, "项目基本信息")
+    ws.cell(5, 2, "项目名称")
+    ws.cell(5, 3, "数仓升级")
+    ws.cell(5, 4, "团队人数")
+    ws.cell(5, 5, 10)
+    wb.save(xlsx)
+
+    md, _ = parse_spreadsheet(xlsx)
+    assert "| 列1 |" not in md
+    assert "**填写人**：张三" in md
+    assert "### 项目基本信息" in md
+    assert "**项目名称**：数仓升级" in md
+
+
+def test_image_ocr_annotation_and_rapidocr_recognition_bridge(tmp_path: Path):
+    from ultrakb.parsing.contracts import ExtractedAsset, LayoutMode, ParsedDocument, ParsedPage
+    from ultrakb.parsing.image_ocr import annotate_document_images
+    from ultrakb.recognition.models import RecognitionSettings
+    from ultrakb.recognition.rapidocr_bridge import RapidOcrRecognitionAdapter
+
+    # 1. Image OCR annotation skips tiny icons and annotates diagrams with text
+    big_pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 240, 160), False)
+    big_pix.clear_with(255)
+    big_png = big_pix.tobytes("png")
+    tiny_pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 24, 24), False)
+    tiny_pix.clear_with(200)
+    tiny_png = tiny_pix.tobytes("png")
+
+    doc = ParsedDocument(
+        markdown="架构如下：\n\n![arch](diagram.png)\n\n![icon](tiny.png)",
+        pages=(
+            ParsedPage(
+                page_number=1,
+                markdown="架构如下：\n\n![arch](diagram.png)\n\n![icon](tiny.png)",
+                text="架构如下：",
+            ),
+        ),
+        assets=(
+            ExtractedAsset(
+                asset_id="a1",
+                media_type="image/png",
+                filename="diagram.png",
+                sha256="1" * 64,
+                data=big_png,
+                width=240,
+                height=160,
+            ),
+            ExtractedAsset(
+                asset_id="a2",
+                media_type="image/png",
+                filename="tiny.png",
+                sha256="2" * 64,
+                data=tiny_png,
+                width=24,
+                height=24,
+            ),
+        ),
+        layout_mode=LayoutMode.FIXED_LAYOUT,
+        provider_id="builtin_light",
+    )
+    annotated = annotate_document_images(
+        doc,
+        ocr_fn=lambda _raw: ["管理网段 10.0.1.0/24", "存储网段 10.0.2.0/24"],
+    )
+    assert annotated.metadata["image_ocr_annotated"] == 1
+    assert "> [图示文字] 管理网段 10.0.1.0/24 存储网段 10.0.2.0/24" in annotated.markdown
+    assert annotated.pages[0].markdown.count("[图示文字]") == 1
+
+    # 2. RapidOcrRecognitionAdapter plugs directly into prepare_pdf() for scanned PDFs
+    scan_pdf = tmp_path / "scan_only.pdf"
+    scan_img = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 300, 400), False)
+    scan_img.clear_with(245)
+    scan_img.set_pixel(100, 100, (10, 10, 10))
+    with pymupdf.open() as pdf:
+        pg = pdf.new_page(width=595, height=842)
+        pg.insert_image(pg.rect, stream=scan_img.tobytes("png"))
+        pdf.save(scan_pdf)
+
+    root = tmp_path / "scan_kb"
+    identity = create_database(root)
+    rev = CatalogStore(root, identity).admit(scan_pdf, source_key="scan_only")
+    fake_adapter = RapidOcrRecognitionAdapter(
+        engine_factory=lambda: (
+            lambda _pixels: (
+                [[None, "系统配置建议：主备管理节点分离部署。", 0.98]],
+                [0.05],
+            )
+        )
+    )
+    res = prepare_pdf(
+        root,
+        identity,
+        rev.revision_id,
+        operation_id="rapidocr-bridge-test",
+        settings=RecognitionSettings(ocr="auto"),
+        ocr=fake_adapter,
+    )
+    frozen = read_result(root, identity, res.request_id)
+    assert frozen.classification == "scan_only"
+    assert frozen.gate == "ready"
+    assert any("主备管理节点分离部署" in ev.text for ev in frozen.evidence)

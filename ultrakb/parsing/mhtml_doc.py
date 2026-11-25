@@ -16,6 +16,21 @@ _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _ZIP_MAGIC = b"PK\x03\x04"
 
 
+def _sniff_image_media_type(payload: bytes) -> tuple[str, str] | None:
+    """Detect embedded image type by file magic bytes even when MIME is octet-stream."""
+    if payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", ".png"
+    if payload.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", ".jpg"
+    if payload.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif", ".gif"
+    if len(payload) >= 12 and payload[:4] == b"RIFF" and payload[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    if payload.startswith(b"BM") and len(payload) >= 54:
+        return "image/bmp", ".bmp"
+    return None
+
+
 def is_mhtml_or_html_doc(path: Path) -> bool:
     """Return True if a ``.doc`` file is actually MHTML or HTML text rather than binary OLE2."""
     try:
@@ -35,7 +50,7 @@ def is_mhtml_or_html_doc(path: Path) -> bool:
 def _save_asset(
     asset_id: str,
     filename: str,
-    mime_type: str,
+    media_type: str,
     raw: bytes,
     *,
     output_dir: Path | None,
@@ -51,7 +66,7 @@ def _save_asset(
     return ExtractedAsset(
         asset_id=asset_id,
         filename=filename,
-        media_type=mime_type,
+        media_type=media_type,
         sha256=digest,
         storage_path=storage_path,
         data=data,
@@ -81,34 +96,49 @@ def _extract_mhtml_parts(
                     html_parts.append(payload.decode(charset, errors="replace"))
                 except LookupError:
                     html_parts.append(payload.decode("utf-8", errors="replace"))
-        elif extract_assets and ctype.startswith("image/"):
-            payload = part.get_payload(decode=True)
-            if not isinstance(payload, bytes) or len(payload) < 64:
-                continue
-            digest = hashlib.sha256(payload).hexdigest()
-            if digest in seen_hashes:
-                filename = seen_hashes[digest]
-            else:
-                img_counter += 1
-                ext = mimetypes.guess_extension(ctype) or ".png"
-                if ext == ".jpe":
-                    ext = ".jpg"
-                asset_id = f"mhtml_img_{img_counter:03d}"
-                filename = f"{asset_id}{ext}"
-                seen_hashes[digest] = filename
-                assets.append(
-                    _save_asset(asset_id, filename, ctype, payload, output_dir=output_dir)
-                )
+            continue
 
-            for key in (part.get("Content-Location"), part.get("Content-ID"), part.get_filename()):
-                if not key:
-                    continue
-                cleaned = str(key).strip().strip("<>")
-                url_to_file[cleaned] = filename
-                url_to_file[f"cid:{cleaned}"] = filename
-                basename = Path(unquote(cleaned)).name
-                if basename:
-                    url_to_file[basename] = filename
+        if not extract_assets or part.is_multipart():
+            continue
+
+        payload = part.get_payload(decode=True)
+        if not isinstance(payload, bytes) or len(payload) < 64:
+            continue
+
+        sniffed = _sniff_image_media_type(payload)
+        if ctype.startswith("image/"):
+            media_type = sniffed[0] if sniffed else ctype
+            ext = sniffed[1] if sniffed else (mimetypes.guess_extension(ctype) or ".png")
+        elif sniffed is not None:
+            # Confluence MHTML commonly labels embedded PNG/JPEG parts as application/octet-stream.
+            media_type, ext = sniffed
+        else:
+            continue
+
+        if ext == ".jpe":
+            ext = ".jpg"
+
+        digest = hashlib.sha256(payload).hexdigest()
+        if digest in seen_hashes:
+            filename = seen_hashes[digest]
+        else:
+            img_counter += 1
+            asset_id = f"mhtml_img_{img_counter:03d}"
+            filename = f"{asset_id}{ext}"
+            seen_hashes[digest] = filename
+            assets.append(
+                _save_asset(asset_id, filename, media_type, payload, output_dir=output_dir)
+            )
+
+        for key in (part.get("Content-Location"), part.get("Content-ID"), part.get_filename()):
+            if not key:
+                continue
+            cleaned = str(key).strip().strip("<>")
+            url_to_file[cleaned] = filename
+            url_to_file[f"cid:{cleaned}"] = filename
+            basename = Path(unquote(cleaned).replace("\\", "/")).name
+            if basename:
+                url_to_file[basename] = filename
 
     return "\n".join(html_parts), assets, url_to_file
 
@@ -148,7 +178,7 @@ def parse_mhtml_or_html_doc(path: Path, *, options: ParseOptions) -> ParsedDocum
             mapped = (
                 url_to_file.get(cleaned)
                 or url_to_file.get(unquote(cleaned))
-                or url_to_file.get(Path(unquote(cleaned)).name)
+                or url_to_file.get(Path(unquote(cleaned).replace("\\", "/")).name)
             )
             if mapped:
                 img["src"] = mapped

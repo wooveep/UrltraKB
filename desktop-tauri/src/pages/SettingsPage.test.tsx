@@ -199,8 +199,26 @@ describe("SettingsPage (DeepSeek-Harness-Inspired Model Provider Flow)", () => {
     expect(screen.getByText("智能容错")).toBeInTheDocument();
     expect(screen.getByText("严格审计")).toBeInTheDocument();
 
+    const updateParserSpy = vi.spyOn(apiClient, "updateParserProviders").mockResolvedValue({
+      kb: "ai-papers",
+      active_provider: "docling_local",
+      providers: [],
+    });
+
     await user.click(screen.getByRole("button", { name: /文档解析器/ }));
     expect(screen.getByText(/内置轻量解析器/)).toBeInTheDocument();
+    expect(screen.getByText(/本地 Docling/)).toBeInTheDocument();
+    expect(screen.getByText(/本地 RapidOCR/)).toBeInTheDocument();
+
+    // Clicking "设为首选" on local Docling persists the active parser provider
+    const activateBtns = screen.getAllByRole("button", { name: "设为首选" });
+    await user.click(activateBtns[1]);
+    expect(updateParserSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kb: "ai-papers",
+        parser_provider: "docling_local",
+      }),
+    );
 
     await user.click(screen.getByRole("button", { name: /知识库与外观/ }));
     await user.click(screen.getByRole("button", { name: /深邃午夜蓝/ }));
