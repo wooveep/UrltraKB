@@ -77,6 +77,10 @@ def prepare_document_index(base, target, processing, baseline, context, bundle, 
             "endpoint": runtime.executor.bindings.credentials().base_url,
             "model_table": public["model_table"],
             "generation": public["role_generation"].get("document_index", {}),
+            "index_reasoning_effort": runtime.default_reasoning_effort,
+            "outline_strategy": (
+                "verified-pdf-outline-v1" if processing.source_kind == "pages" else None
+            ),
             "options": options.model_dump(exclude={"llm_params", "max_concurrency"}),
         }
     )
@@ -102,6 +106,26 @@ def prepare_document_index(base, target, processing, baseline, context, bundle, 
         parsed = _physical_pages(
             baseline.directory / f"sources/{target.doc_name}.json", target.doc_name, selected_model
         )
+        if not (parsed.metadata or {}).get("notes_policy"):
+            from ultrakb.pdf_outline import extract_verified_pdf_outline
+            from ultrakb.storage.catalog_store import CatalogStore
+
+            try:
+                raw_original = CatalogStore(base.root, base.identity).read_original(
+                    target.source_revision_id
+                )
+            except Exception:
+                raw_original = b""
+            outline = extract_verified_pdf_outline(
+                raw_original,
+                [node.content for node in parsed.nodes],
+            )
+            if outline is not None:
+                parsed.metadata = {
+                    **(parsed.metadata or {}),
+                    "pdf_outline": outline,
+                    "outline_fast_path": True,
+                }
     execution = context.storage_execution
     runtime.checkpoints = StoredIndexStages(
         CompileCheckpointStore(base.root, base.identity).for_work(
@@ -115,10 +139,13 @@ def prepare_document_index(base, target, processing, baseline, context, bundle, 
         runtime.executor.budget.preserve("compile", runtime.executor.policy.compile_reserve_calls)
     context.check_stop()
     document = build_index(parsed, model=selected_model, opt=options)
+    stored_metadata = {
+        key: value for key, value in (parsed.metadata or {}).items() if key != "pdf_outline"
+    }
     document.update(
         doc_id=uuid5(NAMESPACE_URL, fingerprint).hex,
         metadata={
-            **(parsed.metadata or {}),
+            **stored_metadata,
             "content_policy": INDEX_CONTENT_POLICY,
             "source_kind": processing.source_kind,
             "processing_revision_id": target.unit_revision_id,

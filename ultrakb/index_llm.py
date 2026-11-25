@@ -11,19 +11,30 @@ from ultrakb.llm_execution import CompletionExecutor, ModelRequest
 
 
 class PageIndexLLM:
-    def __init__(self, executor: CompletionExecutor):
+    def __init__(
+        self,
+        executor: CompletionExecutor,
+        *,
+        default_reasoning_effort: str | None = None,
+    ):
         self.executor = executor
+        self.default_reasoning_effort = default_reasoning_effort
         self.checkpoints = None
         self._responses: dict[str, Future[IndexResponse]] = {}
         self._response_lock = Lock()
 
     def _request(self, messages, stage):
+        options: dict[str, object] = {"temperature": 0, "drop_params": True}
+        if self.default_reasoning_effort is not None:
+            captured = self.executor.bindings.generation_options("document_index")
+            if "reasoning_effort" not in captured:
+                options["reasoning_effort"] = self.default_reasoning_effort
         return ModelRequest(
             messages,
             operation="document_index",
             stage=stage,
             prompt_version="pageindex-content-v1",
-            generation_options={"temperature": 0, "drop_params": True},
+            generation_options=options,
         )
 
     @staticmethod

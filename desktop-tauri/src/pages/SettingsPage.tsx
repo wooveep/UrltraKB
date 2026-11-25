@@ -4,9 +4,15 @@ import { Cpu, FileStack, Palette, Save, ShieldCheck } from "lucide-react";
 import { apiClient } from "../api/client";
 import { providersApi } from "../api/providersApi";
 import type { ProviderUpsertPayload } from "../api/providerTypes";
-import type { ValidationMode } from "../api/types";
+import type { CompileProfile, IndexReasoningEffort, ValidationMode } from "../api/types";
 import { ModelSettingsPanel } from "../components/settings/ModelSettingsPanel";
 import { DEFAULT_PARSERS, ParserSettingsPanel } from "../components/settings/ParserSettingsPanel";
+import {
+  CONCURRENCY_PRESETS,
+  inferConcurrencyTier,
+  PerformanceSettingsCard,
+  type ConcurrencyTier,
+} from "../components/settings/PerformanceSettingsCard";
 import { ValidationSettingsPanel } from "../components/settings/ValidationSettingsPanel";
 import { WorkspaceAppearancePanel } from "../components/settings/WorkspaceAppearancePanel";
 import { Button, SegmentedControl } from "../components/ui";
@@ -30,6 +36,11 @@ export const SettingsPage: React.FC = () => {
   const [validationMode, setValidationMode] = useState<ValidationMode>("lenient");
   const [allowPartial, setAllowPartial] = useState(true);
   const [llmDisambig, setLlmDisambig] = useState(false);
+  const [concurrencyTier, setConcurrencyTier] = useState<ConcurrencyTier>("standard");
+  const [compileProfile, setCompileProfile] = useState<CompileProfile>("standard");
+  const [indexModel, setIndexModel] = useState("");
+  const [indexReasoningEffort, setIndexReasoningEffort] =
+    useState<IndexReasoningEffort>("default");
 
   const [saving, setSaving] = useState(false);
   const [probingParserId, setProbingParserId] = useState<string | null>(null);
@@ -69,9 +80,19 @@ export const SettingsPage: React.FC = () => {
 
   useEffect(() => {
     const cfg = scope === "kb" ? kbQuery.data : globalQuery.data;
-    if (cfg?.language) {
+    if (!cfg) return;
+    if (cfg.language) {
       setLanguage(cfg.language);
     }
+    const effectiveConc = cfg.model_policy?.concurrency ?? cfg.compile_concurrency ?? 6;
+    setConcurrencyTier(inferConcurrencyTier(effectiveConc));
+    setCompileProfile(cfg.compile_profile === "fast" ? "fast" : "standard");
+    setIndexModel(cfg.index_model ?? "");
+    setIndexReasoningEffort(
+      cfg.index_reasoning_effort === "low" || cfg.index_reasoning_effort === "none"
+        ? cfg.index_reasoning_effort
+        : "default",
+    );
   }, [scope, kbQuery.data, globalQuery.data]);
 
   useEffect(() => {
@@ -155,9 +176,28 @@ export const SettingsPage: React.FC = () => {
         allow_partial_publish: allowPartial,
         enable_llm_link_disambiguation: llmDisambig,
       });
+      const preset = CONCURRENCY_PRESETS[concurrencyTier];
+      const perfPatch = {
+        compile_profile: compileProfile,
+        compile_concurrency: preset.concurrency,
+        document_summary_concurrency: preset.summaryConcurrency,
+        index_model: indexModel.trim() ? indexModel.trim() : null,
+        index_reasoning_effort:
+          indexReasoningEffort === "default" ? null : indexReasoningEffort,
+        model_policy: { concurrency: preset.concurrency },
+      };
+      if (scope === "kb" && activeKb) {
+        await apiClient.patchKbConfig({ kb: activeKb, config: perfPatch });
+      } else {
+        await apiClient.patchGlobalConfig({ config: perfPatch });
+      }
       setPreferredValidationMode(validationMode);
       pushToast({ title: "配置已保存并立即生效", tone: "success" });
-      await queryClient.invalidateQueries({ queryKey: ["validation-policy"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["validation-policy"] }),
+        queryClient.invalidateQueries({ queryKey: ["global-config"] }),
+        queryClient.invalidateQueries({ queryKey: ["kb-config"] }),
+      ]);
     } catch (err) {
       pushToast({
         title: "保存配置失败",
@@ -328,18 +368,34 @@ export const SettingsPage: React.FC = () => {
             )}
 
             {section === "validation" && (
-              <ValidationSettingsPanel
-                validationMode={validationMode}
-                onSelectMode={(mode) => {
-                  setValidationMode(mode);
-                  setAllowPartial(mode === "lenient");
-                }}
-                allowPartial={allowPartial}
-                onAllowPartialChange={setAllowPartial}
-                llmDisambig={llmDisambig}
-                onLlmDisambigChange={setLlmDisambig}
-                policySource={policyQuery.data?.source}
-              />
+              <div className="space-y-5">
+                <ValidationSettingsPanel
+                  validationMode={validationMode}
+                  onSelectMode={(mode) => {
+                    setValidationMode(mode);
+                    setAllowPartial(mode === "lenient");
+                  }}
+                  allowPartial={allowPartial}
+                  onAllowPartialChange={setAllowPartial}
+                  llmDisambig={llmDisambig}
+                  onLlmDisambigChange={setLlmDisambig}
+                  policySource={policyQuery.data?.source}
+                />
+                <PerformanceSettingsCard
+                  concurrencyTier={concurrencyTier}
+                  onSelectConcurrencyTier={setConcurrencyTier}
+                  compileProfile={compileProfile}
+                  onSelectCompileProfile={setCompileProfile}
+                  indexModel={indexModel}
+                  onSelectIndexModel={setIndexModel}
+                  indexReasoningEffort={indexReasoningEffort}
+                  onSelectIndexReasoningEffort={setIndexReasoningEffort}
+                  providers={providersQuery.data?.providers ?? []}
+                  sourceBadge={
+                    scope === "kb" ? kbQuery.data?.sources?.compile_concurrency : undefined
+                  }
+                />
+              </div>
             )}
 
             {section === "parsers" && (

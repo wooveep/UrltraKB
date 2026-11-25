@@ -26,6 +26,12 @@ class _KbConfigWritable(BaseModel):
     """
 
     model: str | None = None
+    index_model: str | None = None
+    index_reasoning_effort: Literal["default", "low", "none"] | None = None
+    compile_profile: Literal["standard", "fast"] | None = None
+    compile_concurrency: int | None = Field(default=None, ge=1, le=16, strict=True)
+    document_summary_concurrency: int | None = Field(default=None, ge=1, le=12, strict=True)
+    model_policy: dict[str, Any] | None = None
     ocr: OcrConfig | None = None
     vision: VisionConfig | None = None
     extraction_budget: ExecutionBudget | None = None
@@ -40,6 +46,22 @@ class _KbConfigWritable(BaseModel):
     # explicit null reverts to inherited. Values are cleaned/deduped and "other"
     # is always ensured at read time (config.resolve_entity_types).
     entity_types: list[str] | None = None
+
+    @field_validator("index_model")
+    @classmethod
+    def nonempty_index_model(cls, value):
+        if value is not None and not value.strip():
+            raise ValueError("index_model must be a nonempty string")
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("model_policy")
+    @classmethod
+    def valid_model_policy(cls, value):
+        if value is not None:
+            from ultrakb.config_validation import validate_model_policy
+
+            validate_model_policy({"model_policy": value})
+        return value
 
     @field_validator("pageindex_threshold", "pdf_short_max_pages", mode="before")
     @classmethod
@@ -67,6 +89,12 @@ class GlobalConfigValues(BaseModel):
     """Raw global-layer values (null where global.yaml is silent)."""
 
     model: str | None = None
+    index_model: str | None = None
+    index_reasoning_effort: Literal["default", "low", "none"] | None = None
+    compile_profile: Literal["standard", "fast"] | None = None
+    compile_concurrency: int | None = None
+    document_summary_concurrency: int | None = None
+    model_policy: dict[str, Any] | None = None
     ocr: OcrConfig | None = None
     vision: VisionConfig | None = None
     extraction_budget: ExecutionBudget | None = None
@@ -91,6 +119,12 @@ class GlobalConfigResponse(BaseModel):
     download_remote_assets: bool = False
     capacity: dict = Field(default_factory=dict)
     model: str
+    index_model: str | None = None
+    index_reasoning_effort: Literal["default", "low", "none"] | None = None
+    compile_profile: Literal["standard", "fast"] = "standard"
+    compile_concurrency: int = 6
+    document_summary_concurrency: int = 4
+    model_policy: dict[str, Any] | None = None
     language: str
     pageindex_threshold: int
     pdf_short_max_pages: int
@@ -140,6 +174,12 @@ class KbConfigResponse(BaseModel):
     download_remote_assets: bool = False
     capacity: dict = Field(default_factory=dict)
     model: str
+    index_model: str | None = None
+    index_reasoning_effort: Literal["default", "low", "none"] | None = None
+    compile_profile: Literal["standard", "fast"] = "standard"
+    compile_concurrency: int = 6
+    document_summary_concurrency: int = 4
+    model_policy: dict[str, Any] | None = None
     language: str
     pageindex_threshold: int
     pdf_short_max_pages: int

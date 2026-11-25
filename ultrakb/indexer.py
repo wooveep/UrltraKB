@@ -65,9 +65,23 @@ def _build_index_config(
             custom_endpoint=bool(executor.bindings.credentials().base_url),
             base_url=executor.bindings.credentials().base_url,
         )
-    kwargs["llm_client"] = PageIndexLLM(executor)
+    default_reasoning_effort = config.get("index_reasoning_effort")
+    if default_reasoning_effort is None and config.get("compile_profile") == "fast":
+        default_reasoning_effort = "low"
+    if default_reasoning_effort == "default":
+        default_reasoning_effort = None
+    kwargs["llm_client"] = PageIndexLLM(
+        executor,
+        default_reasoning_effort=default_reasoning_effort,
+    )
     kwargs["require_llm_client"] = True
     concurrency = resolve_concurrency(config)
+    if concurrency is None:
+        policy_cfg = config.get("model_policy")
+        policy_conc = policy_cfg.get("concurrency") if isinstance(policy_cfg, dict) else None
+        candidate = policy_conc or config.get("compile_concurrency")
+        if type(candidate) is int and candidate > 0:
+            concurrency = candidate
     if concurrency is not None:
         if "max_concurrency" in IndexConfig.model_fields:
             kwargs["max_concurrency"] = concurrency

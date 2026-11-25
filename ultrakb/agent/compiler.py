@@ -2283,7 +2283,20 @@ async def _compile_concepts(
 
     results, entity_results = ([], [])
     if tasks or entity_tasks:
-        generated = await _generate_pages([*tasks, *entity_tasks])
+        all_tasks = [*tasks, *entity_tasks]
+        if (
+            doc_type == "pageindex"
+            and len(all_tasks) >= 4
+            and max_concurrency > 1
+            and len(known_targets) >= 150
+        ):
+            # Wave-1 prompt cache warmup only when the shared known-targets
+            # prefix is large enough to outweigh one serial round-trip.
+            first_generated = await _generate_pages(all_tasks[:1])
+            rest_generated = await _generate_pages(all_tasks[1:])
+            generated = [*first_generated, *rest_generated]
+        else:
+            generated = await _generate_pages(all_tasks)
         results, entity_results = generated[: len(tasks)], generated[len(tasks) :]
 
     from ultrakb.agent.compile_delivery import publish_compile_results
@@ -2642,7 +2655,8 @@ async def compile_long_doc(
                 generate=generate,
                 fits=fits,
                 checkpoints=checkpoints,
-                max_concurrency=config.get("document_summary_concurrency", 2),
+                max_concurrency=config.get("document_summary_concurrency")
+                or max(1, min(int(max_concurrency), 6)),
             )
         except PageResponseError as error:
             report_compile_issue(error.code, "summary")

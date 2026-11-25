@@ -1,12 +1,13 @@
 """Bound independent node work while retaining a receipt for each native location."""
 
+import asyncio
 import hashlib
 import json
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from ..config import get_llm_params
+from ..config import get_llm_params, get_max_concurrency
 from ..errors import IndexCapacityError, IndexQualityError
 from ..llm import current_client, llm_client_scope
 
@@ -361,8 +362,19 @@ async def run_node_batches(works, kind, model, fallback=None):
         await process(group[middle:])
 
     size = _BATCH_SIZE.get()
-    for offset in range(0, len(pending), size):
-        await process(pending[offset : offset + size])
+    batches = [pending[offset : offset + size] for offset in range(0, len(pending), size)]
+    concurrency = max(1, get_max_concurrency())
+    if len(batches) <= 1 or concurrency == 1 or size == 1:
+        for batch in batches:
+            await process(batch)
+    else:
+        batch_sem = asyncio.Semaphore(concurrency)
+
+        async def _run_batch(batch):
+            async with batch_sem:
+                await process(batch)
+
+        await asyncio.gather(*(_run_batch(batch) for batch in batches))
     return [results[work.id] for work in works]
 
 

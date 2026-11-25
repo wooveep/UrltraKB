@@ -70,13 +70,29 @@ def validate_runtime_config(config: dict[str, Any], *, allow_inherited: bool = F
             ModelCapacity.model_validate(config["model_capacity"])
         except ValueError:
             raise ValueError("Configuration field 'model_capacity' is invalid") from None
+    profile = config.get("compile_profile")
+    if profile is not None and profile not in ("standard", "fast"):
+        raise ValueError("Configuration field 'compile_profile' must be 'standard' or 'fast'")
+    effort = config.get("index_reasoning_effort")
+    if effort is not None and effort not in ("default", "low", "none"):
+        raise ValueError(
+            "Configuration field 'index_reasoning_effort' must be 'default', 'low', or 'none'"
+        )
+    cc = config.get("compile_concurrency")
+    if cc is not None and (type(cc) is not int or not 1 <= cc <= 16):
+        raise ValueError("Configuration field 'compile_concurrency' must be between 1 and 16")
+    dsc = config.get("document_summary_concurrency")
+    if dsc is not None and (type(dsc) is not int or not 1 <= dsc <= 12):
+        raise ValueError(
+            "Configuration field 'document_summary_concurrency' must be between 1 and 12"
+        )
 
 
 def validate_model_policy(config: dict) -> dict:
     """Validate the task configuration without capturing a deadline or credentials."""
     from ultrakb.llm_execution import ModelCallPolicy
 
-    for name in ("conversation_model", "retrieval_model"):
+    for name in ("index_model", "conversation_model", "retrieval_model"):
         if config.get(name) is not None and (
             not isinstance(config[name], str) or not config[name].strip()
         ):

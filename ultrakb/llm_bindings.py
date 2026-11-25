@@ -56,6 +56,7 @@ class RoleBindings:
         model: str | None,
         bundle: LlmCredentialBundle,
         *,
+        index_model: str | None = None,
         conversation_model: str | None = None,
         retrieval_model: str | None = None,
         model_table: dict | None = None,
@@ -70,6 +71,8 @@ class RoleBindings:
         models = {role: model for role in ROLES - {"vision"} if model is not None}
         if vision_model is not None:
             models["vision"] = vision_model
+        if index_model is not None:
+            models["document_index"] = index_model
         if conversation_model is not None:
             models["conversation_index"] = conversation_model
         if retrieval_model is not None:

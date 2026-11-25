@@ -678,6 +678,8 @@ def run_unit(
         from ultrakb import config
 
         config.GLOBAL_CONFIG_DIR, config.GLOBAL_CONFIG_PATH = config_location
+    for _noisy in ("markdown_it", "PIL", "httpcore", "httpx"):
+        logging.getLogger(_noisy).setLevel(logging.WARNING)
     channel = WorkerChannel(connection, events, identity)
     from ultrakb.runtime.requests import requires_model
 
@@ -762,7 +764,6 @@ def run_unit(
     finally:
         heartbeat.stop()
         if channel.parent_gone.is_set() and prepared_dir is not None:
-            import logging
             import shutil
 
             try:

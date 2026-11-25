@@ -287,8 +287,8 @@ async def build_document_summary(
     from ultrakb.llm_execution import raise_if_terminal
 
     structured = getattr(checkpoints, "structured_summary", False) if checkpoints else True
-    if type(max_concurrency) is not int or not 1 <= max_concurrency <= 3:
-        raise ValueError("Document summary concurrency must be 1, 2 or 3")
+    if type(max_concurrency) is not int or not 1 <= max_concurrency <= 12:
+        raise ValueError("Document summary concurrency must be between 1 and 12")
     from ultrakb.llm_execution import active_executor
 
     if executor := active_executor():

@@ -54,6 +54,13 @@ def _merge_config_patch(current: dict, patch: dict) -> dict:
         from ultrakb.processing_policy import ModelCapacity
 
         ModelCapacity.model_validate(merged["model_capacity"])
+    if merged.get("model_policy") is not None:
+        if merged["model_policy"] == {}:
+            merged.pop("model_policy", None)
+        else:
+            from ultrakb.config_validation import validate_model_policy
+
+            validate_model_policy({"model_policy": merged["model_policy"]})
     return merged
 
 
@@ -172,6 +179,16 @@ def _read_kb_config(kb_dir: Path) -> KbConfigResponse:
             base_url=bundle.base_url,
         ),
         model=effective["model"],
+        index_model=effective.get("index_model"),
+        index_reasoning_effort=effective.get("index_reasoning_effort"),
+        compile_profile=effective.get("compile_profile", DEFAULT_CONFIG["compile_profile"]),
+        compile_concurrency=effective.get(
+            "compile_concurrency", DEFAULT_CONFIG["compile_concurrency"]
+        ),
+        document_summary_concurrency=effective.get(
+            "document_summary_concurrency", DEFAULT_CONFIG["document_summary_concurrency"]
+        ),
+        model_policy=effective.get("model_policy"),
         language=effective["language"],
         pageindex_threshold=effective["pageindex_threshold"],
         pdf_short_max_pages=effective["pdf_short_max_pages"],
@@ -191,6 +208,12 @@ def _read_kb_config(kb_dir: Path) -> KbConfigResponse:
             office_timeout_seconds=global_config.get("office_timeout_seconds"),
             download_remote_assets=global_config.get("download_remote_assets"),
             model=global_config.get("model"),
+            index_model=global_config.get("index_model"),
+            index_reasoning_effort=global_config.get("index_reasoning_effort"),
+            compile_profile=global_config.get("compile_profile"),
+            compile_concurrency=global_config.get("compile_concurrency"),
+            document_summary_concurrency=global_config.get("document_summary_concurrency"),
+            model_policy=global_config.get("model_policy"),
             language=global_config.get("language"),
             pageindex_threshold=global_config.get("pageindex_threshold"),
             pdf_short_max_pages=global_config.get("pdf_short_max_pages"),
@@ -323,6 +346,14 @@ def _read_global_config() -> GlobalConfigResponse:
             base_url=env_values.get("OPENAI_API_BASE"),
         ),
         model=gc.get("model", DEFAULT_CONFIG["model"]),
+        index_model=gc.get("index_model"),
+        index_reasoning_effort=gc.get("index_reasoning_effort"),
+        compile_profile=gc.get("compile_profile", DEFAULT_CONFIG["compile_profile"]),
+        compile_concurrency=gc.get("compile_concurrency", DEFAULT_CONFIG["compile_concurrency"]),
+        document_summary_concurrency=gc.get(
+            "document_summary_concurrency", DEFAULT_CONFIG["document_summary_concurrency"]
+        ),
+        model_policy=gc.get("model_policy"),
         language=gc.get("language", DEFAULT_CONFIG["language"]),
         pageindex_threshold=limit.compatibility_threshold,
         pdf_short_max_pages=limit.short_max_pages,

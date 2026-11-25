@@ -198,6 +198,50 @@ describe("SettingsPage (DeepSeek-Harness-Inspired Model Provider Flow)", () => {
     await user.click(screen.getByRole("button", { name: /导入与容错/ }));
     expect(screen.getByText("智能容错")).toBeInTheDocument();
     expect(screen.getByText("严格审计")).toBeInTheDocument();
+    expect(screen.getByText("长文档导入性能与并发控制")).toBeInTheDocument();
+
+    const updateValSpy = vi.spyOn(apiClient, "updateValidationSettings").mockResolvedValue({
+      kb: "ai-papers",
+      mode: "lenient",
+      source: "kb",
+      policy: {
+        mode: "lenient",
+        allow_partial_publish: true,
+        enable_llm_link_disambiguation: false,
+        conservative_context_window: 32000,
+        input_changed_retries: 1,
+      },
+    });
+    const patchKbSpy = vi.spyOn(apiClient, "patchKbConfig").mockResolvedValue({
+      model: "openai/gpt-4.1-mini",
+      language: "zh-CN",
+      pageindex_threshold: 10000,
+      pdf_short_max_pages: 15,
+      office_timeout_seconds: 120,
+      download_remote_assets: false,
+      entity_types: ["Concept", "Work"],
+      openai_api_base: "https://api.openai.com/v1",
+      has_api_key: true,
+      sources: {},
+      global_values: {},
+    });
+
+    await user.click(screen.getByRole("button", { name: /极速预览编译/ }));
+    await user.click(screen.getByRole("tab", { name: /高速 \(10\)/ }));
+    await user.click(screen.getByRole("tab", { name: /低推理加速/ }));
+    await user.click(screen.getByRole("button", { name: "保存设置" }));
+
+    expect(updateValSpy).toHaveBeenCalled();
+    expect(patchKbSpy).toHaveBeenCalledWith({
+      kb: "ai-papers",
+      config: expect.objectContaining({
+        compile_profile: "fast",
+        compile_concurrency: 10,
+        document_summary_concurrency: 6,
+        index_reasoning_effort: "low",
+        model_policy: { concurrency: 10 },
+      }),
+    });
 
     const updateParserSpy = vi.spyOn(apiClient, "updateParserProviders").mockResolvedValue({
       kb: "ai-papers",

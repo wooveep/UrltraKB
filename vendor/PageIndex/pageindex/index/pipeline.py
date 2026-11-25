@@ -118,6 +118,9 @@ def build_index(parsed: ParsedDocument, model: str = None, opt=None) -> dict:
             if strategy == "level_based":
                 structure = build_tree_from_levels(nodes)
                 # For level-based, text is already in the tree nodes
+            elif policy is None and (parsed.metadata or {}).get("pdf_outline"):
+                import copy
+                structure = copy.deepcopy(parsed.metadata["pdf_outline"])
             else:
                 # Strategies 1-3: convert ContentNode list to page_list format for existing pipeline
                 page_list = [(n.content, n.tokens) for n in nodes]

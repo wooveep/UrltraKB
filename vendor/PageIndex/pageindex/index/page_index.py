@@ -414,10 +414,41 @@ def _toc_transformer_once(toc_content, model=None):
 
 def find_toc_pages(start_page_index, page_list, opt, logger=None):
     print('start find_toc_pages')
+    import concurrent.futures
+    import contextvars
+    from ..config import get_max_concurrency
+
     last_page_is_yes = False
     toc_page_list = []
     i = start_page_index
-    
+    initial_end = min(len(page_list), max(start_page_index, opt.toc_check_page_num))
+    workers = min(max(1, get_max_concurrency()), 6)
+    initial_indices = list(range(start_page_index, initial_end))
+
+    if len(initial_indices) > 1 and workers > 1:
+        def _detect(page_idx):
+            return toc_detector_single_page(page_list[page_idx][0], model=opt.model)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [
+                (page_idx, pool.submit(contextvars.copy_context().run, _detect, page_idx))
+                for page_idx in initial_indices
+            ]
+            initial_results = {page_idx: fut.result() for page_idx, fut in futures}
+
+        for page_idx in initial_indices:
+            detected_result = initial_results[page_idx]
+            if detected_result == 'yes':
+                if logger:
+                    logger.info(f'Page {page_idx} has toc')
+                toc_page_list.append(page_idx)
+                last_page_is_yes = True
+            elif detected_result == 'no' and last_page_is_yes:
+                if logger:
+                    logger.info(f'Found the last page with toc: {page_idx-1}')
+                return toc_page_list
+        i = initial_end
+
     while i < len(page_list):
         # Only check beyond max_pages if we're still finding TOC pages
         if i >= opt.toc_check_page_num and not last_page_is_yes:

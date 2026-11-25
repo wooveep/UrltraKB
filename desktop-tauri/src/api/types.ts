@@ -660,8 +660,25 @@ export interface SkillResponse {
 
 /* ==================== Settings & Connections ==================== */
 
+export type CompileProfile = "standard" | "fast";
+export type IndexReasoningEffort = "default" | "low" | "none";
+
+export interface ModelPolicyConfig {
+  concurrency?: number;
+  retries?: number;
+  backoff?: number;
+  max_calls?: number | null;
+  deadline_seconds?: number | null;
+}
+
 export interface GlobalConfigResponse {
   model: string;
+  index_model?: string | null;
+  index_reasoning_effort?: IndexReasoningEffort | null;
+  compile_profile?: CompileProfile;
+  compile_concurrency?: number;
+  document_summary_concurrency?: number;
+  model_policy?: ModelPolicyConfig | null;
   language: string;
   pageindex_threshold: number;
   pdf_short_max_pages: number;
@@ -679,6 +696,12 @@ export interface GlobalConfigResponse {
 
 export interface KbConfigResponse {
   model: string;
+  index_model?: string | null;
+  index_reasoning_effort?: IndexReasoningEffort | null;
+  compile_profile?: CompileProfile;
+  compile_concurrency?: number;
+  document_summary_concurrency?: number;
+  model_policy?: ModelPolicyConfig | null;
   language: string;
   pageindex_threshold: number;
   pdf_short_max_pages: number;

@@ -18,6 +18,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Callable, Iterator
 
+from ultrakb.adaptive_concurrency import AdaptiveConcurrencyGate, is_rate_limit_error
 from ultrakb.config import LlmCredentialBundle
 from ultrakb.llm_usage import UsageScope, active_scope
 from ultrakb.llm_usage_transport import observe_model_call
@@ -343,7 +344,7 @@ class CompletionExecutor:
         self._answer_input_tokens = 0
         self._tool_output_tokens = 0
         self._retrieval_slots = threading.BoundedSemaphore(1)
-        self._slots = threading.BoundedSemaphore(self.policy.concurrency)
+        self._slots = AdaptiveConcurrencyGate(self.policy.concurrency)
         identity = {
             **bindings.public_identity(),
             "policy": {
@@ -577,9 +578,13 @@ class CompletionExecutor:
                 try:
                     with self.attempt(role, request, logical_id) as observed:
                         response = litellm.completion(**prepared.kwargs(self.policy))
+                        self._slots.on_success()
                         return self._result(response, observed, logical_id, on_response)
                 except Exception as exc:
                     self.model_errors.append(exc)
+                    rate_limited, retry_after = is_rate_limit_error(exc)
+                    if rate_limited:
+                        self._slots.on_rate_limit(retry_after)
                     self.policy.check()
                     if (
                         retry == self.policy.retries
@@ -632,9 +637,13 @@ class CompletionExecutor:
                             litellm.acompletion(**prepared.kwargs(self.policy)),
                             on_response=on_response,
                         )
+                        self._slots.on_success()
                         return self._result(response, observed, logical_id)
                 except Exception as exc:
                     self.model_errors.append(exc)
+                    rate_limited, retry_after = is_rate_limit_error(exc)
+                    if rate_limited:
+                        self._slots.on_rate_limit(retry_after)
                     self.policy.check()
                     if (
                         retry == self.policy.retries
@@ -709,6 +718,7 @@ def executor_from_snapshot(snapshot, cancelled: Callable[[], bool], *, recogniti
     bindings = RoleBindings(
         config["model"],
         LlmCredentialBundle(**credentials),
+        index_model=config.get("index_model"),
         conversation_model=config.get("conversation_model"),
         retrieval_model=config.get("retrieval_model"),
         model_table=values.get("model_table"),
