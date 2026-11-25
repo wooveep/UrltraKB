@@ -124,7 +124,8 @@ def create_app(
             return True
         current_tm = managed_tasks[0]
         if current_tm is not None and current_tm.has_work(kb_dir):
-            return True
+            if not current_tm.has_only_concurrent_import_work(kb_dir):
+                return True
         return False
 
     @asynccontextmanager

@@ -14,11 +14,48 @@ def catalog_sources(catalog, *, include_removed=False):
 
 
 def unit_inventory(catalog, target, actual, scope):
+    from ultrakb.recognition.store import RecognitionBusy
+
     from .recognition_reading import processing_gate
 
-    processing = catalog.processing(target.processing_id)
     used = catalog.processing(actual.processing_id) if actual else None
     decision = used.decision if used else None
+    try:
+        processing = catalog.processing(target.processing_id)
+        gate = processing_gate(catalog, target.processing_id)
+    except RecognitionBusy:
+        # Target belongs to an active PDF import/recognition round; never leak
+        # unconfirmed recognition bytes or block reads of the rest of the KB.
+        measured = decision
+        return {
+            "unit_id": target.unit_id,
+            "key": target.key,
+            "name": target.label or target.doc_name,
+            "doc_name": target.doc_name,
+            "target_revision_id": target.unit_revision_id,
+            "target_source_revision_id": target.source_revision_id,
+            "successful_revision_id": actual.unit_revision_id if actual else None,
+            "successful_source_revision_id": actual.source_revision_id if actual else None,
+            "knowledge_revision_id": scope.knowledge.publication.revision_id if actual else None,
+            "view_id": scope.view_id,
+            "status": "processing",
+            "content_state": used.content_state if used else "processing",
+            "tokens": measured.measurement_value
+            if measured and measured.measurement_unit == "token"
+            else None,
+            "pages": measured.measurement_value
+            if measured and measured.measurement_unit == "physical_page"
+            else None,
+            "characters": measured.characters if measured else None,
+            "error_type": None,
+            "quality": (),
+            "unfinished": (),
+            "quality_known": None,
+            "processing": decision.model_dump(mode="json") if decision else None,
+            "target_processing": None,
+            "length_class": decision.length_class if decision else None,
+            "execution_mode": decision.execution_mode if decision else None,
+        }
     content_state = processing.content_state
     exclusion = catalog.unit_exclusion(target.unit_revision_id)
     complete = actual is not None and actual.unit_revision_id == target.unit_revision_id
@@ -30,7 +67,7 @@ def unit_inventory(catalog, target, actual, scope):
         else "completed"
         if complete
         else "paused_required_body_gap"
-        if processing_gate(catalog, target.processing_id) == "paused_required_body_gap"
+        if gate == "paused_required_body_gap"
         else "empty"
         if content_state == "empty"
         else "failed"

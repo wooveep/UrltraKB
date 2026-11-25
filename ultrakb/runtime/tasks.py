@@ -342,6 +342,35 @@ class TaskManager:
                 for task in self._tasks.values()
             )
 
+    def has_only_concurrent_import_work(self, kb_dir: Path) -> bool:
+        """Whether live/queued tasks for ``kb_dir`` are exclusively MVCC-safe imports/retries."""
+        concurrent_safe = frozenset(
+            {
+                "ImportFile",
+                "ImportUrl",
+                "RetrySource",
+                "RetryWorksheet",
+                "ReprocessSource",
+                "RecompileDocument",
+                "RefreshKnowledge",
+            }
+        )
+        root = str(kb_dir.expanduser().resolve())
+        with self._condition:
+            active_views = [
+                task.view
+                for task in self._tasks.values()
+                if task.view.kb_dir == root
+                and (
+                    task.view.id in self._active
+                    or task.view.state not in TERMINAL
+                    or task.view.pending_stops
+                )
+            ]
+        return bool(active_views) and all(
+            view.operation in concurrent_safe for view in active_views
+        )
+
     def retry_inputs(
         self, task_id: str
     ) -> tuple[TaskView, tuple[UnitRequest, ...], tuple[UnitIdentity, ...]]:

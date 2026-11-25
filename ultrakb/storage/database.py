@@ -35,7 +35,7 @@ CAPABILITIES = frozenset(
         "ingest-diagnostics-v1",
     }
 )
-BUSY_TIMEOUT_MS = 2_000
+BUSY_TIMEOUT_MS = 10_000
 
 _WRITING: ContextVar[frozenset[Path]] = ContextVar("storage_writing", default=frozenset())
 
@@ -322,9 +322,13 @@ def open_database(
     # Validation is read-only and precedes any writer PRAGMA or schema changes.
     try:
         probe = sqlite3.connect(
-            f"{path.as_uri()}?{readonly_options}", uri=True, isolation_level=None
+            f"{path.as_uri()}?{readonly_options}",
+            uri=True,
+            isolation_level=None,
+            timeout=BUSY_TIMEOUT_MS / 1000,
         )
         try:
+            probe.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
             if not sealed_archive:
                 _preserve_wal(probe)
             identity = _validate(probe, expected, allow_predecessor=read_only)

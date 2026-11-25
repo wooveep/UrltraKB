@@ -129,6 +129,15 @@ async def document_source_endpoint(
         )
     except PageRangeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        from ultrakb.recognition.store import RecognitionBusy
+
+        if isinstance(exc, RecognitionBusy):
+            raise HTTPException(
+                status_code=409,
+                detail="该资料正在后台识别与编译中，请等待当前轮次完成后查看。",
+            ) from exc
+        raise HTTPException(status_code=500, detail="Could not read document source.") from exc
     except (OSError, ValueError) as exc:
         # Corrupt/unreadable source file (bad JSON, unexpected shape, I/O error):
         # a controlled 500 with a clean message beats an unhandled stack trace.
