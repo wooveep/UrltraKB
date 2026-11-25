@@ -237,3 +237,40 @@ def test_sheared_image_cannot_hide_original_marks_in_a_blank_proof(tmp_path):
     assert 1 in calls
     assert frozen.pages[0].required_body and frozen.pages[0].no_body_basis is None
     assert frozen.gate == "paused_required_body_gap"
+
+
+def test_cover_image_plus_short_block_native_manual_classifies_as_mixed_or_native(tmp_path):
+    """Word/WPS-style manuals with an illustrated cover and short body blocks are native PDFs."""
+    import pymupdf
+
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.database import create_database
+
+    pdf_path = tmp_path / "manual_with_cover.pdf"
+    cover_img = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 200, 280), False)
+    cover_img.clear_with(210)
+    with pymupdf.open() as document:
+        p1 = document.new_page(width=595, height=842)
+        p1.insert_image(p1.rect, stream=cover_img.tobytes("png"))
+        p1.insert_text((60, 140), "WinStack Best Practices Guide", fontsize=22)
+
+        p2 = document.new_page(width=595, height=842)
+        lines = [
+            "1. System Architecture Overview.",
+            "Configure redundant management nodes across separate racks for high availability.",
+            "2. Storage Pool Guidelines.",
+            "Use NVMe cache tiers with dual 25GbE storage networks for consistent latency.",
+            "3. Compute Host Tuning.",
+            "Enable NUMA pinning and hugepages before deploying latency-sensitive workloads.",
+        ]
+        for idx, line in enumerate(lines):
+            p2.insert_text((50, 140 + idx * 42), line, fontsize=11)
+        document.save(pdf_path)
+
+    root = tmp_path / "kb"
+    identity = create_database(root)
+    revision = CatalogStore(root, identity).admit(pdf_path, source_key="manual_with_cover")
+    result = prepare_pdf(root, identity, revision.revision_id, operation_id="manual-cover")
+    frozen = read_result(root, identity, result.request_id)
+    assert frozen.classification == "mixed_or_native"
+    assert frozen.gate in {"ready", "ready_with_gaps"}

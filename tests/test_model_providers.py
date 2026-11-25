@@ -174,3 +174,90 @@ def test_discover_provider_models_parses_openai_payload(
     with pytest.raises(ValueError, match="未找到模型提供商"):
         activate_model_provider("nonexistent")
     delete_model_provider("nonexistent")
+
+
+@pytest.mark.unit
+def test_provider_activation_syncs_model_capacity_and_matches_openai_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from ultrakb.execution_capacity import capacity_policy
+
+    _isolate_global_config(tmp_path, monkeypatch)
+
+    # 1. Pre-existing unprefixed applies_to_model matches openai/<id> without ContextCapacityError
+    legacy_policy = capacity_policy(
+        {
+            "model": "openai/deepseek-v4.1-flash-1017",
+            "model_capacity": {
+                "applies_to_model": "deepseek-v4.1-flash-1017",
+                "context_window_tokens": 1_000_000,
+                "max_output_tokens": 393_216,
+                "output_reserve_tokens": 65_536,
+                "measurement": "utf8_token_upper_bound",
+            },
+        },
+        custom_endpoint=True,
+        base_url="https://api.test.ocloudmodel.com/v1",
+    )
+    assert legacy_policy["unknown_reason"] is None
+    assert legacy_policy["input_limit"] == 1_000_000 - 65_536
+
+    # Different model or cross-provider binding is still strictly rejected
+    mismatch_policy = capacity_policy(
+        {
+            "model": "openai/deepseek-v4.1-flash-1017",
+            "model_capacity": {
+                "applies_to_model": "openai/other-model",
+                "context_window_tokens": 1_000_000,
+                "output_reserve_tokens": 65_536,
+                "measurement": "utf8_token_upper_bound",
+            },
+        },
+        custom_endpoint=True,
+        base_url="https://api.test.ocloudmodel.com/v1",
+    )
+    assert "belongs to another model" in (mismatch_policy["unknown_reason"] or "")
+
+    # 2. Upserting & switching models in model_providers syncs global.yaml model_capacity
+    upsert_model_provider(
+        "modelfusion",
+        display_name="ModelFusion",
+        declared=True,
+        api_protocol="openai-completions",
+        base_url="https://api.test.ocloudmodel.com/v1",
+        api_key="ocmf_test_key_123456",
+        models=[
+            {
+                "id": "deepseek-v4.1-flash-1017",
+                "context_window": 1_000_000,
+                "max_tokens": 393_216,
+                "input_types": ["text"],
+            },
+            {
+                "id": "qwen-flash",
+                "context_window": 262_144,
+                "max_tokens": 32_768,
+                "input_types": ["text"],
+            },
+        ],
+        active_model="deepseek-v4.1-flash-1017",
+        set_active=True,
+    )
+    gc = cfg.load_global_config()
+    assert gc["model"] == "openai/deepseek-v4.1-flash-1017"
+    assert gc["model_capacity"]["applies_to_model"] == "openai/deepseek-v4.1-flash-1017"
+    assert gc["model_capacity"]["context_window_tokens"] == 1_000_000
+    assert gc["model_capacity"]["max_output_tokens"] == 393_216
+    assert gc["model_capacity"]["output_reserve_tokens"] == 65_536
+
+    activate_model_provider("modelfusion", "qwen-flash")
+    gc2 = cfg.load_global_config()
+    assert gc2["model"] == "openai/qwen-flash"
+    assert gc2["model_capacity"]["applies_to_model"] == "openai/qwen-flash"
+    assert gc2["model_capacity"]["context_window_tokens"] == 262_144
+    assert gc2["model_capacity"]["max_output_tokens"] == 32_768
+    assert gc2["model_capacity"]["output_reserve_tokens"] == 32_768
+    switched_policy = capacity_policy(
+        gc2, custom_endpoint=True, base_url="https://api.test.ocloudmodel.com/v1"
+    )
+    assert switched_policy["unknown_reason"] is None

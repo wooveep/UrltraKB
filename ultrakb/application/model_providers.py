@@ -226,6 +226,67 @@ def build_litellm_model_id(
     return f"openai/{cleaned}"
 
 
+def _sync_active_model_capacity(
+    gc: dict[str, Any],
+    *,
+    litellm_model: str,
+    chosen_model_id: str,
+    models_list: list[dict[str, Any]],
+    base_url: str,
+) -> None:
+    """Keep global `model_capacity` aligned with the newly activated provider model."""
+    from ultrakb.execution_capacity import _applies_to_matches
+    from ultrakb.model_capabilities import connection_capacity
+
+    matched = next(
+        (
+            m
+            for m in models_list
+            if isinstance(m, dict) and str(m.get("id") or "") == chosen_model_id
+        ),
+        None,
+    )
+    raw_ctx = matched.get("context_window") if isinstance(matched, dict) else None
+    raw_out = matched.get("max_tokens") if isinstance(matched, dict) else None
+    ctx_win = (
+        int(raw_ctx)
+        if isinstance(raw_ctx, int) and not isinstance(raw_ctx, bool) and raw_ctx > 0
+        else None
+    )
+    max_out = (
+        int(raw_out)
+        if isinstance(raw_out, int) and not isinstance(raw_out, bool) and raw_out > 0
+        else None
+    )
+
+    if ctx_win is not None:
+        raw_reserve = max_out if max_out is not None else max(4096, ctx_win // 8)
+        output_reserve = min(65536, max(4096, raw_reserve), max(1024, ctx_win // 2))
+        cap: dict[str, Any] = {
+            "applies_to_model": litellm_model,
+            "context_window_tokens": ctx_win,
+            "output_reserve_tokens": output_reserve,
+            "measurement": "utf8_token_upper_bound",
+            "provenance": f"model-provider:{base_url}" if base_url else "model-provider",
+            "schema_version": 1,
+        }
+        if max_out is not None:
+            cap["max_output_tokens"] = max_out
+        gc["model_capacity"] = cap
+        return
+
+    preset = connection_capacity(litellm_model, base_url or None)
+    if preset is not None:
+        gc["model_capacity"] = {**preset, "schema_version": 1}
+        return
+
+    existing = gc.get("model_capacity")
+    if isinstance(existing, dict):
+        applies_to = existing.get("applies_to_model")
+        if isinstance(applies_to, str) and not _applies_to_matches(applies_to, litellm_model):
+            gc.pop("model_capacity", None)
+
+
 def _read_global_env_map() -> dict[str, str]:
     env_path = _config_module.GLOBAL_CONFIG_DIR / ".env"
     if not env_path.exists():
@@ -523,7 +584,17 @@ def upsert_model_provider(
             gc["active_provider"] = pid
             if chosen_model:
                 gc["active_model"] = chosen_model
-                gc["model"] = build_litellm_model_id(pid, chosen_model, api_protocol, resolved_base)
+                litellm_model = build_litellm_model_id(
+                    pid, chosen_model, api_protocol, resolved_base
+                )
+                gc["model"] = litellm_model
+                _sync_active_model_capacity(
+                    gc,
+                    litellm_model=litellm_model,
+                    chosen_model_id=chosen_model,
+                    models_list=normalized_models,
+                    base_url=resolved_base,
+                )
             env_updates["OPENAI_API_BASE"] = resolved_base or None
             if effective_secret:
                 env_updates["LLM_API_KEY"] = effective_secret
@@ -577,7 +648,10 @@ def activate_model_provider(
         if not isinstance(providers_map, dict) or pid not in providers_map:
             raise ValueError(f"未找到模型提供商：{provider_id}")
         profile = dict(providers_map[pid])
-        models_list = profile.get("models") if isinstance(profile.get("models"), list) else []
+        raw_models = profile.get("models")
+        models_list: list[dict[str, Any]] = (
+            [m for m in raw_models if isinstance(m, dict)] if isinstance(raw_models, list) else []
+        )
         chosen = (
             (model_id or "").strip()
             or str(profile.get("active_model") or "").strip()
@@ -593,7 +667,15 @@ def activate_model_provider(
         gc["active_model"] = chosen
         base_url = str(profile.get("base_url") or "").strip()
         api_protocol = str(profile.get("api_protocol") or "openai-completions")
-        gc["model"] = build_litellm_model_id(pid, chosen, api_protocol, base_url)
+        litellm_model = build_litellm_model_id(pid, chosen, api_protocol, base_url)
+        gc["model"] = litellm_model
+        _sync_active_model_capacity(
+            gc,
+            litellm_model=litellm_model,
+            chosen_model_id=chosen,
+            models_list=models_list,
+            base_url=base_url,
+        )
 
         env_map = _read_global_env_map()
         secret = env_map.get(env_key)

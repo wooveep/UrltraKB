@@ -16,6 +16,20 @@ def _model_catalog() -> tuple[dict, str]:
     return json.loads(raw), hashlib.sha256(raw).hexdigest()
 
 
+def _applies_to_matches(applies_to: str | None, model: str) -> bool:
+    """Match exact model IDs and unprefixed <-> openai/ LiteLLM routing aliases."""
+    if applies_to is None or applies_to == model:
+        return True
+    openai_prefixes = {"openai", "openai_compatible"}
+    if "/" not in applies_to and "/" in model:
+        prefix, bare = model.split("/", 1)
+        return prefix in openai_prefixes and bare == applies_to
+    if "/" not in model and "/" in applies_to:
+        prefix, bare = applies_to.split("/", 1)
+        return prefix in openai_prefixes and bare == model
+    return False
+
+
 def capacity_policy(
     config: dict,
     *,
@@ -76,14 +90,14 @@ def capacity_policy(
         reason = "No reliable tokenizer for this model or custom endpoint"
     elif limit is None and reason is None:
         reason = "No reliable input limit for this model"
-    if settings.applies_to_model is not None and settings.applies_to_model != model:
+    if not _applies_to_matches(settings.applies_to_model, model):
         reason = (
             "Capacity preset belongs to another model; "
             "select its connection example or update capacity"
         )
     if byte_guard is not None:
         limit = byte_guard
-        reason = None if settings.applies_to_model in {None, model} else reason
+        reason = None if _applies_to_matches(settings.applies_to_model, model) else reason
     return {
         "model": model,
         "measurement_model": measurement_model if known_measurement else None,

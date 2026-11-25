@@ -12,6 +12,8 @@ from .policy import digest
 
 def _native_body(page, minimum):
     """Require paragraph evidence; a title, running header or page number is insufficient."""
+    page_body_lines = []
+    page_top, page_bottom = None, None
     for block in page.get_text("dict")["blocks"]:
         if block["type"] != 0:
             continue
@@ -25,12 +27,24 @@ def _native_body(page, minimum):
                 and sum(unicodedata.category(c)[0] in {"L", "N"} for c in text) >= 4
             ):
                 body_lines.append(text)
+                page_body_lines.append(text)
+                top, bottom = line["bbox"][1], line["bbox"][3]
+                page_top = top if page_top is None else min(page_top, top)
+                page_bottom = bottom if page_bottom is None else max(page_bottom, bottom)
         paragraph = "\n".join(body_lines)
         if (
             len(body_lines) >= 3
             and sum(unicodedata.category(c)[0] in {"L", "N"} for c in paragraph) >= max(80, minimum)
             and sum(c in ".!?。！？" for c in paragraph) >= 2
             and block["bbox"][3] - block["bbox"][1] >= page.rect.height * 0.12
+        ):
+            return True
+    if page_top is not None and page_bottom is not None and len(page_body_lines) >= 5:
+        combined = "\n".join(page_body_lines)
+        if (
+            sum(unicodedata.category(c)[0] in {"L", "N"} for c in combined) >= max(120, minimum * 2)
+            and sum(c in ".!?。！？" for c in combined) >= 2
+            and (page_bottom - page_top) >= page.rect.height * 0.18
         ):
             return True
     return False
