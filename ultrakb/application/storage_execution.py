@@ -88,6 +88,21 @@ def begin_storage_execution(root: Path, context: ExecutionContext) -> Iterator[L
             previous = context.storage_execution
             if previous is None and context.resume_storage_execution_id is not None:
                 previous = store.execution(context.resume_storage_execution_id)
+                if getattr(context, "_auto_resume_source", False):
+                    from ultrakb.storage.coordination import storage_stage
+
+                    with storage_stage(root, identity, read_only=True) as db:
+                        row = db.connection.execute(
+                            "SELECT fingerprint, max_calls, deadline_at "
+                            "FROM ukb_model_budgets WHERE model_budget_id = ?",
+                            (previous.model_budget_id,),
+                        ).fetchone()
+                    if row is None or row[:2] != (executor.fingerprint, executor.policy.max_calls):
+                        previous = None
+                        context.resume_storage_execution_id = None
+                    elif row[2] is not None and row[2] <= time.time():
+                        previous = None
+                        context.resume_storage_execution_id = None
             deadline = (
                 store.budget(previous.model_budget_id).deadline_at
                 if previous

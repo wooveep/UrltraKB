@@ -371,3 +371,76 @@ def test_performance_settings_global_and_kb_patch_roundtrip(tmp_path: Path, monk
     # Explicit null reverts to inherited global value
     assert overridden.index_model == "openai/qwen-flash"
     assert overridden.sources["index_model"] == "global"
+
+
+def test_retry_source_allocates_fresh_budget_when_previous_deadline_expired(
+    tmp_path: Path, monkeypatch
+):
+    """Manual source retry must not bind to an already-expired persisted budget."""
+    from ultrakb import config
+    from ultrakb.application.documents import import_document
+    from ultrakb.application.knowledge_bases import initialize_kb
+    from ultrakb.application.source_retry import retry_source
+    from ultrakb.storage.coordination import storage_stage
+    from ultrakb.storage.database import open_database
+    from ultrakb.storage.execution_store import ExecutionStore
+
+    gdir = tmp_path / "gcfg"
+    monkeypatch.setattr(config, "GLOBAL_CONFIG_DIR", gdir)
+    monkeypatch.setattr(config, "GLOBAL_CONFIG_PATH", gdir / "global.yaml")
+    monkeypatch.setattr(config, "GLOBAL_CONFIG_LOCK_PATH", gdir / "global.lock")
+
+    kb_dir = tmp_path / "kb"
+    initialize_kb(kb_dir, model="openai/gpt-4o-mini", seed_environment=False)
+    doc = tmp_path / "note.md"
+    doc.write_text("# Retry Test\n\nContent for manual retry after expired budget.\n")
+
+    from stream_transport import StreamTransport
+
+    error_body = {"error": {"message": "temporary 503"}}
+    with StreamTransport(
+        [
+            error_body,
+            {
+                "content": json.dumps(
+                    {
+                        "description": "Retry Test",
+                        "content": "Content for manual retry after expired budget.",
+                    }
+                )
+            },
+            {"content": json.dumps({"concepts": [], "entities": []})},
+        ],
+        statuses=[503, 200, 200],
+    ) as service:
+        (kb_dir / ".env").write_text(f"LLM_API_KEY=test-key\nOPENAI_API_BASE={service.url}\n")
+        cfg_path = kb_dir / ".ultrakb/config.yaml"
+        cfg = config.load_config(cfg_path)
+        cfg.update(
+            model="openai/gpt-4o-mini",
+            model_policy={"retries": 0, "deadline_seconds": 30},
+            model_capacity={"max_input_tokens": 65536, "tokenizer_model": "gpt-4o-mini"},
+        )
+        config.save_config(cfg_path, cfg)
+
+        first = import_document(kb_dir, doc)
+        assert first.status in {"failed", "blocked"}, first.message
+
+        # Force the previous budget's deadline into the past to mirror an expired run.
+        with open_database(kb_dir, read_only=True) as db:
+            identity = db.identity
+        old_exec_id = ExecutionStore(kb_dir, identity).source_execution(first.source_revision_id)
+        assert old_exec_id is not None
+        old_budget_id = ExecutionStore(kb_dir, identity).execution(old_exec_id).model_budget_id
+        with storage_stage(kb_dir, identity) as db, db.transaction() as conn:
+            conn.execute(
+                "UPDATE ukb_model_budgets SET deadline_at = ? WHERE model_budget_id = ?",
+                (time.time() - 600, old_budget_id),
+            )
+
+        retried = retry_source(kb_dir, first.source_id)
+        assert retried.status == "added", retried.message
+        new_exec_id = ExecutionStore(kb_dir, identity).source_execution(first.source_revision_id)
+        assert new_exec_id is not None
+        new_budget_id = ExecutionStore(kb_dir, identity).execution(new_exec_id).model_budget_id
+        assert new_budget_id != old_budget_id

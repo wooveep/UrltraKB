@@ -2,6 +2,7 @@
 
 import asyncio
 import tempfile
+import time
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -78,10 +79,27 @@ def retry_stored_source(
     if context.storage_identity not in (None, identity):
         raise ValueError("Source retry belongs to another database generation")
     context.storage_identity = identity
-    if context.storage_execution is None and context.resume_storage_execution_id is None:
-        context.resume_storage_execution_id = ExecutionStore(root, identity).source_execution(
-            source.revision_id
-        )
+    if (
+        context.storage_execution is None
+        and context.resume_storage_execution_id is None
+        and context.parent_usage_task_id is None
+    ):
+        store = ExecutionStore(root, identity)
+        candidate_id = store.source_execution(source.revision_id)
+        if candidate_id is not None:
+            candidate_exec = store.execution(candidate_id)
+            candidate_budget = store.budget(candidate_exec.model_budget_id)
+            expired = (
+                candidate_budget.deadline_at is not None
+                and candidate_budget.deadline_at <= time.time()
+            )
+            exhausted = (
+                candidate_budget.max_calls is not None
+                and candidate_budget.used >= candidate_budget.max_calls
+            )
+            if not expired and not exhausted:
+                context.resume_storage_execution_id = candidate_id
+                context._auto_resume_source = True  # type: ignore[attr-defined]
     result = None
     try:
         with (
