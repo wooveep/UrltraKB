@@ -129,6 +129,43 @@ def _persist_asset(
     )
 
 
+def _extract_docx_missing_textboxes(source_path: Path, markdown: str) -> str:
+    """Append unique Word ``w:txbxContent`` textbox blocks missed by MarkItDown/mammoth."""
+    if not zipfile.is_zipfile(source_path):
+        return markdown
+    try:
+        from defusedxml.ElementTree import fromstring
+
+        with zipfile.ZipFile(source_path, "r") as zf:
+            if "word/document.xml" not in zf.namelist():
+                return markdown
+            root = fromstring(zf.read("word/document.xml"), forbid_dtd=True)
+    except Exception:
+        return markdown
+
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    compact_md = " ".join(markdown.split())
+    missing: list[str] = []
+    seen: set[str] = set()
+    for txbx in root.findall(".//w:txbxContent", ns):
+        lines = [
+            "".join(t.text or "" for t in para.findall(".//w:t", ns)).strip()
+            for para in txbx.findall(".//w:p", ns)
+        ]
+        block = "\n".join(line for line in lines if line).strip()
+        if not block:
+            continue
+        compact_block = " ".join(block.split())
+        if compact_block in seen or compact_block in compact_md:
+            continue
+        seen.add(compact_block)
+        missing.append(block)
+    if not missing:
+        return markdown
+    supplement = "\n\n".join(missing)
+    return f"{markdown}\n\n---\n\n### 文本框内容\n\n{supplement}" if markdown else supplement
+
+
 def _extract_ooxml_media(
     source_path: Path,
     *,
@@ -584,6 +621,8 @@ class BuiltinLightParser:
             converter = MarkItDown()
             result = converter.convert(str(path), keep_data_uris=True)
             markdown = (result.text_content or "").strip()
+            if ext == ".docx":
+                markdown = _extract_docx_missing_textboxes(path, markdown)
             if options.extract_assets and markdown:
                 markdown, uri_assets = _extract_markdown_data_uris(
                     markdown,

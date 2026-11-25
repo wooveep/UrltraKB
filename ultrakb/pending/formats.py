@@ -13,6 +13,25 @@ MAIN_TYPES = {
     "presentationml.presentation.main+xml": "pptx",
     "spreadsheetml.sheet.main+xml": "xlsx",
 }
+PLAIN_TEXT_EMBEDDED_EXTENSIONS = frozenset(
+    {
+        "sh",
+        "bash",
+        "zsh",
+        "py",
+        "yaml",
+        "yml",
+        "json",
+        "toml",
+        "ini",
+        "cfg",
+        "conf",
+        "properties",
+        "sql",
+        "mib",
+        "log",
+    }
+)
 
 
 def recognize(data, filename, meter, *, wrappers=0):
@@ -78,4 +97,11 @@ def recognize(data, filename, meter, *, wrappers=0):
         if any(ord(c) < 32 and c not in "\t\r\n\f" for c in text):
             raise ValueError("Text payload contains binary controls")
         return data, extension, "recovered", None
+    if extension in PLAIN_TEXT_EMBEDDED_EXTENSIONS:
+        from ultrakb.text_encoding import decode_text
+
+        text, _, _ = decode_text(data)
+        if any(ord(c) < 32 and c not in "\t\r\n\f" for c in text):
+            raise ValueError("Text payload contains binary controls")
+        return data, "txt", "recovered", None
     return data, None, "private_object", "No supported complete document payload"

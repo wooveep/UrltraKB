@@ -7,6 +7,7 @@ from uuid import uuid4
 from ultrakb.locks import LockCancelled
 from ultrakb.pending.budget import BudgetWait, DiscoveryMeter
 from ultrakb.pending.cfb import CompoundObjects, ContainerRebuildRequired
+from ultrakb.pending.compound import extract_ole10_filename
 from ultrakb.pending.formats import recognize
 from ultrakb.pending.ooxml import OOXMLObjects
 from ultrakb.storage.catalog_store import CatalogStore
@@ -65,7 +66,7 @@ def discover_stored(scope, work, context):
             if group.cancelled:
                 raise LockCancelled("The import group was cancelled")
             meter = DiscoveryMeter(group, context.check_stop)
-            payload, extension = b"", None
+            payload, extension, recovered_name = b"", None, None
             outcome, diagnostic = candidate.outcome or "unknown", candidate.diagnostic
             with task_stage(
                 context,
@@ -89,9 +90,11 @@ def discover_stored(scope, work, context):
                                 > group.budget.max_total_bytes
                             ):
                                 raise BudgetWait("Object byte budget exhausted")
-                            payload, filename = package.read(candidate, meter)
+                            raw_payload, filename = package.read(candidate, meter)
+                            if PurePosixPath(candidate.key).suffix.lower() == ".bin":
+                                recovered_name = extract_ole10_filename(raw_payload)
                             payload, extension, outcome, diagnostic = recognize(
-                                payload, filename, meter
+                                raw_payload, filename, meter
                             )
                             if value.policy == "docx-embedded-package-v1" and extension != "docx":
                                 extension, outcome, diagnostic = (
@@ -120,19 +123,25 @@ def discover_stored(scope, work, context):
                         "cycle",
                         "Repeated content on this execution path; recursive cycle stopped",
                     )
+                final_filename = None
+                if extension and not diagnostic:
+                    if extension in {"caj", "kdh"}:
+                        final_filename = PurePosixPath(candidate.key).name
+                    elif recovered_name:
+                        rec_path = PurePosixPath(recovered_name)
+                        if extension == "txt" and rec_path.suffix.lower() not in {"", ".txt"}:
+                            final_filename = f"{rec_path.name}.txt"
+                        else:
+                            final_filename = f"{rec_path.stem}.{extension}"
+                    else:
+                        final_filename = PurePosixPath(candidate.key).stem + "." + extension
                 store.accept(
                     work,
                     value,
                     ordinal,
                     object_key=candidate.key,
                     payload=payload if extension and not diagnostic else None,
-                    filename=(
-                        PurePosixPath(candidate.key).name
-                        if extension in {"caj", "kdh"}
-                        else PurePosixPath(candidate.key).stem + "." + extension
-                    )
-                    if extension and not diagnostic
-                    else None,
+                    filename=final_filename,
                     outcome=outcome,
                     diagnostic=diagnostic,
                 )

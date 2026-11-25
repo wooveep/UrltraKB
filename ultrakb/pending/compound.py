@@ -23,9 +23,14 @@ def native_payload(data):
         finish = data.find(b"\0", offset, end)
         if finish < 0:
             raise ValueError("Unterminated Ole10Native string")
-        value = data[offset:finish].decode("cp1252", errors="replace")
+        raw_label = data[offset:finish]
         offset = finish + 1
-        return value
+        for encoding in ("utf-8", "gb18030", "cp1252"):
+            try:
+                return raw_label.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+        return raw_label.decode("utf-8", errors="replace")
 
     filename = string()
     string()  # Original path is only a label, never a filesystem target.
@@ -38,6 +43,25 @@ def native_payload(data):
     if size > end - offset:
         raise ValueError("Ole10Native file is truncated")
     return data[offset : offset + size], filename
+
+
+def extract_ole10_filename(data: bytes) -> str | None:
+    """Best-effort clean basename from an OLE2 ``Ole10Native`` wrapper, if present."""
+    if not data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        return None
+    try:
+        with olefile.OleFileIO(
+            io.BytesIO(data), raise_defects=olefile.DEFECT_INCORRECT
+        ) as compound:
+            for path in compound.listdir(streams=True, storages=False):
+                if len(path) == 1 and path[0].lower() == "\x01ole10native":
+                    _, label = native_payload(compound.openstream(path).read())
+                    cleaned = label.replace("\\", "/").rsplit("/", 1)[-1].strip()
+                    if cleaned and cleaned not in {".", ".."}:
+                        return cleaned
+    except Exception:
+        return None
+    return None
 
 
 def inspect_compound(data, meter):
@@ -53,19 +77,20 @@ def inspect_compound(data, meter):
             if len(value) != size:
                 raise ValueError("Compound stream is truncated")
             if len(path) == 1:
-                special[path[0]] = value
-        if "\x01Ole10Native" in special:
-            payload, filename = native_payload(special["\x01Ole10Native"])
+                special[path[0].lower()] = value
+        if "\x01ole10native" in special:
+            payload, filename = native_payload(special["\x01ole10native"])
             return payload, filename, None
-        if "Package" in special:
-            return special["Package"], "package.bin", None
+        # MS-CFB stream names are case-insensitive; WPS/Word write both "Package" and "package".
+        if "package" in special:
+            return special["package"], "package.bin", None
         kinds = [
             extension
             for stream, extension in (
-                ("WordDocument", "doc"),
-                ("Workbook", "xls"),
-                ("Book", "xls"),
-                ("PowerPoint Document", "ppt"),
+                ("worddocument", "doc"),
+                ("workbook", "xls"),
+                ("book", "xls"),
+                ("powerpoint document", "ppt"),
             )
             if stream in special
         ]
@@ -74,7 +99,7 @@ def inspect_compound(data, meter):
         if kinds:
             raise ValueError("Ambiguous compound document type")
         if any(
-            path[-1] in {"WordDocument", "Workbook", "Book", "PowerPoint Document"}
+            path[-1].lower() in {"worddocument", "workbook", "book", "powerpoint document"}
             for path in paths
         ):
             return None, None, "requires_container_rebuild"

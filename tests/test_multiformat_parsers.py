@@ -530,3 +530,86 @@ def test_connection_failure_classifies_model_rejection_bad_request_as_model():
     assert failure.code == "model"
     assert failure.stops_batch is True
     assert "deepseek-v4.1-flash-1017" not in failure.message
+
+
+def test_embedded_docx_ole_lowercase_package_gbk_filename_and_ops_scripts(tmp_path: Path):
+    import struct
+    from types import SimpleNamespace
+    from zipfile import ZipFile
+
+    from ultrakb.pending.budget import DiscoveryMeter
+    from ultrakb.pending.compound import extract_ole10_filename, native_payload
+    from ultrakb.pending.formats import recognize
+
+    # 1. Verify GB18030 Chinese filename decoding in Ole10Native
+    gbk_name = "从主机中分离 GPU.pdf".encode("gb18030")
+    body = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+    inner_ole10 = (
+        b"\x02\x00"
+        + gbk_name
+        + b"\x00"
+        + b"C:\\docs\\gpu.pdf\x00"
+        + b"\x00" * 8
+        + b"C:\\tmp\\gpu.pdf\x00"
+        + struct.pack("<I", len(body))
+        + body
+    )
+    ole10_stream = struct.pack("<I", len(inner_ole10)) + inner_ole10
+    extracted_payload, extracted_name = native_payload(ole10_stream)
+    assert extracted_payload == body
+    assert extracted_name == "从主机中分离 GPU.pdf"
+
+    # 2. Verify plain-text ops scripts (.sh / .mib / .yaml) are recognized as txt
+    budget = SimpleNamespace(
+        max_decompressed_bytes=10 * 1024 * 1024,
+        max_discovery_seconds=10.0,
+    )
+    meter = DiscoveryMeter(
+        SimpleNamespace(budget=budget, decompressed_bytes=0, discovery_seconds=0.0),
+        lambda: None,
+    )
+    sh_bytes = b"#!/bin/bash\necho 'clear node'\n"
+    rec_data, ext, outcome, diag = recognize(sh_bytes, "clear_node.sh", meter)
+    assert (rec_data, ext, outcome, diag) == (sh_bytes, "txt", "recovered", None)
+
+    mib_bytes = b"WINHONG-MIB DEFINITIONS ::= BEGIN\nEND\n"
+    _, mib_ext, mib_outcome, mib_diag = recognize(mib_bytes, "WINHONG-SNMP.mib", meter)
+    assert (mib_ext, mib_outcome, mib_diag) == ("txt", "recovered", None)
+
+    # 3. Verify lowercase 'package' OLE stream in real sample or synthetic CFB (if sample exists)
+    sample = Path("examples/docs/OCloudView部署手册_V10.3.docx")
+    if sample.is_file():
+        with ZipFile(sample) as zf:
+            ole3 = zf.read("word/embeddings/oleObject3.bin")
+            ole1 = zf.read("word/embeddings/oleObject1.bin")
+        assert extract_ole10_filename(ole1) == "从主机中分离 GPU.pdf"
+        rec3, ext3, out3, diag3 = recognize(ole3, "word/embeddings/oleObject3.bin", meter)
+        assert (ext3, out3, diag3) == ("docx", "recovered", None)
+        assert rec3.startswith(b"PK")
+
+
+def test_builtin_light_docx_extracts_missing_word_textboxes(tmp_path: Path):
+    from zipfile import ZipFile
+
+    from ultrakb.parsing.builtin_light import _extract_docx_missing_textboxes
+
+    docx = tmp_path / "textbox.docx"
+    doc_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body>"
+        "<w:p><w:r><w:t>Main body paragraph</w:t></w:r></w:p>"
+        "<w:p><w:r><w:drawing><w:txbxContent>"
+        "<w:p><w:r><w:t>日期：2024-03-15 版本：V9.3.1</w:t></w:r></w:p>"
+        "</w:txbxContent></w:drawing></w:r></w:p>"
+        "<w:p><w:r><w:pict><w:txbxContent>"
+        "<w:p><w:r><w:t>日期：2024-03-15 版本：V9.3.1</w:t></w:r></w:p>"
+        "</w:txbxContent></w:pict></w:r></w:p>"
+        "</w:body></w:document>"
+    )
+    with ZipFile(docx, "w") as zf:
+        zf.writestr("word/document.xml", doc_xml)
+
+    enriched = _extract_docx_missing_textboxes(docx, "Main body paragraph")
+    assert "### 文本框内容" in enriched
+    assert enriched.count("日期：2024-03-15 版本：V9.3.1") == 1
