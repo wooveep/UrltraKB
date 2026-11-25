@@ -20,13 +20,15 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import sys
 import threading
 import time
 import unicodedata
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Callable, overload
+from typing import Any, Callable, overload
 
 import litellm
 
@@ -132,8 +134,8 @@ Rules:
 - For the first few documents, create 2-3 foundational concepts at most.
 - Create an ENTITY page only when the entity is (a) central to this document
   or (b) likely to recur across sources. Do NOT page proper nouns mentioned
-  only in passing. Roughly 5-15 entities per document is typical; fewer for
-  sparse documents.
+  only in passing. Aim for 3-6 high-value core entities per document at most;
+  fewer for sparse documents.
 - Use "update" for an existing page when this source contributes new or revised
   information, with that contribution in brief. The proposal will be checked against
   originals during generation; an inventory entry alone does not require editing.
@@ -545,6 +547,7 @@ async def _llm_call_page_async(
     create_delivery: tuple[str, ...] | None = None,
     link_registry=None,
     request_fits=None,
+    max_attempts: int = 2,
     **kwargs,
 ) -> str | UnchangedPage:
     """Validate each page and repair only that response, at most once."""
@@ -628,7 +631,8 @@ async def _llm_call_page_async(
             checkpoints.record_failure(checkpoint_key, digest(messages), "page_truncated_response")
 
     attempt = 0
-    while attempt < 2:
+    attempt_limit = max(1, max_attempts)
+    while attempt < attempt_limit:
         raw = received_raw = None
         try:
             if attempt == 0 and initial_error is not None:
@@ -729,7 +733,7 @@ async def _llm_call_page_async(
                     options=kwargs,
                 )
                 continue
-            if attempt:
+            if attempt + 1 >= attempt_limit:
                 if checkpoints:
                     from ultrakb.compile_checkpoints import digest
 
@@ -1854,6 +1858,47 @@ MAX_DOCUMENT_PLANNING_CHARS = 12000
 
 DEFAULT_COMPILE_CONCURRENCY = 5
 
+COMPILE_PROFILES = frozenset({"standard", "fast"})
+DEFAULT_COMPILE_PROFILE = "standard"
+FAST_MAX_CONCEPTS_PER_DOC = 3
+FAST_MAX_ENTITIES_PER_DOC = 3
+
+
+def resolve_compile_profile(
+    config: Mapping[str, Any] | None = None,
+    explicit: str | None = None,
+) -> str:
+    """Resolve compile profile ('standard' or 'fast') from explicit arg, env, or config."""
+    raw = explicit
+    if raw is None:
+        raw = os.environ.get("ULTRAKB_COMPILE_PROFILE")
+    if not raw and config is not None:
+        raw = config.get("compile_profile")
+    if isinstance(raw, str) and raw.strip():
+        normalized = raw.strip().lower()
+        if normalized in COMPILE_PROFILES:
+            return normalized
+        logger.warning(
+            "Unknown compile_profile %r; falling back to %r", raw, DEFAULT_COMPILE_PROFILE
+        )
+    return DEFAULT_COMPILE_PROFILE
+
+
+def _apply_fast_compile_profile(plan: Any) -> None:
+    """Trim fan-out and demote non-essential update reruns to cross-links in 'fast' profile."""
+    for group, limit in (
+        (plan.concepts, FAST_MAX_CONCEPTS_PER_DOC),
+        (plan.entities, FAST_MAX_ENTITIES_PER_DOC),
+    ):
+        if len(group.create) > limit:
+            group.create = group.create[:limit]
+        if group.update:
+            for item in group.update:
+                slug = _sanitize_concept_name(item["name"])
+                if slug not in group.related:
+                    group.related.append(slug)
+            group.update = []
+
 
 def _format_known_targets(targets: set[str]) -> str:
     """Format the whitelist as a bulleted Markdown list for prompt injection."""
@@ -1880,6 +1925,7 @@ async def _compile_concepts(
     current_original: dict | None = None,
     compact_doc_msg: dict | None = None,
     force_partition_planning: bool = False,
+    compile_profile: str = DEFAULT_COMPILE_PROFILE,
 ) -> None:
     """Shared Steps 2-4: concepts plan → generate/update → index.
 
@@ -1987,6 +2033,9 @@ async def _compile_concepts(
             report_compile_issue("compile_planning_capacity_exceeded", "concepts", "entities")
             raise
     from ultrakb.execution_budget import admit_compile_plan
+
+    if compile_profile == "fast":
+        _apply_fast_compile_profile(plan)
 
     create_items, update_items, related_items = (
         plan.concepts.create,
@@ -2310,6 +2359,7 @@ async def compile_short_doc(
     bundle=None,
     *,
     scope: KnowledgeScope | None = None,
+    compile_profile: str | None = None,
 ) -> None:
     """Compile a short document using a multi-step LLM pipeline with caching.
 
@@ -2321,6 +2371,7 @@ async def compile_short_doc(
     config = (await asyncio.to_thread(resolve_effective_config, kb_dir))[0]
     language: str = config.get("language", "en")
     entity_types = resolve_entity_types(config)
+    profile = resolve_compile_profile(config, explicit=compile_profile)
 
     wiki_dir = resolve_scope(kb_dir, scope, writable=True).wiki_dir
     schema_md = get_agents_md(wiki_dir)
@@ -2426,6 +2477,7 @@ async def compile_short_doc(
                     checkpoints=checkpoints,
                     checkpoint_key="short-summary",
                     original_excerpts=summary_excerpts,
+                    max_attempts=1 if profile == "fast" else 2,
                 )
                 if checkpoints:
                     checkpoints.save("short-summary", signature, summary_raw)
@@ -2461,6 +2513,7 @@ async def compile_short_doc(
             source_windows=windows,
             current_original=current_original,
             force_partition_planning=force_partition_planning,
+            compile_profile=profile,
         )
     finally:
         # Close per-loop litellm async clients before asyncio.run tears this
@@ -2480,6 +2533,7 @@ async def compile_long_doc(
     *,
     scope: KnowledgeScope | None = None,
     navigation: list[dict] | None = None,
+    compile_profile: str | None = None,
 ) -> None:
     """Build document knowledge from every original range, then organize topic pages."""
     from ultrakb.agent.document_summary import (
@@ -2502,6 +2556,7 @@ async def compile_long_doc(
     captured = active_values(kb_dir)
     executor = active_executor()
     language = config.get("language", "en")
+    profile = resolve_compile_profile(config, explicit=compile_profile)
     from ultrakb.knowledge_scope import resolve_private_scope
 
     selected_scope = resolve_private_scope(kb_dir, scope)
@@ -2573,6 +2628,7 @@ async def compile_long_doc(
                 expected_sections=sections,
                 checkpoints=checkpoints,
                 checkpoint_key=stage.replace("document-summary:", "summary:"),
+                max_attempts=1 if profile == "fast" else 2,
             )
             return parse_summary(raw, sections)
 
@@ -2636,6 +2692,7 @@ async def compile_long_doc(
             source_windows=windows,
             compact_doc_msg=compact_doc_msg,
             force_partition_planning=force_partition_planning,
+            compile_profile=profile,
         )
     finally:
         await _close_async_llm_clients()

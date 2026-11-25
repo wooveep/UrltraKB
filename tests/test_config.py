@@ -97,7 +97,12 @@ def test_resolve_model_settings_uses_own_default_when_unset():
     assert resolve_model_settings() == {
         "extra_headers": None,
         "extra_args": None,
-        "parallel_tool_calls": False,  # the function's own default
+        "parallel_tool_calls": True,  # enabled by default for compatible providers
+    }
+    assert resolve_model_settings(model="bedrock/anthropic.claude-3-5-sonnet") == {
+        "extra_headers": None,
+        "extra_args": None,
+        "parallel_tool_calls": False,  # Bedrock fallback
     }
     assert resolve_model_settings(default_parallel_tool_calls=None) == {
         "extra_headers": None,

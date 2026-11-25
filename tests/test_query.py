@@ -212,21 +212,20 @@ class TestQueryAgentExtraHeaders:
 class TestQueryAgentParallelToolCalls:
     """The resolved parallel_tool_calls value (stash) reaches the model settings.
 
-    Default is False (force sequential — unchanged historical behavior). A
-    config value of null resolves to None, which the agents-SDK omits from the
-    request — the escape hatch for Amazon Bedrock, whose Claude models reject
-    the request when parallel_tool_calls is sent at all (issue #175).
+    Default is True for standard models (OpenAI / DeepSeek / Anthropic / custom
+    OpenAI-compatible gateways) and False for providers known to reject parallel
+    tool calls (Bedrock / Converse). A config value of null resolves to None,
+    which the agents-SDK omits from the request (issue #175).
     """
 
-    def test_unset_stash_still_defaults_to_false(self, tmp_path):
-        # No _setup_llm_key has run in this test (stash at its own raw
-        # "not configured" default) — build_query_agent must still land on
-        # the historical default, not on some other arbitrary value.
+    def test_unset_stash_defaults_to_true_for_standard_models_and_false_for_bedrock(self, tmp_path):
         from ultrakb.config import set_parallel_tool_calls
 
         set_parallel_tool_calls(None, False)
         agent = build_query_agent(str(tmp_path), "gpt-4o-mini")
-        assert agent.model_settings.parallel_tool_calls is False
+        assert agent.model_settings.parallel_tool_calls is True
+        bedrock_agent = build_query_agent(str(tmp_path), "bedrock/eu.anthropic.claude-sonnet-4-6")
+        assert bedrock_agent.model_settings.parallel_tool_calls is False
 
     def test_null_stash_is_omitted(self, tmp_path):
         from ultrakb.config import set_parallel_tool_calls

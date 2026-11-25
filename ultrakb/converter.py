@@ -89,6 +89,11 @@ def get_pdf_page_count(path: Path) -> int:
         return doc.page_count
 
 
+_AUTO_CHUNK_EXTENSIONS = frozenset(
+    {".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".md", ".markdown"}
+)
+
+
 def _materialize_parsed_document(
     parsed: ParsedDocument,
     *,
@@ -99,6 +104,8 @@ def _materialize_parsed_document(
     source_ext: str,
 ) -> tuple[str, Path, ProcessingDecision]:
     """Persist a ``ParsedDocument`` into standard wiki source markdown, JSON, and image assets."""
+    from ultrakb.parsing.builtin_light import LONG_MARKDOWN_CHUNK_THRESHOLD, chunk_long_markdown
+
     image_refs_by_page: dict[int | None, list[dict[str, str]]] = {}
     markdown = parsed.markdown
     for asset in parsed.assets:
@@ -114,23 +121,65 @@ def _materialize_parsed_document(
             f"]({asset.filename})", f"](images/{doc_name}/{asset.filename})"
         )
 
+    raw_titles = parsed.metadata.get("page_titles") if isinstance(parsed.metadata, dict) else None
+    page_titles: list[str] = (
+        [str(t) for t in raw_titles] if isinstance(raw_titles, (list, tuple)) else []
+    )
+    unpaged_assets = [asset for asset in parsed.assets if asset.page_number is None]
+
     if parsed.pages:
         page_records: list[dict] = []
+        assigned_unpaged: set[str] = set()
         for idx, page in enumerate(parsed.pages, start=1):
             page_md = page.markdown
+            page_images = list(image_refs_by_page.get(page.page_number, []))
             for asset in parsed.assets:
-                if asset.page_number == page.page_number:
+                if asset.page_number == page.page_number or asset.page_number is None:
                     page_md = page_md.replace(
                         f"]({asset.filename})", f"](images/{doc_name}/{asset.filename})"
                     )
+            for asset in unpaged_assets:
+                rel_path = f"sources/images/{doc_name}/{asset.filename}"
+                if asset.filename in page_md and rel_path not in assigned_unpaged:
+                    page_images.append({"path": rel_path})
+                    assigned_unpaged.add(rel_path)
+            record: dict = {
+                "page": idx,
+                "unit_kind": "page",
+                "content": page_md,
+                "images": page_images,
+            }
+            if idx - 1 < len(page_titles) and page_titles[idx - 1]:
+                record["title"] = page_titles[idx - 1]
+            page_records.append(record)
+        for asset in unpaged_assets:
+            rel_path = f"sources/images/{doc_name}/{asset.filename}"
+            if rel_path not in assigned_unpaged and page_records:
+                page_records[0]["images"].append({"path": rel_path})
+    elif source_ext in _AUTO_CHUNK_EXTENSIONS and len(markdown) > LONG_MARKDOWN_CHUNK_THRESHOLD:
+        chunks = chunk_long_markdown(markdown)
+        all_images = [img for imgs in image_refs_by_page.values() for img in imgs]
+        assigned_paths: set[str] = set()
+        page_records = []
+        for idx, (heading, chunk) in enumerate(chunks, start=1):
+            chunk_images = [
+                img
+                for img in all_images
+                if Path(img["path"]).name in chunk and img["path"] not in assigned_paths
+            ]
+            assigned_paths.update(img["path"] for img in chunk_images)
             page_records.append(
                 {
                     "page": idx,
                     "unit_kind": "page",
-                    "content": page_md,
-                    "images": image_refs_by_page.get(page.page_number, []),
+                    "title": heading,
+                    "content": chunk,
+                    "images": chunk_images,
                 }
             )
+        for img in all_images:
+            if img["path"] not in assigned_paths and page_records:
+                page_records[0]["images"].append(img)
     else:
         all_images = [img for imgs in image_refs_by_page.values() for img in imgs]
         page_records = [
