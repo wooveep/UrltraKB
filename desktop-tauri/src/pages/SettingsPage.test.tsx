@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { apiClient } from "../api/client";
+import { providersApi } from "../api/providersApi";
+import { FALLBACK_CATALOG } from "../components/settings/providerCatalog";
 import { useAppStore } from "../store/useAppStore";
 import { SettingsPage } from "./SettingsPage";
 
@@ -15,7 +17,7 @@ function renderSettings() {
   );
 }
 
-describe("SettingsPage (Modern Blue-White Config Center)", () => {
+describe("SettingsPage (DeepSeek-Harness-Inspired Model Provider Flow)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     useAppStore.setState({
@@ -50,6 +52,43 @@ describe("SettingsPage (Modern Blue-White Config Center)", () => {
       sources: { model: "global", language: "default" },
       global_values: {},
     });
+    vi.spyOn(providersApi, "listProviders").mockResolvedValue({
+      active_provider: "openai",
+      active_model: "gpt-4.1-mini",
+      effective_model: "openai/gpt-4.1-mini",
+      providers: [
+        {
+          id: "openai",
+          display_name: "OpenAI",
+          declared: false,
+          api_protocol: "openai-completions",
+          base_url: "https://api.openai.com/v1",
+          default_base_url: "https://api.openai.com/v1",
+          key_required: true,
+          has_api_key: true,
+          masked_api_key: "sk-••••1234",
+          models: [
+            {
+              id: "gpt-4.1-mini",
+              name: "GPT-4.1 mini",
+              context_window: 1000000,
+              max_tokens: 32768,
+              input_types: ["text", "image"],
+            },
+          ],
+          active_model: "gpt-4.1-mini",
+          is_active: true,
+          removable: true,
+        },
+      ],
+      catalog: FALLBACK_CATALOG,
+      protocols: [
+        "openai-completions",
+        "openai-responses",
+        "anthropic-messages",
+        "google-generative-ai",
+      ],
+    });
     vi.spyOn(apiClient, "getValidationSettings").mockResolvedValue({
       kb: "ai-papers",
       mode: "lenient",
@@ -62,7 +101,6 @@ describe("SettingsPage (Modern Blue-White Config Center)", () => {
         input_changed_retries: 1,
       },
     });
-    vi.spyOn(apiClient, "listConnectionTemplates").mockResolvedValue({ templates: [] });
     vi.spyOn(apiClient, "listParserProviders").mockResolvedValue({
       kb: "ai-papers",
       active_provider: "builtin_light",
@@ -76,52 +114,94 @@ describe("SettingsPage (Modern Blue-White Config Center)", () => {
     });
   });
 
-  it("tests unsaved form draft credentials directly without saving and displays honest 0600 key copy", async () => {
+  it("adds a custom model API via the 2-mode segmented card, tests unsaved draft, and creates provider", async () => {
     const user = userEvent.setup();
     const testSpy = vi.spyOn(apiClient, "testModelConnection").mockResolvedValue({
       kb: "ai-papers",
       state: "passed",
-      model: "deepseek/deepseek-chat",
-      message: "DeepSeek 响应正常",
+      model: "openai/deepseek-v4.1-flash-1017",
+      message: "OCloud 响应正常",
       sources: {},
       capabilities: ["chat"],
+    });
+    const upsertSpy = vi.spyOn(providersApi, "upsertProvider").mockResolvedValue({
+      active_provider: "ocloud-gw",
+      active_model: "deepseek-v4.1-flash-1017",
+      effective_model: "openai/deepseek-v4.1-flash-1017",
+      providers: [],
+      catalog: FALLBACK_CATALOG,
+      protocols: ["openai-completions"],
     });
 
     renderSettings();
 
-    expect(await screen.findByText(/本地仅当前用户可读 \(0600\)，接口永不回传明文/)).toBeInTheDocument();
+    // Configured provider row with green dot and honest 0600 copy
+    expect(await screen.findByText("OpenAI")).toBeInTheDocument();
+    expect(screen.getByText(/本地仅当前用户可读 \(0600\)，接口永不回传明文/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /DeepSeek/ }));
-    expect(screen.getByLabelText(/模型标识/)).toHaveValue("deepseek/deepseek-chat");
+    // Open unified Add Provider card -> switch to Custom Model API tab
+    await user.click(screen.getByTestId("add-provider-button"));
+    expect(screen.getByTestId("add-provider-card")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "自定义模型 API" }));
 
-    const keyInput = screen.getByLabelText(/API Key/);
-    await user.type(keyInput, "sk-unsaved-draft-999");
+    const customPanel = screen.getByRole("tabpanel", { name: "自定义模型 API" });
+    const panel = within(customPanel);
 
-    await user.click(screen.getByRole("button", { name: "测试连接" }));
-    expect(testSpy).toHaveBeenCalledTimes(1);
+    // Fill custom provider fields
+    await user.type(panel.getByLabelText("Provider ID"), "ocloud-gw");
+    await user.type(panel.getByLabelText("显示名称"), "OCloud 网关");
+    await user.type(panel.getByLabelText("API 地址"), "https://api.test.ocloudmodel.com/v1");
+    await user.type(panel.getByLabelText("自定义提供商 API 密钥"), "sk-draft-test-001");
+
+    // Switching back to Catalog and returning to Custom preserves the draft!
+    await user.click(screen.getByRole("tab", { name: "第三方模型提供商" }));
+    await user.click(screen.getByRole("tab", { name: "自定义模型 API" }));
+    expect(panel.getByLabelText("Provider ID")).toHaveValue("ocloud-gw");
+
+    // Gate hint asks for at least one model
+    expect(panel.getByText(/自定义模型 API 至少需要一个模型/)).toBeInTheDocument();
+
+    // Add a model row manually
+    await user.click(panel.getByRole("button", { name: "添加模型" }));
+    await user.type(panel.getByLabelText("模型 ID 1"), "deepseek-v4.1-flash-1017");
+
+    // Test unsaved draft connection directly
+    await user.click(panel.getByRole("button", { name: "测试连接" }));
     expect(testSpy).toHaveBeenCalledWith({
       kb: "ai-papers",
-      model: "deepseek/deepseek-chat",
-      api_key: "sk-unsaved-draft-999",
-      api_base: "https://api.deepseek.com/v1",
+      model: "openai/deepseek-v4.1-flash-1017",
+      api_key: "sk-draft-test-001",
+      api_base: "https://api.test.ocloudmodel.com/v1",
     });
-    expect(await screen.findByText(/连接畅通：DeepSeek 响应正常/)).toBeInTheDocument();
+    expect(await panel.findByText(/连接畅通：OCloud 响应正常/)).toBeInTheDocument();
+
+    // Create provider
+    await user.click(panel.getByRole("button", { name: "创建提供商" }));
+    expect(upsertSpy).toHaveBeenCalledWith(
+      "ocloud-gw",
+      expect.objectContaining({
+        display_name: "OCloud 网关",
+        declared: true,
+        api_protocol: "openai-completions",
+        base_url: "https://api.test.ocloudmodel.com/v1",
+        api_key: "sk-draft-test-001",
+        active_model: "deepseek-v4.1-flash-1017",
+        set_active: true,
+      }),
+    );
   });
 
   it("switches across validation comparison cards, parser providers, and 3-state appearance cards", async () => {
     const user = userEvent.setup();
     renderSettings();
 
-    // Validation tab
     await user.click(screen.getByRole("button", { name: /导入与容错/ }));
     expect(screen.getByText("智能容错")).toBeInTheDocument();
     expect(screen.getByText("严格审计")).toBeInTheDocument();
 
-    // Parsers tab
     await user.click(screen.getByRole("button", { name: /文档解析器/ }));
     expect(screen.getByText(/内置轻量解析器/)).toBeInTheDocument();
 
-    // Appearance tab -> switch to dark midnight blue
     await user.click(screen.getByRole("button", { name: /知识库与外观/ }));
     await user.click(screen.getByRole("button", { name: /深邃午夜蓝/ }));
     expect(useAppStore.getState().themeMode).toBe("dark");

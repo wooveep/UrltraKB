@@ -17,6 +17,13 @@ from ultrakb.application.model_connections import (
     read_connection_state,
     verify_model_connection,
 )
+from ultrakb.application.model_providers import (
+    activate_model_provider,
+    delete_model_provider,
+    discover_provider_models,
+    list_model_providers,
+    upsert_model_provider,
+)
 from ultrakb.config_registry import (
     resolve_parser_configs,
     resolve_validation_policy,
@@ -38,6 +45,49 @@ class ConnectionTestRequest(BaseModel):
     api_key: str | None = None
     api_base: str | None = None
     openai_api_base: str | None = None
+
+
+class ProviderModelEntryRequest(BaseModel):
+    id: str = Field(..., min_length=1)
+    name: str | None = None
+    context_window: int | None = Field(default=None, gt=0)
+    max_tokens: int | None = Field(default=None, gt=0)
+    input_types: list[Literal["text", "image"]] = Field(default_factory=lambda: ["text"])
+
+
+class ProviderUpsertRequest(BaseModel):
+    display_name: str | None = None
+    declared: bool | None = None
+    api_protocol: Literal[
+        "openai-completions",
+        "openai-responses",
+        "anthropic-messages",
+        "google-generative-ai",
+    ] = "openai-completions"
+    base_url: str | None = None
+    models: list[ProviderModelEntryRequest] | None = None
+    api_key: str | None = None
+    clear_api_key: bool = False
+    active_model: str | None = None
+    set_active: bool = True
+
+
+class ProviderActivateRequest(BaseModel):
+    provider_id: str = Field(..., min_length=1)
+    model_id: str | None = None
+
+
+class ModelDiscoverRequest(BaseModel):
+    provider_id: str | None = None
+    base_url: str | None = None
+    api_protocol: Literal[
+        "openai-completions",
+        "openai-responses",
+        "anthropic-messages",
+        "google-generative-ai",
+    ] = "openai-completions"
+    api_key: str | None = None
+    timeout: float = Field(default=10.0, gt=0.0, le=30.0)
 
 
 class ParserProbeRequest(BaseModel):
@@ -138,6 +188,75 @@ async def connection_test_endpoint(
         **asdict(state),
         "capabilities": list(state.capabilities),
     }
+
+
+@connections_router.get("/api/v1/connections/providers")
+async def list_providers_endpoint(
+    kb: str | None = Query(default=None),
+) -> dict[str, Any]:
+    kb_dir = await _optional_kb_dir(kb)
+    return await asyncio.to_thread(list_model_providers, kb_dir)
+
+
+@connections_router.put("/api/v1/connections/providers/{provider_id}")
+async def upsert_provider_endpoint(
+    provider_id: str,
+    request: ProviderUpsertRequest,
+) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(
+            upsert_model_provider,
+            provider_id,
+            display_name=request.display_name,
+            declared=request.declared,
+            api_protocol=request.api_protocol,
+            base_url=request.base_url,
+            models=[m.model_dump(exclude_none=True) for m in request.models]
+            if request.models is not None
+            else None,
+            api_key=request.api_key,
+            clear_api_key=request.clear_api_key,
+            active_model=request.active_model,
+            set_active=request.set_active,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@connections_router.delete("/api/v1/connections/providers/{provider_id}")
+async def delete_provider_endpoint(provider_id: str) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(delete_model_provider, provider_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@connections_router.post("/api/v1/connections/providers/activate")
+async def activate_provider_endpoint(request: ProviderActivateRequest) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(
+            activate_model_provider,
+            request.provider_id,
+            request.model_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@connections_router.post("/api/v1/connections/models/discover")
+async def discover_models_endpoint(request: ModelDiscoverRequest) -> dict[str, Any]:
+    try:
+        models = await asyncio.to_thread(
+            discover_provider_models,
+            base_url=request.base_url,
+            api_protocol=request.api_protocol,
+            api_key=request.api_key,
+            provider_id=request.provider_id,
+            timeout=request.timeout,
+        )
+        return {"models": models}
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @connections_router.get("/api/v1/parsers/providers")

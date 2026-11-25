@@ -486,3 +486,35 @@ dialog.ukb-drawer-dialog::backdrop {
   );
   background-size: 24px 24px;
 }
+
+/* DeepSeek-Harness-Inspired Sliding Segmented Control & Disclosure Chevron */
+.ukb-segmented-indicator {
+  width: calc((100% - 8px - 2px * (var(--ukb-seg-count, 2) - 1)) / var(--ukb-seg-count, 2));
+  transform: translateX(calc(var(--ukb-seg-index, 0) * (100% + 2px)));
+  transition: transform 160ms var(--ease-smooth);
+}
+
+.ukb-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ukb-disclosure-summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  transform: rotate(-45deg) translate(-1px, -1px);
+  transition: transform 120ms ease;
+}
+
+details[open] > .ukb-disclosure-summary::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ukb-segmented-indicator,
+  .ukb-disclosure-summary::before {
+    transition: none;
+  }
+}

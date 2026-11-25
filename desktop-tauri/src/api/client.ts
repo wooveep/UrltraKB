@@ -200,6 +200,18 @@ export class UltraKbClient {
     return conn;
   }
 
+  requestJson<T>(
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    path: string,
+    options: {
+      query?: Record<string, string | number | boolean | undefined | null>;
+      body?: unknown;
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<T> {
+    return this.request<T>(method, path, options);
+  }
+
   private async request<T>(
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,

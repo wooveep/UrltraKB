@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, apiClient } from "../api/client";
+import { providersApi } from "../api/providersApi";
 import { useAppStore } from "../store/useAppStore";
 import { ChatPage } from "./ChatPage";
 
@@ -51,6 +52,31 @@ describe("ChatPage (Default Blue-White AI Home, Focus, Cold-Start & Error Recove
       kb_root_env_pinned: false,
       openai_api_base: "https://api.deepseek.com/v1",
       has_api_key: true,
+    });
+
+    vi.spyOn(providersApi, "listProviders").mockResolvedValue({
+      active_provider: "deepseek",
+      active_model: "deepseek-chat",
+      effective_model: "deepseek/deepseek-chat",
+      providers: [
+        {
+          id: "deepseek",
+          display_name: "DeepSeek",
+          declared: false,
+          api_protocol: "openai-completions",
+          base_url: "https://api.deepseek.com/v1",
+          default_base_url: "https://api.deepseek.com/v1",
+          key_required: true,
+          has_api_key: true,
+          masked_api_key: "sk-••••9999",
+          models: [{ id: "deepseek-chat", name: "DeepSeek Chat", input_types: ["text"] }],
+          active_model: "deepseek-chat",
+          is_active: true,
+          removable: true,
+        },
+      ],
+      catalog: [],
+      protocols: ["openai-completions"],
     });
 
     vi.spyOn(apiClient, "getKbConfig").mockResolvedValue({

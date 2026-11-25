@@ -12,7 +12,9 @@ import {
   X,
 } from "lucide-react";
 import type { DocumentItem, ValidationMode } from "../api/types";
+import type { ModelProviderRecord } from "../api/providerTypes";
 import type { ChatFocusContext } from "../store/useAppStore";
+import { ComposerModelPicker } from "./ComposerModelPicker";
 
 export interface ChatComposerProps {
   value: string;
@@ -28,6 +30,12 @@ export interface ChatComposerProps {
   validationMode: ValidationMode;
   onToggleValidationMode: (mode: ValidationMode) => void;
   onOpenQuickImport: () => void;
+  providers?: ModelProviderRecord[];
+  activeProviderId?: string | null;
+  activeModelId?: string | null;
+  effectiveModel?: string | null;
+  onSelectModel?: (providerId: string, modelId: string) => void;
+  onOpenModelSettings?: () => void;
   hero?: boolean;
 }
 
@@ -45,6 +53,12 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   validationMode,
   onToggleValidationMode,
   onOpenQuickImport,
+  providers = [],
+  activeProviderId,
+  activeModelId,
+  effectiveModel,
+  onSelectModel,
+  onOpenModelSettings,
   hero = false,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -256,6 +270,17 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             )}
             <span>{validationMode === "lenient" ? "智能容错" : "严格审计"}</span>
           </button>
+
+          {onOpenModelSettings && (
+            <ComposerModelPicker
+              providers={providers}
+              activeProviderId={activeProviderId}
+              activeModelId={activeModelId}
+              effectiveModel={effectiveModel}
+              onSelectModel={(pid, mid) => onSelectModel?.(pid, mid)}
+              onManageModels={onOpenModelSettings}
+            />
+          )}
         </div>
 
         <div className="flex items-center gap-2.5">

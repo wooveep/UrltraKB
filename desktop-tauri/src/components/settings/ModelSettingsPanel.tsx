@@ -1,19 +1,14 @@
-import React, { useMemo } from "react";
-import {
-  CheckCircle2,
-  ChevronDown,
-  Cpu,
-  Globe,
-  KeyRound,
-  Languages,
-  Play,
-  Server,
-  Sparkles,
-  Wifi,
-  XCircle,
-} from "lucide-react";
-import type { ConnectionTemplate } from "../../api/types";
-import { Badge, Button, Card, CardHeader, Select, type SelectOption } from "../ui";
+import React, { useId, useMemo, useState } from "react";
+import { Check, Languages, Plus } from "lucide-react";
+import type {
+  BuiltinProviderCatalogItem,
+  ModelProviderRecord,
+  ProviderUpsertPayload,
+} from "../../api/providerTypes";
+import { Badge, Button, Modal, SegmentedControl, Select, type SelectOption } from "../ui";
+import { CustomProviderCard } from "./CustomProviderCard";
+import { FALLBACK_CATALOG, getProtocolLabel } from "./providerCatalog";
+import { ProviderEditorCard } from "./ProviderEditorCard";
 
 const DEFAULT_LANGUAGE_OPTIONS: SelectOption[] = [
   {
@@ -42,117 +37,68 @@ const DEFAULT_LANGUAGE_OPTIONS: SelectOption[] = [
   },
 ];
 
-export interface ProviderPreset {
-  id: string;
-  name: string;
-  subtitle: string;
-  model: string;
-  baseUrl: string;
-  badge?: string;
-}
-
-export const PROVIDER_PRESETS: ProviderPreset[] = [
-  {
-    id: "openai",
-    name: "OpenAI",
-    subtitle: "GPT-4.1 / o4-mini 官方接口",
-    model: "openai/gpt-4.1-mini",
-    baseUrl: "https://api.openai.com/v1",
-    badge: "主流",
-  },
-  {
-    id: "deepseek",
-    name: "DeepSeek",
-    subtitle: "高性价比中文推理与长文编译",
-    model: "deepseek/deepseek-chat",
-    baseUrl: "https://api.deepseek.com/v1",
-    badge: "推荐",
-  },
-  {
-    id: "claude",
-    name: "Claude",
-    subtitle: "Anthropic Claude 3.7 / 4 深度理解",
-    model: "anthropic/claude-sonnet-4-20250514",
-    baseUrl: "",
-  },
-  {
-    id: "qwen",
-    name: "通义千问",
-    subtitle: "阿里云 DashScope OpenAI 兼容模式",
-    model: "openai/qwen-plus",
-    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-  },
-  {
-    id: "ollama",
-    name: "Ollama 本地",
-    subtitle: "本机私有化部署，零外网数据出境",
-    model: "ollama/qwen2.5:14b",
-    baseUrl: "http://127.0.0.1:11434/v1",
-    badge: "离线",
-  },
-  {
-    id: "custom",
-    name: "自定义兼容网关",
-    subtitle: "OpenRouter / OneAPI / 企业私有代理",
-    model: "openai/your-model-name",
-    baseUrl: "https://your-gateway.example.com/v1",
-  },
-];
+type AddMode = "catalog" | "custom";
 
 export interface ModelSettingsPanelProps {
-  scope: "global" | "kb";
-  model: string;
-  onModelChange: (val: string) => void;
-  apiBase: string;
-  onApiBaseChange: (val: string) => void;
-  apiKey: string;
-  onApiKeyChange: (val: string) => void;
+  activeKb?: string;
+  providers: ModelProviderRecord[];
+  catalog: BuiltinProviderCatalogItem[];
   language: string;
   onLanguageChange: (val: string) => void;
-  hasApiKey: boolean;
-  sources?: Record<string, "kb" | "global" | "default">;
-  templates: ConnectionTemplate[];
-  testingModel: boolean;
-  probeStatus: { ok: boolean; text: string; latencyMs?: number } | null;
-  onTestModel: () => void;
+  onUpsertProvider: (providerId: string, payload: ProviderUpsertPayload) => Promise<void>;
+  onDeleteProvider: (providerId: string) => Promise<void>;
+  onActivateProvider: (providerId: string, modelId?: string) => Promise<void>;
 }
 
-function renderScopeBadge(source?: string): React.ReactNode {
-  if (!source) return null;
-  if (source === "kb") return <Badge tone="accent">当前库覆盖</Badge>;
-  if (source === "global") return <Badge tone="repaired">继承全局</Badge>;
-  return <Badge tone="neutral">系统默认</Badge>;
-}
-
+/**
+ * Provider-first model configuration surface modeled on DeepSeek Harness (`ModelsSection`):
+ * - Clean roster of configured providers with 8px semantic credential dots, `自定义` tag,
+ *   active model indicator, and one expanded inline editor card at a time.
+ * - First-run posture: when no provider has a key yet, surfaces a ready setup card immediately.
+ * - Unified full-width dashed `+ 添加模型提供商` slot opening a 2-mode sliding `SegmentedControl`
+ *   (`第三方模型提供商` vs `自定义模型 API`) that preserves drafts across mode switches.
+ */
 export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
-  scope,
-  model,
-  onModelChange,
-  apiBase,
-  onApiBaseChange,
-  apiKey,
-  onApiKeyChange,
+  activeKb,
+  providers,
+  catalog,
   language,
   onLanguageChange,
-  hasApiKey,
-  sources,
-  templates,
-  testingModel,
-  probeStatus,
-  onTestModel,
+  onUpsertProvider,
+  onDeleteProvider,
+  onActivateProvider,
 }) => {
-  const detectSelectedPreset = (): string => {
-    const m = model.toLowerCase();
-    const b = apiBase.toLowerCase();
-    if (m.includes("deepseek") || b.includes("deepseek")) return "deepseek";
-    if (m.includes("anthropic") || m.includes("claude")) return "claude";
-    if (m.includes("qwen") && b.includes("dashscope")) return "qwen";
-    if (m.startsWith("ollama") || b.includes("11434")) return "ollama";
-    if (m.startsWith("openai/gpt") && (!b || b.includes("openai.com"))) return "openai";
-    return "custom";
-  };
+  const effectiveCatalog = catalog.length > 0 ? catalog : FALLBACK_CATALOG;
+  const catalogById = useMemo(
+    () => new Map(effectiveCatalog.map((item) => [item.id, item])),
+    [effectiveCatalog],
+  );
 
-  const activePresetId = detectSelectedPreset();
+  const configuredIds = useMemo(() => new Set(providers.map((p) => p.id)), [providers]);
+  const addableCatalog = useMemo(
+    () => effectiveCatalog.filter((item) => !configuredIds.has(item.id)),
+    [effectiveCatalog, configuredIds],
+  );
+
+  const anyUsable = useMemo(
+    () => providers.some((p) => !p.key_required || p.has_api_key),
+    [providers],
+  );
+
+  const addId = useId();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [dismissedFirstRun, setDismissedFirstRun] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [addMode, setAddMode] = useState<AddMode>("catalog");
+  const [visitedModes, setVisitedModes] = useState<Set<AddMode>>(() => new Set(["catalog"]));
+  const [selectedCatalogId, setSelectedCatalogId] = useState<string>("");
+  const [catalogBusy, setCatalogBusy] = useState(false);
+  const [customBusy, setCustomBusy] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [activatingId, setActivatingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ModelProviderRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteErr, setDeleteErr] = useState<string | null>(null);
 
   const languageOptions = useMemo<SelectOption[]>(() => {
     const trimmed = language.trim();
@@ -165,249 +111,468 @@ export const ModelSettingsPanel: React.FC<ModelSettingsPanelProps> = ({
     ];
   }, [language]);
 
-  const applyPreset = (preset: ProviderPreset) => {
-    onModelChange(preset.model);
-    onApiBaseChange(preset.baseUrl);
+  const catalogOptions = useMemo<SelectOption[]>(
+    () =>
+      addableCatalog.map((item) => ({
+        value: item.id,
+        label: item.display_name,
+        description: item.default_base_url,
+        meta: item.key_required ? undefined : "免密钥",
+      })),
+    [addableCatalog],
+  );
+
+  const activeCatalogEntry = useMemo(() => {
+    if (addableCatalog.length === 0) return null;
+    return addableCatalog.find((c) => c.id === selectedCatalogId) ?? addableCatalog[0];
+  }, [addableCatalog, selectedCatalogId]);
+
+  const firstRunTarget = useMemo(() => {
+    if (anyUsable || dismissedFirstRun || addOpen || editingId) return null;
+    if (providers.length === 0) {
+      return effectiveCatalog[0] ?? null;
+    }
+    return null;
+  }, [anyUsable, dismissedFirstRun, addOpen, editingId, providers.length, effectiveCatalog]);
+
+  const switchLocked = catalogBusy || customBusy;
+  const effectiveMode: AddMode =
+    addableCatalog.length === 0 ? "custom" : addMode;
+
+  const openAddCard = () => {
+    const initial: AddMode = addableCatalog.length > 0 ? "catalog" : "custom";
+    setEditingId(null);
+    setSavedNotice(null);
+    setAddMode(initial);
+    setVisitedModes(new Set([initial]));
+    if (addableCatalog.length > 0) {
+      setSelectedCatalogId(addableCatalog[0].id);
+    }
+    setAddOpen(true);
+  };
+
+  const closeAddCard = () => {
+    setAddOpen(false);
+    setCatalogBusy(false);
+    setCustomBusy(false);
+  };
+
+  const handleSaveProvider = async (
+    providerId: string,
+    displayLabel: string,
+    payload: ProviderUpsertPayload,
+  ) => {
+    await onUpsertProvider(providerId, payload);
+    setEditingId(null);
+    closeAddCard();
+    setDismissedFirstRun(true);
+    setSavedNotice(`已保存 ${displayLabel}。`);
+  };
+
+  const handleActivate = async (row: ModelProviderRecord) => {
+    setActivatingId(row.id);
+    setSavedNotice(null);
+    try {
+      await onActivateProvider(row.id, row.active_model || row.models[0]?.id);
+      setSavedNotice(`已切换当前使用模型为 ${row.display_name}。`);
+    } finally {
+      setActivatingId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteErr(null);
+    try {
+      await onDeleteProvider(deleteTarget.id);
+      if (editingId === deleteTarget.id) setEditingId(null);
+      setSavedNotice(`已移除 ${deleteTarget.display_name}。`);
+      setDeleteTarget(null);
+    } catch (err) {
+      setDeleteErr(err instanceof Error ? err.message : "删除提供商失败");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
-    <div className="space-y-5">
-      {/* Visual Mainstream Provider Quick Cards */}
-      <Card padding="lg" className="space-y-4">
-        <CardHeader
-          title="选择模型供应商"
-          subtitle="点击主流供应商卡片自动填充推荐 Base URL 与模型模板，底层通过 LiteLLM 协议统一接入"
-          icon={<Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
-          actions={renderScopeBadge(sources?.model ?? (scope === "global" ? "global" : undefined))}
-        />
+    <div className="max-w-[760px] space-y-6">
+      {/* Quiet DeepSeek-Harness Section Header */}
+      <div className="space-y-1">
+        <h2 className="text-base font-medium tracking-[-0.01em] text-[var(--text-primary)]">
+          模型
+        </h2>
+        <p className="text-sm text-[var(--text-muted)]">
+          填入各提供商的 API 密钥即可使用其模型；API Key 保存在本地仅当前用户可读 (0600)，接口永不回传明文。
+        </p>
+      </div>
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
-          {PROVIDER_PRESETS.map((preset) => {
-            const selected = activePresetId === preset.id;
+      {savedNotice && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-xs font-medium text-[var(--status-repaired)]"
+        >
+          {savedNotice}
+        </p>
+      )}
+
+      {/* First-Run Instant Setup Posture (Zero providers configured yet) */}
+      {firstRunTarget && (
+        <div
+          data-testid="first-run-provider-setup"
+          className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 shadow-[var(--shadow-xs)]"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2 px-1">
+            <div>
+              <div className="text-sm font-medium text-[var(--text-primary)]">
+                快速配置首个模型提供商 · {firstRunTarget.display_name}
+              </div>
+              <p className="text-xs text-[var(--text-muted)]">
+                填写 API 密钥即可开始编译与问答，或点击下方“添加模型提供商”切换其他厂商 / 自定义 API。
+              </p>
+            </div>
+          </div>
+          <ProviderEditorCard
+            key={`firstrun-${firstRunTarget.id}`}
+            providerId={firstRunTarget.id}
+            displayName={firstRunTarget.display_name}
+            declared={false}
+            hideTitle
+            initialProtocol={firstRunTarget.api_protocol}
+            initialBaseUrl={firstRunTarget.default_base_url}
+            defaultBaseUrl={firstRunTarget.default_base_url}
+            keyRequired={firstRunTarget.key_required}
+            hasSavedKey={false}
+            initialModels={firstRunTarget.default_models}
+            defaultCatalogModels={firstRunTarget.default_models}
+            initialActiveModel={firstRunTarget.default_models[0]?.id ?? ""}
+            activeKb={activeKb}
+            submitLabel="保存并启用"
+            onSave={(pid, payload) =>
+              handleSaveProvider(pid, firstRunTarget.display_name, payload)
+            }
+            onCancel={() => setDismissedFirstRun(true)}
+          />
+        </div>
+      )}
+
+      {/* Configured Provider Roster (One Editor Card Open at a Time) */}
+      {providers.length > 0 && (
+        <ul className="space-y-3" aria-label="已配置的模型提供商">
+          {providers.map((row) => {
+            const isEditing = !addOpen && editingId === row.id;
+            const catalogSpec = catalogById.get(row.id);
+            const dotConfigured = !row.key_required || row.has_api_key;
+
             return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => applyPreset(preset)}
-                aria-pressed={selected}
-                className={`ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left ${
-                  selected
-                    ? "border-[var(--accent-border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-2 ring-[var(--accent-soft)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
-                }`}
+              <li
+                key={row.id}
+                className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-xs)] transition-colors"
               >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                      {row.display_name}
+                    </span>
+
+                    {row.declared && (
+                      <span className="shrink-0 rounded-[4px] border border-[var(--border-subtle)] px-1.5 py-0.5 text-[11px] leading-none font-normal text-[var(--text-secondary)]">
+                        自定义
+                      </span>
+                    )}
+
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-sm font-medium ${
-                        selected
-                          ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                          : "bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-[var(--shadow-xs)]"
+                      role="img"
+                      aria-label={dotConfigured ? "API 密钥已配置" : "API 密钥缺失"}
+                      title={dotConfigured ? "API 密钥已配置" : "API 密钥缺失"}
+                      className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                        dotConfigured
+                          ? "bg-[var(--status-repaired)]"
+                          : "bg-[var(--status-error)]"
                       }`}
-                    >
-                      {preset.id === "ollama" ? (
-                        <Server className="h-4 w-4" aria-hidden="true" />
-                      ) : preset.id === "custom" ? (
-                        <Globe className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Cpu className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </span>
-                    <span className="text-sm font-semibold text-[var(--text-primary)]">
-                      {preset.name}
-                    </span>
+                    />
+
+                    {row.is_active && (
+                      <Badge tone="accent" icon={<Check className="h-3 w-3" aria-hidden="true" />}>
+                        使用中{row.active_model ? ` · ${row.active_model}` : ""}
+                      </Badge>
+                    )}
+
+                    {!row.is_active && row.active_model && (
+                      <span className="hidden truncate font-mono text-xs text-[var(--text-muted)] sm:inline">
+                        {row.active_model}
+                      </span>
+                    )}
                   </div>
-                  {selected ? (
-                    <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                  ) : preset.badge ? (
-                    <Badge tone="neutral">{preset.badge}</Badge>
-                  ) : null}
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {!row.is_active && (
+                      <button
+                        type="button"
+                        disabled={activatingId === row.id}
+                        onClick={() => void handleActivate(row)}
+                        className="inline-flex h-7 cursor-pointer items-center rounded-[8px] px-2.5 text-xs font-medium text-[var(--accent-text-soft)] transition-colors hover:bg-[var(--accent-soft)] disabled:opacity-40"
+                      >
+                        {activatingId === row.id ? "切换中…" : "设为当前"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`编辑 ${row.display_name}`}
+                      onClick={() => {
+                        setSavedNotice(null);
+                        setAddOpen(false);
+                        setEditingId(isEditing ? null : row.id);
+                      }}
+                      className="inline-flex h-7 cursor-pointer items-center rounded-[8px] border border-[var(--border-subtle)] bg-transparent px-2.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
+                    >
+                      {isEditing ? "收起" : "编辑"}
+                    </button>
+                    {row.removable && (
+                      <button
+                        type="button"
+                        aria-label={`删除 ${row.display_name}`}
+                        onClick={() => {
+                          setDeleteErr(null);
+                          setDeleteTarget(row);
+                        }}
+                        className="inline-flex h-7 cursor-pointer items-center rounded-[8px] px-2.5 text-xs font-medium text-[var(--status-error)] transition-colors hover:bg-[var(--status-error-soft)]"
+                      >
+                        删除
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-2 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
-                  {preset.subtitle}
-                </p>
-              </button>
+
+                {/* Subtitle metadata when collapsed */}
+                {!isEditing && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                    <span>{getProtocolLabel(row.api_protocol)}</span>
+                    {row.base_url && <span className="truncate font-mono">{row.base_url}</span>}
+                    <span>{row.models.length} 个模型</span>
+                  </div>
+                )}
+
+                {isEditing && (
+                  <div className="mt-3.5">
+                    <ProviderEditorCard
+                      key={`edit-${row.id}`}
+                      providerId={row.id}
+                      displayName={row.display_name}
+                      declared={row.declared}
+                      hideTitle
+                      initialProtocol={row.api_protocol}
+                      initialBaseUrl={row.base_url}
+                      defaultBaseUrl={row.default_base_url ?? catalogSpec?.default_base_url}
+                      keyRequired={row.key_required}
+                      hasSavedKey={row.has_api_key}
+                      maskedSavedKey={row.masked_api_key}
+                      initialModels={row.models}
+                      defaultCatalogModels={catalogSpec?.default_models}
+                      initialActiveModel={row.active_model}
+                      activeKb={activeKb}
+                      onSave={(pid, payload) =>
+                        handleSaveProvider(pid, payload.display_name || row.display_name, payload)
+                      }
+                      onCancel={() => setEditingId(null)}
+                    />
+                  </div>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
+      )}
 
-        {templates.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-divider)] pt-3.5">
-            <span className="text-xs font-medium text-[var(--text-muted)]">服务端预设：</span>
-            {templates.map((tpl) => (
-              <button
-                key={tpl.name}
-                type="button"
-                title={tpl.explanation}
-                onClick={() => {
-                  if (tpl.model) onModelChange(tpl.model);
-                  if (tpl.base_url !== undefined) onApiBaseChange(tpl.base_url ?? "");
+      {/* Unified Add Provider Entry: Full-Width Dashed Slot -> 2-Mode Sliding Segmented Card */}
+      <div>
+        {addOpen ? (
+          <div
+            data-testid="add-provider-card"
+            className="space-y-4 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-[var(--shadow-xs)]"
+          >
+            <div className="flex flex-col items-start gap-2">
+              <SegmentedControl<AddMode>
+                id={addId}
+                label="添加方式"
+                value={effectiveMode}
+                disabled={switchLocked}
+                options={[
+                  {
+                    value: "catalog",
+                    label: "第三方模型提供商",
+                    disabled: addableCatalog.length === 0,
+                    title: addableCatalog.length === 0 ? "内置目录中的提供商都已添加。" : undefined,
+                  },
+                  {
+                    value: "custom",
+                    label: "自定义模型 API",
+                  },
+                ]}
+                onChange={(next) => {
+                  setAddMode(next);
+                  setVisitedModes((prev) => new Set([...prev, next]));
                 }}
-                className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              />
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                {effectiveMode === "catalog"
+                  ? "从内置目录中选择 DeepSeek、OpenAI、Anthropic、通义千问、Kimi 或本地 Ollama，填入 API 密钥即可使用。"
+                  : "连接中转站、企业私有网关、自部署服务或其他兼容 OpenAI / Anthropic / Gemini 协议的接口，需填写 API 地址、协议和模型。"}
+              </p>
+            </div>
+
+            {/* Catalog Panel (kept mounted while open so switching modes preserves drafts) */}
+            {(effectiveMode === "catalog" || visitedModes.has("catalog")) && activeCatalogEntry && (
+              <div
+                id={`${addId}-catalog-panel`}
+                role="tabpanel"
+                aria-labelledby={`${addId}-catalog`}
+                hidden={effectiveMode !== "catalog"}
+                className="space-y-3.5"
               >
-                {tpl.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </Card>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                    提供商
+                  </span>
+                  <Select
+                    data-testid="catalog-provider-select"
+                    value={activeCatalogEntry.id}
+                    onValueChange={setSelectedCatalogId}
+                    options={catalogOptions}
+                    ariaLabel="选择模型提供商"
+                    disabled={catalogBusy}
+                  />
+                </div>
 
-      {/* Clean Credentials + Model + Output Language + Live Connection Test */}
-      <Card padding="lg" className="space-y-4">
-        <CardHeader
-          title="连接凭证与实时测试"
-          subtitle="API Key 保存在本地仅当前用户可读 (0600)，接口永不回传明文"
-          icon={<KeyRound className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
-          actions={
-            <Badge tone={hasApiKey ? "repaired" : "warning"} dot>
-              {hasApiKey ? "本地仅当前用户可读 (0600)" : "尚未配置密钥"}
-            </Badge>
-          }
-        />
+                <div className="rounded-[14px] border border-[var(--border-divider)] bg-[var(--bg-surface)]/55">
+                  <ProviderEditorCard
+                    key={`add-catalog-${activeCatalogEntry.id}`}
+                    providerId={activeCatalogEntry.id}
+                    displayName={activeCatalogEntry.display_name}
+                    declared={false}
+                    hideTitle
+                    initialProtocol={activeCatalogEntry.api_protocol}
+                    initialBaseUrl={activeCatalogEntry.default_base_url}
+                    defaultBaseUrl={activeCatalogEntry.default_base_url}
+                    keyRequired={activeCatalogEntry.key_required}
+                    hasSavedKey={false}
+                    initialModels={activeCatalogEntry.default_models}
+                    defaultCatalogModels={activeCatalogEntry.default_models}
+                    initialActiveModel={activeCatalogEntry.default_models[0]?.id ?? ""}
+                    activeKb={activeKb}
+                    submitLabel="保存并启用"
+                    onSave={(pid, payload) =>
+                      handleSaveProvider(pid, activeCatalogEntry.display_name, payload)
+                    }
+                    onCancel={closeAddCard}
+                    onBusyChange={setCatalogBusy}
+                  />
+                </div>
+              </div>
+            )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label htmlFor="cfg-model" className="text-sm font-medium text-[var(--text-primary)]">
-                模型标识 (LiteLLM)
-              </label>
-              {renderScopeBadge(sources?.model)}
-            </div>
-            <input
-              id="cfg-model"
-              type="text"
-              value={model}
-              onChange={(e) => onModelChange(e.target.value)}
-              placeholder="openai/gpt-4.1-mini 或 deepseek/deepseek-chat"
-              className="ukb-field min-h-9 w-full rounded-[10px] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label htmlFor="cfg-apikey" className="text-sm font-medium text-[var(--text-primary)]">
-                API Key（留空保持已有密钥）
-              </label>
-            </div>
-            <input
-              id="cfg-apikey"
-              type="password"
-              autoComplete="off"
-              value={apiKey}
-              onChange={(e) => onApiKeyChange(e.target.value)}
-              placeholder={hasApiKey ? "••••••••••••（留空保持不变）" : "sk-..."}
-              className="ukb-field min-h-9 w-full rounded-[10px] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label
-                id="cfg-lang-label"
-                htmlFor="cfg-lang"
-                className="text-sm font-medium text-[var(--text-primary)]"
+            {/* Custom Model API Panel (kept mounted while open so drafts survive switches) */}
+            {(effectiveMode === "custom" || visitedModes.has("custom")) && (
+              <div
+                id={`${addId}-custom-panel`}
+                role="tabpanel"
+                aria-labelledby={`${addId}-custom`}
+                hidden={effectiveMode !== "custom"}
               >
-                知识库编译输出语言
-              </label>
-              {renderScopeBadge(sources?.language)}
-            </div>
-            <Select
-              id="cfg-lang"
-              data-testid="settings-language-select"
-              ariaLabelledBy="cfg-lang-label"
-              leadingIcon={<Languages className="h-4 w-4" />}
-              value={language}
-              onValueChange={onLanguageChange}
-              options={languageOptions}
-            />
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label htmlFor="cfg-apibase" className="text-sm font-medium text-[var(--text-primary)]">
-                自定义 API Base URL（可选）
-              </label>
-              {renderScopeBadge(sources?.openai_api_base)}
-            </div>
-            <input
-              id="cfg-apibase"
-              type="text"
-              value={apiBase}
-              onChange={(e) => onApiBaseChange(e.target.value)}
-              placeholder="https://api.openai.com/v1"
-              className="ukb-field min-h-9 w-full rounded-[10px] px-3.5 py-2 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
-          </div>
-        </div>
-
-        {/* Unified Neutral Connection Test Strip with Delicate Semantic Accent */}
-        <div
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 ${
-            probeStatus
-              ? `ukb-semantic-card ${probeStatus.ok ? "ukb-semantic-repaired" : "ukb-semantic-error"}`
-              : "bg-[var(--bg-elevated)]/55"
-          }`}
-        >
-          <div className="flex min-w-0 items-center gap-2.5 text-sm">
-            {testingModel ? (
-              <>
-                <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)] ukb-motion-pulse" />
-                <span className="font-medium text-[var(--accent-text-soft)]">
-                  正在向模型端点发送实时连通性探针...
-                </span>
-              </>
-            ) : probeStatus ? (
-              <>
-                {probeStatus.ok ? (
-                  <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-[var(--status-repaired)]"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <XCircle
-                    className="h-4 w-4 shrink-0 text-[var(--status-error)]"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="font-medium text-[var(--text-primary)]">{probeStatus.text}</span>
-                {probeStatus.latencyMs != null && (
-                  <Badge tone="neutral">{probeStatus.latencyMs} ms</Badge>
-                )}
-              </>
-            ) : (
-              <>
-                <Wifi className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                <span className="text-[0.8125rem] text-[var(--text-muted)]">
-                  填写模型或密钥后无需先保存，点击右侧按钮即可以当前表单草稿实时测连
-                </span>
-              </>
+                <CustomProviderCard
+                  takenIds={providers.map((p) => p.id)}
+                  activeKb={activeKb}
+                  onCreate={(pid, payload) =>
+                    handleSaveProvider(pid, payload.display_name || pid, payload)
+                  }
+                  onCancel={closeAddCard}
+                  onBusyChange={setCustomBusy}
+                />
+              </div>
             )}
           </div>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={testingModel}
-            icon={<Play className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
-            onClick={onTestModel}
+        ) : (
+          <button
+            type="button"
+            data-testid="add-provider-button"
+            onClick={openAddCard}
+            className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[16px] border border-dashed border-[var(--border-strong)] bg-transparent text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--bg-hover)]"
           >
-            测试连接
-          </Button>
-        </div>
+            <Plus className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+            <span>添加模型提供商</span>
+          </button>
+        )}
+      </div>
 
-        {/* Collapsible LiteLLM Protocol Reference */}
-        <details className="rounded-2xl bg-[var(--bg-elevated)]/45 text-[0.8125rem]">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium text-[var(--text-secondary)]">
-            <span>LiteLLM 路由与环境继承说明</span>
-            <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
-          </summary>
-          <div className="border-t border-[var(--border-divider)] px-4 py-3 leading-relaxed text-[var(--text-muted)]">
-            当前作用域配置优先级为：当前库覆盖 &gt; 全局默认 &gt; 环境变量。支持所有 OpenAI 兼容网关、DeepSeek、Anthropic 与本地 Ollama 实例。
+      {/* Compact Wiki Compilation Output Language Row */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 shadow-[var(--shadow-xs)]">
+        <div className="min-w-0">
+          <label
+            id="cfg-lang-label"
+            htmlFor="cfg-lang"
+            className="block text-sm font-medium text-[var(--text-primary)]"
+          >
+            知识库编译输出语言
+          </label>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            控制 Wiki 词条、摘要与问答的默认输出语言，切换后立即生效。
+          </p>
+        </div>
+        <div className="w-56 shrink-0">
+          <Select
+            id="cfg-lang"
+            data-testid="settings-language-select"
+            ariaLabelledBy="cfg-lang-label"
+            leadingIcon={<Languages className="h-4 w-4" />}
+            value={language}
+            onValueChange={onLanguageChange}
+            options={languageOptions}
+          />
+        </div>
+      </div>
+
+      {/* Delete Provider Confirmation Modal */}
+      <Modal
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+        title={deleteTarget ? `删除 ${deleteTarget.display_name}？` : ""}
+        description={
+          deleteTarget?.has_api_key
+            ? `删除 ${deleteTarget.display_name} 会移除其配置和存储的 API 密钥。`
+            : `删除 ${deleteTarget?.display_name ?? ""} 会移除其配置。`
+        }
+        size="sm"
+      >
+        <div className="space-y-4">
+          {deleteErr && (
+            <p role="alert" className="text-xs text-[var(--status-error)]">
+              {deleteErr}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              取消
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={deleting}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {deleting ? "正在删除…" : `删除 ${deleteTarget?.display_name ?? ""}`}
+            </Button>
           </div>
-        </details>
-      </Card>
+        </div>
+      </Modal>
     </div>
   );
 };
