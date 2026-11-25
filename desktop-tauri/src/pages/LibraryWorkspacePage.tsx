@@ -75,12 +75,12 @@ export const LibraryWorkspacePage: React.FC = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {/* Top Airy Frosted Segmented Pill Header */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-divider)] bg-[var(--bg-frosted)]/70 px-6 py-3 backdrop-blur-md">
+      {/* Architectural Underline Tab Header */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border-divider)] bg-[var(--bg-canvas)] px-6 pt-2.5">
         <div
           role="tablist"
           aria-label="知识空间子视图"
-          className="ukb-frosted inline-flex items-center rounded-full p-1"
+          className="flex items-center gap-1"
         >
           {LIBRARY_TABS.map(({ id, label, icon: Icon }) => {
             const active = currentTab === id;
@@ -91,21 +91,27 @@ export const LibraryWorkspacePage: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => openLibrarySpace(id)}
-                className={`ukb-interactive inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium ${
+                className={`ukb-interactive relative inline-flex cursor-pointer items-center gap-1.5 px-3 pb-3 pt-1.5 text-sm font-medium ${
                   active
-                    ? "bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
-                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/70 hover:text-[var(--text-primary)]"
+                    ? "text-[var(--text-primary)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{label}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-2 bottom-0 h-[2px] rounded-t-full bg-[var(--text-primary)]"
+                  />
+                )}
               </button>
             );
           })}
         </div>
 
         {/* Right Quick Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 pb-2">
           <button
             type="button"
             disabled={!activeKb}
@@ -115,7 +121,7 @@ export const LibraryWorkspacePage: React.FC = () => {
                 ? `正在监听 ${watchQuery.data.raw_dir || "raw/"}，点击停止`
                 : "开启 raw/ 目录自动监听"
             }
-            className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-8.5 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[0.8125rem] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {watchQuery.data?.active ? (
               <span

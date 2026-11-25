@@ -3,11 +3,11 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { useQuery } from "@tanstack/react-query";
 import {
   Download,
+  Layers,
   Monitor,
   Package,
   Presentation,
   RefreshCw,
-  Sparkles,
   Tablet,
 } from "lucide-react";
 import { apiClient } from "../api/client";
@@ -115,19 +115,19 @@ export const StudioPage: React.FC = () => {
               </p>
             </div>
 
-            <Tabs.List className="ukb-frosted inline-flex rounded-full p-1 text-sm">
+            <Tabs.List className="inline-flex rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 text-sm">
               <Tabs.Trigger
                 value="deck"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent-text-soft)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-3.5 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--bg-surface)] data-[state=active]:text-[var(--text-primary)] data-[state=active]:shadow-[var(--shadow-xs)]"
               >
                 <Presentation className="h-4 w-4" aria-hidden="true" />
                 Deck 幻灯片
               </Tabs.Trigger>
               <Tabs.Trigger
                 value="skill"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--accent-soft)] data-[state=active]:text-[var(--accent-text-soft)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-3.5 py-1.5 font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:bg-[var(--bg-surface)] data-[state=active]:text-[var(--text-primary)] data-[state=active]:shadow-[var(--shadow-xs)]"
               >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <Layers className="h-4 w-4" aria-hidden="true" />
                 Skill 技能画廊
               </Tabs.Trigger>
             </Tabs.List>
@@ -316,7 +316,7 @@ export const StudioPage: React.FC = () => {
                 <CardHeader
                   title="构建新 Agent Skill"
                   subtitle="把知识库沉淀封装为标准可复用技能包"
-                  icon={<Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+                  icon={<Layers className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />}
                 />
                 <div>
                   <label htmlFor="skill-name-input" className="mb-1.5 block font-medium">

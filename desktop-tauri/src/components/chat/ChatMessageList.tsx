@@ -100,7 +100,7 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
                 }}
                 className="group flex flex-col items-end"
               >
-                <div className="max-w-[min(78%,560px)] rounded-[18px] rounded-br-[6px] bg-[var(--accent-soft)] px-4 py-2.5 text-[0.9375rem] font-normal leading-relaxed text-[var(--text-primary)]">
+                <div className="max-w-[min(78%,560px)] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-[0.9375rem] font-normal leading-relaxed text-[var(--text-primary)]">
                   <div className="whitespace-pre-wrap">{msg.content}</div>
                 </div>
                 <div className="ukb-hover-actions mt-1 flex items-center gap-1 pr-0.5">

@@ -46,11 +46,11 @@ export function SegmentedControl<T extends string>({
           "--ukb-seg-index": activeIdx,
         } as React.CSSProperties
       }
-      className={`ukb-segmented relative inline-grid auto-cols-fr grid-flow-col gap-0.5 rounded-[12px] bg-[var(--bg-hover)] p-1 ${className}`}
+      className={`ukb-segmented relative inline-grid auto-cols-fr grid-flow-col gap-0.5 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 ${className}`}
     >
       <span
         aria-hidden="true"
-        className="ukb-segmented-indicator pointer-events-none absolute top-1 left-1 h-[calc(100%-8px)] rounded-[8px] bg-[var(--bg-surface)] shadow-[var(--shadow-xs)]"
+        className="ukb-segmented-indicator pointer-events-none absolute top-1 left-1 h-[calc(100%-8px)] rounded-[6px] bg-[var(--bg-surface)] shadow-[var(--shadow-xs)]"
       />
       {options.map((opt) => {
         const selected = opt.value === value;

@@ -12,12 +12,12 @@ import {
   Moon,
   Network,
   PanelLeft,
+  PenTool,
   Plus,
   Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Sun,
   UploadCloud,
 } from "lucide-react";
@@ -95,7 +95,7 @@ const NAV_COMMANDS: Array<{
     label: "创作工坊 (Studio)",
     subtitle: "编译 HTML 幻灯片 Deck 与导出标准化 Skill 包",
     keywords: ["studio", "deck", "skill", "创作", "幻灯片"],
-    icon: <Sparkles className="h-4 w-4" aria-hidden="true" />,
+    icon: <PenTool className="h-4 w-4" aria-hidden="true" />,
   },
   {
     id: "settings",
@@ -262,15 +262,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         [
           {
             mode: "light" as ThemeMode,
-            label: "切换为浅色主题（晨雾蓝白）",
+            label: "切换为浅色主题（素纸暖白）",
             icon: <Sun className="h-4 w-4" aria-hidden="true" />,
-            kw: ["theme", "light", "蓝白", "浅色", "日间"],
+            kw: ["theme", "light", "纸白", "浅色", "日间"],
           },
           {
             mode: "dark" as ThemeMode,
-            label: "切换为深色主题（深邃午夜蓝）",
+            label: "切换为深色主题（静谧石墨）",
             icon: <Moon className="h-4 w-4" aria-hidden="true" />,
-            kw: ["theme", "dark", "午夜蓝", "深色", "夜间"],
+            kw: ["theme", "dark", "石墨", "深色", "夜间"],
           },
           {
             mode: "system" as ThemeMode,

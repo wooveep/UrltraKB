@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, CheckCircle2, FolderOpen, KeyRound, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, Compass, FolderOpen, KeyRound } from "lucide-react";
 import { Badge, Button } from "./ui";
 
 export interface ColdStartGuideCardProps {
@@ -23,23 +23,21 @@ export const ColdStartGuideCard: React.FC<ColdStartGuideCardProps> = ({
     <section
       aria-label="首次使用快速引导"
       data-testid="cold-start-guide-card"
-      className="ukb-frosted rounded-[22px] p-5 sm:p-6"
+      className="ukb-card rounded-[10px] p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <Compass className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
           <div>
             <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-              2 步开启本地 AI 知识库
+              2 步初始化本地知识库
             </h2>
             <p className="text-[0.8125rem] text-[var(--text-muted)]">
               零静默写入：仅在您确认目录与模型后才开始读写与编译
             </p>
           </div>
         </div>
-        <Badge tone={completedCount === 2 ? "repaired" : "accent"} dot>
+        <Badge tone={completedCount === 2 ? "repaired" : "neutral"} dot>
           已完成 {completedCount} / 2 步
         </Badge>
       </div>
@@ -47,10 +45,10 @@ export const ColdStartGuideCard: React.FC<ColdStartGuideCardProps> = ({
       <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         {/* Step 1: Choose local folder to create/open KB */}
         <div
-          className={`ukb-surface-transition flex flex-col justify-between gap-3.5 rounded-2xl border p-4 ${
+          className={`ukb-surface-transition flex flex-col justify-between gap-3.5 rounded-[8px] border p-4 ${
             hasActiveKb
-              ? "border-[var(--border-subtle)] bg-[var(--bg-surface)]/80"
-              : "border-[var(--accent-border)] bg-[var(--bg-surface)] shadow-[var(--shadow-xs)]"
+              ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40"
+              : "border-[var(--border-strong)] bg-[var(--bg-surface)]"
           }`}
         >
           <div className="space-y-1.5">

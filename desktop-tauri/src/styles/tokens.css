@@ -1,7 +1,7 @@
 /* ============================================================================
- * UltraKB 2.0 Design System — Airy Porcelain & Clear Sky-Mist Palette (OKLCH)
- * Default Light: Luminous Cool Porcelain Canvas + Frosted Glass + Sky-Mist Blue
- * Optional Dark: Frosted Deep Slate-Blue Glass + Shimmer Hairline Rims
+ * UltraKB 2.0 Design System — Warm Editorial Paper & Graphite (OKLCH)
+ * Default Light: Warm Ivory Paper + Stone Sidebar + Crisp Ink Charcoal Primary
+ * Optional Dark: Calm Warm Graphite + Paper-White Ink + Restrained Slate Accent
  * ============================================================================ */
 
 :root {
@@ -10,18 +10,20 @@
 
   /* --- Global Unified Motion Tokens --- */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 160ms;
-  --dur-base: 220ms;
-  --dur-panel: 260ms;
+  --dur-fast: 140ms;
+  --dur-base: 190ms;
+  --dur-panel: 230ms;
 
   /* --- Typography Scale & Weight Hierarchy (400 -> 500 -> 600, floor >= 12px) --- */
   --font-sans:
     "Inter", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei UI",
     "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-serif:
+    "Newsreader", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", Georgia, serif;
   --font-mono:
     "JetBrains Mono", "SFMono-Regular", "Cascadia Code", "Noto Sans Mono", ui-monospace, monospace;
 
-  --text-hero: 1.75rem; /* 28px */
+  --text-hero: 1.625rem; /* 26px */
   --text-page-title: 1.375rem; /* 22px */
   --text-section-title: 1rem; /* 16px */
   --text-prose: 0.96875rem; /* 15.5px */
@@ -34,129 +36,118 @@
   --weight-medium: 500;
   --weight-semibold: 600;
 
-  /* --- Airy Luminous Porcelain & Frosted Glass Tokens (Default Light) --- */
-  --canvas-light: oklch(0.996 0.002 245); /* Ultra-clean bright cool porcelain */
-  --canvas-skylight-light: radial-gradient(
-    920px 440px at 56% -8%,
-    oklch(0.945 0.024 244 / 0.4),
-    transparent 72%
-  );
-  --sidebar-light: oklch(0.988 0.003 246 / 0.82); /* Frosted airy mist sidebar */
-  --surface-light: oklch(1 0 0); /* Pure crisp white */
-  --surface-frosted-light: oklch(1 0 0 / 0.84); /* Frosted translucent glass */
-  --surface-popover-light: oklch(1 0 0 / 0.94); /* High-clarity milk-glass for floating menus */
-  --surface-subtle-light: oklch(0.974 0.005 246 / 0.72); /* Feather-light recessed fill */
-  --surface-hover-light: oklch(0.952 0.01 246 / 0.78); /* Soft airy cool hover */
-  --surface-active-light: oklch(0.942 0.016 248);
-  --glass-light: oklch(1 0 0 / 0.84);
+  /* --- Warm Editorial Paper Palette (Default Light) --- */
+  --canvas-light: oklch(0.986 0.004 84); /* Warm archival ivory paper */
+  --canvas-skylight-light: none;
+  --sidebar-light: oklch(0.962 0.005 80); /* Quiet stone paper sidebar */
+  --surface-light: oklch(1 0 0); /* Crisp white sheet */
+  --surface-frosted-light: oklch(0.996 0.002 84);
+  --surface-popover-light: oklch(1 0 0 / 0.97);
+  --surface-subtle-light: oklch(0.962 0.005 80); /* Subtle warm recessed stone */
+  --surface-hover-light: oklch(0.942 0.006 80); /* Tactile warm hover */
+  --surface-active-light: oklch(0.922 0.007 80);
+  --glass-light: oklch(0.986 0.004 84 / 0.86);
 
-  /* Ultra-Light Semi-Transparent Cool Hairlines */
-  --border-subtle-light: oklch(0.22 0.02 250 / 0.075);
-  --border-divider-light: oklch(0.22 0.02 250 / 0.055);
-  --border-strong-light: oklch(0.22 0.02 250 / 0.145);
-  --border-inner-light: oklch(1 0 0 / 0.9);
+  /* Crisp Warm Charcoal Hairlines (WCAG 1.4.11 clear non-text boundaries) */
+  --border-subtle-light: oklch(0.24 0.008 75 / 0.1);
+  --border-divider-light: oklch(0.24 0.008 75 / 0.075);
+  --border-strong-light: oklch(0.24 0.008 75 / 0.21);
+  --border-inner-light: oklch(1 0 0 / 0.65);
 
-  --ink-primary-light: oklch(0.22 0.016 254); /* Deep crisp ink, >= 13:1 on white */
-  --ink-secondary-light: oklch(0.41 0.016 252); /* >= 7.5:1 on white */
-  --ink-muted-light: oklch(0.52 0.014 250); /* >= 4.8:1 on white */
+  --ink-primary-light: oklch(0.19 0.007 75); /* Deep archival ink, >15:1 on white */
+  --ink-secondary-light: oklch(0.41 0.008 75); /* >7.5:1 on white */
+  --ink-muted-light: oklch(0.53 0.008 75); /* >=4.8:1 on white */
 
-  /* Clear Sky-Mist Brand Accent (brighter, cleaner, restrained) */
-  --accent-light: oklch(0.56 0.115 248);
-  --accent-hover-light: oklch(0.51 0.122 248);
-  --accent-active-light: oklch(0.47 0.122 248);
-  --accent-soft-light: oklch(0.952 0.018 246);
-  --accent-text-soft-light: oklch(0.44 0.095 248); /* >= 6.5:1 contrast */
-  --accent-border-light: oklch(0.56 0.115 248 / 0.24);
-  --accent-ink-light: oklch(1 0 0);
-  --accent-glow-light: oklch(0.56 0.115 248 / 0.14);
+  /* Restrained Ink-Slate Accent (used sparingly for links, focus, active markers) */
+  --accent-light: oklch(0.45 0.082 238);
+  --accent-hover-light: oklch(0.39 0.088 238);
+  --accent-active-light: oklch(0.35 0.088 238);
+  --accent-soft-light: oklch(0.945 0.012 238);
+  --accent-text-soft-light: oklch(0.37 0.076 238); /* >7:1 contrast */
+  --accent-border-light: oklch(0.45 0.082 238 / 0.34);
+  --accent-ink-light: oklch(0.99 0.002 84);
+  --accent-glow-light: oklch(0.45 0.082 238 / 0.12);
 
-  /* Primary Button Satin Vertical Gradient Stops (Light) */
-  --brand-btn-top-light: oklch(0.59 0.112 248);
-  --brand-btn-bottom-light: oklch(0.535 0.118 248);
-  --brand-btn-top-hover-light: oklch(0.55 0.118 248);
-  --brand-btn-bottom-hover-light: oklch(0.495 0.124 248);
-  --brand-btn-top-active-light: oklch(0.5 0.12 248);
-  --brand-btn-bottom-active-light: oklch(0.46 0.122 248);
+  /* Solid Architectural Ink Primary Button (Light: Charcoal Ink + Paper White) */
+  --brand-btn-bg-light: oklch(0.22 0.007 75);
+  --brand-btn-hover-light: oklch(0.29 0.007 75);
+  --brand-btn-active-light: oklch(0.17 0.006 75);
+  --brand-btn-ink-light: oklch(0.985 0.003 84);
 
-  /* Low-Chroma Semantic Accents (Light) */
-  --repaired-light: oklch(0.47 0.072 164);
-  --repaired-soft-light: oklch(0.962 0.012 164);
-  --repaired-border-light: oklch(0.47 0.072 164 / 0.22);
+  /* Muted Archival Semantic Accents (Light) */
+  --repaired-light: oklch(0.44 0.075 158);
+  --repaired-soft-light: oklch(0.955 0.012 158);
+  --repaired-border-light: oklch(0.44 0.075 158 / 0.25);
 
-  --warning-light: oklch(0.52 0.085 68);
-  --warning-soft-light: oklch(0.968 0.013 76);
-  --warning-border-light: oklch(0.52 0.085 68 / 0.22);
+  --warning-light: oklch(0.5 0.09 64);
+  --warning-soft-light: oklch(0.962 0.015 74);
+  --warning-border-light: oklch(0.5 0.09 64 / 0.25);
 
-  --deferred-light: oklch(0.52 0.09 246);
-  --deferred-soft-light: oklch(0.956 0.016 246);
-  --deferred-border-light: oklch(0.52 0.09 246 / 0.22);
+  --deferred-light: oklch(0.46 0.078 238);
+  --deferred-soft-light: oklch(0.95 0.012 238);
+  --deferred-border-light: oklch(0.46 0.078 238 / 0.25);
 
-  --error-light: oklch(0.51 0.095 22);
-  --error-soft-light: oklch(0.965 0.013 20);
-  --error-border-light: oklch(0.51 0.095 22 / 0.22);
+  --error-light: oklch(0.49 0.105 24);
+  --error-soft-light: oklch(0.96 0.014 22);
+  --error-border-light: oklch(0.49 0.105 24 / 0.26);
 
-  --scrollbar-thumb-light: oklch(0.28 0.015 250 / 0.18);
+  --scrollbar-thumb-light: oklch(0.3 0.008 75 / 0.22);
   --scrollbar-track-light: transparent;
 
-  /* --- Frosted Deep Slate-Blue Midnight Tokens (Optional Dark) --- */
-  --canvas-dark: oklch(0.15 0.014 252);
-  --canvas-skylight-dark: radial-gradient(
-    920px 440px at 56% -8%,
-    oklch(0.32 0.055 248 / 0.24),
-    transparent 72%
-  );
-  --sidebar-dark: oklch(0.162 0.015 252 / 0.78);
-  --surface-dark: oklch(0.192 0.016 252);
-  --surface-frosted-dark: oklch(0.2 0.018 252 / 0.8);
-  --surface-popover-dark: oklch(0.205 0.018 252 / 0.94);
-  --surface-subtle-dark: oklch(0.224 0.016 252 / 0.72);
-  --surface-hover-dark: oklch(0.254 0.019 252 / 0.8);
-  --surface-active-dark: oklch(0.27 0.028 248);
-  --glass-dark: oklch(0.195 0.018 252 / 0.82);
+  /* --- Calm Warm Graphite Palette (Optional Dark) --- */
+  --canvas-dark: oklch(0.165 0.004 75); /* Quiet warm charcoal */
+  --canvas-skylight-dark: none;
+  --sidebar-dark: oklch(0.145 0.004 75); /* Deeper graphite rail */
+  --surface-dark: oklch(0.2 0.005 75); /* Elevated matte card */
+  --surface-frosted-dark: oklch(0.195 0.005 75);
+  --surface-popover-dark: oklch(0.215 0.005 75 / 0.97);
+  --surface-subtle-dark: oklch(0.232 0.005 75);
+  --surface-hover-dark: oklch(0.258 0.006 75);
+  --surface-active-dark: oklch(0.282 0.007 75);
+  --glass-dark: oklch(0.165 0.004 75 / 0.86);
 
-  --border-subtle-dark: oklch(0.92 0.02 250 / 0.09);
-  --border-divider-dark: oklch(0.92 0.02 250 / 0.06);
-  --border-strong-dark: oklch(0.92 0.02 250 / 0.18);
-  --border-inner-dark: oklch(1 0 0 / 0.1);
+  --border-subtle-dark: oklch(0.92 0.006 80 / 0.1);
+  --border-divider-dark: oklch(0.92 0.006 80 / 0.07);
+  --border-strong-dark: oklch(0.92 0.006 80 / 0.2);
+  --border-inner-dark: oklch(1 0 0 / 0.06);
 
-  --ink-primary-dark: oklch(0.95 0.006 248);
-  --ink-secondary-dark: oklch(0.79 0.012 250);
-  --ink-muted-dark: oklch(0.64 0.013 250);
+  --ink-primary-dark: oklch(0.93 0.006 82); /* Soft warm off-white */
+  --ink-secondary-dark: oklch(0.76 0.007 80);
+  --ink-muted-dark: oklch(0.61 0.007 78);
 
-  --accent-dark: oklch(0.71 0.105 248);
-  --accent-hover-dark: oklch(0.76 0.11 248);
-  --accent-active-dark: oklch(0.66 0.105 248);
-  --accent-soft-dark: oklch(0.27 0.032 248 / 0.88);
-  --accent-text-soft-dark: oklch(0.86 0.056 246);
-  --accent-border-dark: oklch(0.71 0.105 248 / 0.34);
-  --accent-ink-dark: oklch(0.14 0.014 252);
-  --accent-glow-dark: oklch(0.71 0.105 248 / 0.18);
+  --accent-dark: oklch(0.74 0.072 232);
+  --accent-hover-dark: oklch(0.79 0.076 232);
+  --accent-active-dark: oklch(0.68 0.074 232);
+  --accent-soft-dark: oklch(0.265 0.018 232);
+  --accent-text-soft-dark: oklch(0.84 0.048 232);
+  --accent-border-dark: oklch(0.74 0.072 232 / 0.36);
+  --accent-ink-dark: oklch(0.15 0.004 75);
+  --accent-glow-dark: oklch(0.74 0.072 232 / 0.16);
 
-  --brand-btn-top-dark: oklch(0.6 0.102 248);
-  --brand-btn-bottom-dark: oklch(0.54 0.108 248);
-  --brand-btn-top-hover-dark: oklch(0.64 0.106 248);
-  --brand-btn-bottom-hover-dark: oklch(0.58 0.11 248);
-  --brand-btn-top-active-dark: oklch(0.55 0.104 248);
-  --brand-btn-bottom-active-dark: oklch(0.5 0.108 248);
+  /* Solid Architectural Paper Primary Button (Dark: Warm Off-White + Charcoal Ink) */
+  --brand-btn-bg-dark: oklch(0.92 0.006 82);
+  --brand-btn-hover-dark: oklch(0.97 0.004 82);
+  --brand-btn-active-dark: oklch(0.85 0.006 82);
+  --brand-btn-ink-dark: oklch(0.16 0.005 75);
 
-  /* Low-Chroma Semantic Accents (Dark) */
-  --repaired-dark: oklch(0.74 0.072 164);
-  --repaired-soft-dark: oklch(0.24 0.02 164 / 0.85);
-  --repaired-border-dark: oklch(0.74 0.072 164 / 0.28);
+  /* Muted Archival Semantic Accents (Dark) */
+  --repaired-dark: oklch(0.73 0.075 158);
+  --repaired-soft-dark: oklch(0.245 0.018 158);
+  --repaired-border-dark: oklch(0.73 0.075 158 / 0.28);
 
-  --warning-dark: oklch(0.79 0.082 72);
-  --warning-soft-dark: oklch(0.25 0.022 70 / 0.85);
-  --warning-border-dark: oklch(0.79 0.082 72 / 0.28);
+  --warning-dark: oklch(0.78 0.085 70);
+  --warning-soft-dark: oklch(0.255 0.02 68);
+  --warning-border-dark: oklch(0.78 0.085 70 / 0.28);
 
-  --deferred-dark: oklch(0.75 0.088 246);
-  --deferred-soft-dark: oklch(0.25 0.026 246 / 0.85);
-  --deferred-border-dark: oklch(0.75 0.088 246 / 0.28);
+  --deferred-dark: oklch(0.74 0.072 232);
+  --deferred-soft-dark: oklch(0.25 0.018 232);
+  --deferred-border-dark: oklch(0.74 0.072 232 / 0.28);
 
-  --error-dark: oklch(0.74 0.095 22);
-  --error-soft-dark: oklch(0.25 0.024 22 / 0.85);
-  --error-border-dark: oklch(0.74 0.095 22 / 0.28);
+  --error-dark: oklch(0.74 0.095 24);
+  --error-soft-dark: oklch(0.255 0.022 24);
+  --error-border-dark: oklch(0.74 0.095 24 / 0.28);
 
-  --scrollbar-thumb-dark: oklch(0.92 0.015 250 / 0.18);
+  --scrollbar-thumb-dark: oklch(0.9 0.006 80 / 0.2);
   --scrollbar-track-dark: transparent;
 
   /* --- Resolved Semantic Tokens (Light default) --- */
@@ -190,12 +181,10 @@
   --accent-ink: var(--accent-ink-light);
   --accent-glow: var(--accent-glow-light);
 
-  --brand-btn-top: var(--brand-btn-top-light);
-  --brand-btn-bottom: var(--brand-btn-bottom-light);
-  --brand-btn-top-hover: var(--brand-btn-top-hover-light);
-  --brand-btn-bottom-hover: var(--brand-btn-bottom-hover-light);
-  --brand-btn-top-active: var(--brand-btn-top-active-light);
-  --brand-btn-bottom-active: var(--brand-btn-bottom-active-light);
+  --brand-btn-bg: var(--brand-btn-bg-light);
+  --brand-btn-hover: var(--brand-btn-hover-light);
+  --brand-btn-active: var(--brand-btn-active-light);
+  --brand-btn-ink: var(--brand-btn-ink-light);
 
   --status-repaired: var(--repaired-light);
   --status-repaired-soft: var(--repaired-soft-light);
@@ -216,29 +205,20 @@
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --scrollbar-track: var(--scrollbar-track-light);
 
-  /* Airy Diffuse Ambient Shadows + Top Inner Shimmer */
-  --shadow-xs: 0 1px 2px oklch(0.32 0.03 250 / 0.035);
-  --shadow-card:
-    0 8px 28px -8px oklch(0.32 0.03 250 / 0.07),
-    0 1px 2px oklch(0.32 0.03 250 / 0.03);
+  /* Tactile, Restrained Paper Elevation (no oversized AI halo shadows) */
+  --shadow-xs: 0 1px 1.5px oklch(0.2 0.008 75 / 0.045);
+  --shadow-card: 0 1px 2px oklch(0.2 0.008 75 / 0.05);
   --shadow-float:
-    inset 0 1px 0 var(--border-inner),
-    0 10px 32px -10px oklch(0.3 0.035 250 / 0.085),
-    0 1px 3px oklch(0.32 0.03 250 / 0.035);
+    0 2px 8px -2px oklch(0.2 0.008 75 / 0.07),
+    0 1px 2px oklch(0.2 0.008 75 / 0.04);
   --shadow-popover:
-    inset 0 1px 0 var(--border-inner),
-    0 14px 38px -10px oklch(0.26 0.03 250 / 0.11),
-    0 2px 6px -1px oklch(0.28 0.025 250 / 0.045);
+    0 10px 28px -8px oklch(0.18 0.008 75 / 0.14),
+    0 2px 6px -1px oklch(0.18 0.008 75 / 0.06);
   --shadow-modal:
-    inset 0 1px 0 var(--border-inner),
-    0 24px 60px -14px oklch(0.22 0.025 250 / 0.15),
-    0 6px 18px -6px oklch(0.22 0.02 250 / 0.07);
-  --shadow-brand-btn:
-    inset 0 1px 0 oklch(1 0 0 / 0.22),
-    0 2px 6px -1px oklch(0.45 0.085 248 / 0.22);
-  --shadow-brand-btn-hover:
-    inset 0 1px 0 oklch(1 0 0 / 0.24),
-    0 4px 14px -3px oklch(0.45 0.09 248 / 0.28);
+    0 18px 48px -12px oklch(0.15 0.008 75 / 0.2),
+    0 4px 12px -4px oklch(0.15 0.008 75 / 0.08);
+  --shadow-brand-btn: 0 1px 2px oklch(0.15 0.008 75 / 0.14);
+  --shadow-brand-btn-hover: 0 2px 6px -1px oklch(0.15 0.008 75 / 0.2);
 
   /* Reflect <meta name="color-scheme"> back onto CSS color-scheme */
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -249,6 +229,7 @@
     color-scheme: light;
   }
 
+  /* MANDATORY fallback for engines without light-dark() support */
   @media (prefers-color-scheme: dark) {
     --bg-canvas: var(--canvas-dark);
     --bg-skylight: var(--canvas-skylight-dark);
@@ -275,12 +256,10 @@
     --accent-border: var(--accent-border-dark);
     --accent-ink: var(--accent-ink-dark);
     --accent-glow: var(--accent-glow-dark);
-    --brand-btn-top: var(--brand-btn-top-dark);
-    --brand-btn-bottom: var(--brand-btn-bottom-dark);
-    --brand-btn-top-hover: var(--brand-btn-top-hover-dark);
-    --brand-btn-bottom-hover: var(--brand-btn-bottom-hover-dark);
-    --brand-btn-top-active: var(--brand-btn-top-active-dark);
-    --brand-btn-bottom-active: var(--brand-btn-bottom-active-dark);
+    --brand-btn-bg: var(--brand-btn-bg-dark);
+    --brand-btn-hover: var(--brand-btn-hover-dark);
+    --brand-btn-active: var(--brand-btn-active-dark);
+    --brand-btn-ink: var(--brand-btn-ink-dark);
     --status-repaired: var(--repaired-dark);
     --status-repaired-soft: var(--repaired-soft-dark);
     --status-repaired-border: var(--repaired-border-dark);
@@ -297,7 +276,7 @@
     --scrollbar-track: var(--scrollbar-track-dark);
   }
 
-  /* Modern light-dark() automatically tracks <meta name="color-scheme"> overrides */
+  /* Modern light-dark() tracks <meta name="color-scheme"> overrides cleanly */
   @supports (color: light-dark(white, black)) {
     --bg-canvas: light-dark(var(--canvas-light), var(--canvas-dark));
     --bg-sidebar: light-dark(var(--sidebar-light), var(--sidebar-dark));
@@ -323,24 +302,10 @@
     --accent-border: light-dark(var(--accent-border-light), var(--accent-border-dark));
     --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
     --accent-glow: light-dark(var(--accent-glow-light), var(--accent-glow-dark));
-    --brand-btn-top: light-dark(var(--brand-btn-top-light), var(--brand-btn-top-dark));
-    --brand-btn-bottom: light-dark(var(--brand-btn-bottom-light), var(--brand-btn-bottom-dark));
-    --brand-btn-top-hover: light-dark(
-      var(--brand-btn-top-hover-light),
-      var(--brand-btn-top-hover-dark)
-    );
-    --brand-btn-bottom-hover: light-dark(
-      var(--brand-btn-bottom-hover-light),
-      var(--brand-btn-bottom-hover-dark)
-    );
-    --brand-btn-top-active: light-dark(
-      var(--brand-btn-top-active-light),
-      var(--brand-btn-top-active-dark)
-    );
-    --brand-btn-bottom-active: light-dark(
-      var(--brand-btn-bottom-active-light),
-      var(--brand-btn-bottom-active-dark)
-    );
+    --brand-btn-bg: light-dark(var(--brand-btn-bg-light), var(--brand-btn-bg-dark));
+    --brand-btn-hover: light-dark(var(--brand-btn-hover-light), var(--brand-btn-hover-dark));
+    --brand-btn-active: light-dark(var(--brand-btn-active-light), var(--brand-btn-active-dark));
+    --brand-btn-ink: light-dark(var(--brand-btn-ink-light), var(--brand-btn-ink-dark));
     --status-repaired: light-dark(var(--repaired-light), var(--repaired-dark));
     --status-repaired-soft: light-dark(var(--repaired-soft-light), var(--repaired-soft-dark));
     --status-repaired-border: light-dark(var(--repaired-border-light), var(--repaired-border-dark));
@@ -358,31 +323,33 @@
   }
 
   accent-color: var(--accent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-/* Explicit .dark class fallback + deeper translucent glass shadows */
+/* Explicit .dark class fallback + crisp matte dark shadows */
 .dark {
   color-scheme: dark;
   --bg-skylight: var(--canvas-skylight-dark);
-  --shadow-xs: 0 1px 2px oklch(0.05 0.012 254 / 0.32);
-  --shadow-card:
-    inset 0 1px 0 var(--border-inner-dark),
-    0 10px 30px -10px oklch(0.05 0.015 254 / 0.48);
-  --shadow-float:
-    inset 0 1px 0 var(--border-inner-dark),
-    0 18px 42px -12px oklch(0.04 0.014 254 / 0.62);
-  --shadow-popover:
-    inset 0 1px 0 var(--border-inner-dark),
-    0 20px 48px -10px oklch(0.04 0.014 254 / 0.72);
-  --shadow-modal:
-    inset 0 1px 0 var(--border-inner-dark),
-    0 28px 64px -12px oklch(0.03 0.014 254 / 0.78);
-  --shadow-brand-btn:
-    inset 0 1px 0 oklch(1 0 0 / 0.16),
-    0 2px 6px -1px oklch(0.05 0.012 254 / 0.45);
-  --shadow-brand-btn-hover:
-    inset 0 1px 0 oklch(1 0 0 / 0.2),
-    0 4px 14px -3px oklch(0.05 0.012 254 / 0.58);
+  --shadow-xs: 0 1px 2px oklch(0.05 0.004 75 / 0.32);
+  --shadow-card: 0 1px 3px oklch(0.05 0.004 75 / 0.42);
+  --shadow-float: 0 6px 20px -6px oklch(0.04 0.004 75 / 0.56);
+  --shadow-popover: 0 14px 36px -10px oklch(0.03 0.004 75 / 0.7);
+  --shadow-modal: 0 24px 56px -12px oklch(0.03 0.004 75 / 0.78);
+  --shadow-brand-btn: 0 1px 2px oklch(0.04 0.004 75 / 0.45);
+  --shadow-brand-btn-hover: 0 2px 8px -2px oklch(0.04 0.004 75 / 0.58);
+}
+
+/* Reinforce subtle hairlines and secondary ink when user requests more contrast */
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle-light: oklch(0.2 0.008 75 / 0.24);
+    --border-strong-light: oklch(0.18 0.008 75 / 0.44);
+    --ink-muted-light: oklch(0.4 0.008 75);
+    --border-subtle-dark: oklch(0.92 0.006 80 / 0.26);
+    --border-strong-dark: oklch(0.95 0.006 80 / 0.45);
+    --ink-muted-dark: oklch(0.76 0.007 80);
+  }
 }
 
 @media (forced-colors: active) {
@@ -400,6 +367,8 @@
     --text-muted: GrayText;
     --accent: Highlight;
     --accent-text-soft: HighlightText;
+    --brand-btn-bg: ButtonFace;
+    --brand-btn-ink: ButtonText;
     --status-repaired: CanvasText;
     --status-warning: CanvasText;
     --status-deferred: Highlight;
@@ -458,27 +427,23 @@ kbd,
   white-space: nowrap !important;
 }
 
-/* Standard thin scrollbars — do NOT transition scrollbar-color (WebKit flicker bug) */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-}
-
+/* Legacy WebKit scrollbar fallback — do NOT animate scrollbar-color */
 @supports not (scrollbar-color: auto) {
-  * {
+  :root,
+  :where(div, main, aside, pre, textarea) {
     scrollbar-width: auto;
   }
 
-  *::-webkit-scrollbar {
+  :where(html, div, main, aside, pre, textarea)::-webkit-scrollbar {
     width: 7px;
     height: 7px;
   }
 
-  *::-webkit-scrollbar-track {
+  :where(html, div, main, aside, pre, textarea)::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }
 
-  *::-webkit-scrollbar-thumb {
+  :where(html, div, main, aside, pre, textarea)::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 999px;
     border: 2px solid transparent;

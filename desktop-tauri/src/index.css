@@ -22,17 +22,17 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: oklch(0.22 0.02 248 / 0.2);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: oklch(0.16 0.006 75 / 0.28);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
 dialog.ukb-drawer-dialog::backdrop {
-  background: oklch(0.22 0.02 248 / 0.1);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: oklch(0.16 0.006 75 / 0.14);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -228,33 +228,27 @@ dialog.ukb-drawer-dialog::backdrop {
 }
 
 /* ============================================================================
- * Airy Frosted Clarity Surface, Popover & Button Grammar
+ * Tactile Editorial Paper & Graphite Surface, Popover & Button Grammar
  * ============================================================================ */
 
 .ukb-canvas-skylight {
   background-color: var(--bg-canvas);
-  background-image: var(--bg-skylight);
-  background-repeat: no-repeat;
 }
 
 .ukb-sidebar-glass {
   background-color: var(--bg-sidebar);
-  backdrop-filter: blur(20px) saturate(1.18);
-  -webkit-backdrop-filter: blur(20px) saturate(1.18);
 }
 
 .ukb-frosted {
-  background-color: var(--bg-frosted);
-  backdrop-filter: blur(20px) saturate(1.18);
-  -webkit-backdrop-filter: blur(20px) saturate(1.18);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-xs);
 }
 
 .ukb-popover-surface {
   background-color: var(--bg-popover);
-  backdrop-filter: blur(24px) saturate(1.22);
-  -webkit-backdrop-filter: blur(24px) saturate(1.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-popover);
 }
@@ -266,11 +260,9 @@ dialog.ukb-drawer-dialog::backdrop {
 }
 
 .ukb-card-interactive {
-  background-color: var(--bg-frosted);
-  backdrop-filter: blur(14px) saturate(1.12);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-xs);
 }
 
 .ukb-card-interactive:hover:not(:disabled) {
@@ -279,48 +271,35 @@ dialog.ukb-drawer-dialog::backdrop {
   box-shadow: var(--shadow-float);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .ukb-card-interactive:hover:not(:disabled) {
-    transform: translateY(-1px);
-  }
-}
-
 .ukb-float-island {
-  background-color: var(--bg-frosted);
-  backdrop-filter: blur(20px) saturate(1.18);
-  -webkit-backdrop-filter: blur(20px) saturate(1.18);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-float);
 }
 
 .ukb-composer-island {
-  background-color: var(--bg-frosted);
-  backdrop-filter: blur(20px) saturate(1.18);
-  -webkit-backdrop-filter: blur(20px) saturate(1.18);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-float);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-xs);
 }
 
 .ukb-composer-island:focus-within {
   background-color: var(--bg-surface);
-  border-color: var(--accent-border);
-  box-shadow:
-    var(--shadow-float),
-    0 0 0 3px var(--accent-glow);
+  border-color: var(--text-secondary);
+  box-shadow: var(--shadow-float);
 }
 
 .ukb-glass {
   background-color: var(--bg-glass);
-  backdrop-filter: blur(20px) saturate(1.18);
-  -webkit-backdrop-filter: blur(20px) saturate(1.18);
-  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 /* Unified Select & Input Field Grammar */
 .ukb-field {
-  background-color: var(--bg-frosted);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 var(--border-inner), var(--shadow-xs);
+  box-shadow: var(--shadow-xs);
   color: var(--text-primary);
 }
 
@@ -333,54 +312,52 @@ dialog.ukb-drawer-dialog::backdrop {
 .ukb-field[data-state="open"] {
   border-color: var(--accent-border);
   background-color: var(--bg-surface);
-  box-shadow:
-    inset 0 1px 0 var(--border-inner),
-    0 0 0 3px var(--accent-glow);
+  box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
-/* Unified Restrained Button Variants */
+/* Solid Architectural Ink Primary Button (No AI Blue Gradients) */
 .ukb-brand-btn {
-  background: linear-gradient(180deg, var(--brand-btn-top), var(--brand-btn-bottom));
-  color: #ffffff;
+  background-color: var(--brand-btn-bg);
+  color: var(--brand-btn-ink);
   border: 1px solid transparent;
   box-shadow: var(--shadow-brand-btn);
 }
 
 .ukb-brand-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--brand-btn-top-hover), var(--brand-btn-bottom-hover));
+  background-color: var(--brand-btn-hover);
   box-shadow: var(--shadow-brand-btn-hover);
 }
 
 .ukb-brand-btn:active:not(:disabled) {
-  background: linear-gradient(180deg, var(--brand-btn-top-active), var(--brand-btn-bottom-active));
+  background-color: var(--brand-btn-active);
 }
 
 .ukb-brand-mark {
-  background: linear-gradient(180deg, var(--brand-btn-top), var(--brand-btn-bottom));
-  color: #ffffff;
-  box-shadow: var(--shadow-brand-btn);
+  background-color: var(--brand-btn-bg);
+  color: var(--brand-btn-ink);
 }
 
 .ukb-btn-secondary {
-  background-color: var(--bg-frosted);
+  background-color: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 var(--border-inner), var(--shadow-xs);
+  box-shadow: var(--shadow-xs);
 }
 
 .ukb-btn-secondary:hover:not(:disabled) {
-  background-color: var(--bg-surface);
+  background-color: var(--bg-elevated);
   border-color: var(--border-strong);
 }
 
 .ukb-btn-subtle {
-  background-color: var(--accent-soft);
-  color: var(--accent-text-soft);
-  border: 1px solid transparent;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
 }
 
 .ukb-btn-subtle:hover:not(:disabled) {
-  background-color: color-mix(in oklab, var(--accent-soft) 90%, var(--accent) 10%);
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
 }
 
 .ukb-btn-ghost {
@@ -395,10 +372,10 @@ dialog.ukb-drawer-dialog::backdrop {
 }
 
 .ukb-btn-danger {
-  background-color: var(--bg-frosted);
+  background-color: var(--bg-surface);
   color: var(--status-error);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 var(--border-inner), var(--shadow-xs);
+  box-shadow: var(--shadow-xs);
 }
 
 .ukb-btn-danger:hover:not(:disabled) {
@@ -453,28 +430,15 @@ dialog.ukb-drawer-dialog::backdrop {
   --semantic-tone: var(--accent);
 }
 
-/* Luminous Frosted Glass Hero Emblem */
+/* Quiet Drag-Drop Emblem & Flat Paper Canvas */
 .ukb-hero-orb {
-  background: linear-gradient(
-    180deg,
-    var(--bg-surface) 0%,
-    color-mix(in oklab, var(--bg-surface) 82%, var(--accent-soft) 18%) 100%
-  );
+  background-color: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  color: var(--accent);
-  box-shadow:
-    inset 0 1px 0 var(--border-inner),
-    inset 0 -10px 20px -12px color-mix(in oklab, var(--accent) 18%, transparent),
-    0 12px 28px -12px oklch(0.36 0.045 248 / 0.14),
-    0 2px 6px -2px oklch(0.28 0.02 250 / 0.04);
+  color: var(--text-primary);
 }
 
 .ukb-hero-backdrop {
-  background: radial-gradient(
-    ellipse 68% 44% at 50% 0%,
-    color-mix(in oklab, var(--accent-soft) 45%, transparent),
-    transparent 76%
-  );
+  background: transparent;
 }
 
 .ukb-dot-grid {
@@ -530,14 +494,14 @@ details[open] > .ukb-disclosure-summary::before {
     background: linear-gradient(
       90deg,
       var(--text-muted) 0%,
-      var(--accent) 48%,
+      var(--text-primary) 50%,
       var(--text-muted) 100%
     );
     background-size: 220% 100%;
     background-clip: text;
     -webkit-background-clip: text;
     color: transparent;
-    animation: ukb-text-shimmer 2.1s linear infinite;
+    animation: ukb-text-shimmer 2.4s linear infinite;
   }
 }
 

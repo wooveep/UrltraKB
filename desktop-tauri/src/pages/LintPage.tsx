@@ -3,10 +3,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileDiff,
+  FileText,
   FileWarning,
   Play,
   ShieldCheck,
-  Sparkles,
   Wrench,
   X,
 } from "lucide-react";
@@ -235,7 +235,7 @@ export const LintPage: React.FC = () => {
                 <CardHeader
                   title="结构完整性报告"
                   subtitle="断链、孤儿页与目录索引同步检测"
-                  icon={<Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+                  icon={<FileText className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />}
                   className="mb-3 border-b border-[var(--border-divider)] pb-3"
                 />
                 <div className="max-w-[74ch]">

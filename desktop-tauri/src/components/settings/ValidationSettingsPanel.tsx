@@ -54,41 +54,39 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
         }
       />
 
-      {/* Side-by-side Large Comparison Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Side-by-side Comparison Cards */}
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         <button
           type="button"
           onClick={() => onSelectMode("lenient")}
           aria-pressed={validationMode === "lenient"}
-          className={`ukb-surface-transition flex cursor-pointer flex-col rounded-2xl border p-5 text-left ${
+          className={`ukb-surface-transition flex cursor-pointer flex-col rounded-[10px] border p-4.5 text-left ${
             validationMode === "lenient"
-              ? "ukb-semantic-card ukb-semantic-accent ring-2 ring-[var(--accent-soft)]"
-              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
+              ? "border-[var(--text-primary)] bg-[var(--bg-surface)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
-                <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
-              </span>
+              <ShieldCheck className="h-4.5 w-4.5 text-[var(--text-primary)]" aria-hidden="true" />
               <div>
-                <div className="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                <div className="flex items-center gap-2 text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                   <span>智能容错</span>
-                  <Badge tone="accent">推荐</Badge>
+                  <Badge tone="neutral">推荐</Badge>
                 </div>
                 <div className="font-mono text-xs text-[var(--text-muted)]">mode = lenient</div>
               </div>
             </div>
             {validationMode === "lenient" && (
-              <CheckCircle2 className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
+              <CheckCircle2 className="h-4.5 w-4.5 text-[var(--text-primary)]" aria-hidden="true" />
             )}
           </div>
 
-          <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
+          <ul className="mt-3.5 space-y-2 text-[0.8125rem] text-[var(--text-secondary)]">
             {LENIENT_FEATURES.map((item) => (
               <li key={item} className="flex items-start gap-2">
                 <Check
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{item}</span>
@@ -101,19 +99,17 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
           type="button"
           onClick={() => onSelectMode("strict")}
           aria-pressed={validationMode === "strict"}
-          className={`ukb-surface-transition flex cursor-pointer flex-col rounded-2xl border p-5 text-left ${
+          className={`ukb-surface-transition flex cursor-pointer flex-col rounded-[10px] border p-4.5 text-left ${
             validationMode === "strict"
-              ? "ukb-semantic-card ukb-semantic-warning ring-2 ring-[var(--status-warning-soft)]"
-              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
+              ? "border-[var(--status-warning)] bg-[var(--bg-surface)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--status-warning-soft)] text-[var(--status-warning)]">
-                <ShieldAlert className="h-4.5 w-4.5" aria-hidden="true" />
-              </span>
+              <ShieldAlert className="h-4.5 w-4.5 text-[var(--status-warning)]" aria-hidden="true" />
               <div>
-                <div className="flex items-center gap-2 text-base font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                <div className="flex items-center gap-2 text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                   <span>严格审计</span>
                   <Badge tone="warning">合规</Badge>
                 </div>
@@ -121,15 +117,15 @@ export const ValidationSettingsPanel: React.FC<ValidationSettingsPanelProps> = (
               </div>
             </div>
             {validationMode === "strict" && (
-              <CheckCircle2 className="h-5 w-5 text-[var(--status-warning)]" aria-hidden="true" />
+              <CheckCircle2 className="h-4.5 w-4.5 text-[var(--status-warning)]" aria-hidden="true" />
             )}
           </div>
 
-          <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
+          <ul className="mt-3.5 space-y-2 text-[0.8125rem] text-[var(--text-secondary)]">
             {STRICT_FEATURES.map((item) => (
               <li key={item} className="flex items-start gap-2">
                 <Check
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-warning)]"
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{item}</span>

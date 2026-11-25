@@ -101,21 +101,21 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
 
   return (
     <div
-      className={`ukb-composer-island ukb-surface-transition relative rounded-[20px] ${
-        hero ? "p-4" : "p-3.5"
+      className={`ukb-composer-island ukb-surface-transition relative rounded-[12px] ${
+        hero ? "p-3.5" : "p-3"
       }`}
     >
       {/* Focused Document / Wiki Context Chip */}
       {focusContext && (
         <div className="mb-2 flex items-center gap-1.5 px-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-text-soft)]">
-            <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">
+            <Target className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
             <span className="max-w-[260px] truncate">聚焦：{focusContext.label}</span>
             <button
               type="button"
               onClick={() => onChangeFocusContext(null)}
               aria-label="取消聚焦上下文"
-              className="ml-0.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--bg-hover)]"
+              className="ml-0.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded-[4px] hover:bg-[var(--bg-hover)]"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -148,24 +148,24 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             type="button"
             onClick={onOpenQuickImport}
             title="添加本地文件、目录或 URL（边导边问）"
-            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium"
+            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1 text-[0.8125rem] font-medium"
           >
-            <Paperclip className="h-4 w-4" aria-hidden="true" />
+            <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
             <span>添加资料</span>
           </button>
 
-          {/* Focus Document Popover (Unified Frosted Popover Template) */}
+          {/* Focus Document Popover */}
           <div ref={pickerRef} className="relative">
             <button
               type="button"
               onClick={() => setDocPickerOpen((o) => !o)}
               aria-expanded={docPickerOpen}
               aria-haspopup="listbox"
-              className={`ukb-btn ukb-interactive inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium ${
+              className={`ukb-btn ukb-interactive inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1 text-[0.8125rem] font-medium ${
                 focusContext ? "ukb-btn-subtle" : "ukb-btn-ghost"
               }`}
             >
-              <Target className="h-4 w-4" aria-hidden="true" />
+              <Target className="h-3.5 w-3.5" aria-hidden="true" />
               <span>聚焦文档</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 text-[var(--text-muted)] transition-transform duration-150 ${
@@ -254,19 +254,19 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             )}
           </div>
 
-          {/* Validation Mode Quick Switch Pill */}
+          {/* Validation Mode Quick Switch */}
           <button
             type="button"
             onClick={() =>
               onToggleValidationMode(validationMode === "lenient" ? "strict" : "lenient")
             }
             title="快速切换导入与编译校验策略"
-            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[0.8125rem] font-medium"
+            className="ukb-btn ukb-btn-ghost ukb-interactive inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1 text-[0.8125rem] font-medium"
           >
             {validationMode === "lenient" ? (
-              <ShieldCheck className="h-4 w-4 text-[var(--status-repaired)]" aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-repaired)]" aria-hidden="true" />
             ) : (
-              <ShieldAlert className="h-4 w-4 text-[var(--status-warning)]" aria-hidden="true" />
+              <ShieldAlert className="h-3.5 w-3.5 text-[var(--status-warning)]" aria-hidden="true" />
             )}
             <span>{validationMode === "lenient" ? "智能容错" : "严格审计"}</span>
           </button>
@@ -284,7 +284,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5">
-          <span className="hidden text-[0.8125rem] text-[var(--text-muted)] sm:inline">
+          <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
             Enter 发送 · Shift+Enter 换行
           </span>
 
@@ -293,7 +293,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               type="button"
               onClick={onStop}
               aria-label="停止生成"
-              className="ukb-btn ukb-btn-danger ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium"
+              className="ukb-btn ukb-btn-danger ukb-interactive inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-sm font-medium"
             >
               <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               <span>停止</span>
@@ -304,7 +304,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               onClick={onSubmit}
               disabled={disabled || !value.trim()}
               aria-label="发送问题"
-              className="ukb-brand-btn ukb-interactive inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40"
+              className="ukb-brand-btn ukb-interactive inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
             </button>

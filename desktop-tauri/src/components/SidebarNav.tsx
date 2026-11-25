@@ -8,11 +8,11 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  PenTool,
   Plus,
   RefreshCw,
   Search,
   Settings,
-  Sparkles,
   Sun,
   Trash2,
   UploadCloud,
@@ -199,22 +199,15 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
       <div className={`space-y-3 p-3.5 ${collapsed ? "px-2" : "px-4"}`}>
         <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between gap-2"}`}>
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="ukb-brand-mark flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-semibold tracking-tight">
+            <div className="ukb-brand-mark flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-[7px] font-mono text-[0.8125rem] font-semibold">
               U
             </div>
             {!collapsed && (
-              <div className="min-w-0 leading-tight">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                    UltraKB
-                  </span>
-                  <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-xs font-medium text-[var(--accent-text-soft)]">
-                    2.0
-                  </span>
-                </div>
-                <div className="truncate text-xs font-normal text-[var(--text-muted)]">
-                  Knowledge Studio
-                </div>
+              <div className="flex min-w-0 items-baseline gap-1.5">
+                <span className="text-[0.9375rem] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                  UltraKB
+                </span>
+                <span className="font-mono text-xs text-[var(--text-muted)]">2.0</span>
               </div>
             )}
           </div>
@@ -315,7 +308,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               id: "studio",
               label: "创作工坊",
               active: isStudioActive,
-              icon: Sparkles,
+              icon: PenTool,
               onClick: () => setActiveNav("studio"),
             },
           ] as const
@@ -328,21 +321,21 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               onClick={item.onClick}
               aria-current={item.active ? "page" : undefined}
               title={collapsed ? item.label : undefined}
-              className={`ukb-interactive flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium ${
+              className={`ukb-interactive flex min-h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-sm font-medium ${
                 collapsed ? "justify-center px-0" : ""
               } ${
                 item.active
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                  ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               }`}
             >
               <Icon
-                className={`h-4 w-4 shrink-0 ${item.active ? "text-[var(--accent)]" : ""}`}
+                className={`h-4 w-4 shrink-0 ${item.active ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}
                 aria-hidden="true"
               />
               {!collapsed && <span className="truncate">{item.label}</span>}
               {!collapsed && "badge" in item && item.badge ? (
-                <span className="ml-auto rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
+                <span className="ml-auto rounded-[5px] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
                   {item.badge}
                 </span>
               ) : null}
@@ -544,9 +537,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === "dark" ? "切换为晨雾蓝白主题" : "切换为午夜蓝暗色主题"}
-              title={theme === "dark" ? "切换为晨雾蓝白" : "切换为午夜蓝暗色"}
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              aria-label={theme === "dark" ? "切换为素纸暖白主题" : "切换为静谧石墨暗色主题"}
+              title={theme === "dark" ? "切换为素纸暖白" : "切换为静谧石墨"}
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               {theme === "dark" ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />

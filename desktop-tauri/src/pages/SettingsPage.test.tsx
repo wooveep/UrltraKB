@@ -265,7 +265,7 @@ describe("SettingsPage (DeepSeek-Harness-Inspired Model Provider Flow)", () => {
     );
 
     await user.click(screen.getByRole("button", { name: /知识库与外观/ }));
-    await user.click(screen.getByRole("button", { name: /深邃午夜蓝/ }));
+    await user.click(screen.getByRole("button", { name: /静谧石墨/ }));
     expect(useAppStore.getState().themeMode).toBe("dark");
     expect(useAppStore.getState().theme).toBe("dark");
   });

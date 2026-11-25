@@ -12,9 +12,9 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  Sparkles,
   Trash2,
   UploadCloud,
+  Wrench,
   X,
 } from "lucide-react";
 import { apiClient } from "../api/client";
@@ -559,7 +559,7 @@ export const LibrarySourcesView: React.FC = () => {
                       <Button
                         variant="secondary"
                         size="xs"
-                        icon={<Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />}
+                        icon={<Wrench className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />}
                         onClick={() => void handleToggleDiagnostics(sid)}
                       >
                         {isExpanded

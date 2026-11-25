@@ -75,33 +75,33 @@ export const WorkspaceAppearancePanel: React.FC = () => {
   }> = [
     {
       mode: "light",
-      title: "晨雾蓝白（默认）",
-      subtitle: "清透亮白瓷感画布与晴空蓝点缀",
+      title: "素纸暖白（默认）",
+      subtitle: "温润纸白画布与沉稳墨黑主操作，久看护眼",
       icon: Sun,
-      previewBg: "#FDFEFF",
-      previewSidebar: "#F6F8FC",
+      previewBg: "#FAF9F5",
+      previewSidebar: "#F3F1EC",
       previewCard: "#FFFFFF",
-      previewAccent: "#4E7FC4",
+      previewAccent: "#1F1E1C",
     },
     {
       mode: "dark",
-      title: "深邃午夜蓝",
-      subtitle: "通透深蓝玻璃感与微光银蓝描边",
+      title: "静谧石墨",
+      subtitle: "哑光暖炭石墨界面与柔米白排版，无冷蓝眩光",
       icon: Moon,
-      previewBg: "#141923",
-      previewSidebar: "#171D29",
-      previewCard: "#1F2737",
-      previewAccent: "#7CA6DB",
+      previewBg: "#151513",
+      previewSidebar: "#111110",
+      previewCard: "#1D1D1A",
+      previewAccent: "#E8E5DE",
     },
     {
       mode: "system",
       title: "跟随系统",
       subtitle: `当前系统外观：${osPrefersDark ? "深色" : "浅色"}`,
       icon: Laptop,
-      previewBg: osPrefersDark ? "#141923" : "#FDFEFF",
-      previewSidebar: osPrefersDark ? "#171D29" : "#F6F8FC",
-      previewCard: osPrefersDark ? "#1F2737" : "#FFFFFF",
-      previewAccent: osPrefersDark ? "#7CA6DB" : "#4E7FC4",
+      previewBg: osPrefersDark ? "#151513" : "#FAF9F5",
+      previewSidebar: osPrefersDark ? "#111110" : "#F3F1EC",
+      previewCard: osPrefersDark ? "#1D1D1A" : "#FFFFFF",
+      previewAccent: osPrefersDark ? "#E8E5DE" : "#1F1E1C",
     },
   ];
 
@@ -111,8 +111,8 @@ export const WorkspaceAppearancePanel: React.FC = () => {
       <Card padding="lg" className="space-y-4">
         <CardHeader
           title="主题与视觉外观"
-          subtitle="默认采用纯粹晨雾蓝白主视觉，可随时切换深邃午夜蓝或跟随系统"
-          icon={<Palette className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />}
+          subtitle="默认采用素纸暖白主视觉，可随时切换静谧石墨暗色或跟随系统"
+          icon={<Palette className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />}
         />
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
@@ -125,9 +125,9 @@ export const WorkspaceAppearancePanel: React.FC = () => {
                 type="button"
                 onClick={() => setThemeMode(card.mode)}
                 aria-pressed={selected}
-                className={`ukb-surface-transition flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left ${
+                className={`ukb-surface-transition flex cursor-pointer flex-col overflow-hidden rounded-[10px] border text-left ${
                   selected
-                    ? "border-[var(--accent-border)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-2 ring-[var(--accent-soft)]"
+                    ? "border-[var(--text-primary)] bg-[var(--bg-surface)] shadow-[var(--shadow-xs)]"
                     : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
                 }`}
               >

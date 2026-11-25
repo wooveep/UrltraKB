@@ -20,7 +20,7 @@ export const Card: React.FC<CardProps> = ({
   ...rest
 }) => (
   <div
-    className={`${interactive ? "ukb-card-interactive ukb-surface-transition" : "ukb-card"} rounded-2xl ${PAD_MAP[padding]} ${className}`}
+    className={`${interactive ? "ukb-card-interactive ukb-surface-transition" : "ukb-card"} rounded-[10px] ${PAD_MAP[padding]} ${className}`}
     {...rest}
   >
     {children}

@@ -6,7 +6,6 @@ import {
   Clock,
   RefreshCw,
   Settings2,
-  Sparkles,
   Wrench,
   XCircle,
 } from "lucide-react";
@@ -130,12 +129,12 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                 }`}
                 aria-hidden="true"
               />
-              <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+              <Wrench className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
               <span>容错诊断检视器</span>
             </button>
           ) : (
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+              <Wrench className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
               <h3 className="text-sm font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                 诊断与自动修复检视器
               </h3>

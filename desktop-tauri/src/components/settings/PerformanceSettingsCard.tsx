@@ -1,5 +1,5 @@
 import React from "react";
-import { Gauge, Sparkles, Zap } from "lucide-react";
+import { Gauge, Layers, Zap } from "lucide-react";
 import type { ModelProviderRecord } from "../../api/providerTypes";
 import type { CompileProfile, IndexReasoningEffort } from "../../api/types";
 import { Badge, Card, CardHeader, SegmentedControl, Select } from "../ui";
@@ -151,19 +151,17 @@ export const PerformanceSettingsCard: React.FC<PerformanceSettingsCardProps> = (
           type="button"
           onClick={() => onSelectCompileProfile("standard")}
           aria-pressed={compileProfile === "standard"}
-          className={`ukb-surface-transition flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left ${
+          className={`ukb-surface-transition flex cursor-pointer items-start gap-3 rounded-[10px] border p-4 text-left ${
             compileProfile === "standard"
-              ? "ukb-semantic-card ukb-semantic-accent ring-2 ring-[var(--accent-soft)]"
-              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
+              ? "border-[var(--text-primary)] bg-[var(--bg-surface)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
           }`}
         >
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text-soft)]">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-primary)]" aria-hidden="true" />
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <span>标准完整编译</span>
-              <Badge tone="accent">质量优先</Badge>
+              <Badge tone="neutral">质量优先</Badge>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
               全量生成文档摘要、概念页与实体图谱，适合核心手册与深度问答知识库。
@@ -175,19 +173,17 @@ export const PerformanceSettingsCard: React.FC<PerformanceSettingsCardProps> = (
           type="button"
           onClick={() => onSelectCompileProfile("fast")}
           aria-pressed={compileProfile === "fast"}
-          className={`ukb-surface-transition flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-left ${
+          className={`ukb-surface-transition flex cursor-pointer items-start gap-3 rounded-[10px] border p-4 text-left ${
             compileProfile === "fast"
-              ? "ukb-semantic-card ukb-semantic-accent ring-2 ring-[var(--accent-soft)]"
-              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
+              ? "border-[var(--text-primary)] bg-[var(--bg-surface)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/45 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]"
           }`}
         >
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--status-info-soft,var(--accent-soft))] text-[var(--accent-text-soft)]">
-            <Zap className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <Zap className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-primary)]" aria-hidden="true" />
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <span>极速预览编译</span>
-              <Badge tone="repaired">提速 2-3x</Badge>
+              <Badge tone="neutral">提速 2-3x</Badge>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
               保留完整文档摘要与低推理目录索引，精简次要概念/实体页数量，适合大批量资料快速建库。

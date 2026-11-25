@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, FileText, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, UploadCloud } from "lucide-react";
 import type { DocumentItem, ValidationMode } from "../../api/types";
 import type { ModelProviderRecord } from "../../api/providerTypes";
 import type { ChatFocusContext, LibraryTab } from "../../store/useAppStore";
@@ -67,47 +67,56 @@ export const ChatHeroView: React.FC<ChatHeroViewProps> = ({
   onRecoveryAction,
 }) => {
   return (
-    <div className="ukb-hero-backdrop flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-12">
-      <div className="w-full max-w-[760px] space-y-7">
-        <div className="flex flex-col items-center text-center">
-          <div className="ukb-hero-orb flex h-14 w-14 items-center justify-center rounded-[18px]">
-            <Sparkles className="h-6 w-6 stroke-[1.75]" aria-hidden="true" />
-          </div>
-          <h1 className="mt-5 text-[1.625rem] font-semibold tracking-[-0.015em] text-[var(--text-primary)] sm:text-[1.75rem] [text-wrap:balance]">
-            问点什么，或直接拖入文档构建知识库
-          </h1>
-          <p className="mt-2.5 max-w-xl text-sm font-normal leading-relaxed text-[var(--text-secondary)] [text-wrap:pretty]">
-            基于 PageIndex 树索引与互联 Wiki 进行无向量精准推理，每一条结论均可一键核验原文出处。
-          </p>
-
+    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-12 pt-6">
+      <div className="w-full max-w-[740px] space-y-6">
+        <div className="space-y-2.5 text-left">
           {activeKb && (
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[var(--text-muted)]">
+              <span className="font-mono text-xs font-medium text-[var(--text-secondary)]">
+                {activeKb}
+              </span>
+              <span aria-hidden="true" className="text-[var(--border-strong)]">
+                /
+              </span>
               <button
                 type="button"
                 onClick={() => onOpenLibrarySpace("import")}
-                className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="inline-flex cursor-pointer items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline underline-offset-4"
               >
-                <FileText className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="tabular-nums">已索引 {documents.length} 篇资料</span>
               </button>
+              <span aria-hidden="true" className="text-[var(--border-strong)]">
+                ·
+              </span>
               <button
                 type="button"
                 onClick={() => onOpenLibrarySpace("wiki")}
-                className="ukb-btn ukb-btn-secondary ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="inline-flex cursor-pointer items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline underline-offset-4"
               >
-                <BookOpen className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="tabular-nums">{conceptCount} 个 Wiki 页面</span>
               </button>
+              <span aria-hidden="true" className="text-[var(--border-strong)]">
+                ·
+              </span>
               <button
                 type="button"
                 onClick={onOpenQuickImport}
-                className="ukb-btn ukb-btn-subtle ukb-interactive inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium"
+                className="inline-flex cursor-pointer items-center gap-1 font-medium text-[var(--accent-text-soft)] hover:text-[var(--accent)] hover:underline underline-offset-4"
               >
-                <UploadCloud className="h-4 w-4" aria-hidden="true" />
-                <span>零拷贝导入资料</span>
+                <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>导入资料</span>
               </button>
             </div>
           )}
+
+          <h1 className="text-[1.5rem] font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[1.6875rem] [text-wrap:balance]">
+            问点什么，或直接拖入文档构建知识库
+          </h1>
+          <p className="max-w-2xl text-sm font-normal leading-relaxed text-[var(--text-muted)] [text-wrap:pretty]">
+            基于 PageIndex 树索引与互联 Wiki 检索原文证据，每条引用均可定位回读。
+          </p>
         </div>
 
         {showColdStartGuide && (
@@ -152,7 +161,7 @@ export const ChatHeroView: React.FC<ChatHeroViewProps> = ({
         />
 
         {!showColdStartGuide && (
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div className="divide-y divide-[var(--border-divider)] overflow-hidden rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             {SUGGESTION_CARDS.map((card) => {
               const Icon = card.icon;
               return (
@@ -161,17 +170,26 @@ export const ChatHeroView: React.FC<ChatHeroViewProps> = ({
                   type="button"
                   disabled={!activeKb}
                   onClick={() => onSubmitPrompt(card.prompt)}
-                  className="ukb-card-interactive ukb-surface-transition group flex cursor-pointer flex-col items-start rounded-2xl p-4.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ukb-interactive group flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left hover:bg-[var(--bg-elevated)]/70 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <span className="ukb-interactive flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-text-soft)] group-hover:bg-[var(--accent-soft)] group-hover:text-[var(--accent)]">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="mt-3 text-[0.9375rem] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                    {card.title}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Icon
+                      className="h-4 w-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]"
+                      aria-hidden="true"
+                    />
+                    <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2.5">
+                      <span className="shrink-0 text-sm font-medium text-[var(--text-primary)]">
+                        {card.title}
+                      </span>
+                      <span className="truncate text-[0.8125rem] text-[var(--text-muted)]">
+                        {card.subtitle}
+                      </span>
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-[0.8125rem] font-normal leading-normal text-[var(--text-muted)]">
-                    {card.subtitle}
-                  </p>
+                  <ArrowRight
+                    className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100"
+                    aria-hidden="true"
+                  />
                 </button>
               );
             })}
