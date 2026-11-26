@@ -5,6 +5,8 @@ import type { ActiveRunState, ChatMessageItem } from "../components/chat/ChatMes
 import type { FriendlyErrorInfo } from "../utils/friendlyErrors";
 import { useAppStore } from "./useAppStore";
 
+export type ThreadUnreadStatus = "completed" | "error" | null;
+
 export interface ChatThreadState {
   key: string;
   kb: string;
@@ -12,6 +14,7 @@ export interface ChatThreadState {
   title: string;
   messages: ChatMessageItem[];
   activeRun: ActiveRunState | null;
+  unreadStatus: ThreadUnreadStatus;
   sessionError: FriendlyErrorInfo | null;
   lastPrompt: string;
   loadedFromServer: boolean;
@@ -49,6 +52,7 @@ interface ChatStoreState {
 
   setActiveDraftKey: (kb: string, draftKey: string | null) => void;
   selectDraftThread: (kb: string, draftKey: string) => void;
+  markThreadRead: (key: string) => void;
   clearSessionError: (key: string) => void;
   loadSession: (
     kb: string,
@@ -82,6 +86,7 @@ function makeEmptyThread(key: string, kb: string, sessionId: string | null): Cha
     title: "",
     messages: [],
     activeRun: null,
+    unreadStatus: null,
     sessionError: null,
     lastPrompt: "",
     loadedFromServer: false,
@@ -167,11 +172,26 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
 
     selectDraftThread: (kb, draftKey) => {
       if (!kb) return;
-      set((state) => ({
-        activeDraftKeyByKb: { ...state.activeDraftKeyByKb, [kb]: draftKey },
-      }));
+      set((state) => {
+        const existing = state.threadsByKey[draftKey];
+        const nextThreads =
+          existing && existing.unreadStatus
+            ? {
+                ...state.threadsByKey,
+                [draftKey]: { ...existing, unreadStatus: null },
+              }
+            : state.threadsByKey;
+        return {
+          threadsByKey: nextThreads,
+          activeDraftKeyByKb: { ...state.activeDraftKeyByKb, [kb]: draftKey },
+        };
+      });
       useAppStore.getState().setActiveChatSessionId(null);
       useAppStore.getState().setActiveNav("chat");
+    },
+
+    markThreadRead: (key) => {
+      updateThread(key, (t) => (t.unreadStatus ? { ...t, unreadStatus: null } : t));
     },
 
     clearSessionError: (key) => {
@@ -226,6 +246,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
                   title: loaded.title || sessionId,
                   messages: nextMessages,
                   activeRun: null,
+                  unreadStatus: state.threadsByKey[key]?.unreadStatus ?? null,
                   sessionError: null,
                   lastPrompt: loaded.user_turns[loaded.user_turns.length - 1] ?? "",
                   loadedFromServer: true,
@@ -318,6 +339,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
               title: prev.title || prompt.slice(0, 32),
               messages: [...prev.messages, userMsg, assistantMsg],
               activeRun: initialRun,
+              unreadStatus: null,
               sessionError: null,
               lastPrompt: prompt,
               updatedAt: startedAt,
@@ -534,24 +556,19 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
         if (controllersByKey.get(currentKey) === controller) {
           controllersByKey.delete(currentKey);
         }
-        updateThread(currentKey, (t) =>
-          t.activeRun?.assistantId === assistantId ? { ...t, activeRun: null } : t,
-        );
-
-        const settled = get().threadsByKey[currentKey];
         const stillVisible = isThreadCurrentlyVisible(
           kb,
           currentSessionId,
           currentKey,
           get().activeDraftKeyByKb,
         );
-        if (!wasAborted && !stillVisible && settled) {
-          useAppStore.getState().pushToast({
-            title: hadError ? "后台对话未能完成" : "后台对话已完成回答",
-            description: settled.title || prompt.slice(0, 32),
-            tone: hadError ? "warning" : "success",
-          });
-        }
+        const nextUnread: ThreadUnreadStatus =
+          !wasAborted && !stillVisible ? (hadError ? "error" : "completed") : null;
+        updateThread(currentKey, (t) =>
+          t.activeRun?.assistantId === assistantId
+            ? { ...t, activeRun: null, unreadStatus: nextUnread }
+            : t,
+        );
       }
     },
 
@@ -590,8 +607,20 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
 
 // Clicking "+ 新建对话" opens a clean blank draft for the active KB without
 // aborting or discarding any in-flight conversation streams.
+// Switching back to a completed background thread clears its sidebar status icon.
 useAppStore.subscribe((state, prevState) => {
+  const chat = useChatStore.getState();
   if (state.chatNewSessionNonce !== prevState.chatNewSessionNonce && state.activeKb) {
-    useChatStore.getState().setActiveDraftKey(state.activeKb, null);
+    chat.setActiveDraftKey(state.activeKb, null);
+    return;
+  }
+  const inChatView = state.activeNav === "chat" || state.activeNav === "overview";
+  if (inChatView && state.activeKb) {
+    const visibleKey = state.activeChatSessionId
+      ? chatThreadKey(state.activeKb, state.activeChatSessionId)
+      : (chat.activeDraftKeyByKb[state.activeKb] ?? null);
+    if (visibleKey && chat.threadsByKey[visibleKey]?.unreadStatus) {
+      chat.markThreadRead(visibleKey);
+    }
   }
 });

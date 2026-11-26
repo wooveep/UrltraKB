@@ -167,6 +167,13 @@ export const ChatPage: React.FC = () => {
       .loadSession(activeKb, activeChatSessionId, { sidecarOnline: connection?.online });
   }, [activeKb, activeChatSessionId, connection?.online]);
 
+  // Clear sidebar completion/error status badge once the user views the thread
+  useEffect(() => {
+    if (currentThreadKey && currentThread?.unreadStatus) {
+      useChatStore.getState().markThreadRead(currentThreadKey);
+    }
+  }, [currentThreadKey, currentThread?.unreadStatus]);
+
   // Auto-follow conversation tail while user stays pinned near bottom
   const handleScrollerScroll = useCallback(() => {
     const el = scrollerRef.current;

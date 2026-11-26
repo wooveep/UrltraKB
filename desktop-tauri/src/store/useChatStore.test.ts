@@ -62,8 +62,14 @@ describe("useChatStore parallel background streaming", () => {
       "后台延迟返回的内容",
     );
     expect(useChatStore.getState().threadsByKey[realKey]?.activeRun).toBeNull();
-    // Background completion notifies user via subtle toast
-    expect(useAppStore.getState().toasts.some((t) => t.title === "后台对话已完成回答")).toBe(true);
+    // Background completion updates sidebar thread status icon instead of popping a toast
+    expect(useChatStore.getState().threadsByKey[realKey]?.unreadStatus).toBe("completed");
+    expect(useAppStore.getState().toasts).toHaveLength(0);
+
+    // Switching back to that conversation clears its unread status icon
+    useAppStore.getState().setActiveChatSessionId("sess-late-1");
+    useAppStore.getState().setActiveNav("chat");
+    expect(useChatStore.getState().threadsByKey[realKey]?.unreadStatus).toBeNull();
   });
 
   it("stopRun aborts only the targeted session while other parallel sessions keep streaming", async () => {

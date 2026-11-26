@@ -2,8 +2,11 @@ import React, { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
+  AlertCircle,
+  CheckCircle2,
   Download,
   Library,
+  Loader2,
   MessageSquare,
   Moon,
   PanelLeftClose,
@@ -21,7 +24,7 @@ import { apiClient } from "../api/client";
 import type { StreamConnectionState } from "../api/events";
 import type { KbSummaryItem, NavSection, SidecarConnection } from "../api/types";
 import { useAppStore, type TaskStatusCapsule } from "../store/useAppStore";
-import { useChatStore } from "../store/useChatStore";
+import { chatThreadKey, useChatStore } from "../store/useChatStore";
 import { formatModShortcut } from "../utils/shortcuts";
 import { KbSwitcherDropdown } from "./KbSwitcherDropdown";
 import { Kbd } from "./ui";
@@ -98,10 +101,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   );
 
   const runningChatsCount = Object.values(threadsByKey).filter((t) => t.activeRun !== null).length;
-  const runningSessionIds = new Set(
+  const threadBySessionId = new Map(
     Object.values(threadsByKey)
-      .filter((t) => t.kb === activeKb && t.activeRun !== null && t.sessionId)
-      .map((t) => t.sessionId as string),
+      .filter((t) => t.kb === activeKb && t.sessionId)
+      .map((t) => [t.sessionId as string, t]),
   );
   const serverSessionIds = new Set(sessions.map((s) => s.id));
   const liveOnlyThreads = Object.values(threadsByKey)
@@ -110,7 +113,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
         t.kb === activeKb &&
         t.messages.length > 0 &&
         (!t.sessionId || !serverSessionIds.has(t.sessionId)) &&
-        t.activeRun !== null,
+        (t.activeRun !== null || t.unreadStatus !== null),
     )
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
@@ -402,6 +405,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                       (t.sessionId
                         ? activeChatSessionId === t.sessionId
                         : activeChatSessionId === null && activeDraftKey === t.key);
+                    const isRunning = t.activeRun !== null;
                     return (
                       <div
                         key={t.key}
@@ -414,6 +418,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            useChatStore.getState().markThreadRead(t.key);
                             if (t.sessionId) {
                               setActiveChatSessionId(t.sessionId);
                               setActiveNav("chat");
@@ -424,14 +429,42 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                           className="min-w-0 flex-1 cursor-pointer text-left"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)] ukb-motion-pulse"
-                              aria-hidden="true"
-                            />
+                            {isRunning ? (
+                              <Loader2
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--accent)] ukb-motion-spin"
+                                aria-hidden="true"
+                              />
+                            ) : t.unreadStatus === "completed" ? (
+                              <CheckCircle2
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--status-repaired)]"
+                                aria-hidden="true"
+                              />
+                            ) : t.unreadStatus === "error" ? (
+                              <AlertCircle
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--status-error)]"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                             <span className="truncate text-sm">{t.title || "新对话"}</span>
                           </div>
-                          <div className="mt-0.5 text-xs font-normal text-[var(--accent-text-soft)]">
-                            回答中...
+                          <div
+                            className={`mt-0.5 text-xs font-normal ${
+                              isRunning
+                                ? "text-[var(--accent-text-soft)]"
+                                : t.unreadStatus === "completed"
+                                  ? "text-[var(--status-repaired)]"
+                                  : t.unreadStatus === "error"
+                                    ? "text-[var(--status-error)]"
+                                    : "text-[var(--text-muted)]"
+                            }`}
+                          >
+                            {isRunning
+                              ? "回答中..."
+                              : t.unreadStatus === "completed"
+                                ? "已完成"
+                                : t.unreadStatus === "error"
+                                  ? "回答失败"
+                                  : "1 轮对话"}
                           </div>
                         </button>
                       </div>
@@ -439,7 +472,9 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   })}
                   {sessions.map((s) => {
                     const selected = isChatActive && activeChatSessionId === s.id;
-                    const isRunning = runningSessionIds.has(s.id);
+                    const liveThread = threadBySessionId.get(s.id);
+                    const isRunning = liveThread?.activeRun !== null && liveThread !== undefined;
+                    const unreadStatus = isRunning ? null : (liveThread?.unreadStatus ?? null);
                     return (
                       <div
                         key={s.id}
@@ -452,28 +487,51 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            if (activeKb) {
+                              useChatStore.getState().markThreadRead(chatThreadKey(activeKb, s.id));
+                            }
                             setActiveChatSessionId(s.id);
                             setActiveNav("chat");
                           }}
                           className="min-w-0 flex-1 cursor-pointer text-left"
                         >
                           <div className="flex items-center gap-1.5">
-                            {isRunning && (
-                              <span
-                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)] ukb-motion-pulse"
+                            {isRunning ? (
+                              <Loader2
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--accent)] ukb-motion-spin"
                                 aria-hidden="true"
                               />
-                            )}
+                            ) : unreadStatus === "completed" ? (
+                              <CheckCircle2
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--status-repaired)]"
+                                aria-hidden="true"
+                              />
+                            ) : unreadStatus === "error" ? (
+                              <AlertCircle
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--status-error)]"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                             <span className="truncate text-sm">{s.title || s.id}</span>
                           </div>
                           <div
                             className={`mt-0.5 text-xs font-normal tabular-nums ${
                               isRunning
                                 ? "text-[var(--accent-text-soft)]"
-                                : "text-[var(--text-muted)]"
+                                : unreadStatus === "completed"
+                                  ? "text-[var(--status-repaired)]"
+                                  : unreadStatus === "error"
+                                    ? "text-[var(--status-error)]"
+                                    : "text-[var(--text-muted)]"
                             }`}
                           >
-                            {isRunning ? "回答中..." : `${s.turn_count} 轮对话`}
+                            {isRunning
+                              ? "回答中..."
+                              : unreadStatus === "completed"
+                                ? "已完成"
+                                : unreadStatus === "error"
+                                  ? "回答失败"
+                                  : `${s.turn_count} 轮对话`}
                           </div>
                         </button>
 
