@@ -13,6 +13,9 @@ async def run_lint_report(
     bundle=None,
     scope: KnowledgeScope | None = None,
 ) -> dict:
+    from ultrakb.llm_execution import ensure_llm_runtime_configured
+
+    ensure_llm_runtime_configured()
     result = await check_knowledge(
         kb_dir,
         LintOptions(fix=fix),

@@ -37,6 +37,9 @@ async def iter_generation(request, root, kind, *, bundle=None):
         )
 
     try:
+        from ultrakb.llm_execution import ensure_llm_runtime_configured
+
+        ensure_llm_runtime_configured()
         scope = await resolve_api_scope(root, request.view_id)
         async with aclosing(operation_events(run)) as events:
             async for event in events:

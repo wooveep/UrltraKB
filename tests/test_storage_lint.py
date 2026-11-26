@@ -505,3 +505,60 @@ if __name__ == "__main__":
     current = storage_scope(root, identity)
     assert b"[[missing]]" not in current.knowledge.read("concepts/topic.md")
     assert len(current.knowledge.file_page(prefix="reports/")) == 1
+
+
+def test_lint_endpoint_preserves_http_503_for_missing_wal_coordination(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import ultrakb.api as api
+    from ultrakb.storage.database import StorageFormatError
+
+    root = tmp_path / "broken-kb"
+    (root / ".ultrakb").mkdir(parents=True)
+    (root / ".ultrakb" / "config.yaml").write_text("model: openai/gpt-4o-mini\n", encoding="utf-8")
+    (root / ".ultrakb" / "kb.sqlite").write_bytes(b"placeholder")
+
+    def raise_missing_wal(*_args, **_kwargs):
+        raise StorageFormatError(
+            "Active WAL coordination is missing; restore a verified backup into a new directory"
+        )
+
+    monkeypatch.delenv("ULTRAKB_API_TOKEN", raising=False)
+    monkeypatch.setattr(api, "_resolve_kb", lambda *_args: root)
+    monkeypatch.setattr("ultrakb.api_views.view_scope", raise_missing_wal)
+
+    with TestClient(api.create_app()) as client:
+        response = client.post("/api/v1/lint", json={"kb": "broken-kb", "fix": False})
+
+    assert response.status_code == 503, response.text
+    detail = response.json()["detail"]
+    assert "StorageFormatError:" in detail
+    assert "Active WAL coordination is missing" in detail
+
+
+@pytest.mark.asyncio
+async def test_run_lint_report_disables_agents_tracing(tmp_path, monkeypatch):
+    import ultrakb.api_lint as api_lint
+    from ultrakb.application.maintenance import LintResult
+
+    called: list[bool] = []
+    monkeypatch.setattr(
+        "ultrakb.llm_execution.ensure_llm_runtime_configured",
+        lambda: called.append(True),
+    )
+
+    async def fake_check_knowledge(*_args, **_kwargs):
+        return LintResult(
+            status="completed",
+            structural_report="OK",
+            knowledge_report="OK",
+            report_path="reports/lint_test.md",
+        )
+
+    monkeypatch.setattr(api_lint, "check_knowledge", fake_check_knowledge)
+
+    payload = await api_lint.run_lint_report(tmp_path, fix=False)
+
+    assert called == [True]
+    assert payload["skipped"] is False
+    assert payload["report_path"] == "reports/lint_test.md"

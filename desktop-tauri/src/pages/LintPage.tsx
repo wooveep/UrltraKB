@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,20 +12,43 @@ import {
 } from "lucide-react";
 import { apiClient } from "../api/client";
 import type { LintResponse } from "../api/types";
+import { TurnErrorRow } from "../components/chat/TurnErrorRow";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import { Badge, Button, Card, CardHeader, EmptyState } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
+import {
+  formatFriendlyError,
+  type FriendlyErrorInfo,
+  type RecoveryActionKind,
+} from "../utils/friendlyErrors";
 
 export const LintPage: React.FC = () => {
-  const { activeKb, connection, navigateToWikiPage, pushToast } = useAppStore();
+  const {
+    activeKb,
+    connection,
+    setActiveNav,
+    setConnection,
+    setKbRepairOpen,
+    navigateToWikiPage,
+    pushToast,
+  } = useAppStore();
   const [running, setRunning] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [lastFixAttempt, setLastFixAttempt] = useState(false);
   const [result, setResult] = useState<LintResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FriendlyErrorInfo | null>(null);
   const [diffDrawerOpen, setDiffDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setResult(null);
+    setError(null);
+    setDiffDrawerOpen(false);
+  }, [activeKb]);
 
   const executeLint = async (fix: boolean) => {
     if (!activeKb) return;
     setRunning(true);
+    setLastFixAttempt(fix);
     setError(null);
     try {
       const res = await apiClient.runLint(activeKb, fix);
@@ -36,9 +59,36 @@ export const LintPage: React.FC = () => {
         tone: "success",
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "健康检查执行失败");
+      setError(
+        formatFriendlyError(err, {
+          activeKb,
+          sidecarOnline: connection?.online,
+        }),
+      );
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleRecoveryAction = async (action: RecoveryActionKind) => {
+    if (action === "repair_kb") {
+      setKbRepairOpen(true);
+    } else if (action === "open_settings") {
+      setActiveNav("settings");
+    } else if (action === "restart_sidecar") {
+      setRecovering(true);
+      try {
+        const next = await apiClient.restartSidecar();
+        setConnection(next);
+        if (next.online) {
+          setError(null);
+          pushToast({ title: `Sidecar 已恢复在线 (:${next.port})`, tone: "success" });
+        }
+      } finally {
+        setRecovering(false);
+      }
+    } else if (action === "retry") {
+      void executeLint(lastFixAttempt);
     }
   };
 
@@ -98,12 +148,12 @@ export const LintPage: React.FC = () => {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="ukb-semantic-card ukb-semantic-error rounded-2xl px-4 py-3 text-sm text-[var(--status-error)]"
-        >
-          {error}
-        </div>
+        <TurnErrorRow
+          error={error}
+          recovering={recovering || running}
+          testId="lint-error-banner"
+          onAction={(action) => void handleRecoveryAction(action)}
+        />
       )}
 
       {!result ? (

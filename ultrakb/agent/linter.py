@@ -133,7 +133,9 @@ async def run_knowledge_lint(
     """
     scope = resolve_scope(kb_dir, scope)
     from ultrakb.config import resolve_effective_config
+    from ultrakb.llm_execution import ensure_llm_runtime_configured
 
+    ensure_llm_runtime_configured()
     config = (await asyncio.to_thread(resolve_effective_config, kb_dir))[0]
     language: str = config.get("language", "en")
 

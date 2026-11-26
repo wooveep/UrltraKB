@@ -201,6 +201,7 @@ def build_sidecar_app(
     api_token: str | None = None,
 ) -> FastAPI:
     """Create the Sidecar FastAPI application with optional strict Bearer middleware."""
+    os.environ.setdefault("OPENAI_AGENTS_DISABLE_TRACING", "1")
     app = create_app(
         task_manager=task_manager,
         event_bus=event_bus,
@@ -233,6 +234,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point for ``ultrakb-daemon``."""
+    os.environ.setdefault("OPENAI_AGENTS_DISABLE_TRACING", "1")
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     for noisy_logger in ("markdown_it", "PIL"):
         logging.getLogger(noisy_logger).setLevel(logging.WARNING)

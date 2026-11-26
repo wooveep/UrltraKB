@@ -54,6 +54,7 @@ export function formatFriendlyError(
   if (
     lower.includes("storageformaterror") ||
     lower.includes("wal coordination") ||
+    lower.includes("restore a verified backup") ||
     lower.includes("missing_wal_shm") ||
     lower.includes("recoveryrequired") ||
     lower.includes("needs recovery") ||
