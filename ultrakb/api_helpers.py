@@ -43,9 +43,11 @@ from ultrakb.application.recognition_batch import import_batch
 from ultrakb.application.removal import run_remove_for_api
 from ultrakb.application.uploads import published_input
 from ultrakb.config import (
+    kb_root_dir,
     register_kb_alias,
     resolve_kb_alias,
 )
+from ultrakb.config_registry import _is_kb_dir as _is_kb_dir
 from ultrakb.knowledge_scope import KnowledgeScope
 
 if TYPE_CHECKING:
@@ -154,11 +156,6 @@ def resolve_kb(value: str) -> Path:
     return _resolve_kb(value)
 
 
-def _is_kb_dir(kb_dir: Path) -> bool:
-    """The disposable Wiki directory is not knowledge-base identity."""
-    return (kb_dir / ".ultrakb/config.yaml").is_file() and (kb_dir / ".ultrakb/kb.sqlite").is_file()
-
-
 def _init_kb_for_api(
     kb_dir: Path,
     kb_name: str,
@@ -168,23 +165,26 @@ def _init_kb_for_api(
     openai_api_base: str | None,
     open_existing: bool = False,
 ) -> dict:
-    """Run ``initialize_kb`` (or ``open_kb`` if ``open_existing``) + ``register_kb_alias``.
+    """Create a KB or open an existing workspace and register its alias.
 
     Both touch file locks (``register_kb_alias`` holds the global-config
     lock); running them in a threadpool gives each request its own
     ``threading.local`` so ``kb_ingest_lock``'s reentrancy bookkeeping is
     correct, and avoids blocking the event loop.
     """
+    root_candidate = (kb_root_dir() / kb_name).resolve()
+    if root_candidate != kb_dir and _is_kb_dir(root_candidate):
+        raise ValueError("这个名称已被根目录中的知识库使用，请选择另一个名称。")
     if open_existing and _is_kb_dir(kb_dir):
-        from ultrakb.application.knowledge_bases import open_kb
+        from ultrakb.application.knowledge_bases import open_workspace
 
-        opened_root = open_kb(kb_dir)
-        register_kb_alias(kb_name, opened_root)
+        upgraded_from = open_workspace(kb_dir, register_as=kb_name)
         return {
-            "kb_dir": str(opened_root),
+            "kb_dir": str(kb_dir),
             "created": False,
             "env_written": {"api_key": False, "openai_api_base": False},
             "message": "Opened existing knowledge base.",
+            "upgraded_from": upgraded_from,
         }
     result = initialize_kb(
         kb_dir,
@@ -547,9 +547,17 @@ async def _stream_query(
         )
         yield _sse("done", {})
         return
+    query_extra: dict[str, Any] = (
+        {"answer_style": request.answer_style} if request.answer_style else {}
+    )
     stream = _answer_stream(
         lambda context: ask_question(
-            kb_dir, request.question, save=request.save, scope=scope, context=context
+            kb_dir,
+            request.question,
+            save=request.save,
+            scope=scope,
+            context=context,
+            **query_extra,
         ),
         fastapi_request,
     )
@@ -589,6 +597,8 @@ async def _stream_chat(
         yield _sse("done", {})
         return
     extra_kwargs: dict[str, Any] = {"focus": focus} if focus else {}
+    if request.answer_style:
+        extra_kwargs["answer_style"] = request.answer_style
     stream = _answer_stream(
         lambda context: continue_conversation(
             kb_dir,

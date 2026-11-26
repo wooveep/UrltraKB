@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 import subprocess
 import sys
 from importlib.metadata import version
@@ -67,8 +68,18 @@ def main() -> None:
     )
     if verify_source(ROOT) != identity:
         raise ValueError("Source identity changed during the build")
+    program = PACKAGING / "dist/UltraKBDaemon"
+    daemon = program / ("UltraKBDaemon.exe" if os.name == "nt" else "UltraKBDaemon")
+    # The pinned CPython may link SQLite into libpython. Verify the actual
+    # frozen runtime on every platform, regardless of how SQLite is linked.
+    frozen_sqlite = subprocess.check_output(
+        [str(daemon), "--verify-sqlite"], cwd=ROOT, env=environment, text=True
+    ).strip()
+    if frozen_sqlite != sqlite3.sqlite_version:
+        raise ValueError(f"Frozen SQLite {frozen_sqlite} differs from {sqlite3.sqlite_version}")
+    print(f"Verified frozen SQLite {frozen_sqlite}")
     if sys.platform == "linux":
-        saved = deduplicate_entrypoints(PACKAGING / "dist/UltraKBDaemon")
+        saved = deduplicate_entrypoints(program)
         print(f"Shared identical Linux entry points: {saved / 1024**2:.1f} MiB saved")
 
 

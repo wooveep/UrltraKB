@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": ["resources/.gitkeep"],
+    "linux": {
+      "appimage": {
+        "files": {
+          "/usr/libexec/ultrakb/sidecar": "resources/sidecar"
+        }
+      }
+    }
+  }
+}

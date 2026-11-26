@@ -9,6 +9,7 @@ import { Badge, Button, Modal } from "./ui";
 
 export interface WorkspaceDialogsProps {
   activeKb: string;
+  failedOpenPath?: string;
   kbRoot?: string;
   newKbOpen: boolean;
   onNewKbOpenChange: (open: boolean) => void;
@@ -21,6 +22,7 @@ export interface WorkspaceDialogsProps {
 
 export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
   activeKb,
+  failedOpenPath,
   kbRoot,
   newKbOpen,
   onNewKbOpenChange,
@@ -36,17 +38,22 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
   const [newKbPath, setNewKbPath] = useState(initialKbPath);
   const [creating, setCreating] = useState(false);
   const [createErr, setCreateErr] = useState<string | null>(null);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
 
   const [diagnosing, setDiagnosing] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [integrityReport, setIntegrityReport] = useState<KbIntegrityReport | null>(null);
   const [repairNotice, setRepairNotice] = useState<string | null>(null);
+  const [repairPath, setRepairPath] = useState<string | null>(null);
+  const diagnosisPath = repairPath ?? failedOpenPath;
+  const repairTarget = diagnosisPath || activeKb;
 
   useEffect(() => {
     if (newKbOpen) {
       setNewKbName(initialKbName);
       setNewKbPath(initialKbPath);
       setCreateErr(null);
+      setFailedPath(null);
     }
   }, [newKbOpen, initialKbName, initialKbPath]);
 
@@ -77,15 +84,15 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
   };
 
   const handleRunDiagnose = async () => {
-    if (!activeKb) return;
+    if (!repairTarget) return;
     setDiagnosing(true);
     setRepairNotice(null);
     try {
-      const report = await apiClient.diagnoseKb(activeKb);
+      const report = await apiClient.diagnoseKb(diagnosisPath ? { path: diagnosisPath } : activeKb);
       setIntegrityReport(report);
     } catch (err) {
       setIntegrityReport({
-        kb_dir: activeKb,
+        kb_dir: repairTarget,
         healthy: false,
         needs_repair: true,
         db_exists: false,
@@ -106,11 +113,17 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
   };
 
   useEffect(() => {
-    if (repairOpen && activeKb) {
+    if (repairOpen && repairTarget) {
+      setIntegrityReport(null);
       void handleRunDiagnose();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repairOpen, activeKb]);
+  }, [repairOpen, repairTarget, diagnosisPath]);
+
+  const changeRepairOpen = (open: boolean) => {
+    if (!open) setRepairPath(null);
+    onRepairOpenChange(open);
+  };
 
   const handleCreateKb = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,10 +136,12 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
     }
     setCreating(true);
     setCreateErr(null);
+    setFailedPath(null);
+    const path = newKbPath.trim();
     try {
       const res = await apiClient.initKb({
         kb: safeName,
-        path: newKbPath.trim() ? newKbPath.trim() : null,
+        path: path || null,
         open_existing: true,
       });
       setActiveKb(res.kb || safeName);
@@ -134,26 +149,31 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
       onNewKbOpenChange(false);
       setNewKbName("");
       setNewKbPath("");
+      const name = res.kb || safeName;
+      const title = res.created
+        ? `知识库「${name}」已创建并切换`
+        : res.upgraded_from != null
+          ? `已打开并升级本地知识库「${name}」`
+          : `已打开本地知识库「${name}」`;
       pushToast({
-        title: res.created
-          ? `知识库 “${res.kb || safeName}” 已创建并切换`
-          : `已打开本地知识库 “${res.kb || safeName}”`,
+        title,
         tone: "success",
       });
     } catch (err) {
-      setCreateErr(err instanceof Error ? err.message : "创建知识库失败");
+      setCreateErr(err instanceof Error ? err.message : "无法创建或打开知识库");
+      if (/^(?:\/|~\/|[A-Za-z]:[\\/]|\\\\)/.test(path)) setFailedPath(path);
     } finally {
       setCreating(false);
     }
   };
 
   const handleRunRepair = async () => {
-    if (!activeKb) return;
+    if (!repairTarget) return;
     setRepairing(true);
     setRepairNotice(null);
     try {
       const res = await apiClient.recoverKb({
-        kb: activeKb,
+        ...(diagnosisPath ? { path: diagnosisPath } : { kb: activeKb }),
         rebuild_wal_shm: true,
         run_repair: true,
       });
@@ -161,12 +181,16 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
         res.messages.length > 0
           ? res.messages.join("；")
           : res.recovered
-            ? "已完成一致性校验与协调文件安全恢复"
+            ? "已完成数据库一致性校验与修复"
             : "恢复未完全通过，请查看诊断详情";
-      setRepairNotice(summary);
       await handleRunDiagnose();
+      setRepairNotice(summary);
       onRefreshKbs();
-      pushToast({ title: "KB 一致性恢复已完成", description: summary, tone: "success" });
+      pushToast({
+        title: res.recovered ? "知识库修复已完成" : "知识库修复未完成",
+        description: summary,
+        tone: res.recovered ? "success" : "warning",
+      });
     } catch (err) {
       setRepairNotice(err instanceof Error ? err.message : "修复失败");
     } finally {
@@ -177,7 +201,7 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
   return (
     <>
       <Modal
-        open={newKbOpen}
+        open={newKbOpen && !repairOpen}
         onOpenChange={onNewKbOpenChange}
         title="新建或打开本地知识库"
         description="显式选择本机文件夹位置；确认后仅向下方显示的完整路径写入数据。"
@@ -244,10 +268,21 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
 
           {createErr && (
             <div
-              role="alert"
               className="ukb-semantic-card ukb-semantic-error rounded-xl px-3.5 py-2.5 text-[0.8125rem] text-[var(--status-error)]"
             >
-              {createErr}
+              <p role="alert">{createErr}</p>
+              {failedPath === newKbPath.trim() && (
+                <Button
+                  className="mt-2 flex"
+                  size="sm"
+                  onClick={() => {
+                    setRepairPath(failedPath);
+                    changeRepairOpen(true);
+                  }}
+                >
+                  诊断此知识库目录
+                </Button>
+              )}
             </div>
           )}
 
@@ -264,9 +299,9 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
 
       <Modal
         open={repairOpen}
-        onOpenChange={onRepairOpenChange}
-        title={`知识库无打开诊断与安全恢复 · ${activeKb}`}
-        description="检测网盘同步或异常断电导致的 SQLite -wal/-shm 协调文件缺失及残留修复标记，支持无损一致性恢复。"
+        onOpenChange={changeRepairOpen}
+        title={`知识库存储诊断与安全恢复 · ${repairTarget}`}
+        description="检查 SQLite 协调文件和残留修复标记。缺失 WAL 时，请找回原 WAL 或从已验证备份恢复。"
         size="md"
       >
         <div className="space-y-4">
@@ -287,8 +322,10 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
                 <span className="font-medium">
                   {integrityReport.missing_wal_shm
                     ? integrityReport.recoverable_wal_shm
-                      ? "是（可安全重建）"
-                      : "是（主库校验未通过）"
+                      ? "是（可从现有 WAL 重建 SHM）"
+                      : integrityReport.wal_exists
+                        ? "是（请查看诊断）"
+                        : "是（缺失 WAL）"
                     : "否"}
                 </span>
               </div>
@@ -332,11 +369,15 @@ export const WorkspaceDialogs: React.FC<WorkspaceDialogsProps> = ({
               variant="primary"
               size="sm"
               loading={repairing}
+              disabled={
+                diagnosing || !integrityReport
+                || (integrityReport.missing_wal_shm && !integrityReport.recoverable_wal_shm)
+              }
               onClick={() => void handleRunRepair()}
             >
               {repairing ? "恢复中..." : "一键安全恢复"}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => onRepairOpenChange(false)}>
+            <Button variant="ghost" size="sm" onClick={() => changeRepairOpen(false)}>
               关闭
             </Button>
           </div>

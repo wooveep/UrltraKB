@@ -92,6 +92,13 @@ def finish_source_change(connection, revision_id):
     require_source(connection, claim)
     if claim.unit_revision_id is not None:
         connection.execute(
+            "UPDATE ukb_deferred_pages SET status = 'dismissed', "
+            "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+            "WHERE source_id = ? AND unit_id = (SELECT unit_id FROM ukb_unit_revisions "
+            "WHERE unit_revision_id = ?) AND status = 'pending'",
+            (claim.source_id, claim.unit_revision_id),
+        )
+        connection.execute(
             "UPDATE ukb_sources SET generation = generation + 1 WHERE source_id = ?",
             (claim.source_id,),
         )

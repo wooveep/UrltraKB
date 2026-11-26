@@ -1,7 +1,9 @@
 """Persistent import work: stable targets, append-only attempts, and group budgets."""
 
+import json
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -14,6 +16,7 @@ from ultrakb.source_records import RecordId
 from .catalog_store import CatalogConflict
 from .coordination import storage_stage
 from .database import DatabaseIdentity
+from .deferred_retry_intents import DeferredRetryScope, read_deferred_retry
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,20 @@ def require_running_work(connection, identity, work, *, allow_cancelled=False, c
         require_work_input(connection, work)
 
 
+def pending_deferred_paths(connection, work, scope: DeferredRetryScope) -> tuple[str, ...]:
+    rows = dict(
+        connection.execute(
+            "SELECT page_path, status FROM ukb_deferred_pages WHERE unit_revision_id = ? "
+            "AND source_id = (SELECT source_id FROM ukb_source_revisions WHERE revision_id = ?) "
+            "AND page_path IN (SELECT value FROM json_each(?))",
+            (work.unit_revision_id, work.source_revision_id, json.dumps(scope.page_paths)),
+        )
+    )
+    if any(rows.get(path) not in {"pending", "resolved"} for path in scope.page_paths):
+        raise CatalogConflict("待补页对应的资料版本或状态已变化。")
+    return tuple(path for path in scope.page_paths if rows[path] == "pending")
+
+
 class PendingStore:
     def __init__(self, root: Path, identity: DatabaseIdentity):
         self.root, self.identity = root.resolve(), identity
@@ -173,6 +190,7 @@ class PendingStore:
         root_import_id: str | None = None,
         kind: Literal["import", "discovery"] = "import",
         budget: ExecutionBudget | None = None,
+        deferred_retry: DeferredRetryScope | None = None,
     ) -> PendingWork:
         for identity in (source_revision_id, unit_revision_id, root_import_id):
             if identity is not None:
@@ -183,6 +201,11 @@ class PendingStore:
         root_import_id = root_import_id or uuid4().hex
         intent_id = uuid4().hex
         work_key = f"{kind}:{unit_revision_id or source_revision_id}"
+        if deferred_retry is not None:
+            if kind != "import" or unit_revision_id is None:
+                raise ValueError("Deferred page retries require a processing-unit revision")
+            scope_json = deferred_retry.model_dump_json()
+            work_key += f":pages:{sha256(scope_json.encode()).hexdigest()}"
         with storage_stage(self.root, self.identity) as db, db.transaction() as connection:
             if kind != "discovery":
                 _current(connection, source_revision_id, unit_revision_id)
@@ -221,7 +244,21 @@ class PendingStore:
                 "WHERE root_import_id = ? AND work_key = ?",
                 (root_import_id, work_key),
             ).fetchone()
-            return PendingWork(*row)
+            work = PendingWork(*row)
+            if deferred_retry is not None and work.intent_id == intent_id:
+                connection.execute(
+                    "INSERT INTO ukb_deferred_retry_intents (intent_id, scope_json) VALUES (?, ?)",
+                    (intent_id, scope_json),
+                )
+            return work
+
+    def deferred_retry(self, intent_id: str) -> DeferredRetryScope | None:
+        with storage_stage(self.root, self.identity, read_only=True) as db:
+            return read_deferred_retry(db.connection, intent_id)
+
+    def deferred_paths(self, work: PendingWork, scope: DeferredRetryScope) -> tuple[str, ...]:
+        with storage_stage(self.root, self.identity, read_only=True) as db:
+            return pending_deferred_paths(db.connection, work, scope)
 
     def claim(self, *, intent_id: str | None = None, cancelled=None) -> PendingWork | None:
         if intent_id is not None:
@@ -304,6 +341,7 @@ class PendingStore:
         publication_id: str | None = None,
         error_code: str | None = None,
         message: str | None = None,
+        deferred_already_resolved: bool = False,
     ) -> bool:
         if status not in _RETRYABLE | {"completed"}:
             raise ValueError("Only a terminal execution outcome can finish an attempt")
@@ -313,7 +351,7 @@ class PendingStore:
             raise ValueError("Pending diagnostics must be bounded")
         if publication_id is not None:
             TypeAdapter(RecordId).validate_python(publication_id)
-        if status == "completed" and work.kind == "import":
+        if status == "completed" and work.kind == "import" and not deferred_already_resolved:
             raise ValueError("Import success must be committed in its publication transaction")
         timestamp = datetime.now(timezone.utc).isoformat()
         with storage_stage(self.root, self.identity) as db, db.transaction() as connection:
@@ -329,6 +367,13 @@ class PendingStore:
                 or generation != (self.identity.generation,)
             ):
                 return False
+            if deferred_already_resolved:
+                scope = read_deferred_retry(connection, work.intent_id)
+                if status != "completed" or scope is None or publication_id is not None:
+                    raise ValueError("Only a deferred retry can complete without publishing")
+                require_running_work(connection, self.identity, work)
+                if pending_deferred_paths(connection, work, scope):
+                    raise CatalogConflict("The selected deferred pages are still pending")
             connection.execute(
                 "UPDATE ukb_pending_attempts SET status = ?, publication_id = ?, error_code = ?, "
                 "finished_at = ?, message = ? WHERE attempt_id = ? AND status = 'started'",

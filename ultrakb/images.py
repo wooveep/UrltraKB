@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import logging
+import math
 import re
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote_to_bytes
@@ -30,11 +32,90 @@ _RELATIVE_RE = re.compile(r"!\[([^\]]*)\]\((?!https?://|data:)([^)]+)\)")
 
 # Minimum pixel dimension — skip icons, bullets, and tiny artifacts
 _MIN_IMAGE_DIM = 32
-PDF_IMAGE_POLICY = "pdf-block-soft-mask-v1"
+_DECORATIVE_STRIP_MAX_SHORT_SIDE = 40
+_DECORATIVE_STRIP_MIN_ASPECT = 12.0
+_BLANK_BG_MIN_AREA = 200 * 200
+_REPEATED_BOILERPLATE_MIN_PAGES = 5
+_REPEATED_BOILERPLATE_RATIO = 0.3
+PDF_IMAGE_POLICY = "pdf-block-soft-mask-margin-v2"
 
 
-def _pdf_image_png(block: dict) -> bytes:
-    """Keep a PDF image's separately encoded opacity mask in its saved asset."""
+def _is_decorative_strip(width: int, height: int) -> bool:
+    """Detect thin header/footer divider rules or color bands."""
+    short_side = min(width, height)
+    long_side = max(width, height)
+    if short_side <= 0:
+        return True
+    return (
+        short_side < _DECORATIVE_STRIP_MAX_SHORT_SIDE
+        and (long_side / short_side) > _DECORATIVE_STRIP_MIN_ASPECT
+    )
+
+
+def _is_blank_background_pixmap(pix: pymupdf.Pixmap, *, page_count: int) -> bool:
+    """Skip large pure-white or fully transparent master-page background rectangles."""
+    if page_count < 2 or pix.width * pix.height < _BLANK_BG_MIN_AREA:
+        return False
+    samples = pix.samples
+    channels = pix.n
+    if not samples or channels <= 0:
+        return False
+    total_pixels = pix.width * pix.height
+    step = max(1, total_pixels // 1024)
+    has_alpha = bool(pix.alpha)
+    color_channels = channels - 1 if has_alpha else channels
+    for idx in range(0, total_pixels, step):
+        offset = idx * channels
+        if has_alpha and samples[offset + color_channels] <= 4:
+            continue
+        for c in range(color_channels):
+            if samples[offset + c] < 252:
+                return False
+    return True
+
+
+def _image_box(bbox) -> tuple[float, ...]:
+    return tuple(round(coordinate, 4) for coordinate in bbox)
+
+
+def _repeated_margin_images(doc: pymupdf.Document) -> dict[int, set[tuple[float, ...]]]:
+    """Return repeated small image placements wholly within the header or footer."""
+    total_pages = len(doc)
+    if total_pages < _REPEATED_BOILERPLATE_MIN_PAGES:
+        return {}
+    counts: Counter[tuple[str, bytes]] = Counter()
+    placements = {}
+    for index, page in enumerate(doc):
+        bounds = page.rect
+        height = bounds.height * 0.1
+        width = bounds.width * 0.45
+        boxes: dict[tuple[float, ...], set[tuple[str, bytes]]] = {}
+        # Image metadata also covers inline images without building a second
+        # full text/image-block dictionary or retaining encoded image bodies.
+        for image in page.get_image_info(hashes=True):
+            box = pymupdf.Rect(image["bbox"]) * page.rotation_matrix
+            if not (0 < box.height <= height and 0 < box.width <= width):
+                continue
+            band = (
+                "header"
+                if box.y1 <= bounds.y0 + height
+                else "footer"
+                if box.y0 >= bounds.y1 - height
+                else None
+            )
+            if band is not None:
+                boxes.setdefault(_image_box(box), set()).add((band, image["digest"]))
+        counts.update({key for keys in boxes.values() for key in keys})
+        placements[index] = boxes
+    threshold = max(3, math.ceil(total_pages * _REPEATED_BOILERPLATE_RATIO))
+    return {
+        index: {box for box, keys in boxes.items() if all(counts[key] >= threshold for key in keys)}
+        for index, boxes in placements.items()
+    }
+
+
+def _pdf_image_pixmap(block: dict) -> pymupdf.Pixmap:
+    """Build an RGB(A) pixmap preserving any separately encoded opacity mask."""
     pix = pymupdf.Pixmap(block["image"])
     if pix.colorspace is not None and pix.colorspace.n > 3:
         pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
@@ -42,6 +123,14 @@ def _pdf_image_png(block: dict) -> bytes:
         if pix.alpha:
             pix = pymupdf.Pixmap(pix, 0)
         pix = pymupdf.Pixmap(pix, pymupdf.Pixmap(mask))
+    return pix
+
+
+def _pdf_image_png(block: dict, *, page_count: int = 1) -> bytes | None:
+    """Keep a PDF image's separately encoded opacity mask; return None for blank backgrounds."""
+    pix = _pdf_image_pixmap(block)
+    if _is_blank_background_pixmap(pix, page_count=page_count):
+        return None
     return pix.tobytes("png")
 
 
@@ -75,25 +164,42 @@ def extract_pdf_images(pdf_path: Path, doc_name: str, images_dir: Path) -> dict[
     img_counter = 0
 
     with pymupdf.open(str(pdf_path)) as doc:
-        for page_idx in range(len(doc)):
+        page_count = len(doc)
+        repeated_boxes = _repeated_margin_images(doc)
+        skipped_noise = 0
+        for page_idx in range(page_count):
             page = doc[page_idx]
             page_num = page_idx + 1
+            margin_boxes = repeated_boxes.get(page_idx, set())
 
             for block in page.get_text("dict")["blocks"]:
                 if block["type"] != 1:  # not an image block
                     continue
 
-                width = block.get("width", 0)
-                height = block.get("height", 0)
+                width = int(block.get("width", 0) or 0)
+                height = int(block.get("height", 0) or 0)
                 if width < _MIN_IMAGE_DIM or height < _MIN_IMAGE_DIM:
+                    continue
+                if _is_decorative_strip(width, height):
+                    skipped_noise += 1
                     continue
 
                 image_bytes = block.get("image")
                 if not image_bytes:
                     continue
+                if (
+                    margin_boxes
+                    and _image_box(pymupdf.Rect(block["bbox"]) * page.rotation_matrix)
+                    in margin_boxes
+                ):
+                    skipped_noise += 1
+                    continue
 
                 try:
-                    image_png = _pdf_image_png(block)
+                    image_png = _pdf_image_png(block, page_count=page_count)
+                    if image_png is None:
+                        skipped_noise += 1
+                        continue
                     img_counter += 1
                     filename = f"p{page_num}_img{img_counter}.png"
                     save_path = images_dir / filename
@@ -104,6 +210,13 @@ def extract_pdf_images(pdf_path: Path, doc_name: str, images_dir: Path) -> dict[
 
                 rel_path = f"sources/images/{doc_name}/{filename}"
                 page_images.setdefault(page_num, []).append(rel_path)
+        if skipped_noise:
+            logger.info(
+                "Filtered %d repeated/decorative PDF image blocks across %d pages of %s",
+                skipped_noise,
+                page_count,
+                pdf_path.name,
+            )
     return page_images
 
 
@@ -126,9 +239,13 @@ def convert_pdf_to_pages(
     img_counter = 0
 
     with pymupdf.open(str(pdf_path)) as doc:
-        for page_idx in range(len(doc)):
+        page_count = len(doc)
+        repeated_boxes = _repeated_margin_images(doc)
+        skipped_noise = 0
+        for page_idx in range(page_count):
             page = doc[page_idx]
             page_num = page_idx + 1
+            margin_boxes = repeated_boxes.get(page_idx, set())
             parts: list[str] = []
             page_images: list[dict] = []
             reference_spans: list[list[int]] = []
@@ -150,15 +267,24 @@ def convert_pdf_to_pages(
                     cursor += len(part) + 1
 
                 elif block["type"] == 1:  # image block
-                    width = block.get("width", 0)
-                    height = block.get("height", 0)
+                    width = int(block.get("width", 0) or 0)
+                    height = int(block.get("height", 0) or 0)
                     if width < _MIN_IMAGE_DIM or height < _MIN_IMAGE_DIM:
+                        continue
+                    if _is_decorative_strip(width, height):
+                        skipped_noise += 1
                         continue
                     image_bytes = block.get("image")
                     if not image_bytes:
                         continue
+                    if margin_boxes and _image_box(block["bbox"]) in margin_boxes:
+                        skipped_noise += 1
+                        continue
                     try:
-                        image_png = _pdf_image_png(block)
+                        image_png = _pdf_image_png(block, page_count=page_count)
+                        if image_png is None:
+                            skipped_noise += 1
+                            continue
                         img_counter += 1
                         filename = f"p{page_num}_img{img_counter}.png"
                         atomic_write_bytes(images_dir / filename, image_png)
@@ -190,6 +316,13 @@ def convert_pdf_to_pages(
                     "unit_kind": "page",
                     "printed_page_label": page.get_label() or None,
                 }
+            )
+        if skipped_noise:
+            logger.info(
+                "Filtered %d repeated/decorative PDF image blocks across %d pages of %s",
+                skipped_noise,
+                page_count,
+                pdf_path.name,
             )
     return pages
 

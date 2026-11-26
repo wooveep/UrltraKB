@@ -163,6 +163,14 @@ class ParserRegistry:
             return []
 
         requested = preferred_provider or self.preferred_provider
+        if requested:
+            # A named selection authorizes that provider and the in-process fallback.
+            available = {parser.capabilities.provider_id: parser for parser in matching}
+            return [
+                available[pid]
+                for pid in dict.fromkeys((requested, "builtin_light"))
+                if pid in available
+            ]
         ordered: list[DocumentParser] = []
         seen: set[str] = set()
 
@@ -172,11 +180,6 @@ class ParserRegistry:
                 seen.add(pid)
                 ordered.append(parser)
 
-        if requested and requested in self._parsers:
-            pref = self._parsers[requested]
-            if pref.capabilities.supports_extension(extension) and requested != "builtin_light":
-                _append(pref)
-
         if enable_ocr:
             ocr_parsers = sorted(
                 (p for p in matching if p.capabilities.supports_ocr),
@@ -185,14 +188,6 @@ class ParserRegistry:
             )
             for parser in ocr_parsers:
                 _append(parser)
-
-        # If caller explicitly picked builtin_light (and not OCR), put it first
-        # so we do not invoke slower external providers unasked.
-        if requested == "builtin_light" and not enable_ocr:
-            builtin = self._parsers.get("builtin_light")
-            if builtin is not None and builtin.capabilities.supports_extension(extension):
-                _append(builtin)
-                return ordered
 
         for parser in sorted(matching, key=lambda p: p.capabilities.priority, reverse=True):
             if parser.capabilities.provider_id != "builtin_light":
@@ -215,18 +210,26 @@ class ParserRegistry:
         if not path.exists() or not path.is_file():
             raise FileNotFoundError(f"Source file not found: {path}")
         resolved_options = options or ParseOptions()
-        target_provider = preferred_provider or resolved_options.preferred_provider
+        target_provider = (
+            preferred_provider or resolved_options.preferred_provider or self.preferred_provider
+        )
+        lenient = resolved_options.validation_mode is ValidationMode.LENIENT
         candidates = self.select_candidates(
             path.suffix,
             preferred_provider=target_provider,
             enable_ocr=resolved_options.enable_ocr,
         )
+        if target_provider and not lenient:
+            candidates = [p for p in candidates if p.capabilities.provider_id == target_provider]
+            if not candidates:
+                raise ValueError(
+                    f"Parser provider {target_provider!r} does not support {path.suffix!r}"
+                )
         if not candidates:
             raise ValueError(f"Unsupported file extension for parsing: {path.suffix!r}")
 
         failures: list[tuple[str, str]] = []
         last_error: Exception | None = None
-        lenient = resolved_options.validation_mode is ValidationMode.LENIENT
 
         for idx, parser in enumerate(candidates):
             pid = parser.capabilities.provider_id
@@ -256,7 +259,9 @@ class ParserRegistry:
                                     "fallback_reason": recorded[0][1],
                                 },
                             )
-                        raise RuntimeError(f"Parser provider {pid} unavailable: {detail}")
+                        raise RuntimeError(
+                            f"Parser provider {pid} unavailable in strict mode: {detail}"
+                        )
                     continue
             try:
                 doc = parser.parse(path, options=resolved_options)

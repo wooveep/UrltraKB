@@ -10,7 +10,7 @@ from ultrakb.api_views import resolve_api_scope
 from ultrakb.application.generation_results import generation_receipt
 from ultrakb.application.generators import GenerationOptions, generate_artifact
 from ultrakb.application.streams import operation_events
-from ultrakb.context.workers import run_blocking
+from ultrakb.context.workers import run_blocking, settle_tasks
 
 
 async def iter_generation(request, root, kind, *, bundle=None):
@@ -28,6 +28,7 @@ async def iter_generation(request, root, kind, *, bundle=None):
                         request.intent,
                         overwrite="archive" if request.replace else "refuse",
                         version=request.version,
+                        skill_name=getattr(request, "skill_name", None),
                     ),
                     scope=scope,
                     bundle=bundle,
@@ -49,15 +50,22 @@ async def iter_generation(request, root, kind, *, bundle=None):
                 result = event["data"]
                 receipt = generation_receipt(result)
                 if result.status != "completed":
+                    reason = result.message or result.error_type or result.status
+                    if result.error_type == "RateLimitError":
+                        reason = (
+                            "模型接口触发限流（RateLimitError），请稍后重试、减少并发请求"
+                            "或在设置中切换可用模型。"
+                        )
                     yield {
                         "event": "error",
                         "code": 409
                         if result.status in {"conflict", "blocked"}
+                        else 429
+                        if result.error_type == "RateLimitError"
                         else 400
                         if result.status == "invalid" and result.error_type is None
                         else 500,
-                        "message": f"{kind.title()} generation failed: "
-                        f"{result.message or result.error_type or result.status}",
+                        "message": f"{kind.title()} generation failed: {reason}",
                         "generation": receipt,
                     }
                     return
@@ -99,17 +107,6 @@ async def collect_generation_response(events, response_model):
     return response_model(**{key: value for key, value in result.items() if key != "event"})
 
 
-async def _settle(task):
-    finished = asyncio.gather(task, return_exceptions=True)
-    cancelled = False
-    while not finished.done():
-        try:
-            await asyncio.shield(finished)
-        except asyncio.CancelledError:
-            cancelled = True
-    return cancelled
-
-
 async def stream_generation(events, mutation_lock, request):
     from ultrakb.api_helpers import _sse
 
@@ -140,8 +137,8 @@ async def stream_generation(events, mutation_lock, request):
             if pending is not None:
                 if not pending.done():
                     pending.cancel()
-                cancelled = await _settle(pending)
-            cancelled = await _settle(asyncio.ensure_future(events.aclose())) or cancelled
+                cancelled = await settle_tasks(pending)
+            cancelled = await settle_tasks(asyncio.ensure_future(events.aclose())) or cancelled
             if cancelled:
                 raise asyncio.CancelledError
     yield _sse("done", {})

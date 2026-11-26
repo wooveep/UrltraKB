@@ -25,12 +25,17 @@ def claim_stored_job(scope, *, cancelled=None):
     )
 
 
-def _context(scope, work, context):
+def _context(scope, work, context, *, deferred_retry):
     if context.storage_identity not in (None, scope.knowledge.identity):
         raise ValueError("Pending execution belongs to another database generation")
     store = ExecutionStore(scope.kb_dir, scope.knowledge.identity)
     resume = store.pending_execution(work.intent_id) if work.kind == "import" else None
-    if resume is None and work.kind == "import" and work.unit_revision_id is not None:
+    if (
+        resume is None
+        and work.kind == "import"
+        and work.unit_revision_id is not None
+        and deferred_retry is None
+    ):
         resume = store.source_execution(work.source_revision_id)
     return replace(
         context,
@@ -71,7 +76,8 @@ def run_stored_job(scope, intent_id, dispatch_id, context=None):
     context = parent
     result, delivered = None, False
     try:
-        context = _context(scope, work, parent)
+        retry = pending.deferred_retry(work.intent_id)
+        context = _context(scope, work, parent, deferred_retry=retry)
         if work.kind == "discovery":
             from .storage_discovery import discover_stored
 
@@ -84,6 +90,28 @@ def run_stored_job(scope, intent_id, dispatch_id, context=None):
                 ):
                     discover_stored(scope, work, context)
                     context._storage_result = "completed"
+        elif retry is not None:
+            from .storage_deferred_retry import retry_deferred_pages
+
+            scope = storage_scope(scope.kb_dir, scope.knowledge.identity, view_id=retry.view_id)
+            unit = CatalogStore(scope.kb_dir, scope.knowledge.identity).unit_revision(
+                work.unit_revision_id
+            )
+            result = asyncio.run(
+                retry_deferred_pages(
+                    scope,
+                    unit.source_id,
+                    retry.page_paths,
+                    context=context,
+                    source_revision_id=work.source_revision_id,
+                    unit_id=unit.unit_id,
+                    unit_revision_id=work.unit_revision_id,
+                    claimed_work=work,
+                )
+            )
+            delivered = result.status in {"added", "partial", "skipped"}
+            if not delivered and not any(unit.proposal_id for unit in result.units):
+                pending.finish(work, status="stopped" if result.status == "stopped" else "blocked")
         else:
             with context.begin(scope.kb_dir) as bundle:
                 if work.unit_revision_id is not None:

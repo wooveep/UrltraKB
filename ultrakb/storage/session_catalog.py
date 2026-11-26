@@ -49,6 +49,7 @@ class SessionHistory:
     older_before: int | None
     turns: tuple[dict, ...]
     metadata: tuple[dict, ...]
+    submission_ids: tuple[str, ...]
     pending: tuple[tuple[int, str], ...]
     next_pending: str | None
 
@@ -133,7 +134,8 @@ class SessionCatalog:
             end = min(before, row[5]) if before is not None else row[5]
             start = max(0, end - limit)
             rows = db.connection.execute(
-                "SELECT t.ordinal, t.turn_id, t.payload_digest, r.result_digest FROM ukb_turns t "
+                "SELECT t.ordinal, t.turn_id, t.payload_digest, r.result_digest, t.attempt_id "
+                "FROM ukb_turns t "
                 "LEFT JOIN ukb_turn_results r ON r.session_id = t.session_id "
                 "AND r.ordinal = t.ordinal WHERE t.session_id = ? "
                 "AND t.ordinal >= ? AND t.ordinal < ? ORDER BY t.ordinal LIMIT ?",
@@ -141,13 +143,14 @@ class SessionCatalog:
             ).fetchall()
             if len(rows) != end - start:
                 raise RecoveryRequired("Committed conversation history is incomplete")
-            turns, metadata = [], []
-            for ordinal, turn_id, digest, result_digest in rows:
+            turns, metadata, submission_ids = [], [], []
+            for ordinal, turn_id, digest, result_digest, submission_id in rows:
                 turn = json.loads(read_bytes(db, digest))
                 if turn.get("ordinal") != ordinal or turn.get("turn_id") != turn_id:
                     raise ValueError("Conversation payload does not match its committed identity")
                 turns.append(turn)
                 metadata.append(json.loads(read_bytes(db, result_digest)) if result_digest else {})
+                submission_ids.append(submission_id)
             pending_rows = db.connection.execute(
                 "SELECT s.after_turn, s.message_digest, COALESCE(s.submission_order, s.sequence), "
                 "s.sequence FROM ukb_conversation_submissions s WHERE s.session_id = ? "
@@ -187,6 +190,7 @@ class SessionCatalog:
                 start if start else None,
                 tuple(turns),
                 tuple(metadata),
+                tuple(submission_ids),
                 pending,
                 json.dumps([last[0], last[2], last[3]]) if last else None,
             )

@@ -13,11 +13,16 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
 from time import time_ns
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from ultrakb.lifecycle import KnowledgeBaseRemoved, current_generation, expected_generation
 from ultrakb.locks import atomic_write_json, file_write_lock
+
+if TYPE_CHECKING:
+    from ultrakb.agent.answer_style import AnswerStyle
+    from ultrakb.application.document_actions import DocumentIdentity
+    from ultrakb.runtime.requests import ContinueConversation
 
 
 @dataclass(frozen=True)
@@ -43,6 +48,9 @@ class ChatOutbox:
         after_turn: int = 0,
         view_id: str = "legacy",
         database_identity: Any = None,
+        auto_answer: bool = False,
+        focus: tuple[DocumentIdentity, ...] = (),
+        answer_style: AnswerStyle | None = None,
     ) -> Submission:
         from ultrakb.storage.database import open_database
 
@@ -58,6 +66,10 @@ class ChatOutbox:
             "after_turn": after_turn,
             "view_id": view_id,
         }
+        if auto_answer:
+            record.update(auto_answer=True, focus=[asdict(item) for item in focus], root=str(root))
+            if answer_style is not None:
+                record["answer_style"] = answer_style
         directory = self._directory(root)
         with file_write_lock(directory / ".lock"):
             counter = directory / "sequence"
@@ -83,6 +95,21 @@ class ChatOutbox:
             return False
         return any(directory.glob("*.json"))
 
+    def pending_roots(self) -> tuple[Path, ...]:
+        """Restore watches for accepted questions after the Sidecar restarts."""
+        roots = set()
+        for path in self.directory.glob("*/*.json"):
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+                if record.get("auto_answer") is not True:
+                    continue
+                root = Path(record["root"])
+                if root.is_absolute() and self._directory(root) == path.parent:
+                    roots.add(root)
+            except (OSError, AttributeError, KeyError, TypeError, ValueError):
+                continue
+        return tuple(sorted(roots))
+
     def list_pending(self, root: Path) -> list[dict[str, Any]]:
         """Return queued chat submission records for ``root`` ordered by sequence."""
         directory = self._directory(root)
@@ -105,13 +132,16 @@ class ChatOutbox:
         *,
         exclude: Collection[str] = (),
         on_wait: Callable[[], None] | None = None,
-    ) -> None:
+        submit: Callable[[ContinueConversation, str], str] | None = None,
+    ) -> str | None:
+        from ultrakb.application.document_actions import DocumentIdentity
         from ultrakb.application.sessions import retain_pending_conversation
+        from ultrakb.runtime.requests import ContinueConversation
         from ultrakb.storage.database import DatabaseIdentity, open_database
 
         directory = self._directory(root)
         if not directory.exists():
-            return
+            return None
         with file_write_lock(directory / ".lock", on_wait=on_wait):
             records: list[dict[str, Any]] = []
             for path in sorted(directory.glob("*.json")):
@@ -136,29 +166,42 @@ class ChatOutbox:
         for record in sorted(records, key=lambda entry: entry["sequence"]):
             try:
                 with expected_generation(root, record["generation"]):
-                    pass
+                    expected = DatabaseIdentity(**record["database_identity"])
+                    with open_database(root, read_only=True) as db:
+                        current = db.identity
+                    if current != expected:
+                        self.discard(root, record["id"])
+                        continue
+                    retained = retain_pending_conversation(
+                        root,
+                        record["session_id"],
+                        record["id"],
+                        record["message"],
+                        identity=expected,
+                        new=record["new"],
+                        after_turn=record["after_turn"],
+                        order=record["sequence"],
+                        view_id=record.get("view_id", "legacy"),
+                        on_wait=on_wait,
+                    )
+                    if record.get("auto_answer") is True and retained == "retained":
+                        if submit is None:
+                            continue
+                        request = ContinueConversation(
+                            record["message"],
+                            session_id=record["session_id"],
+                            attempt_id=record["id"],
+                            submission_order=record["sequence"],
+                            view_id=record.get("view_id", "legacy"),
+                            focus=tuple(DocumentIdentity(**item) for item in record["focus"]),
+                            answer_style=record.get("answer_style"),
+                            queued_database_identity=expected,
+                        )
+                        return submit(request, record["generation"])
             except KnowledgeBaseRemoved:
-                self.discard(root, record["id"])
-                continue
-            expected = DatabaseIdentity(**record["database_identity"])
-            with open_database(root, read_only=True) as db:
-                current = db.identity
-            if current != expected:
-                self.discard(root, record["id"])
-                continue
-            retain_pending_conversation(
-                root,
-                record["session_id"],
-                record["id"],
-                record["message"],
-                identity=expected,
-                new=record["new"],
-                after_turn=record["after_turn"],
-                order=record["sequence"],
-                view_id=record.get("view_id", "legacy"),
-                on_wait=on_wait,
-            )
+                pass  # The directory was replaced after admission.
             self.discard(root, record["id"])
+        return None
 
 
 __all__ = ["ChatOutbox", "Submission"]

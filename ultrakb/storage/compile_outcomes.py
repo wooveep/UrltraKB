@@ -15,6 +15,7 @@ class CompileOutcome(BaseModel):
     quality: tuple[Label, ...] = Field(default=(), max_length=256)
     unfinished: tuple[Label, ...] = Field(default=(), max_length=256)
     deferred_pages: tuple[Label, ...] = Field(default=(), max_length=256)
+    retried_pages: tuple[Label, ...] = Field(default=(), max_length=256)
     partial: bool = False
     diagnostics_count: int = Field(default=0, ge=0)
 

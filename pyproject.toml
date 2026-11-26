@@ -140,6 +140,7 @@ exclude = ["/ultrakb/web", "/frontend"]
 # `ultrakb deck new` / `--critique` / chat `/deck` work right after
 # `pip install` (scan_local_skills also looks under ultrakb/_skills/).
 [tool.hatch.build.targets.wheel.force-include]
+"skills/ultrakb-deck-business" = "ultrakb/_skills/ultrakb-deck-business"
 "skills/ultrakb-deck-neon" = "ultrakb/_skills/ultrakb-deck-neon"
 "skills/ultrakb-deck-editorial" = "ultrakb/_skills/ultrakb-deck-editorial"
 "skills/ultrakb-html-critic" = "ultrakb/_skills/ultrakb-html-critic"

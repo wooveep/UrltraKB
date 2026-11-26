@@ -184,6 +184,24 @@ def test_extract_verified_pdf_outline_prefers_body_heading_over_stale_bookmark()
     assert tree[-1]["end_index"] == 20
 
 
+def test_outline_rejects_reversed_body_coordinates_after_bookmark_correction():
+    pages = [
+        "1 System overview\nOverview text.",
+        "3 Data retention\nRetention text.",
+        "An unrelated page between sections.",
+        "2 Storage layout\nLayout text.",
+        "More unrelated content.",
+        "4 Deployment guide\nDeployment text.",
+    ]
+    toc = [
+        [1, "1 System overview", 1],
+        [1, "2 Storage layout", 3],
+        [1, "3 Data retention", 3],
+        [1, "4 Deployment guide", 6],
+    ]
+    assert extract_verified_pdf_outline(_make_pdf_with_toc(pages, toc), pages) is None
+
+
 @pytest.mark.asyncio
 async def test_run_node_batches_executes_batches_concurrently_and_preserves_order():
     from pageindex.config import max_concurrency_scope

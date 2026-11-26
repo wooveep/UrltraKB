@@ -177,6 +177,74 @@ def test_discover_provider_models_parses_openai_payload(
 
 
 @pytest.mark.unit
+def test_model_discovery_reuses_keys_only_for_the_saved_endpoint(tmp_path, monkeypatch):
+    import httpx
+
+    _isolate_global_config(tmp_path, monkeypatch)
+    original = "https://saved.example/v1"
+    draft = "https://draft.example/v1"
+    upsert_model_provider(
+        "saved",
+        declared=True,
+        base_url=original,
+        api_key="synthetic-saved-key",
+        models=[{"id": "test-model"}],
+    )
+    received = []
+
+    def reply(request):
+        received.append((str(request.url), request.headers.get("Authorization")))
+        return httpx.Response(200, json={"data": [{"id": "test-model"}]})
+
+    client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: client(transport=httpx.MockTransport(reply), **kwargs)
+    )
+    discover_provider_models(provider_id="saved", base_url=draft)
+    discover_provider_models(provider_id="saved", base_url=original + "/")
+    assert received == [
+        (draft + "/models", None),
+        (original + "/models", "Bearer synthetic-saved-key"),
+    ]
+
+
+@pytest.mark.unit
+def test_draft_probe_uses_only_credentials_bound_to_the_tested_connection(tmp_path, monkeypatch):
+    from ultrakb.application import model_connections
+
+    _isolate_global_config(tmp_path, monkeypatch)
+    active = "https://active.example/v1"
+    saved = "https://saved.example/v1"
+    for name, address in [("saved", saved), ("active", active)]:
+        upsert_model_provider(
+            name,
+            declared=True,
+            base_url=address,
+            api_key=f"synthetic-{name}",
+            models=[{"id": "test-model"}],
+        )
+    sent = []
+
+    async def probe(connection, _cancelled, _timeout):
+        sent.append((connection.credentials.base_url, connection.credentials.api_key))
+
+    monkeypatch.setattr(model_connections, "_probe", probe)
+    verify = model_connections.verify_model_connection
+    assert verify(model="openai/test-model", api_base=saved).state == "missing"
+    assert verify(model="openai/test-model", api_base=active + "/").state == "passed"
+    assert (
+        verify(
+            model="openai/test-model",
+            api_base=saved,
+            provider_id="saved",
+            api_protocol="openai-completions",
+        ).state
+        == "passed"
+    )
+    assert sent == [(active, "synthetic-active"), (saved, "synthetic-saved")]
+
+
+@pytest.mark.unit
 def test_provider_activation_syncs_model_capacity_and_matches_openai_prefix(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
@@ -311,3 +379,45 @@ def test_active_provider_credentials_beat_ambient_cwd_env_poisoning(
     assert kb_bundle.api_key == "kb_secret_999"
     assert kb_sources["openai_api_base"] == "kb"
     assert kb_sources["api_key"] == "kb"
+
+
+@pytest.mark.parametrize("activate_on_save", [False, True])
+def test_switch_to_keyless_profile_does_not_inherit_credentials(
+    kb_dir, monkeypatch, activate_on_save
+):
+    from ultrakb.application.model_connections import capture_connection
+    from ultrakb.config_snapshot import read_snapshot
+
+    upsert_model_provider("openai", api_protocol="openai-completions", api_key="previous-provider")
+    monkeypatch.setenv("LLM_API_KEY", "ambient-generic")
+    monkeypatch.setenv("OPENAI_API_KEY", "ambient-openai")
+    base_url = "https://keyless.example/v1"
+    upsert_model_provider(
+        "keyless",
+        api_protocol="openai-completions",
+        base_url=base_url,
+        models=[{"id": "keyless-model"}],
+        set_active=activate_on_save,
+    )
+    if not activate_on_save:
+        activate_model_provider("keyless")
+
+    from dotenv import dotenv_values
+
+    assert "LLM_API_KEY" not in dotenv_values(cfg.GLOBAL_CONFIG_DIR / ".env")
+    # A configuration written before the fix can already contain a stale flat alias.
+    with (cfg.GLOBAL_CONFIG_DIR / ".env").open("a", encoding="utf-8") as env_file:
+        env_file.write("\nLLM_API_KEY=previous-provider\n")
+    listed = next(p for p in list_model_providers()["providers"] if p["id"] == "keyless")
+    assert listed["has_api_key"] is False
+    model = "openai/keyless-model"
+    credentials, _ = cfg.resolve_connection_credentials(model=model)
+    assert credentials.base_url == base_url
+    assert credentials.api_key is None
+    assert capture_connection().credentials.api_key is None
+
+    cfg.save_config(kb_dir / ".ultrakb/config.yaml", {"version": "0.1.0", "model": model})
+    snapshot = read_snapshot(kb_dir).values()
+    assert snapshot["credentials"]["api_key"] is None
+    assert "OPENAI_API_KEY" not in snapshot["environment"]
+    assert "LLM_API_KEY" not in snapshot["environment"]

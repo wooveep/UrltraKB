@@ -32,7 +32,7 @@ export interface DiagnosticInspectorProps {
   retryingKey?: string | null;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
-  onRetryPage?: (sourceId: string, pagePath: string) => void;
+  onRetryPage?: (sourceId: string, pagePath: string, unitRevisionId?: string) => void;
   onRetrySource?: (sourceId: string) => void;
   onNavigateSettings?: () => void;
 }
@@ -210,10 +210,12 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
               {/* Deferred pages cards */}
               {showDeferred &&
                 deferredPages.map((page) => {
-                  const busy = retryingKey === `page:${sourceId}:${page.page_path}`;
+                  const revision = page.unit_revision_id ?? undefined;
+                  const pageKey = revision ? `${page.page_path}:${revision}` : page.page_path;
+                  const busy = retryingKey === `page:${sourceId}:${pageKey}`;
                   return (
                     <div
-                      key={`deferred-${page.page_path}`}
+                      key={`deferred-${pageKey}`}
                       className="ukb-semantic-card ukb-semantic-deferred flex flex-wrap items-start justify-between gap-3 rounded-xl p-3.5"
                     >
                       <div className="min-w-0 flex-1 space-y-1.5">
@@ -227,6 +229,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                           <code className="truncate font-mono text-[0.8125rem] font-medium text-[var(--text-primary)]">
                             {page.page_path}
                           </code>
+                          {page.unit_label && <Badge tone="neutral">{page.unit_label}</Badge>}
                           {page.stage && (
                             <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--text-muted)]">
                               {STAGE_LABELS[page.stage]}
@@ -244,7 +247,10 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                           size="xs"
                           loading={busy}
                           icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-                          onClick={() => onRetryPage(sourceId, page.page_path)}
+                          onClick={() => {
+                            if (revision) onRetryPage(sourceId, page.page_path, revision);
+                            else onRetryPage(sourceId, page.page_path);
+                          }}
                         >
                           重试单页
                         </Button>

@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 import time
@@ -346,14 +345,9 @@ def test_connections_parsers_validation_and_admin_wal_recovery(
         assert c_ext.status_code == 200
         assert len(c_ext.json()["targets"]) == 2
 
-        # Checkpoint WAL into main kb.sqlite before simulating cloud-sync copy omitting -wal/-shm
+        # Preserve the WAL while simulating a copy that omits its shared-memory index.
         db_file = kb_dir / ".ultrakb" / "kb.sqlite"
-        ckpt_conn = sqlite3.connect(str(db_file))
-        try:
-            ckpt_conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        finally:
-            ckpt_conn.close()
-        Path(str(db_file) + "-wal").unlink(missing_ok=True)
+        assert Path(str(db_file) + "-wal").is_file()
         Path(str(db_file) + "-shm").unlink(missing_ok=True)
 
         diag = client.post("/api/v1/admin/kb/diagnose", json={"path": str(kb_dir)})

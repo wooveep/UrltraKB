@@ -106,11 +106,11 @@ class DocumentParser(Protocol):
 
 ## 4. 存储内核演进与部分发布机制（D4 定稿）
 
-保留并演进 UltraKB 的 **SQLite v2（schema v40 → v41）+ CAS Blob** 核心存储，确保无缝兼容 `dev-1.2.0` 既有知识库，同时完成 5 项关键改造：
+保留并演进 UltraKB 的 **SQLite v2 + CAS Blob** 核心存储。桌面打开 v39、v40 或 v41 知识库时自动迁移到 v42，保留资料和历史。CLI 可执行 `storage upgrade` 完成同样的迁移。
 
 1. **双层状态归属清晰分离**：
    - **跨 KB 批调度控制面**：归 `TaskManager`（`~/.config/ultrakb/desktop/tasks/` + 收据 JSON）；批次仅在用户停止 / `ENOSPC` / 连续 401 鉴权失败时 `PAUSED`，单文档失败绝不中断批次。
-   - **单 KB 文档数据面**：在 KB SQLite 扩展 `ukb_compile_records` / 新增 `ukb_ingest_diagnostics` 与 `ukb_deferred_pages` 表（schema v41 增量迁移，向下兼容 v40 自动升级），持久化每篇文档的终态（`SUCCEEDED` / `SUCCEEDED_WITH_WARNINGS` / `PARTIAL_PUBLISHED` / `RETAINED_ONLY` / `FAILED` / `SKIPPED`）、完整 `DiagnosticItem[]` 以及待补衍生页清单。
+   - **单 KB 文档数据面**：`ukb_compile_records`、`ukb_ingest_diagnostics` 与 `ukb_deferred_pages` 持久化文档终态、完整的 `DiagnosticItem[]` 和待补衍生页清单。待补页随对应处理单元提交发布事务。`ukb_deferred_retry_intents` 保存重试选择的页范围，资料修订和处理单元修订沿用同一任务的绑定。
 2. **解除 `knowledge_preparation.py:59` 整篇发布死锁**：
    - 将 `compile_outcome.unfinished` 拆分为 `blocking_unfinished` 与 `deferred_pages`；仅 `blocking_unfinished` 非空才阻止发布。
    - 阶段解耦：原件入库即持久（Stage 1）→ Summary 生成即可发布（Stage 2）→ 衍生页单页隔离提交，失败页记入 `ukb_deferred_pages`。
@@ -119,5 +119,5 @@ class DocumentParser(Protocol):
    - `compile_request_changed` 改为仅失效该步缓存并重算，复用其余已完成步骤。
 4. **解除 `needs-repair.json` 全局熔断与 `-wal/-shm` 拒开死锁**：
    - 单文档/同步计划回滚异常仅隔离该文档，不再写全局 `needs-repair.json` 锁死整库只读与导入。
-   - 针对用户迁移/网盘同步导致缺失 `-wal`/`-shm` 协调文件的情况，保留检测提醒，在打开/诊断入口提供**一键无损一致性校验与安全恢复**（`PRAGMA integrity_check` + 重建协调文件），避免直接拒开。
+   - 仅缺 `-shm` 时，从保留的 `-wal` 重建共享内存索引并检查数据库一致性。缺 `-wal` 时，主库的 `PRAGMA integrity_check` 只能检查结构完整性，诊断入口引导用户找回原 `-wal` 或还原已验证的备份。
 5. **SQLite 运行时锁定**：Sidecar 冻结打包时强制捆绑满足 `>= 3.51.3`（支持 `SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE`）的 `libsqlite3`，彻底隔离宿主机系统库差异。

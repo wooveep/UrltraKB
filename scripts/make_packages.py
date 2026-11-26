@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import logging
 import os
 import platform
@@ -13,6 +12,8 @@ from pathlib import Path
 
 from desktop_platform import desktop_target
 from export_desktop_source import export_source, source_version, verify_source
+from prepare_release_assets import write_checksums
+from release_python import release_python_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 logger = logging.getLogger(__name__)
@@ -61,6 +62,8 @@ def main() -> None:
     environment = dict(os.environ, SETUPTOOLS_SCM_PRETEND_VERSION=identity["version"])
     # Keep uv from accidentally installing this export into a caller's project environment.
     environment["UV_PROJECT_ENVIRONMENT"] = str(source / ".venv")
+    if args.stage == "desktop":
+        environment.update(release_python_environment(source, args.build_dir))
     suffix = ".exe" if os.name == "nt" else ""
     python = source / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
     program = source / "packaging/desktop/dist/UltraKBDaemon"
@@ -86,7 +89,7 @@ def main() -> None:
                 "--out-dir",
                 destination,
             )
-        checksums(destination)
+        write_checksums(destination)
         logger.info("Python packages: %s", destination)
     elif args.stage == "desktop":
         run(
@@ -156,7 +159,7 @@ def main() -> None:
             "--output",
             destination,
         )
-        checksums(destination)
+        write_checksums(destination)
         logger.info("Installable build artifacts: %s", destination)
     else:
         if not inventory.is_file():
@@ -191,20 +194,10 @@ def main() -> None:
             "--output",
             destination,
         )
-        checksums(destination)
+        write_checksums(destination)
         logger.info("Delivery archives: %s", destination)
     if verify_source(source) != identity:
         raise ValueError("Source identity changed during packaging")
-
-
-def checksums(directory: Path) -> None:
-    rows = []
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and path.name != "SHA256SUMS.txt":
-            with path.open("rb") as stream:
-                digest = hashlib.file_digest(stream, "sha256").hexdigest()
-            rows.append(f"{digest}  {path.name}\n")
-    (directory / "SHA256SUMS.txt").write_text("".join(rows), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -80,7 +80,7 @@ def test_rejected_reprocessing_keeps_the_existing_sources_usage(kb_dir, tmp_path
 
     from ultrakb.application.reprocessing import preview_reprocessing, reprocess_source
     from ultrakb.application.views import published_scope
-    from ultrakb.config import LlmCredentialBundle
+    from ultrakb.config import LlmCredentialBundle, load_config, save_config
 
     path = tmp_path / "historical.md"
     path.write_text(("参" * 30 + "损坏\n") * 4, encoding="utf-8")
@@ -94,6 +94,8 @@ def test_rejected_reprocessing_keeps_the_existing_sources_usage(kb_dir, tmp_path
     assert first.status == "added", first.message
     from native_usage_fixtures import aggregate_usage
 
+    config_path = kb_dir / ".ultrakb/config.yaml"
+    save_config(config_path, {**load_config(config_path), "validation_mode": "strict"})
     before = published_scope(kb_dir).publication_id
     baseline = aggregate_usage(kb_dir, source_id=first.source_id)
     preview = preview_reprocessing(kb_dir, first.source_id)

@@ -7,7 +7,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from threading import Event
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -37,6 +37,9 @@ from ultrakb.api_models import (
 from ultrakb.api_views import resolve_api_scope
 from ultrakb.runtime.events import RuntimeEventType
 
+if TYPE_CHECKING:
+    from ultrakb.application.document_actions import DocumentIdentity
+
 chat_router = APIRouter()
 
 
@@ -64,6 +67,7 @@ async def _queue_chat_when_busy(
     view_id: str,
     after_turn: int,
     database_identity: Any,
+    focus: tuple[DocumentIdentity, ...],
 ) -> Any:
     get_outbox = getattr(fastapi_request.app.state, "get_chat_outbox", None)
     if not callable(get_outbox):
@@ -80,6 +84,9 @@ async def _queue_chat_when_busy(
         after_turn=after_turn,
         view_id=view_id,
         database_identity=database_identity,
+        auto_answer=True,
+        focus=focus,
+        answer_style=request.answer_style,
     )
     dispatcher = getattr(fastapi_request.app.state, "pending_dispatcher", None)
     if dispatcher is not None:
@@ -138,8 +145,13 @@ async def query_endpoint(
     from ultrakb.llm_execution import ensure_llm_runtime_configured
 
     ensure_llm_runtime_configured()
+    query_extra: dict[str, Any] = (
+        {"answer_style": request.answer_style} if request.answer_style else {}
+    )
     try:
-        result = await ask_question(kb_dir, request.question, save=request.save, scope=selected)
+        result = await ask_question(
+            kb_dir, request.question, save=request.save, scope=selected, **query_extra
+        )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Query failed: {exc}") from exc
     if result.status != "completed":
@@ -164,6 +176,13 @@ async def chat_endpoint(
     kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
     selected = await resolve_api_scope(kb_dir, request.view_id)
     from ultrakb.application.conversations import continue_conversation, read_conversation
+
+    if not request.message.strip():
+        raise HTTPException(status_code=400, detail="Enter a message")
+    try:
+        focus_identities = resolve_chat_focus(request.focus)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     session_id = request.session_id
     after_turn = 0
@@ -195,14 +214,10 @@ async def chat_endpoint(
             database_identity=(
                 selected.knowledge.identity if (selected and selected.knowledge) else None
             ),
+            focus=focus_identities,
         )
         if queued is not None:
             return queued
-
-    try:
-        focus_identities = resolve_chat_focus(request.focus)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if request.stream:
         return StreamingResponse(
@@ -213,6 +228,8 @@ async def chat_endpoint(
 
     ensure_llm_runtime_configured()
     extra_kwargs: dict[str, Any] = {"focus": focus_identities} if focus_identities else {}
+    if request.answer_style:
+        extra_kwargs["answer_style"] = request.answer_style
     try:
         result = await continue_conversation(
             kb_dir,
@@ -319,6 +336,7 @@ async def chat_session_load_endpoint(
         turn_count=session.total_turns,
         user_turns=[user for user, _ in session.turns],
         assistant_texts=[answer for _, answer in session.turns],
+        submission_ids=session.submission_ids,
         assistant_traces=[answer.trace for answer in session.answers],
         citations=[
             serialize_citations(getattr(answer, "citations", None)) for answer in session.answers

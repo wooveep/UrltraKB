@@ -180,7 +180,7 @@ def archive_diagnostics(ctx, **options):
 @storage.command("upgrade")
 @click.pass_context
 def upgrade(ctx):
-    """Explicitly upgrade the supported schema 39 predecessor; normal opening never migrates."""
+    """Explicitly upgrade a supported predecessor database to the current schema."""
     from ultrakb.application.storage_upgrade import upgrade_knowledge_storage
 
     try:

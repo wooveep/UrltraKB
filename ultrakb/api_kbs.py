@@ -15,7 +15,9 @@ from typing import Any
 
 from ultrakb.api_helpers import _is_kb_dir
 from ultrakb.config import kb_root_dir, registered_kbs
-from ultrakb.storage.database import StorageFormatError
+from ultrakb.lifecycle import read_lifecycle
+from ultrakb.mutation import RecoveryRequired
+from ultrakb.storage.database import StorageFormatError, open_database
 
 logger = logging.getLogger(__name__)
 
@@ -29,17 +31,21 @@ def _kb_list_item(kb_dir: Path, name: str) -> dict[str, Any]:
     """
     from ultrakb.application.knowledge_bases import get_kb_status
 
+    identity = None
     try:
-        status = get_kb_status(kb_dir)
-        document_count = status["total_indexed"]
-        last_compile = status["last_compile"]
-    except (StorageFormatError, OSError) as exc:
+        with read_lifecycle(kb_dir), open_database(kb_dir, read_only=True) as db:
+            identity = db.identity
+            status = get_kb_status(kb_dir)
+            document_count = status["total_indexed"]
+            last_compile = status["last_compile"]
+    except (StorageFormatError, OSError, RecoveryRequired) as exc:
         logger.warning("Skipping live status for KB %r (%s): %s", name, kb_dir, exc)
         document_count = 0
         last_compile = None
     return {
         "name": name,
         "path": str(kb_dir),
+        "storage_identity": identity,
         "document_count": document_count,
         "last_compile": last_compile,
         "has_raw": (kb_dir / "raw").is_dir(),

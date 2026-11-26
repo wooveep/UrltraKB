@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
+from ultrakb.agent.answer_style import VALID_ANSWER_STYLES, AnswerStyle
+from ultrakb.storage.database import DatabaseIdentity
+
 
 @dataclass(frozen=True, kw_only=True)
 class ViewSelection:
@@ -51,6 +54,8 @@ class ContinueConversation(ViewSelection):
     attempt_id: str | None = None
     submission_order: int | None = None
     focus: tuple = field(default=(), kw_only=True)
+    answer_style: AnswerStyle | None = field(default=None, kw_only=True)
+    queued_database_identity: DatabaseIdentity | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -61,6 +66,10 @@ class ContinueConversation(ViewSelection):
             for item in self.focus
         ):
             raise ValueError("Invalid document focus")
+        if self.answer_style is not None and (
+            not isinstance(self.answer_style, str) or self.answer_style not in VALID_ANSWER_STYLES
+        ):
+            raise ValueError("Invalid answer style")
         if not isinstance(self.message, str) or not self.message.strip():
             raise ValueError("Enter a message")
         if self.submission_order is not None and (
@@ -327,6 +336,8 @@ class RetrySource(ViewSelection):
     source_revision_id: str | None = field(default=None, kw_only=True)
     unit_revision_id: str | None = field(default=None, kw_only=True)
     retry_failed_response: bool = field(default=False, kw_only=True)
+    deferred_page_paths: tuple[str, ...] = field(default=(), kw_only=True)
+    deferred_unit_revisions: tuple[tuple[str, str | None], ...] = field(default=(), kw_only=True)
 
     def __post_init__(self):
         super().__post_init__()
@@ -334,10 +345,22 @@ class RetrySource(ViewSelection):
             raise ValueError("Failed summary retry requires an explicit boolean")
         from pydantic import TypeAdapter
 
-        from ultrakb.source_records import RecordId
+        from ultrakb.source_records import RecordId, RelativePath
 
         TypeAdapter(RecordId).validate_python(self.source_id)
-        for value in (self.source_revision_id, self.unit_revision_id):
+        for path in self.deferred_page_paths:
+            TypeAdapter(RelativePath).validate_python(path)
+        if self.deferred_unit_revisions and (
+            {path for path, _ in self.deferred_unit_revisions} != set(self.deferred_page_paths)
+            or len(set(self.deferred_unit_revisions)) != len(self.deferred_unit_revisions)
+            or self.source_revision_id is None
+        ):
+            raise ValueError("A deferred retry must bind the selected source and page revisions")
+        for value in (
+            self.source_revision_id,
+            self.unit_revision_id,
+            *(revision for _, revision in self.deferred_unit_revisions),
+        ):
             if value is not None:
                 TypeAdapter(RecordId).validate_python(value)
 

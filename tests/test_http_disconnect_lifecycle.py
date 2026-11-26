@@ -101,7 +101,6 @@ def socket_api(kb_dir, tmp_path, monkeypatch):
     for key in ("LLM_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_BASE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("ULTRAKB_API_TOKEN", "local-lifecycle-token")
-    monkeypatch.setattr("ultrakb.api.load_dotenv", lambda: False)
     monkeypatch.setattr("ultrakb.api_helpers.resolve_kb_alias", lambda _: kb_dir)
     server = _SocketServer(create_app())
     try:
@@ -214,6 +213,72 @@ def test_tcp_disconnect_holds_lease_until_real_sdk_cleanup_and_preserves_no_half
     assert receipt.send_status == "sent" and receipt.state in {"failed", "cancelled"}
     assert receipt.business_state == "cancelled"
     assert receipt.usage_status == "unknown"
+
+
+@pytest.mark.integration
+def test_docx_tcp_disconnect_discards_the_model_result_before_releasing_the_lease(
+    kb_dir, socket_api, monkeypatch
+):
+    from ultrakb.application import docx_generation
+    from ultrakb.docx_studio import list_documents
+    from ultrakb.storage.artifact_store import ArtifactStore
+    from ultrakb.storage.database import open_database
+
+    config = kb_dir / ".ultrakb/config.yaml"
+    save_config(config, {**load_config(config), "model": "gpt-4o-mini"})
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-test-key")
+    publish_pages(kb_dir, {"concepts/topic.md": b"A fact for the document."})
+    in_model, resume, cancelled, writer_waiting, writer_acquired = (
+        threading.Event() for _ in range(5)
+    )
+    run_blocking = docx_generation.run_blocking
+
+    async def model(**kwargs):
+        in_model.set()
+        assert resume.wait(10)
+        return litellm.ModelResponse(
+            choices=[
+                {
+                    "message": {"role": "assistant", "content": '{"title":"Abandoned report"}'},
+                }
+            ]
+        )
+
+    async def observe_blocking(operation, *, on_cancel):
+        def stop():
+            on_cancel()
+            cancelled.set()
+
+        return await run_blocking(operation, on_cancel=stop)
+
+    def competing_writer():
+        with exclusive_lifecycle(kb_dir, on_wait=writer_waiting.set):
+            writer_acquired.set()
+
+    monkeypatch.setattr(litellm, "acompletion", model)
+    monkeypatch.setattr(docx_generation, "run_blocking", observe_blocking)
+    payload = json.dumps({"kb": "local", "name": "report", "intent": "Draft"}).encode()
+    headers = (
+        "POST /api/v1/docx/generate HTTP/1.1\r\n"
+        "Host: localhost\r\nAuthorization: Bearer local-lifecycle-token\r\n"
+        f"Content-Type: application/json\r\nContent-Length: {len(payload)}\r\n\r\n"
+    ).encode()
+    with ThreadPoolExecutor(1) as workers:
+        try:
+            with socket.create_connection(socket_api.listener.getsockname(), timeout=5) as peer:
+                peer.sendall(headers + payload)
+                assert in_model.wait(5), socket_api.frames
+                peer.shutdown(socket.SHUT_RDWR)
+            assert socket_api.disconnected.wait(3) and cancelled.wait(3)
+            writer = workers.submit(competing_writer)
+            assert writer_waiting.wait(3) and not writer_acquired.is_set()
+        finally:
+            resume.set()
+        writer.result(timeout=5)
+    assert writer_acquired.is_set() and socket_api.finished.wait(3)
+    assert list_documents(kb_dir) == []
+    with open_database(kb_dir, read_only=True) as db:
+        assert ArtifactStore(kb_dir, db.identity).epoch() == 0
 
 
 @pytest.mark.integration

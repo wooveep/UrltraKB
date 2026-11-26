@@ -6,6 +6,7 @@ import {
 } from "./chatStream";
 import { normalizeRuntimeTask } from "./taskNormalizer";
 import { resolveSidecarConnection, restartSidecarHost } from "./tauriBridge";
+import type { ApiProtocol } from "./providerTypes";
 import type {
   BatchRemovalPreviewRequest,
   BatchRemovalPreviewResponse,
@@ -22,6 +23,9 @@ import type {
   DeckListResponse,
   DeckResponse,
   DocumentSourceResponse,
+  DocxDocumentItem,
+  DocxDocumentPreview,
+  DocxTemplateItem,
   GlobalConfigResponse,
   GraphResponse,
   HealthResponse,
@@ -31,7 +35,9 @@ import type {
   KbConfigResponse,
   KbIntegrityReport,
   KbListResponse,
+  KbOpenResponse,
   KbRecoverResponse,
+  KbStorageIdentity,
   LintResponse,
   ListResponse,
   LocalOcrExportResponse,
@@ -264,11 +270,23 @@ export class UltraKbClient {
     if (!res.ok) {
       let detail = res.statusText || "Request failed";
       try {
-        const errJson = (await res.json()) as { detail?: unknown; message?: unknown };
+        const errJson = (await res.json()) as {
+          detail?: unknown;
+          message?: unknown;
+          error?: { message?: unknown } | string;
+        };
         if (typeof errJson.detail === "string") {
           detail = errJson.detail;
         } else if (typeof errJson.message === "string") {
           detail = errJson.message;
+        } else if (
+          errJson.error &&
+          typeof errJson.error === "object" &&
+          typeof errJson.error.message === "string"
+        ) {
+          detail = errJson.error.message;
+        } else if (typeof errJson.error === "string") {
+          detail = errJson.error;
         } else if (errJson.detail !== undefined) {
           detail = JSON.stringify(errJson.detail);
         }
@@ -297,6 +315,14 @@ export class UltraKbClient {
     return this.request<KbListResponse>("GET", "/api/v1/kbs");
   }
 
+  openKb(
+    kb: string, expectedPath?: string, identity?: KbStorageIdentity | null,
+  ): Promise<KbOpenResponse> {
+    return this.request<KbOpenResponse>("POST", "/api/v1/kb/open", {
+      body: { kb, expected_path: expectedPath, expected_storage_identity: identity },
+    });
+  }
+
   initKb(payload: {
     kb: string;
     path?: string | null;
@@ -322,9 +348,9 @@ export class UltraKbClient {
     return this.request<ListResponse>("POST", "/api/v1/list", { body: { kb } });
   }
 
-  diagnoseKb(kb: string): Promise<KbIntegrityReport> {
+  diagnoseKb(target: string | { path: string }): Promise<KbIntegrityReport> {
     return this.request<KbIntegrityReport>("POST", "/api/v1/admin/kb/diagnose", {
-      body: { kb },
+      body: typeof target === "string" ? { kb: target } : target,
     });
   }
 
@@ -357,6 +383,13 @@ export class UltraKbClient {
 
   verifyCitation(payload: CitationVerifyRequest): Promise<CitationVerifyResponse> {
     return this.request<CitationVerifyResponse>("POST", "/api/v1/admin/citations/verify", {
+      body: payload,
+    });
+  }
+
+  readCitationPage(payload: { kb: string; reference: Record<string, unknown>; page: number })
+    : Promise<DocumentSourceResponse> {
+    return this.request<DocumentSourceResponse>("POST", "/api/v1/admin/citations/page", {
       body: payload,
     });
   }
@@ -430,6 +463,7 @@ export class UltraKbClient {
     payload: {
       kb: string;
       page_paths?: string[];
+      unit_revision_id?: string;
       view_id?: string | null;
       retry_failed_response?: boolean;
       full_source?: boolean;
@@ -445,7 +479,10 @@ export class UltraKbClient {
       task_id: String(raw.task_id ?? taskRaw.id ?? ""),
       source_id: String(raw.source_id ?? sourceId),
       kb: String(raw.kb ?? payload.kb),
-      mode: raw.mode === "refresh_pages" ? "refresh_pages" : "retry_source",
+      mode:
+        raw.mode === "refresh_pages" || raw.mode === "retry_deferred_pages"
+          ? raw.mode
+          : "retry_source",
       page_paths: Array.isArray(raw.page_paths) ? (raw.page_paths as string[]) : [],
       deferred_matched:
         typeof raw.deferred_matched === "number" ? raw.deferred_matched : undefined,
@@ -578,6 +615,7 @@ export class UltraKbClient {
     kb: string;
     name: string;
     intent: string;
+    skill_name?: string | null;
     replace?: boolean;
   }): Promise<DeckResponse> {
     return this.request<DeckResponse>("POST", "/api/v1/deck", {
@@ -585,8 +623,50 @@ export class UltraKbClient {
     });
   }
 
+  async getDeckHtml(kb: string, name: string, signal?: AbortSignal): Promise<string> {
+    const conn = await this.waitForReadyConnection(signal);
+    const base = conn.baseUrl.replace(/\/+$/, "");
+    const search = new URLSearchParams({ kb });
+    const url = `${base}/api/v1/deck/${encodeURIComponent(name)}?${search.toString()}`;
+    const headers: Record<string, string> = { Accept: "text/html" };
+    if (conn.token) {
+      headers.Authorization = `Bearer ${conn.token}`;
+    }
+    const res = await this.fetchImpl(url, { method: "GET", headers, signal });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")) || res.statusText || "Request failed";
+      throw new ApiError(res.status, detail);
+    }
+    return res.text();
+  }
+
   listSkills(kb: string): Promise<SkillListResponse> {
     return this.request<SkillListResponse>("GET", "/api/v1/skill", { query: { kb } });
+  }
+
+  getSkillContent(kb: string, name: string): Promise<{ name: string; content: string }> {
+    return this.request<{ name: string; content: string }>(
+      "GET",
+      `/api/v1/skill/${encodeURIComponent(name)}`,
+      { query: { kb } },
+    );
+  }
+
+  async downloadSkillArchive(kb: string, name: string, signal?: AbortSignal): Promise<Blob> {
+    const conn = await this.waitForReadyConnection(signal);
+    const base = conn.baseUrl.replace(/\/+$/, "");
+    const search = new URLSearchParams({ kb });
+    const url = `${base}/api/v1/skill/${encodeURIComponent(name)}/archive?${search.toString()}`;
+    const headers: Record<string, string> = { Accept: "application/zip" };
+    if (conn.token) {
+      headers.Authorization = `Bearer ${conn.token}`;
+    }
+    const res = await this.fetchImpl(url, { method: "GET", headers, signal });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")) || res.statusText || "Request failed";
+      throw new ApiError(res.status, detail);
+    }
+    return res.blob();
   }
 
   createSkill(payload: {
@@ -598,6 +678,108 @@ export class UltraKbClient {
     return this.request<SkillResponse>("POST", "/api/v1/skill", {
       body: { ...payload, stream: false },
     });
+  }
+
+  /* ==================== Studio DOCX Document Generator ==================== */
+
+  listDocxTemplates(kb: string): Promise<{ templates: DocxTemplateItem[] }> {
+    return this.request<{ templates: DocxTemplateItem[] }>("GET", "/api/v1/docx/templates", {
+      query: { kb },
+    });
+  }
+
+  async uploadDocxTemplate(payload: {
+    kb: string;
+    file: File;
+    name?: string;
+    template_id?: string;
+  }): Promise<{ template: DocxTemplateItem }> {
+    const conn = await this.waitForReadyConnection();
+    const base = conn.baseUrl.replace(/\/+$/, "");
+    const form = new FormData();
+    form.append("kb", payload.kb);
+    if (payload.name) form.append("name", payload.name);
+    if (payload.template_id) form.append("template_id", payload.template_id);
+    form.append("file", payload.file);
+
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (conn.token) {
+      headers.Authorization = `Bearer ${conn.token}`;
+    }
+    const res = await this.fetchImpl(`${base}/api/v1/docx/templates`, {
+      method: "POST",
+      headers,
+      body: form,
+    });
+    if (!res.ok) {
+      let detail = res.statusText || "Upload failed";
+      try {
+        const errJson = (await res.json()) as { detail?: string };
+        if (typeof errJson.detail === "string") detail = errJson.detail;
+      } catch {
+        // ignore
+      }
+      throw new ApiError(res.status, detail);
+    }
+    return (await res.json()) as { template: DocxTemplateItem };
+  }
+
+  deleteDocxTemplate(kb: string, templateId: string): Promise<{ deleted: boolean; id: string }> {
+    return this.request<{ deleted: boolean; id: string }>(
+      "DELETE",
+      `/api/v1/docx/templates/${encodeURIComponent(templateId)}`,
+      { query: { kb } },
+    );
+  }
+
+  listDocxDocuments(kb: string): Promise<{ documents: DocxDocumentItem[] }> {
+    return this.request<{ documents: DocxDocumentItem[] }>("GET", "/api/v1/docx/documents", {
+      query: { kb },
+    });
+  }
+
+  generateDocxDocument(payload: {
+    kb: string;
+    name: string;
+    intent: string;
+    template_id?: string | null;
+    replace?: boolean;
+  }): Promise<{ status: string; document: DocxDocumentPreview }> {
+    return this.request<{ status: string; document: DocxDocumentPreview }>(
+      "POST",
+      "/api/v1/docx/generate",
+      { body: payload },
+    );
+  }
+
+  getDocxPreview(kb: string, name: string): Promise<DocxDocumentPreview> {
+    return this.request<DocxDocumentPreview>(
+      "GET",
+      `/api/v1/docx/documents/${encodeURIComponent(name)}/preview`,
+      { query: { kb } },
+    );
+  }
+
+  async downloadDocxDocument(
+    kb: string, name: string, contentVersion: string, signal?: AbortSignal,
+  ): Promise<Blob> {
+    const conn = await this.waitForReadyConnection(signal);
+    const base = conn.baseUrl.replace(/\/+$/, "");
+    const search = new URLSearchParams({ kb, content_version: contentVersion });
+    const url = `${base}/api/v1/docx/documents/${encodeURIComponent(name)}/download?${search.toString()}`;
+    const headers: Record<string, string> = {};
+    if (conn.token) {
+      headers.Authorization = `Bearer ${conn.token}`;
+    }
+    const res = await this.fetchImpl(url, { method: "GET", headers, signal });
+    if (!res.ok) {
+      const error = await res.json().catch(() => null);
+      const detail = typeof error?.detail === "string"
+        ? error.detail
+        : res.statusText || "Download failed";
+      throw new ApiError(res.status, detail);
+    }
+    return res.blob();
   }
 
   /* ==================== Settings, Validation Policy & Parsers ==================== */
@@ -668,6 +850,8 @@ export class UltraKbClient {
     model?: string;
     api_key?: string;
     api_base?: string;
+    provider_id?: string;
+    api_protocol?: ApiProtocol;
   }): Promise<ConnectionStateResponse> {
     return this.request<ConnectionStateResponse>("POST", "/api/v1/connections/test", {
       body: payload ?? {},

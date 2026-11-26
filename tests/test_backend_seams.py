@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import json
 import multiprocessing as mp
-import sqlite3
 import time
 from pathlib import Path
 from typing import Any
@@ -117,14 +117,21 @@ def test_architecture_seams_static_boundaries():
 def test_kb_recovery_runs_under_exclusive_write_lease_and_clears_repair_marker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
+    from ultrakb.storage.knowledge_store import KnowledgeStore
+
     kb_dir = _make_kb(tmp_path, monkeypatch, "recovery-kb")
+    with open_database(kb_dir) as db:
+        identity = db.identity
+        db.connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    store = KnowledgeStore(kb_dir, identity)
+    published = store.publish(
+        store.prepare_revision(
+            {"concepts/from-wal.md": b"# From WAL\n"}, expected=store.bind().publication_id
+        )
+    )
     db_file = kb_dir / ".ultrakb" / "kb.sqlite"
-    ckpt = sqlite3.connect(str(db_file))
-    try:
-        ckpt.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    finally:
-        ckpt.close()
-    Path(str(db_file) + "-wal").unlink(missing_ok=True)
+    wal_file = Path(str(db_file) + "-wal")
+    original_wal = wal_file.read_bytes()
     Path(str(db_file) + "-shm").unlink(missing_ok=True)
     atomic_write_json(repair_marker(kb_dir), {"error_type": "SimulatedCrash"})
 
@@ -140,6 +147,7 @@ def test_kb_recovery_runs_under_exclusive_write_lease_and_clears_repair_marker(
 
     def _spy_repair(root: Path):
         observed_lock_held.append(file_write_lock_held(root / ".ultrakb" / "ingest.lock"))
+        assert wal_file.read_bytes() == original_wal
         return original_repair(root)
 
     monkeypatch.setattr(kb_recovery_mod, "repair_knowledge_base", _spy_repair)
@@ -148,9 +156,43 @@ def test_kb_recovery_runs_under_exclusive_write_lease_and_clears_repair_marker(
     assert result["recovered"] is True
     assert observed_lock_held == [True]
     assert not repair_marker(kb_dir).exists()
+    assert store.bind().publication_id == published.publication_id
+    assert store.bind().read("concepts/from-wal.md") == b"# From WAL\n"
 
     with open_database(kb_dir, read_only=True) as db:
         assert db.identity.kb_id
+
+
+@pytest.mark.integration
+def test_admin_refuses_missing_wal_with_uncheckpointed_publication(kb_dir):
+    from ultrakb.storage.knowledge_store import KnowledgeStore
+
+    with open_database(kb_dir) as db:
+        identity = db.identity
+        db.connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    store = KnowledgeStore(kb_dir, identity)
+    initial = store.bind().publication_id
+    published = store.publish(
+        store.prepare_revision({"concepts/latest.md": b"# Latest\n"}, expected=initial)
+    )
+    assert published.publication_id != initial
+    db_file = kb_dir / ".ultrakb" / "kb.sqlite"
+    wal_file = Path(str(db_file) + "-wal")
+    assert wal_file.stat().st_size > 0
+    wal_file.unlink()
+    Path(str(db_file) + "-shm").unlink()
+
+    with TestClient(create_app()) as client:
+        request = {"path": str(kb_dir)}
+        report = client.post("/api/v1/admin/kb/diagnose", json=request).json()
+        assert report["integrity_ok"] is True
+        assert report["recoverable_wal_shm"] is False
+        response = client.post(
+            "/api/v1/admin/kb/recover", json={**request, "rebuild_wal_shm": True}
+        )
+    assert response.status_code == 409
+    assert "WAL" in response.json()["detail"]
+    assert not wal_file.exists()
 
 
 @pytest.mark.integration
@@ -190,18 +232,22 @@ def test_application_diagnostics_and_retry_preflight(
     )
 
     auto_plan = plan_source_page_retry(kb_dir, rev.source_id)
-    assert auto_plan.mode == "refresh_pages"
+    assert auto_plan.mode == "retry_deferred_pages"
     assert auto_plan.deferred_matched == 2
     assert auto_plan.page_paths == ("concepts/alpha.md", "entities/beta.md")
 
     explicit_plan = plan_source_page_retry(kb_dir, rev.source_id, page_paths=["concepts/alpha.md"])
-    assert explicit_plan.mode == "refresh_pages"
-    assert explicit_plan.deferred_matched == 0
+    assert explicit_plan.mode == "retry_deferred_pages"
+    assert explicit_plan.deferred_matched == 1
     assert explicit_plan.page_paths == ("concepts/alpha.md",)
 
     full_plan = plan_source_page_retry(kb_dir, rev.source_id, full_source=True)
     assert full_plan.mode == "retry_source"
     assert full_plan.page_paths == ()
+    assert (
+        plan_source_page_retry(kb_dir, rev.source_id, page_paths=["concepts/stale.md"]).mode
+        == "refresh_pages"
+    )
 
 
 @pytest.mark.integration
@@ -426,7 +472,13 @@ def test_real_spawn_worker_publishes_page_completed_on_event_bus(kb_dir: Path, t
 def test_chat_outbox_queues_when_kb_busy_and_pending_dispatcher_recovers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
+    from stream_transport import StreamTransport
+    from test_api import _seed_short
+
+    from ultrakb.application.conversations import read_conversation
+
     kb_dir = _make_kb(tmp_path, monkeypatch, "busy-chat-kb")
+    _seed_short(kb_dir)
     outbox = ChatOutbox(tmp_path / "outbox")
     bus = RuntimeEventBus()
     tm = TaskManager(history_dir=tmp_path / "tasks", event_bus=bus)
@@ -438,18 +490,32 @@ def test_chat_outbox_queues_when_kb_busy_and_pending_dispatcher_recovers(
         chat_outbox=outbox,
     )
 
+    recovered = None
+    restarted = None
     try:
-        with TestClient(app) as client:
+        with (
+            TestClient(app) as client,
+            StreamTransport([{"content": "First answer"}, {"content": "Second answer"}]) as service,
+        ):
+            (kb_dir / ".env").write_text(
+                f"LLM_API_KEY=offline-test-key\nOPENAI_API_BASE={service.url}\n"
+            )
             assert app.state.pending_dispatcher is dispatcher
             assert dispatcher.is_running is True
 
             # Simulate KB busy via TaskManager.has_work
+            has_work = tm.has_work
             monkeypatch.setattr(tm, "has_work", lambda root: True)
 
             # Non-streaming chat returns 202 queued receipt without dropping message
             resp = client.post(
                 "/api/v1/chat",
-                json={"kb": "busy-chat-kb", "message": "Queued question 1", "stream": False},
+                json={
+                    "kb": "busy-chat-kb",
+                    "message": "Queued question 1",
+                    "stream": False,
+                    "answer_style": "concise",
+                },
             )
             assert resp.status_code == 202, resp.text
             body = resp.json()
@@ -469,24 +535,62 @@ def test_chat_outbox_queues_when_kb_busy_and_pending_dispatcher_recovers(
 
             pending = outbox.list_pending(kb_dir)
             assert len(pending) == 2
+            assert pending[0]["answer_style"] == "concise"
+            assert pending[1].get("answer_style") is None
             assert {item["message"] for item in pending} == {
                 "Queued question 1",
                 "Queued question 2",
             }
 
-            # Once KB becomes idle, PendingDispatcher recovers outbox into native history
-            monkeypatch.setattr(tm, "has_work", lambda root: False)
-            dispatcher.poll_once()
-            assert outbox.list_pending(kb_dir) == []
+            monkeypatch.setattr(tm, "has_work", has_work)
+            dispatcher.stop()
+            recovered = PendingDispatcher(tm, poll_interval=60.0, chat_outbox=outbox)
+            recovered.start()
+            assert recovered.roots == [kb_dir]
+            first = recovered.poll_once()
+            assert first is not None
+            first_result = tm.wait(first, timeout=30)
+            assert first_result.state == "completed", first_result
+            assert len(outbox.list_pending(kb_dir)) == 2
 
-            from ultrakb.application.conversations import read_conversation
+            recovered.stop()
+            restarted = PendingDispatcher(tm, poll_interval=60.0, chat_outbox=outbox)
+            restarted.start()
+            replay = restarted.poll_once()
+            assert replay is not None
+            replay_result = tm.wait(replay, timeout=30)
+            assert replay_result.state == "completed", replay_result
+            assert len(service.requests) == 1
+            assert "Concise Direct" in json.dumps(service.requests[0], ensure_ascii=False)
+
+            second = restarted.poll_once()
+            assert second is not None
+            second_result = tm.wait(second, timeout=30)
+            assert second_result.state == "completed", second_result
+            restarted.poll_once()
+            assert outbox.list_pending(kb_dir) == []
+            assert len(service.requests) == 2
 
             conv = read_conversation(kb_dir, body["session_id"])
-            assert any(text == "Queued question 1" for _, text in conv.incomplete)
+            assert conv.turns == (("Queued question 1", "First answer"),)
+            assert conv.incomplete == ()
+            assert conv.submission_ids == (body["submission_id"],)
+            events = bus.history(since_seq=0)
+            assert any(
+                event.type is RuntimeEventType.CHAT_FINAL
+                and event.status == "completed"
+                and event.session_id == body["session_id"]
+                and event.payload == {"submission_id": body["submission_id"]}
+                for event in events
+            )
 
         # Exiting lifespan cleanly stops PendingDispatcher
         assert dispatcher.is_running is False
     finally:
+        if recovered is not None:
+            recovered.stop()
+        if restarted is not None:
+            restarted.stop()
         tm.shutdown(stop=True)
         tm.join(timeout=5.0)
 

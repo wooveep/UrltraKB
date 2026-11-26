@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from ultrakb.storage.catalog_store import CatalogStore
 from ultrakb.storage.database import open_database
-from ultrakb.storage.diagnostics_store import DiagnosticsStore, StoredDiagnostic
+from ultrakb.storage.diagnostics_store import DeferredPageRecord, DiagnosticsStore, StoredDiagnostic
 
 
 @dataclass(frozen=True)
@@ -18,9 +19,11 @@ class SourceRetryPlan:
     """Resolved retry strategy for a source's deferred or explicitly selected pages."""
 
     source_id: str
-    mode: Literal["refresh_pages", "retry_source"]
+    mode: Literal["retry_deferred_pages", "refresh_pages", "retry_source"]
     page_paths: tuple[str, ...]
     deferred_matched: int
+    source_revision_id: str | None = None
+    deferred_unit_revisions: tuple[tuple[str, str | None], ...] = ()
 
 
 def read_source_diagnostics(kb_dir: Path, source_id: str) -> dict[str, Any]:
@@ -92,15 +95,43 @@ def read_source_diagnostics(kb_dir: Path, source_id: str) -> dict[str, Any]:
 
 def list_pending_deferred_pages(kb_dir: Path, source_id: str) -> tuple[str, ...]:
     """Return pending deferred derived page paths for ``source_id``."""
+    return tuple(
+        dict.fromkeys(
+            row.page_path for row in _deferred_records(kb_dir, source_id, status="pending")
+        )
+    )
+
+
+def _deferred_records(
+    kb_dir: Path, source_id: str, *, status: str | None
+) -> tuple[DeferredPageRecord, ...]:
     root = kb_dir.expanduser().resolve()
     try:
         with open_database(root, read_only=True) as db:
             identity = db.identity
         store = DiagnosticsStore(root, identity)
-        records = store.list_deferred_pages(source_id, status="pending")
-        return tuple(record.page_path for record in records if record.page_path.strip())
+        records = store.list_deferred_pages(source_id, status=status, current_only=True)
+        return tuple(
+            record
+            for record in records
+            if record.status in {"pending", "resolved"} and record.page_path.strip()
+        )
     except Exception:
         return ()
+
+
+def deferred_page_candidates(
+    records: Iterable[DeferredPageRecord],
+) -> dict[str, list[DeferredPageRecord]]:
+    """Group pages without losing independent unit revisions for the same path."""
+    by_path: dict[str, list[DeferredPageRecord]] = {}
+    for record in records:
+        if record.status in {"pending", "resolved"}:
+            by_path.setdefault(record.page_path, []).append(record)
+    for path, rows in by_path.items():
+        bound = [row for row in rows if row.unit_revision_id is not None] or rows
+        by_path[path] = [row for row in bound if row.status == "pending"] or bound
+    return by_path
 
 
 def list_stored_diagnostics(
@@ -130,26 +161,49 @@ def plan_source_page_retry(
     *,
     page_paths: Sequence[str] | None = None,
     full_source: bool = False,
+    unit_revision_id: str | None = None,
 ) -> SourceRetryPlan:
     """Resolve whether a source retry targets specific/deferred pages or the full source."""
     explicit_pages = tuple(p.strip() for p in (page_paths or ()) if p and p.strip())
-    deferred_matched = 0
-    if explicit_pages:
-        selected_pages = explicit_pages
-    elif page_paths is None and not full_source:
-        selected_pages = list_pending_deferred_pages(kb_dir, source_id)
-        deferred_matched = len(selected_pages)
+    if full_source and explicit_pages:
+        raise ValueError("Select either a full-source retry or individual pages")
+    if unit_revision_id is not None and (full_source or not explicit_pages):
+        raise ValueError("A processing revision requires explicit deferred pages")
+    deferred: dict[str, list[DeferredPageRecord]] = {}
+    if not full_source:
+        # An explicit retry of a recently resolved row is still a deferred-page request.
+        records = _deferred_records(kb_dir, source_id, status=None if explicit_pages else "pending")
+        deferred = deferred_page_candidates(
+            row
+            for row in records
+            if unit_revision_id is None or row.unit_revision_id == unit_revision_id
+        )
+    selected_pages = explicit_pages or (tuple(deferred) if page_paths is None else ())
+    deferred_matched = len(set(selected_pages).intersection(deferred))
+    if unit_revision_id is not None and deferred_matched != len(selected_pages):
+        raise ValueError("所选待补页的处理版本已变化，请重新查看诊断。")
+    if deferred_matched and deferred_matched != len(selected_pages):
+        raise ValueError("Select only distinct deferred pages for one retry")
+    mode: Literal["retry_deferred_pages", "refresh_pages", "retry_source"]
+    source_revision_id = None
+    if deferred_matched:
+        mode = "retry_deferred_pages"
+        with open_database(kb_dir, read_only=True) as db:
+            identity = db.identity
+        source_revision_id = CatalogStore(kb_dir, identity).source(source_id).revision_id
     else:
-        selected_pages = ()
-
-    mode: Literal["refresh_pages", "retry_source"] = (
-        "refresh_pages" if selected_pages else "retry_source"
-    )
+        mode = "refresh_pages" if selected_pages else "retry_source"
     return SourceRetryPlan(
         source_id=source_id,
         mode=mode,
         page_paths=selected_pages,
         deferred_matched=deferred_matched,
+        source_revision_id=source_revision_id,
+        deferred_unit_revisions=(
+            tuple((path, row.unit_revision_id) for path in selected_pages for row in deferred[path])
+            if deferred_matched
+            else ()
+        ),
     )
 
 

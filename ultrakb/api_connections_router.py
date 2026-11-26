@@ -18,6 +18,7 @@ from ultrakb.application.model_connections import (
     verify_model_connection,
 )
 from ultrakb.application.model_providers import (
+    ApiProtocol,
     activate_model_provider,
     delete_model_provider,
     discover_provider_models,
@@ -45,6 +46,8 @@ class ConnectionTestRequest(BaseModel):
     api_key: str | None = None
     api_base: str | None = None
     openai_api_base: str | None = None
+    provider_id: str | None = None
+    api_protocol: ApiProtocol | None = None
 
 
 class ProviderModelEntryRequest(BaseModel):
@@ -173,6 +176,8 @@ async def connection_test_endpoint(
                 model=req.model,
                 api_key=req.api_key,
                 api_base=draft_api_base,
+                provider_id=req.provider_id,
+                api_protocol=req.api_protocol,
             ),
             on_cancel=cancelled.set,
         )

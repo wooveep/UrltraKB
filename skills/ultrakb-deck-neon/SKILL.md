@@ -83,10 +83,16 @@ gradients, no rainbow, no per-slide recoloring.
 
 ```css
 --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-                "PingFang SC", "Microsoft YaHei", sans-serif; /* heavy weights */
+                "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+                "Noto Sans SC", "Source Han Sans SC", sans-serif; /* heavy weights */
 --font-mono:    ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas,
                 monospace;  /* labels, numbers, code, kickers */
 ```
+
+For Chinese decks, keep each slide body to ≤ 90 Chinese characters (or ≤ 4
+concise bullets) and include `@media print` (`@page { size: landscape; margin: 0; }`,
+`.slide { position: static !important; display: flex !important; break-after: page; }`)
+so `P` exports cleanly to PDF.
 
 Display titles use `--font-display` at weight 800 with `letter-spacing:-.02em`.
 The tech character here comes from **mono for every label / number / kicker /

@@ -465,24 +465,13 @@ def extract_verified_pdf_outline(
     if len(reconciled) < min_entries or (len(reconciled) / len(monotonic)) < min_match_ratio:
         return None
 
-    final_entries: list[_TocEntry] = []
-    max_final_page = 0
-    for item in reconciled:
-        if item.page < max_final_page:
-            item = _TocEntry(
-                level=item.level,
-                title=item.title,
-                page=max_final_page,
-                title_origin=item.title_origin,
-                outline_title=item.outline_title,
-            )
-        max_final_page = item.page
-        final_entries.append(item)
+    if any(left.page > right.page for left, right in zip(reconciled, reconciled[1:])):
+        return None
 
     if num_pages >= 4:
-        if final_entries[-1].page / num_pages < min_coverage_ratio:
+        if reconciled[-1].page / num_pages < min_coverage_ratio:
             return None
-        if final_entries[0].page > max(10, int(num_pages * 0.35)):
+        if reconciled[0].page > max(10, int(num_pages * 0.35)):
             return None
 
-    return _build_tree_from_entries(final_entries, num_pages, max_pages_per_leaf=max_pages_per_leaf)
+    return _build_tree_from_entries(reconciled, num_pages, max_pages_per_leaf=max_pages_per_leaf)

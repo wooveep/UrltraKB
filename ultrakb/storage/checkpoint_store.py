@@ -204,6 +204,7 @@ class CompileWork:
         unfinished,
         quality_known=True,
         deferred_pages=(),
+        retried_pages=(),
         diagnostics_count: int = 0,
     ):
         from .compile_outcomes import CompileOutcome
@@ -223,13 +224,14 @@ class CompileWork:
             ).fetchall()
             retained = old.quality if unfinished or not old.unfinished else ()
             deferred = tuple(dict.fromkeys(deferred_pages))
-            use_v2 = bool(deferred or diagnostics_count)
+            use_v2 = bool(deferred or retried_pages or diagnostics_count)
             outcome = CompileOutcome(
                 schema_version=2 if use_v2 else 1,
                 quality=tuple(dict.fromkeys((*retained, *quality, *(row[0] for row in repairs)))),
                 unfinished=tuple(unfinished),
                 quality_known=quality_known,
                 deferred_pages=deferred,
+                retried_pages=tuple(retried_pages),
                 partial=bool(deferred),
                 diagnostics_count=max(0, int(diagnostics_count)),
             )

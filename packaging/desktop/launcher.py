@@ -16,6 +16,11 @@ if __name__ == "__main__":
         from ultrakb.cnki.worker import main
 
         raise SystemExit(main(sys.argv[2:]))
+    if sys.argv[1:] == ["--verify-sqlite"]:
+        from ultrakb.storage.database import require_sqlite
+
+        print(require_sqlite())
+        raise SystemExit(0)
     from ultrakb.runtime.assets import configure_sdk_resources
 
     configure_sdk_resources()

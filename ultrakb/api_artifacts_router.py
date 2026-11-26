@@ -57,6 +57,27 @@ async def skill_list_endpoint(
     return SkillListResponse(skills=[{"name": n} for n in skills])
 
 
+@artifacts_router.get("/api/v1/skill/{name}")
+async def skill_read_endpoint(
+    name: str,
+    kb: str = Query(...),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, Any]:
+    if validate_name(name):
+        raise HTTPException(status_code=400, detail="Invalid skill name.")
+    kb_dir = await asyncio.to_thread(_resolve_kb, kb)
+    try:
+        raw = await artifact_read(read_artifact, kb_dir, f"output/skills/{name}/SKILL.md")
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"Skill not found: {name}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    content = (
+        raw.decode("utf-8", errors="replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
+    )
+    return {"name": name, "content": content}
+
+
 @artifacts_router.get("/api/v1/skill/{name}/archive")
 async def skill_archive_endpoint(
     name: str,

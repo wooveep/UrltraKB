@@ -1,9 +1,12 @@
 import { create } from "zustand";
+import { apiClient } from "../api/client";
 import type { StreamConnectionState } from "../api/events";
 import { normalizePipelineStage, normalizeUnitStatus } from "../api/taskNormalizer";
 import type {
+  AnswerStyle,
   DiagnosticItem,
   EventUsage,
+  KbStorageIdentity,
   NavSection,
   RuntimeEnvironmentInfo,
   RuntimeEvent,
@@ -41,6 +44,11 @@ export interface TaskStatusCapsule {
   failed: number;
 }
 
+type KbOpening = { kb: string; path?: string; identity?: KbStorageIdentity | null } & (
+  | { status: "opening" }
+  | { status: "failed"; message: string }
+);
+
 interface AppState {
   /** Effective resolved theme ("light" | "dark") */
   theme: ResolvedTheme;
@@ -56,12 +64,14 @@ interface AppState {
   activeNav: NavSection;
   lastLibraryTab: LibraryTab;
   activeKb: string;
+  kbOpening: KbOpening | null;
   selectedWikiPath: string | null;
   activeChatSessionId: string | null;
   chatNewSessionNonce: number;
   chatFocusContext: ChatFocusContext | null;
   chatDraftPrompt: string;
   preferredValidationMode: ValidationMode;
+  preferredAnswerStyle: AnswerStyle;
   connection: SidecarConnection | null;
   runtimeEnv: RuntimeEnvironmentInfo | null;
   sseState: StreamConnectionState;
@@ -88,12 +98,15 @@ interface AppState {
   setActiveNav: (nav: NavSection) => void;
   openLibrarySpace: (tab?: LibraryTab) => void;
   setActiveKb: (kb: string) => void;
+  openKb: (kb: string, path?: string, identity?: KbStorageIdentity | null) => Promise<void>;
+  dismissKbOpening: () => void;
   navigateToWikiPage: (pagePath: string) => void;
   setActiveChatSessionId: (sessionId: string | null) => void;
   startNewChat: () => void;
   focusContextInChat: (ctx: ChatFocusContext | null, presetPrompt?: string) => void;
   setChatDraftPrompt: (draft: string) => void;
   setPreferredValidationMode: (mode: ValidationMode) => void;
+  setPreferredAnswerStyle: (style: AnswerStyle) => void;
   setConnection: (conn: SidecarConnection | null) => void;
   setRuntimeEnv: (env: RuntimeEnvironmentInfo) => void;
   setSseState: (state: StreamConnectionState) => void;
@@ -181,12 +194,14 @@ export const useAppStore = create<AppState>((set, get) => {
     activeNav: "chat",
     lastLibraryTab: "import",
     activeKb: "",
+    kbOpening: null,
     selectedWikiPath: null,
     activeChatSessionId: null,
     chatNewSessionNonce: 0,
     chatFocusContext: null,
     chatDraftPrompt: "",
     preferredValidationMode: "lenient",
+    preferredAnswerStyle: "natural",
     connection: null,
     runtimeEnv: null,
     sseState: "idle",
@@ -259,10 +274,36 @@ export const useAppStore = create<AppState>((set, get) => {
     setActiveKb: (activeKb) =>
       set({
         activeKb,
+        kbOpening: null,
         selectedWikiPath: null,
         activeChatSessionId: null,
         chatFocusContext: null,
       }),
+
+    openKb: async (kb, path, identity) => {
+      const pending = get().kbOpening;
+      if (
+        pending?.kb === kb && pending.path === path && pending.status === "opening"
+        && pending.identity?.kb_id === identity?.kb_id
+        && pending.identity?.generation === identity?.generation
+      ) return;
+      const opening = { kb, path, identity, status: "opening" } as const;
+      set({ kbOpening: opening });
+      try {
+        const opened = await apiClient.openKb(kb, path, identity);
+        if (get().kbOpening !== opening) return;
+        get().setActiveKb(kb);
+        if (opened.upgraded_from != null) {
+          get().pushToast({ title: `知识库已升级至 v${opened.schema_version}`, tone: "success" });
+        }
+      } catch (error) {
+        if (get().kbOpening !== opening) return;
+        const message = error instanceof Error ? error.message : "无法连接到知识库。";
+        set({ kbOpening: { ...opening, status: "failed", message } });
+      }
+    },
+
+    dismissKbOpening: () => set({ kbOpening: null }),
 
     navigateToWikiPage: (pagePath) => {
       const normalized = pagePath.replace(/\.md$/i, "");
@@ -290,6 +331,8 @@ export const useAppStore = create<AppState>((set, get) => {
     setChatDraftPrompt: (chatDraftPrompt) => set({ chatDraftPrompt }),
 
     setPreferredValidationMode: (preferredValidationMode) => set({ preferredValidationMode }),
+
+    setPreferredAnswerStyle: (preferredAnswerStyle) => set({ preferredAnswerStyle }),
 
     setConnection: (connection) => set({ connection }),
 

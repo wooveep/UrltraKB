@@ -1,6 +1,11 @@
 """Constant-size final checks for one unit's import and publication outcome."""
 
+import json
+
 from .catalog_store import CatalogConflict
+from .compile_outcomes import read_outcome
+from .deferred_retry_intents import read_deferred_retry
+from .diagnostics_store import upsert_deferred_pages
 from .pending_store import PendingStore, PendingWork, _current, require_running_work
 
 
@@ -81,3 +86,47 @@ def finish_import_claim(connection, revision_id, publication_id):
     ).rowcount
     if updated != 1:
         raise CatalogConflict("The import dispatch is no longer running")
+    _publish_deferred_pages(connection, claim, read_outcome(connection, revision_id))
+
+
+def _publish_deferred_pages(connection, claim, outcome):
+    intent_id, _, _, _, _, unit_revision_id, _ = claim
+    source_id, unit_id = connection.execute(
+        "SELECT u.source_id, u.unit_id FROM ukb_import_units u "
+        "JOIN ukb_unit_revisions r ON r.unit_id = u.unit_id WHERE r.unit_revision_id = ?",
+        (unit_revision_id,),
+    ).fetchone()
+    retry = read_deferred_retry(connection, intent_id)
+    retried = set(outcome.retried_pages)
+    if retry is not None and (not retried or not retried <= set(retry.page_paths)):
+        raise CatalogConflict("The publication does not match the selected deferred pages")
+    if not retried:
+        if not outcome.quality_known and not outcome.deferred_pages:
+            return
+        connection.execute(
+            "UPDATE ukb_deferred_pages SET status = 'resolved', "
+            "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+            "WHERE source_id = ? AND unit_id = ? AND status = 'pending' "
+            "AND page_path NOT IN (SELECT value FROM json_each(?))",
+            (source_id, unit_id, json.dumps(outcome.deferred_pages)),
+        )
+        if outcome.deferred_pages:
+            upsert_deferred_pages(
+                connection,
+                source_id,
+                outcome.deferred_pages,
+                unit_id=unit_id,
+                unit_revision_id=unit_revision_id,
+            )
+        return
+    deferred = set(outcome.deferred_pages)
+    for path in retried:
+        status = "pending" if path in deferred else "resolved"
+        updated = connection.execute(
+            "UPDATE ukb_deferred_pages SET status = ?, attempts = attempts + ?, "
+            "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') "
+            "WHERE source_id = ? AND unit_revision_id = ? AND page_path = ? AND status = 'pending'",
+            (status, int(status == "pending"), source_id, unit_revision_id, path),
+        ).rowcount
+        if updated != 1:
+            raise CatalogConflict("A deferred page changed before publication")

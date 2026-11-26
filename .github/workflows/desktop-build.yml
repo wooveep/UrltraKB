@@ -107,32 +107,47 @@ jobs:
             # 3. Build React 19 frontend + Tauri v2 .deb / .AppImage
             pushd desktop-tauri
             pnpm install --frozen-lockfile
-            pnpm tauri build --target "${TAURI_TARGET}" --bundles deb,appimage
+            pnpm tauri build --target "${TAURI_TARGET}" --bundles deb
+            pnpm tauri bundle --target "${TAURI_TARGET}" --bundles appimage \
+              --config src-tauri/tauri.appimage.conf.json
             popd
 
-            # 4. Collect Sidecar installer + Tauri bundles into dist/
+            # 4. Record both the CLI/Sidecar installer and the desktop bundles.
             python3 scripts/make_packages.py bundle
-            mkdir -p "dist/${COMMIT_SHORT}/tauri-debian-${ARCH}"
-            cp -a desktop-tauri/src-tauri/target/"${TAURI_TARGET}"/release/bundle/deb/*.deb "dist/${COMMIT_SHORT}/tauri-debian-${ARCH}/" || true
-            cp -a desktop-tauri/src-tauri/target/"${TAURI_TARGET}"/release/bundle/appimage/*.AppImage "dist/${COMMIT_SHORT}/tauri-debian-${ARCH}/" || true
+            python3 scripts/prepare_release_assets.py stage \
+              --receipt "dist/${COMMIT_SHORT}"/UltraKB-*-debian-"${ARCH}"-build.json \
+              --bundles "desktop-tauri/src-tauri/target/${TAURI_TARGET}/release/bundle"
             rm -rf "${STAGE_RES}"
           '
-      - name: Smoke-test installed Debian package & Sidecar health on clean Debian 13.6
+      - name: Smoke-test Debian packages and the bundled Sidecar on clean Debian 13.6
         # Linux WebKitGTK GPU fallback note: launch with WEBKIT_DISABLE_DMABUF_RENDERER=1
         # on VMs, Wayland/X11 headless sessions, or older GPU drivers.
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           sudo mkdir -p build/installed-check
-          docker run --rm -v "$PWD/dist:/artifacts:ro" -v "$PWD/build/installed-check:/evidence" \
+          docker run --rm -e ARCH="$ARCH" -v "$PWD/dist:/artifacts:ro" -v "$PWD/build/installed-check:/evidence" \
             debian:13.6-slim@sha256:d7e12182ce18b85b93007c1dedf31f2d29e01ccf3182cc4017c709b6259bc132 \
             bash -euc '
               export WEBKIT_DISABLE_DMABUF_RENDERER=1
               apt-get update
-              apt-get install -y --no-install-recommends /artifacts/*/UltraKB-*.deb
+              apt-get install -y --no-install-recommends /artifacts/*/UltraKB-*-debian-"$ARCH".deb
               ultrakb --help
               /opt/ultrakb/UltraKBDaemon --help
               apt-get remove -y ultrakb
               test ! -e /opt/ultrakb/UltraKBDaemon
               test ! -e /usr/bin/ultrakb
+              dpkg-deb --extract /artifacts/*/UltraKB-*-debian-"$ARCH"-desktop.deb /tmp/ultrakb-desktop
+              SIDECAR=$(find /tmp/ultrakb-desktop -path "*/resources/sidecar/UltraKBDaemon")
+              test -x "$SIDECAR"
+              "$SIDECAR" --verify-sqlite
+              "$SIDECAR" --help
+              cp /artifacts/*/UltraKB-*-debian-"$ARCH"-desktop.AppImage /tmp/UltraKB.AppImage
+              chmod +x /tmp/UltraKB.AppImage
+              cd /tmp
+              ./UltraKB.AppImage --appimage-extract >/dev/null
+              ./squashfs-root/usr/libexec/ultrakb/sidecar/UltraKBDaemon --verify-sqlite
+              ./squashfs-root/usr/libexec/ultrakb/sidecar/UltraKBDaemon --help
             '
       - name: Upload Debian packages and source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -182,7 +197,15 @@ jobs:
           version: '0.11.13'
           enable-cache: false
       - name: Install pinned CPython
-        run: uv python install 3.12.13
+        id: python
+        env:
+          BUILD_DIRECTORY: ${{ matrix.build-dir }}
+        run: |
+          bootstrap=python3
+          if [[ "$RUNNER_OS" == "Windows" ]]; then bootstrap=python; fi
+          "$bootstrap" scripts/release_python.py --cache-dir "$BUILD_DIRECTORY" uv python install 3.12.13 --no-bin
+          PYTHON=$("$bootstrap" scripts/release_python.py --cache-dir "$BUILD_DIRECTORY" uv python find --no-project 3.12.13)
+          printf 'executable=%s\n' "$PYTHON" >> "$GITHUB_OUTPUT"
       - name: Install pinned Rust toolchain
         run: |
           rustup toolchain install 1.95.0 --profile minimal
@@ -196,15 +219,15 @@ jobs:
       - name: Freeze slim Sidecar onedir and inventory
         env:
           BUILD_DIRECTORY: ${{ matrix.build-dir }}
-        run: uv run --no-project --python 3.12.13 python scripts/make_packages.py desktop --build-dir "$BUILD_DIRECTORY"
-      - name: Stage Sidecar onedir and build Tauri v2 bundle
-        # Windows Evergreen WebView2 note: NSIS/MSI bundles embed the WebView2 Evergreen
-        # bootstrapper; portable Windows ZIP builds detect Evergreen WebView2 on startup
-        # and direct users to the offline Microsoft Edge WebView2 installer when absent.
+          RELEASE_PYTHON: ${{ steps.python.outputs.executable }}
+        run: |
+          "$RELEASE_PYTHON" scripts/make_packages.py desktop --build-dir "$BUILD_DIRECTORY"
+      - name: Build and stage Tauri v2 bundles with the frozen Sidecar
         env:
           BUILD_DIRECTORY: ${{ matrix.build-dir }}
           TARGET_NAME: ${{ matrix.target }}
           TAURI_TARGET: ${{ matrix.tauri_target }}
+          RELEASE_PYTHON: ${{ steps.python.outputs.executable }}
         run: |
           COMMIT_SHORT=$(git rev-parse HEAD | cut -c1-12)
           SIDECAR_SRC="${BUILD_DIRECTORY}/${COMMIT_SHORT}/${TARGET_NAME}/source/packaging/desktop/dist/UltraKBDaemon"
@@ -220,13 +243,14 @@ jobs:
             pnpm tauri build --target "${TAURI_TARGET}" --bundles app,dmg
           fi
           popd
-          mkdir -p "dist/${COMMIT_SHORT}/tauri-${TARGET_NAME}"
-          cp -a desktop-tauri/src-tauri/target/"${TAURI_TARGET}"/release/bundle/* "dist/${COMMIT_SHORT}/tauri-${TARGET_NAME}/" || true
+          "$RELEASE_PYTHON" scripts/make_packages.py bundle --build-dir "$BUILD_DIRECTORY"
+          TAURI_RELEASE="desktop-tauri/src-tauri/target/${TAURI_TARGET}/release"
+          "$RELEASE_PYTHON" scripts/prepare_release_assets.py stage \
+            --receipt "dist/${COMMIT_SHORT}"/UltraKB-*-"${TARGET_NAME}"-build.json \
+            --bundles "${TAURI_RELEASE}/bundle" \
+            --desktop-executable "${TAURI_RELEASE}/ultrakb-desktop.exe" \
+            --sidecar "$STAGE_RES"
           rm -rf "${STAGE_RES}"
-      - name: Package and verify Sidecar archive
-        env:
-          BUILD_DIRECTORY: ${{ matrix.build-dir }}
-        run: uv run --no-project --python 3.12.13 python scripts/make_packages.py bundle --build-dir "$BUILD_DIRECTORY"
       - name: Upload application and source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

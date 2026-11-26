@@ -86,6 +86,30 @@ def validate_runtime_config(config: dict[str, Any], *, allow_inherited: bool = F
         raise ValueError(
             "Configuration field 'document_summary_concurrency' must be between 1 and 12"
         )
+    answer_style = config.get("answer_style")
+    if answer_style is not None and answer_style not in ("natural", "concise", "audit"):
+        raise ValueError(
+            "Configuration field 'answer_style' must be 'natural', 'concise', or 'audit'"
+        )
+    answer_temp = config.get("answer_temperature")
+    if answer_temp is not None and (
+        type(answer_temp) not in (int, float)
+        or not math.isfinite(answer_temp)
+        or not 0.0 <= float(answer_temp) <= 2.0
+    ):
+        raise ValueError("Configuration field 'answer_temperature' must be between 0.0 and 2.0")
+    answer_effort = config.get("answer_reasoning_effort")
+    if answer_effort is not None and answer_effort not in (
+        "default",
+        "none",
+        "low",
+        "medium",
+        "high",
+    ):
+        raise ValueError(
+            "Configuration field 'answer_reasoning_effort' must be "
+            "'default', 'none', 'low', 'medium', or 'high'"
+        )
 
 
 def validate_model_policy(config: dict) -> dict:

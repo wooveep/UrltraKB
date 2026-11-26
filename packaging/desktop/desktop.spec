@@ -3,7 +3,6 @@
 #
 # Release 2.0.0 retired PySide6/shiboken6, the browser-free static rendering chain
 # (`ultrakb/rendering/assets`), and mandatory private LibreOffice bundling.
-import sqlite3
 import sys
 from pathlib import Path
 
@@ -18,8 +17,7 @@ from ultrakb.storage.database import require_sqlite
 
 verify_local_vendors(repo)
 
-# Verify the linked SQLite runtime meets the Release 2.0.0 WAL-reset safety bar
-# (libsqlite3 >= 3.51.3 or an explicitly verified backport with NO_CKPT_ON_CLOSE).
+# Desktop packages require SQLite 3.51.3 or newer with NO_CKPT_ON_CLOSE.
 sqlite_version = require_sqlite()
 sqlite_tuple = tuple(int(part) for part in sqlite_version.split("."))
 if sqlite_tuple < (3, 51, 3):
@@ -113,14 +111,6 @@ analysis = Analysis(
     excludes=excludes,
     noarchive=False,
 )
-
-# Fail fast if a compliant sqlite3 native library was not collected into the Sidecar.
-collected_binaries = [name.lower() for name, _, _ in analysis.binaries]
-if not any("sqlite3" in name for name in collected_binaries):
-    raise RuntimeError(
-        "Frozen Sidecar is missing native sqlite3 shared library; "
-        f"verified build sqlite3={sqlite3.sqlite_version}"
-    )
 
 # Guard against accidental Qt/PySide6 leakage into the frozen Sidecar bundle.
 leaked_qt = [

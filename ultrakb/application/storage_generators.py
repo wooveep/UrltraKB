@@ -192,6 +192,8 @@ async def generate_stored_artifact(scope, options, context, *, bundle=None, mode
         from .generation_scope import retain_generation_scope
 
         retain_generation_scope(scope, options, context)
+        # The same captured answer capacity budgets the generators' evidence readers.
+        context.executor.question_capacity = context.executor.request_measure("answer")
         captured = context.snapshot.values()["effective"]["model"]
         if model is not None and model != captured:
             raise ValueError("Generator model differs from the captured execution")

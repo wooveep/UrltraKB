@@ -98,6 +98,8 @@ export const CustomProviderCard: React.FC<CustomProviderCardProps> = ({
         model: targetModel,
         api_key: keyDraft.trim() || undefined,
         api_base: normalizedBaseUrl,
+        provider_id: normalizedRoute || "custom",
+        api_protocol: protocol,
       });
       const latencyMs = Math.max(1, Math.round(performance.now() - started));
       setProbeStatus({

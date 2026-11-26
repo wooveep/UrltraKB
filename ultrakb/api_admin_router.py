@@ -11,8 +11,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from ultrakb.api_helpers import require_bearer_token, resolve_kb
+from ultrakb.api_models import DocumentSourceResponse
 from ultrakb.api_views import resolve_api_scope
-from ultrakb.application.answer_citations import citation_targets, read_answer_reference
+from ultrakb.application.answer_citations import (
+    citation_targets,
+    read_answer_reference,
+    read_answer_reference_page,
+)
 from ultrakb.application.batch_removal import preview_batch_removal
 from ultrakb.application.document_actions import DocumentIdentity
 from ultrakb.application.kb_recovery import diagnose_kb, recover_kb
@@ -48,6 +53,12 @@ class CitationVerifyRequest(BaseModel):
     kb: str = Field(..., min_length=1)
     reference: dict[str, Any]
     historical_unknown: bool = False
+
+
+class CitationPageRequest(BaseModel):
+    kb: str = Field(..., min_length=1)
+    reference: dict[str, Any]
+    page: int = Field(ge=1)
 
 
 def _resolve_admin_kb_dir(kb: str | None, path: str | None) -> Path:
@@ -166,6 +177,20 @@ async def citations_verify_endpoint(request: CitationVerifyRequest) -> dict[str,
         "note": note,
         "assets": _serialize_reading_assets(assets),
     }
+
+
+@admin_router.post("/api/v1/admin/citations/page", response_model=DocumentSourceResponse)
+async def citation_page_endpoint(request: CitationPageRequest) -> DocumentSourceResponse:
+    kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
+    try:
+        page = await asyncio.to_thread(
+            read_answer_reference_page, kb_dir, request.reference, request.page
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return DocumentSourceResponse(**page)
 
 
 __all__ = ["admin_router"]

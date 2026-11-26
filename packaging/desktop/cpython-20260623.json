@@ -1,0 +1,58 @@
+{
+  "cpython-3.12.13-linux-x86_64-gnu": {
+    "name": "cpython",
+    "arch": { "family": "x86_64", "variant": null },
+    "os": "linux",
+    "libc": "gnu",
+    "major": 3,
+    "minor": 12,
+    "patch": 13,
+    "prerelease": "",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260623/cpython-3.12.13%2B20260623-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "10a452caac7041357805f0c19a60576df53f1ab06d1abfc9200f1f0157cb3bd1",
+    "variant": null,
+    "build": "20260623"
+  },
+  "cpython-3.12.13-linux-aarch64-gnu": {
+    "name": "cpython",
+    "arch": { "family": "aarch64", "variant": null },
+    "os": "linux",
+    "libc": "gnu",
+    "major": 3,
+    "minor": 12,
+    "patch": 13,
+    "prerelease": "",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260623/cpython-3.12.13%2B20260623-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "b85154b9c7ca9de3f85f2c9f032d503151db16ef198de86b885fc61890c075ed",
+    "variant": null,
+    "build": "20260623"
+  },
+  "cpython-3.12.13-windows-x86_64-none": {
+    "name": "cpython",
+    "arch": { "family": "x86_64", "variant": null },
+    "os": "windows",
+    "libc": "none",
+    "major": 3,
+    "minor": 12,
+    "patch": 13,
+    "prerelease": "",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260623/cpython-3.12.13%2B20260623-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+    "sha256": "de3e362376859b060fa8b856c434efa81fcf6d4ede3d6e177c7e2169670cac50",
+    "variant": null,
+    "build": "20260623"
+  },
+  "cpython-3.12.13-darwin-aarch64-none": {
+    "name": "cpython",
+    "arch": { "family": "aarch64", "variant": null },
+    "os": "darwin",
+    "libc": "none",
+    "major": 3,
+    "minor": 12,
+    "patch": 13,
+    "prerelease": "",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260623/cpython-3.12.13%2B20260623-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "41df7d3ae4757e84b97874f76d634268456aaa271740d33f968d826374998fb7",
+    "variant": null,
+    "build": "20260623"
+  }
+}

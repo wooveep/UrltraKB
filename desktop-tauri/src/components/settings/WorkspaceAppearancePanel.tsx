@@ -202,7 +202,7 @@ export const WorkspaceAppearancePanel: React.FC = () => {
                 <span>SQLite 无打开诊断与一键恢复</span>
               </div>
               <p className="mt-1.5 text-[0.8125rem] leading-normal text-[var(--text-muted)]">
-                检测网盘同步或异常断电导致的 -wal/-shm 缺失与修复标记，执行无损一致性恢复。
+                检查 SQLite 协调文件缺失和残留修复标记，查看恢复方式。
               </p>
             </div>
             <div>

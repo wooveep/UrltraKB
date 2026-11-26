@@ -31,6 +31,13 @@ def generator_knowledge(tmp_path):
     return root, identity
 
 
+def _ambiguous_rank_query(monkeypatch):
+    # The one-document fixture normally takes the local shortcut. Lower only the
+    # size threshold and use a question without lexical overlap to run the beam.
+    monkeypatch.setattr("ultrakb.context.knowledge.LOCAL_PREFILTER_DOC_LIMIT", 0)
+    return "How does fermentation work?"
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("concurrent", [False, True])
 async def test_skill_generation_reads_fixed_knowledge_and_retains_its_output_in_the_main_store(
@@ -188,7 +195,7 @@ async def test_skill_output_recovery_keeps_the_paid_generation_and_exact_accepta
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failed_request", ["agent", "rank"])
 async def test_model_failure_keeps_the_skill_file_already_delivered_by_its_tool(
-    tmp_path, failed_request
+    tmp_path, monkeypatch, failed_request
 ):
     from ultrakb.application.execution import ExecutionContext
 
@@ -215,6 +222,7 @@ async def test_model_failure_keeps_the_skill_file_already_delivered_by_its_tool(
         {"error": {"message": "Generation could not finish.", "type": "offline_error"}},
     ]
     if failed_request == "rank":
+        query = _ambiguous_rank_query(monkeypatch)
         responses.insert(
             1,
             {
@@ -224,7 +232,7 @@ async def test_model_failure_keeps_the_skill_file_already_delivered_by_its_tool(
                         "type": "function",
                         "function": {
                             "name": "search_knowledge",
-                            "arguments": '{"query":"recorded value"}',
+                            "arguments": json.dumps({"query": query}),
                         },
                     }
                 ]
@@ -245,6 +253,9 @@ async def test_model_failure_keeps_the_skill_file_already_delivered_by_its_tool(
         replay = await generate_artifact(root, options, scope=scope, context=context)
         assert replay.status == "failed" and replay.resources == result.resources
         assert len(service.requests) == len(responses)
+        assert any(
+            tool["function"]["name"] == "rank" for tool in service.requests[-1]["tools"]
+        ) == (failed_request == "rank")
 
 
 @pytest.mark.asyncio
@@ -312,6 +323,8 @@ async def test_known_artifact_acceptance_survives_a_persistent_database_read_fai
         (True, "rank"),
         (True, "reader-io"),
         (True, "rank-io"),
+        (True, "after-reader"),
+        ("local", "after-reader"),
     ],
 )
 async def test_interrupted_generation_reuses_its_selection_and_paid_tool_results(
@@ -326,13 +339,21 @@ async def test_interrupted_generation_reuses_its_selection_and_paid_tool_results
     scope, context = storage_scope(root, identity), ExecutionContext()
     options = GenerationOptions("skill", "explain-value", "Explain the recorded value.")
     skill = "---\nname: explain-value\ndescription: Explain the value.\n---\n# Value\n17\n"
-    kinds = []
+    if stop_at == "after-reader":
+        from ultrakb.config import load_config, save_config
+
+        config_path = root / ".ultrakb/config.yaml"
+        config = load_config(config_path)
+        config["model_policy"]["max_calls"] = 6
+        save_config(config_path, config)
+    ranks, searches = [], {}
+    query = _ambiguous_rank_query(monkeypatch) if search is True else "recorded value"
 
     def respond(request, index):
         definitions = [item["function"] for item in request.get("tools", [])]
         rank = next((item for item in definitions if item["name"] == "rank"), None)
         if rank:
-            kinds.append("rank")
+            ranks.append(request)
             aliases = rank["parameters"]["properties"]["ranked_ids"]["items"]["enum"]
             return {
                 "tool_calls": [
@@ -346,17 +367,20 @@ async def test_interrupted_generation_reuses_its_selection_and_paid_tool_results
                     }
                 ]
             }
-        kinds.append("agent")
         tools = [message for message in request["messages"] if message["role"] == "tool"]
-        if search and not tools:
+        for message in tools:
+            if message["tool_call_id"] in {"search-value", "search-again"}:
+                searches[message["tool_call_id"]] = json.loads(message["content"])
+        repeat = stop_at == "after-reader" and "search-again" not in searches
+        if search and (not tools or repeat):
             return {
                 "tool_calls": [
                     {
-                        "id": "search-value",
+                        "id": "search-again" if tools else "search-value",
                         "type": "function",
                         "function": {
                             "name": "search_knowledge",
-                            "arguments": '{"query":"recorded value"}',
+                            "arguments": json.dumps({"query": query}),
                         },
                     }
                 ]
@@ -380,7 +404,7 @@ async def test_interrupted_generation_reuses_its_selection_and_paid_tool_results
 
     def interrupted(self, key, *args, **kwargs):
         if (
-            (stop_at == "agent" and key == "maintenance-agent:1")
+            (stop_at in {"agent", "after-reader"} and key == "maintenance-agent:1")
             or (
                 stop_at.startswith("reader")
                 and key.startswith("maintenance-tool:")
@@ -421,6 +445,22 @@ async def test_interrupted_generation_reuses_its_selection_and_paid_tool_results
             resume_storage_execution_id=context.storage_execution.execution_id
         )
         result = await generate_artifact(root, options, scope=scope, context=resumed)
-        assert kinds.count("rank") == (1 if search else 0), kinds
-        assert len(service.requests) == (4 if search else before)
+        assert len(ranks) == (1 if search is True else 0)
+        sends = 3 + len(ranks) + (stop_at == "after-reader")
+        assert len(service.requests) == (sends if search else before)
         assert result.status == ("completed" if search else "conflict"), result
+        if search:
+            first_search = searches["search-value"]
+            assert first_search.get("status") == "completed", first_search
+            assert first_search["retrieval_mode"] == (
+                "condb_beam" if search is True else "local_prefilter"
+            )
+            assert first_search["hits"]
+        if stop_at == "after-reader":
+            replayed = searches["search-again"]
+            assert replayed["cache_hit"] is True
+            assert replayed["retrieval_mode"] == first_search["retrieval_mode"]
+            assert replayed["wiki_hits"] == first_search["wiki_hits"]
+            assert [hit["path"] for hit in replayed["hits"]] == [
+                hit["path"] for hit in first_search["hits"]
+            ]

@@ -26,6 +26,7 @@ from ultrakb.config_snapshot import read_snapshot
 from ultrakb.daemon import build_sidecar_app
 from ultrakb.runtime.event_bus import RuntimeEventBus
 from ultrakb.runtime.events import RUNTIME_EVENT_SCHEMA, RuntimeEventType
+from ultrakb.runtime.requests import RetrySource
 from ultrakb.runtime.tasks import TaskManager
 from ultrakb.storage.catalog_store import CatalogStore
 from ultrakb.storage.database import open_database
@@ -105,12 +106,19 @@ def test_release2_full_sidecar_diagnostics_retry_validation_parsers_and_sse(
 
     bus = RuntimeEventBus()
     tm = TaskManager(history_dir=tmp_path / "task-history", event_bus=bus)
-    submitted_requests: list[tuple[str, Any]] = []
+    submitted_requests = {}
+    submit = tm.submit
 
     def _fake_start(self: TaskManager, task: Any) -> None:
-        submitted_requests.append((task.view.id, task.requests))
+        pass
+
+    def _record_submit(kb_root, requests):
+        task_id = submit(kb_root, requests)
+        submitted_requests[task_id] = tuple(requests)
+        return task_id
 
     monkeypatch.setattr(TaskManager, "_start", _fake_start)
+    monkeypatch.setattr(tm, "submit", _record_submit)
     app = build_sidecar_app(task_manager=tm, event_bus=bus, api_token=token)
 
     try:
@@ -151,13 +159,21 @@ def test_release2_full_sidecar_diagnostics_retry_validation_parsers_and_sse(
             )
             assert auto_retry.status_code == 200, auto_retry.text
             auto_body = auto_retry.json()
-            assert auto_body["mode"] == "refresh_pages"
+            assert auto_body["mode"] == "retry_deferred_pages"
             assert auto_body["deferred_matched"] == 2
             assert set(auto_body["page_paths"]) == {
                 "concepts/kv-cache.md",
                 "entities/vaswani.md",
             }
             assert auto_body["task"]["id"] == auto_body["task_id"]
+            assert submitted_requests[auto_body["task_id"]] == (
+                RetrySource(
+                    source_id=source_id,
+                    source_revision_id=revision.revision_id,
+                    deferred_page_paths=tuple(auto_body["page_paths"]),
+                    deferred_unit_revisions=tuple((path, None) for path in auto_body["page_paths"]),
+                ),
+            )
 
             # 3b. POST /retry-pages with explicit single page_path targets only that page
             single_retry = client.post(
@@ -166,8 +182,17 @@ def test_release2_full_sidecar_diagnostics_retry_validation_parsers_and_sse(
                 json={"kb": "rel2-kb", "page_paths": ["concepts/kv-cache.md"]},
             )
             assert single_retry.status_code == 200, single_retry.text
-            assert single_retry.json()["mode"] == "refresh_pages"
-            assert single_retry.json()["page_paths"] == ["concepts/kv-cache.md"]
+            single_body = single_retry.json()
+            assert single_body["mode"] == "retry_deferred_pages"
+            assert single_body["page_paths"] == ["concepts/kv-cache.md"]
+            assert submitted_requests[single_body["task_id"]] == (
+                RetrySource(
+                    source_id=source_id,
+                    source_revision_id=revision.revision_id,
+                    deferred_page_paths=("concepts/kv-cache.md",),
+                    deferred_unit_revisions=(("concepts/kv-cache.md", None),),
+                ),
+            )
 
             # 3c. POST /retry-pages with full_source=True submits RetrySource
             full_retry = client.post(

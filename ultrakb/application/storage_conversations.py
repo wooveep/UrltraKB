@@ -26,7 +26,16 @@ from .stored_conversation_context import prepare_stored_conversation
 
 
 async def continue_stored_conversation(
-    scope, message, *, session_id, new_session_id, attempt_id, submission_order, context, focus
+    scope,
+    message,
+    *,
+    session_id,
+    new_session_id,
+    attempt_id,
+    submission_order,
+    context,
+    focus,
+    answer_style=None,
 ):
     identity = session_id or new_session_id or uuid4().hex
     result = None
@@ -44,6 +53,7 @@ async def continue_stored_conversation(
                 context,
                 bundle,
                 focus,
+                answer_style=answer_style,
             )
 
         asyncio.run(owned_turn())
@@ -136,7 +146,9 @@ def _committed_result(store, identity, attempt_id, message, execution_id, scope)
     values = dict(metadata["result"])
     from .stored_session_history import restored_answer_citations
 
-    values["citations"] = restored_answer_citations(scope, values.get("citations"))
+    values["citations"] = restored_answer_citations(
+        scope, values.get("citations"), retained["answer"]
+    )
     for key in (
         "resources",
         "changes",
@@ -154,7 +166,17 @@ def _committed_result(store, identity, attempt_id, message, execution_id, scope)
 
 
 async def _continue(
-    scope, message, identity, require_existing, attempt_id, submission_order, context, bundle, focus
+    scope,
+    message,
+    identity,
+    require_existing,
+    attempt_id,
+    submission_order,
+    context,
+    bundle,
+    focus,
+    *,
+    answer_style=None,
 ):
     assert scope.knowledge is not None
     store = SessionStore(scope.kb_dir, scope.knowledge.identity)
@@ -237,7 +259,12 @@ async def _continue(
                 executor.question_capacity = question_measure(context.snapshot)
                 executor.question_capacity.require_current(message)
                 agent = build_chat_agent(
-                    scope.kb_dir, config["model"], config["language"], bundle, scope=scope
+                    scope.kb_dir,
+                    config["model"],
+                    config["language"],
+                    bundle,
+                    scope=scope,
+                    answer_style=answer_style or config.get("answer_style"),
                 )
                 if focus:
                     from .focus import focus_instruction

@@ -9,6 +9,11 @@ from typing import Any, Literal
 
 from agents import Agent, Runner, function_tool
 
+from ultrakb.agent.answer_style import (
+    DEFAULT_ANSWER_STYLE,
+    QUERY_SCHEMA_MD,
+    format_answer_style_instructions,
+)
 from ultrakb.agent.query_evidence import evidence_answer, restrict_query_agent
 from ultrakb.agent.streaming import settled_stream
 from ultrakb.agent.tools import (
@@ -21,21 +26,19 @@ from ultrakb.application.query_views import QuerySelection, resolve_query_views
 from ultrakb.config import LlmCredentialBundle, resolve_model_settings
 from ultrakb.knowledge_scope import KnowledgeScope, resolve_scope
 from ultrakb.llm_runtime import default_parallel_tool_calls_for_model
-from ultrakb.schema import get_agents_md
 
 MAX_TURNS = 50
 
 _QUERY_INSTRUCTIONS_TEMPLATE = """\
-You are UltraKB, a knowledge-base Q&A agent. You answer questions by searching the wiki.
+You are UltraKB, a knowledgeable advisor answering user questions from their knowledge base.
 
 {schema_md}
 
-Use the bound knowledge-base reading workflow and its executable native source actions.
-Use summaries, concept and entity pages to locate the associated originals.
-Answer the requested parts with explanations, comparisons and calculations supported
-by the originals you actually read. State their objects, conditions and any assumptions
-used in derived estimates. Base recommendations on documented attributes and cite them.
-Read further for a necessary unanswered part; once those parts are addressed, finish.
+{style_guidance}
+
+Use the bound reading tools to locate and verify facts in the original documents before answering.
+Answer the user's question directly with clear explanations, comparisons, or practical guidance
+grounded in what you read. Once the question is well answered, finish concisely.
 """
 
 
@@ -46,11 +49,18 @@ def build_query_agent(
     bundle: "LlmCredentialBundle | None" = None,
     *,
     schema_md: str | None = None,
+    answer_style: str | None = None,
 ) -> Agent:
     """Build and return the Q&A agent."""
     if schema_md is None:
-        schema_md = get_agents_md(Path(wiki_root))
-    instructions = _QUERY_INSTRUCTIONS_TEMPLATE.format(schema_md=schema_md)
+        schema_md = QUERY_SCHEMA_MD
+    style_guidance = format_answer_style_instructions(
+        answer_style or DEFAULT_ANSWER_STYLE, language=language
+    )
+    instructions = _QUERY_INSTRUCTIONS_TEMPLATE.format(
+        schema_md=schema_md,
+        style_guidance=style_guidance,
+    )
     instructions += f"\n\nIMPORTANT: Answer in {language} language."
 
     @function_tool
@@ -312,6 +322,7 @@ def build_chat_agent(
     bundle: "LlmCredentialBundle | None" = None,
     *,
     scope: KnowledgeScope | None = None,
+    answer_style: str | None = None,
 ) -> Agent:
     """Build the chat agent: query agent + a write tool restricted to
     ``<kb>/wiki/explorations/**`` and ``<kb>/output/**`` + a ``ShellTool``
@@ -331,16 +342,14 @@ def build_chat_agent(
     scope = resolve_scope(kb_dir, scope)
     wiki_root = str(scope.wiki_dir)
     kb_root = str(kb_dir)
-    schema_options = {}
-    if scope.knowledge is not None:
-        from ultrakb.schema import AGENTS_MD
-
-        schema_options["schema_md"] = (
-            scope.knowledge.read("AGENTS.md").decode("utf-8")
-            if "AGENTS.md" in scope.reading_view.files
-            else AGENTS_MD
-        )
-    base = build_query_agent(wiki_root, model, language=language, bundle=bundle, **schema_options)
+    base = build_query_agent(
+        wiki_root,
+        model,
+        language=language,
+        bundle=bundle,
+        schema_md=QUERY_SCHEMA_MD,
+        answer_style=answer_style,
+    )
 
     @function_tool
     def write_file(path: str, content: str) -> str:
@@ -506,10 +515,13 @@ async def run_query(
 
     config = (await asyncio.to_thread(resolve_effective_config, kb_dir))[0]
     language: str = config.get("language", "en")
+    answer_style: str = config.get("answer_style", DEFAULT_ANSWER_STYLE)
 
     wiki_root = str(scope.wiki_dir)
 
-    agent = build_query_agent(wiki_root, model, language=language, bundle=bundle)
+    agent = build_query_agent(
+        wiki_root, model, language=language, bundle=bundle, answer_style=answer_style
+    )
     if not stream:
         agent = restrict_query_agent(agent, selection)
         result = await Runner.run(agent, question, max_turns=MAX_TURNS, run_config=run_config)

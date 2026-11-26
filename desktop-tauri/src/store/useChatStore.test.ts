@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../api/client";
+import { RUNTIME_EVENT_SCHEMA, type RuntimeEvent } from "../api/types";
 import { useAppStore } from "./useAppStore";
 import { chatThreadKey, useChatStore } from "./useChatStore";
 
@@ -11,8 +12,97 @@ describe("useChatStore parallel background streaming", () => {
       activeKb: "kb-alpha",
       activeNav: "chat",
       activeChatSessionId: null,
+      recentEvents: [],
       toasts: [],
     });
+  });
+
+  it("keeps a completed turn when an older history response arrives later", async () => {
+    let deliver!: () => void;
+    const sessionId = "sess-history-race";
+    const kb = "kb-alpha";
+    const old = { session_id: sessionId, title: "Session", turn_count: 1,
+      user_turns: ["old question"], assistant_texts: ["old answer"], version: "v1" };
+    vi.spyOn(apiClient, "loadChatSession").mockImplementationOnce(() =>
+      new Promise((resolve) => { deliver = () => resolve(old); }),
+    ).mockResolvedValue({ ...old, turn_count: 2,
+      user_turns: ["old question", "new question"], assistant_texts: ["old answer", "new answer"], version: "v2" });
+    const loading = useChatStore.getState().loadSession(kb, sessionId);
+    vi.spyOn(apiClient, "streamChat").mockImplementationOnce(async (_payload, handlers) => {
+      handlers.onStart?.(sessionId);
+      handlers.onFinal?.({ session_id: sessionId, answer: "new answer", turn_count: 2 });
+    });
+    await useChatStore.getState().sendMessage({kb, sessionId, prompt: "new question"});
+    deliver();
+    await loading;
+    const contents = useChatStore.getState().threadsByKey[chatThreadKey(kb, sessionId)].messages.map((m) => m.content);
+    expect(contents).toContain("new answer");
+  });
+
+  it("ignores a history response for a removed session", async () => {
+    let deliver!: () => void;
+    const kb = "kb-alpha";
+    const sessionId = "sess-removed";
+    vi.spyOn(apiClient, "loadChatSession").mockImplementationOnce(() => new Promise((resolve) => {
+      deliver = () => resolve({ session_id: sessionId, title: "Removed", turn_count: 0,
+        user_turns: [], assistant_texts: [], version: "v1" });
+    }));
+    const loading = useChatStore.getState().loadSession(kb, sessionId);
+    useChatStore.getState().removeSession(kb, sessionId);
+    deliver();
+    await loading;
+    expect(useChatStore.getState().threadsByKey[chatThreadKey(kb, sessionId)]).toBeUndefined();
+  });
+
+  it.each([false, true])("loads the queued answer by submission ID with early event %s", async (early) => {
+    const kb = "kb-alpha";
+    const sessionId = "queued-session";
+    const submissionId = "queued-submission";
+    const event: RuntimeEvent = {
+      schema: RUNTIME_EVENT_SCHEMA,
+      seq: 1,
+      ts: new Date().toISOString(),
+      type: "chat.final",
+      session_id: sessionId,
+      status: "completed",
+      payload: { submission_id: submissionId },
+    };
+    const deliver = (update: RuntimeEvent) => {
+      useAppStore.getState().applyRuntimeEvent(update);
+      useChatStore.getState().settleQueuedSubmission(update);
+    };
+    const loaded = {
+      session_id: sessionId,
+      title: "Queued",
+      turn_count: 1,
+      user_turns: ["next question"],
+      assistant_texts: ["Saved response"],
+      submission_ids: [submissionId],
+      version: "v1",
+    };
+    const load = vi.spyOn(apiClient, "loadChatSession").mockResolvedValue(loaded);
+    if (!early) load.mockResolvedValueOnce({ ...loaded, submission_ids: ["older-submission"] });
+    vi.spyOn(apiClient, "streamChat").mockImplementationOnce(async (_payload, handlers) => {
+      if (early) deliver(event);
+      handlers.onQueued?.("Waiting for the KB", sessionId, submissionId);
+    });
+    useAppStore.getState().setActiveNav("import");
+    await useChatStore.getState().sendMessage({ kb, prompt: "next question" });
+    const key = chatThreadKey(kb, sessionId);
+    const thread = () => useChatStore.getState().threadsByKey[key];
+    if (!early) {
+      expect(thread()?.queuedSubmission?.id).toBe(submissionId);
+      expect(thread()?.loadedFromServer).toBe(false);
+      expect(thread()?.unreadStatus).toBeNull();
+      expect(thread()?.messages[1].queuedNotice).toBe("Waiting for the KB");
+      deliver({ ...event, payload: { submission_id: "unrelated-submission" } });
+      expect(load).toHaveBeenCalledTimes(1);
+      deliver(event);
+    }
+    await vi.waitFor(() => expect(thread()?.messages[1].content).toBe("Saved response"));
+    expect(thread()?.queuedSubmission).toBeNull();
+    expect(thread()?.unreadStatus).toBe("completed");
+    expect(thread()?.messages[1].queuedNotice).toBeUndefined();
   });
 
   it("re-keys a new draft silently when user already navigated away before onStart arrives", async () => {

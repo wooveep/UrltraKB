@@ -281,6 +281,9 @@ def test_real_knowledge_retrieval_queries_the_bound_shared_tree(tmp_path, monkey
         )
 
     monkeypatch.setattr(litellm, "completion", rank_provider)
+    # Exercise beam ranking over the real shared tree by bypassing the small-library
+    # cutoff. A cross-language question also avoids the high-confidence lexical shortcut.
+    monkeypatch.setattr("ultrakb.context.knowledge.LOCAL_PREFILTER_DOC_LIMIT", 0)
     executor = CompletionExecutor(
         RoleBindings("openai/gpt-4o-mini", LlmCredentialBundle(api_key="fixture")),
         ModelCallPolicy(max_calls=10),
@@ -295,12 +298,13 @@ def test_real_knowledge_retrieval_queries_the_bound_shared_tree(tmp_path, monkey
     retrieval = KnowledgeRetrieval(
         resolve_query_views(root, scope=storage_scope(root, identity)), executor
     )
-    result = retrieval.search("What value applies to the cold line?")
+    result = retrieval.search("产线冷却时记录了什么数值？")
     assert result["status"] == "completed", result
+    assert result["retrieval_mode"] == "condb_beam"
     assert "17" in result["hits"][0]["content"]
     assert "only while the line is cold" in result["hits"][0]["content"]
     assert result["hits"][0]["source_revision_id"] == source.revision_id
-    assert calls
+    assert len(calls) == 1
     assert not (root / ".ultrakb/context/runtime.sqlite").exists()
 
 

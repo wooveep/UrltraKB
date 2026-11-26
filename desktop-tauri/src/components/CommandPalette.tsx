@@ -120,7 +120,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     activeKb,
     themeMode,
     setActiveNav,
-    setActiveKb,
+    openKb,
     setThemeMode,
     toggleSidebar,
     startNewChat,
@@ -181,10 +181,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         keywords: ["kb", "workspace", "知识库", kb.name, kb.path],
         active: activeKb === kb.name,
         icon: <Database className="h-4 w-4" aria-hidden="true" />,
-        onSelect: closeAnd(() => {
-          setActiveKb(kb.name);
-          pushToast({ title: `已切换知识库：${kb.name}`, tone: "info" });
-        }),
+        onSelect: closeAnd(() => void openKb(kb.name, kb.path, kb.storage_identity)),
       })),
       {
         id: "action:new-chat",
@@ -316,6 +313,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     activeKb,
     activeNav,
     kbs,
+    openKb,
     onOpenChange,
     onOpenCreateKb,
     onQuickImportFiles,
@@ -323,7 +321,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onSwitchValidationMode,
     pushToast,
     runtimeOs,
-    setActiveKb,
     setActiveNav,
     setQuickImportOpen,
     setTaskDrawerOpen,

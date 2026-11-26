@@ -71,6 +71,16 @@ def complete_read(executor, role, request):
     )
 
 
+def _rank_result_with_metadata(value: object) -> bool:
+    return (
+        isinstance(value, (list, tuple))
+        and len(value) == 3
+        and isinstance(value[0], list)
+        and isinstance(value[1], list)
+        and isinstance(value[2], str)
+    )
+
+
 def checkpoint_reader(tool, work, executor):
     invoke = tool.on_invoke_tool
 
@@ -105,9 +115,10 @@ def checkpoint_reader(tool, work, executor):
                 "returned": sorted(allocation.get("returned", ())),
                 "repairs": executor.request_cache.get("retrieval_repairs", 0),
                 "rank_cache": {
-                    key: value
-                    for key, value in executor.request_cache.items()
-                    if isinstance(value, list) and all(isinstance(item, dict) for item in value)
+                    key: list(value)
+                    for key, value in executor.request_cache.copy().items()
+                    if _rank_result_with_metadata(value)
+                    or (isinstance(value, list) and all(isinstance(item, dict) for item in value))
                 },
             }
             try:
@@ -124,7 +135,12 @@ def checkpoint_reader(tool, work, executor):
         executor.request_cache["retrieval_repairs"] = max(
             executor.request_cache.get("retrieval_repairs", 0), retained["repairs"]
         )
-        executor.request_cache.update(retained["rank_cache"])
+        # JSON round-trips a knowledge ranking tuple as a list. Keep the distinct
+        # plain list format used by older and conversation-ranking checkpoints.
+        executor.request_cache.update(
+            (key, tuple(value) if _rank_result_with_metadata(value) else value)
+            for key, value in retained["rank_cache"].items()
+        )
         return retained["output"]
 
     tool.on_invoke_tool = read

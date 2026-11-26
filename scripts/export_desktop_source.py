@@ -11,10 +11,21 @@ import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
 
-_TREES = {"ultrakb", "skills", "tests", "scripts", "packaging", "examples", "assets", "vendor"}
+_TREES = {
+    "ultrakb",
+    "desktop-tauri",
+    "skills",
+    "tests",
+    "scripts",
+    "packaging",
+    "examples",
+    "assets",
+    "vendor",
+}
 _FILES = {
     ".gitattributes",
     ".github/workflows/desktop-build.yml",
+    ".github/workflows/import-regressions.yml",
     ".gitignore",
     "AGENTS.md",
     "CONTEXT.md",
@@ -41,6 +52,11 @@ _FILES = {
     "docs/office-ingest.md",
 }
 _GENERATED = {
+    "desktop-tauri/node_modules",
+    "desktop-tauri/dist",
+    "desktop-tauri/src-tauri/gen",
+    "desktop-tauri/src-tauri/target",
+    "desktop-tauri/src-tauri/resources/sidecar",
     "ultrakb/office/assets/runtime",
     "ultrakb/office/launcher/target",
     "ultrakb/cfb_helper/assets/runtime",

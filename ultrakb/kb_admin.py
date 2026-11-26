@@ -65,14 +65,14 @@ def resolve_deletion_alias(name: str) -> Path:
 
         aliases = values.get("kb_aliases", {})
         alias = aliases.get(name) if isinstance(aliases, dict) else None
-        if isinstance(alias, str):
-            return validated(Path(alias))
         raw_root = os.environ.get("ULTRAKB_KB_ROOT") or values.get("kb_root")
         if not isinstance(raw_root, str) or not raw_root.strip():
-            raw_root = str(config.GLOBAL_CONFIG_DIR / "kbs")
+            raw_root = str(config.default_kb_root_dir())
         candidate = Path(raw_root).expanduser() / name
         if candidate.resolve() == target:
             return validated(candidate)
+        if isinstance(alias, str):
+            return validated(Path(alias))
         if has_pending_deletion(candidate):
             raise ValueError(
                 f"Unfinished deletion at {candidate}; the name now identifies another KB. "

@@ -713,6 +713,7 @@ def executor_from_snapshot(snapshot, cancelled: Callable[[], bool], *, recogniti
         credentials["api_key"] = environment.get(provider + "_API_KEY") or environment.get(
             "OPENAI_API_KEY"
         )
+    from ultrakb.agent.answer_style import merge_answer_role_generation
     from ultrakb.llm_bindings import RoleBindings
 
     bindings = RoleBindings(
@@ -722,7 +723,7 @@ def executor_from_snapshot(snapshot, cancelled: Callable[[], bool], *, recogniti
         conversation_model=config.get("conversation_model"),
         retrieval_model=config.get("retrieval_model"),
         model_table=values.get("model_table"),
-        generation=config.get("role_generation"),
+        generation=merge_answer_role_generation(config),
         vision_model=values.get("recognition_connections", {}).get("vision_model"),
         vision_bundle=LlmCredentialBundle(**values["recognition_connections"]["vision"])
         if values.get("recognition_connections", {}).get("vision")

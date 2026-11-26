@@ -284,10 +284,14 @@ def capture_connection(kb_dir: Path | None = None, *, create_identity: bool = Tr
                 for key, value in dotenv_values(global_env_path).items():
                     if value and not environment.get(key):
                         environment[key] = value
-            if bundle.api_key:
-                environment["LLM_API_KEY"] = bundle.api_key
-            if bundle.base_url:
-                environment["OPENAI_API_BASE"] = bundle.base_url
+            from ultrakb.config_snapshot import bind_model_environment
+
+            bind_model_environment(
+                environment,
+                effective["model"],
+                bundle,
+                replace_missing=origins["api_key"] == "global",
+            )
             return _from_values(
                 {
                     "effective": effective,
@@ -505,20 +509,46 @@ def _build_draft_connection(
     model: str | None = None,
     api_key: str | None = None,
     api_base: str | None = None,
+    provider_id: str | None = None,
+    api_protocol: str | None = None,
 ) -> Connection:
     """Build an ephemeral in-memory connection merging unsaved draft overrides."""
     base = capture_connection(kb_dir, create_identity=False)
     effective_model = model.strip() if model is not None else base.model
-    effective_key = (api_key.strip() or None) if api_key is not None else base.credentials.api_key
     effective_base = (
-        (api_base.strip() or None) if api_base is not None else base.credentials.base_url
+        (api_base.strip().rstrip("/") or None)
+        if api_base is not None
+        else base.credentials.base_url
     )
-    bundle = replace(base.credentials, api_key=effective_key, base_url=effective_base)
+    model_family = effective_model.partition("/")[0] if "/" in effective_model else "openai"
+    base_family = base.model.partition("/")[0] if "/" in base.model else "openai"
+    active_binding = (
+        provider_id is None
+        and (effective_base or "").rstrip("/") == (base.credentials.base_url or "").rstrip("/")
+        and model_family == base_family
+    )
+    effective_key = base.credentials.api_key if active_binding else None
+    if provider_id is not None and api_key is None:
+        from .provider_credentials import saved_provider_connection
+
+        saved_base, saved_protocol, saved_key = saved_provider_connection(provider_id)
+        if effective_base and effective_base == saved_base and api_protocol == saved_protocol:
+            effective_key = saved_key or None
+    if api_key is not None:
+        effective_key = api_key.strip() or None
+    bundle = replace(
+        base.credentials,
+        api_key=effective_key,
+        base_url=effective_base,
+        extra_headers=base.credentials.extra_headers if active_binding else {},
+    )
     sources = dict(base.sources)
     if model is not None:
         sources["model"] = "draft"
     if api_key is not None:
         sources["api_key"] = "draft" if effective_key else "unset"
+    elif not active_binding:
+        sources["api_key"] = "global" if effective_key else "unset"
     if api_base is not None:
         sources["openai_api_base"] = "draft" if effective_base else "unset"
     effective_cfg = dict(config.DEFAULT_CONFIG)
@@ -554,6 +584,8 @@ def verify_model_connection(
     model: str | None = None,
     api_key: str | None = None,
     api_base: str | None = None,
+    provider_id: str | None = None,
+    api_protocol: str | None = None,
 ) -> ConnectionState:
     """Capture once, test with bounded synthetic input, then compare current settings.
 
@@ -566,8 +598,15 @@ def verify_model_connection(
     """
     if not 0 < timeout <= 60:
         raise ValueError("Connection test timeout must be between 0 and 60 seconds")
-    if model is not None or api_key is not None or api_base is not None:
-        draft = _build_draft_connection(kb_dir, model=model, api_key=api_key, api_base=api_base)
+    if any(value is not None for value in (model, api_key, api_base, provider_id)):
+        draft = _build_draft_connection(
+            kb_dir,
+            model=model,
+            api_key=api_key,
+            api_base=api_base,
+            provider_id=provider_id,
+            api_protocol=api_protocol,
+        )
         if draft.missing:
             return ConnectionState("missing", draft.model, "；".join(draft.missing), draft.sources)
         from ultrakb.model_log_secrets import redact_model_logs

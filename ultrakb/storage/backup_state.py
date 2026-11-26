@@ -8,20 +8,39 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from ultrakb.configuration_lock import configuration_lock_path, require_prepared_configuration
 from ultrakb.locks import file_write_lock
+from ultrakb.skill import validate_skill_name
 
 from .database import DatabaseIdentity
 from .wiki_paths import validate_file_tree, wiki_path
 
 CONFIGURATION_PATHS = (".ultrakb/config.yaml", ".env")
+_LEGACY_TEMPLATE_DIR = "output/docx/templates"
+_LEGACY_TEMPLATE_FILES = ("template.docx", "meta.json")
 
 
 class BackupFile(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
-    path: Literal[".ultrakb/config.yaml", ".env"]
-    role: Literal["configuration"]
+    path: str
+    role: Literal["configuration", "legacy_docx_template"]
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     byte_count: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_path(self) -> "BackupFile":
+        if self.role == "configuration" and self.path in CONFIGURATION_PATHS:
+            return self
+        if self.role == "legacy_docx_template":
+            prefix = _LEGACY_TEMPLATE_DIR + "/"
+            slug, sep, name = self.path.removeprefix(prefix).partition("/")
+            if (
+                self.path.startswith(prefix)
+                and sep
+                and not validate_skill_name(slug)
+                and name in _LEGACY_TEMPLATE_FILES
+            ):
+                return self
+        raise ValueError("Backup file path is outside the allowlist for its role")
 
 
 class BackupWikiChange(BaseModel):
@@ -103,7 +122,7 @@ class BackupManifest(BaseModel):
 def configuration_coverage(files):
     if any(f.path == CONFIGURATION_PATHS[0] for f in files):
         return "complete"
-    return "partial" if files else "absent"
+    return "partial" if any(file.role == "configuration" for file in files) else "absent"
 
 
 def fingerprint(path: Path) -> tuple[str, int]:
@@ -140,6 +159,41 @@ def capture_configuration(root: Path, destination: Path, copy_verified):
                 BackupFile(path=relative, role="configuration", digest=digest, byte_count=size)
             )
     return tuple(files), configuration_coverage(files)
+
+
+def capture_legacy_docx_templates(db, destination: Path, copy_verified):
+    """Copy only pre-CAS template files, at the same snapshot as artifact heads."""
+    directory = state_path(db.root, _LEGACY_TEMPLATE_DIR)
+    if not directory.is_dir():
+        return ()
+    files = []
+    for template in sorted(directory.iterdir(), key=lambda path: path.name):
+        if validate_skill_name(template.name) or template.is_symlink() or not template.is_dir():
+            continue
+        word, meta = (
+            f"{_LEGACY_TEMPLATE_DIR}/{template.name}/{name}" for name in _LEGACY_TEMPLATE_FILES
+        )
+        if db.connection.execute(
+            "SELECT 1 FROM ukb_artifact_heads WHERE path IN (?, ?)", (word, meta)
+        ).fetchone():
+            continue
+        if not state_path(db.root, word).is_file():
+            continue
+        for relative in (word, meta):
+            source = state_path(db.root, relative)
+            if not source.is_file():
+                continue
+            digest, size = fingerprint(source)
+            copy_verified(source, destination / relative, digest)
+            files.append(
+                BackupFile(
+                    path=relative,
+                    role="legacy_docx_template",
+                    digest=digest,
+                    byte_count=size,
+                )
+            )
+    return tuple(files)
 
 
 def read_manifest(root: Path, identity: DatabaseIdentity) -> BackupManifest:
@@ -180,6 +234,6 @@ def pending_payload(root: Path, name: str) -> Path:
     return state_path(root, f".ultrakb/receipts/pending/{name}")
 
 
-def restore_configuration(backup: Path, destination: Path, manifest: BackupManifest, copy_verified):
+def restore_files(backup: Path, destination: Path, manifest: BackupManifest, copy_verified):
     for file in manifest.files:
         copy_verified(state_path(backup, file.path), destination / file.path, file.digest)

@@ -416,7 +416,8 @@ def restrict_query_agent(
         "If you already have a valid exact source location, read it directly. "
         "Use read_file(index.md) for the document/concept/entity index. "
         "Execute returned reading_action or continuation_action with exact arguments. "
-        "Only registered tools apply to this source collection. Cite the originals used."
+        "Only registered tools apply to this source collection. Cite sources naturally "
+        "(document title and page/section) without quoting raw internal file paths or JSON fields."
         + vision_note
         + ANSWER_SOURCE_RULES
         + "\n# End knowledge-base reading\n"

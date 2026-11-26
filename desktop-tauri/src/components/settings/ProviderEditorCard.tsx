@@ -121,6 +121,8 @@ export const ProviderEditorCard: React.FC<ProviderEditorCardProps> = ({
         model: targetModel || undefined,
         api_key: trimmedKey || undefined,
         api_base: trimmedBase || defaultBaseUrl || undefined,
+        provider_id: providerId,
+        api_protocol: protocol,
       });
       const latencyMs = Math.max(1, Math.round(performance.now() - started));
       setProbeStatus({

@@ -12,7 +12,136 @@ from ultrakb.validation_policy import DiagnosticItem, ValidationSeverity
 
 from .coordination import storage_stage
 from .database import DatabaseIdentity
+from .diagnostics_schema import DEFERRED_PAGE_KEY
 from .execution_store import now
+
+DEFERRED_REASON = "page_deferred"
+DEFERRED_MESSAGE = "衍生页生成失败，已延后等待补跑"
+_DEFERRED_ROWS = (
+    "SELECT source_id, page_path, unit_id, unit_revision_id, reason_code, "
+    "reason_message, status, attempts, created_at, updated_at, "
+    "(SELECT label FROM ukb_unit_revisions r "
+    " WHERE r.unit_revision_id = ukb_deferred_pages.unit_revision_id) "
+    "FROM ukb_deferred_pages "
+)
+_CURRENT_DEFERRED_TARGET = (
+    "(unit_revision_id IS NULL OR EXISTS ("
+    " SELECT 1 FROM ukb_import_units u"
+    " JOIN ukb_unit_revisions v ON v.unit_revision_id = u.target_revision_id"
+    " JOIN ukb_processing_versions p ON p.processing_id = v.processing_id"
+    " JOIN ukb_sources s ON s.source_id = u.source_id"
+    " WHERE u.unit_id = ukb_deferred_pages.unit_id"
+    " AND u.source_id = ukb_deferred_pages.source_id"
+    " AND v.unit_revision_id = ukb_deferred_pages.unit_revision_id"
+    " AND s.state = 'active' AND s.contribution_empty = 0 AND p.content_state = 'content'"
+    " AND p.source_revision_id = (SELECT revision_id FROM ukb_source_revisions"
+    " WHERE source_id = u.source_id AND state = 'ready' ORDER BY ordinal DESC LIMIT 1)"
+    " AND EXISTS (SELECT 1 FROM ukb_heads h JOIN ukb_publications q USING (publication_id)"
+    " JOIN ukb_revision_inputs i ON i.revision_id = q.revision_id"
+    " WHERE i.unit_revision_id = v.unit_revision_id)))"
+)
+
+
+def restore_colliding_deferred_pages(connection) -> None:
+    """Rebuild missing unit rows from compiler outcomes when upgrading a single-row ledger."""
+    from .compile_outcomes import CompileOutcome
+
+    rows = connection.execute(
+        "WITH active_units AS ("
+        " SELECT DISTINCT i.unit_revision_id FROM ukb_heads h "
+        " JOIN ukb_publications p USING (publication_id) "
+        " JOIN ukb_revision_inputs i USING (revision_id)"
+        ") "
+        "SELECT u.source_id, u.unit_id, r.unit_revision_id, c.published_at, w.outcome_json "
+        "FROM ukb_revision_import w JOIN active_units a USING (unit_revision_id) "
+        "JOIN ukb_publication_receipts c USING (revision_id) "
+        "JOIN ukb_publications p ON p.publication_id = c.publication_id "
+        "JOIN ukb_unit_revisions r ON r.unit_revision_id = w.unit_revision_id "
+        "JOIN ukb_import_units u ON u.unit_id = r.unit_id "
+        "JOIN ukb_sources s ON s.source_id = u.source_id "
+        "WHERE u.target_revision_id = r.unit_revision_id AND s.state = 'active' "
+        "AND s.contribution_empty = 0 AND EXISTS ("
+        " SELECT 1 FROM ukb_deferred_pages d WHERE d.source_id = u.source_id"
+        ") ORDER BY p.rowid"
+    )
+    pending: dict[tuple[str, str, str], dict[str, str]] = {}
+    for source_id, unit_id, revision_id, published_at, raw in rows:
+        pages = pending.setdefault((source_id, unit_id, revision_id), {})
+        outcome = CompileOutcome.model_validate_json(raw)
+        if outcome.retried_pages:
+            for path in outcome.retried_pages:
+                if path in outcome.deferred_pages:
+                    pages[path] = published_at
+                else:
+                    pages.pop(path, None)
+        elif outcome.quality_known or outcome.deferred_pages:
+            pages.clear()
+            pages.update((path, published_at) for path in outcome.deferred_pages)
+    connection.executemany(
+        "INSERT INTO ukb_deferred_pages (source_id, page_path, unit_id, unit_revision_id, "
+        "reason_code, reason_message, created_at, updated_at) "
+        "SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS ("
+        " SELECT 1 FROM ukb_deferred_pages WHERE source_id = ? AND page_path = ? "
+        " AND unit_id IS NOT NULL AND unit_id != ?"
+        f") ON CONFLICT({DEFERRED_PAGE_KEY}) DO NOTHING",
+        (
+            (
+                source_id,
+                path,
+                unit_id,
+                revision_id,
+                DEFERRED_REASON,
+                DEFERRED_MESSAGE,
+                timestamp,
+                timestamp,
+                source_id,
+                path,
+                unit_id,
+            )
+            for (source_id, unit_id, revision_id), pages in pending.items()
+            for path, timestamp in pages.items()
+        ),
+    )
+
+
+def upsert_deferred_pages(
+    connection,
+    source_id: str,
+    pages: Sequence[str],
+    *,
+    unit_id: str | None,
+    unit_revision_id: str | None,
+    reason_code: str = DEFERRED_REASON,
+    reason_message: str = DEFERRED_MESSAGE,
+) -> None:
+    if any(not isinstance(path, str) or not path.strip() for path in pages):
+        raise ValueError("page_path must be a non-empty string")
+    timestamp = now()
+    connection.executemany(
+        "INSERT INTO ukb_deferred_pages ("
+        "source_id, page_path, unit_id, unit_revision_id, reason_code, reason_message, "
+        "status, attempts, created_at, updated_at"
+        ") VALUES (?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?) "
+        f"ON CONFLICT({DEFERRED_PAGE_KEY}) DO UPDATE SET "
+        "unit_revision_id = COALESCE(excluded.unit_revision_id, "
+        "ukb_deferred_pages.unit_revision_id), "
+        "reason_code = excluded.reason_code, reason_message = excluded.reason_message, "
+        "status = 'pending', attempts = ukb_deferred_pages.attempts + 1, "
+        "updated_at = excluded.updated_at",
+        (
+            (
+                source_id,
+                path,
+                unit_id,
+                unit_revision_id,
+                reason_code,
+                reason_message,
+                timestamp,
+                timestamp,
+            )
+            for path in dict.fromkeys(pages)
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -55,6 +184,7 @@ class DeferredPageRecord:
     updated_at: str
     unit_id: str | None = None
     unit_revision_id: str | None = None
+    unit_label: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -62,6 +192,7 @@ class DeferredPageRecord:
             "page_path": self.page_path,
             "unit_id": self.unit_id,
             "unit_revision_id": self.unit_revision_id,
+            "unit_label": self.unit_label,
             "reason_code": self.reason_code,
             "reason_message": self.reason_message,
             "status": self.status,
@@ -123,6 +254,7 @@ def _row_to_deferred(row: tuple[Any, ...]) -> DeferredPageRecord:
         attempts,
         created_at,
         updated_at,
+        unit_label,
     ) = row
     return DeferredPageRecord(
         source_id=source_id,
@@ -135,6 +267,7 @@ def _row_to_deferred(row: tuple[Any, ...]) -> DeferredPageRecord:
         attempts=attempts,
         created_at=created_at,
         updated_at=updated_at,
+        unit_label=unit_label,
     )
 
 
@@ -276,8 +409,8 @@ class DiagnosticsStore:
         source_id: str,
         page_path: str,
         *,
-        reason_code: str = "page_deferred",
-        reason_message: str = "衍生页生成失败，已延后等待补跑",
+        reason_code: str = DEFERRED_REASON,
+        reason_message: str = DEFERRED_MESSAGE,
         unit_id: str | None = None,
         unit_revision_id: str | None = None,
     ) -> DeferredPageRecord:
@@ -295,50 +428,29 @@ class DiagnosticsStore:
         source_id: str,
         pages: Sequence[str],
         *,
-        reason_code: str = "page_deferred",
-        reason_message: str = "衍生页生成失败，已延后等待补跑",
+        reason_code: str = DEFERRED_REASON,
+        reason_message: str = DEFERRED_MESSAGE,
         unit_id: str | None = None,
         unit_revision_id: str | None = None,
     ) -> tuple[DeferredPageRecord, ...]:
         if not pages:
             return ()
-        timestamp = now()
         unique_pages = tuple(dict.fromkeys(pages))
         records: list[DeferredPageRecord] = []
         with storage_stage(self.root, self.identity) as db, db.transaction() as connection:
+            upsert_deferred_pages(
+                connection,
+                source_id,
+                unique_pages,
+                unit_id=unit_id,
+                unit_revision_id=unit_revision_id,
+                reason_code=reason_code,
+                reason_message=reason_message,
+            )
             for page_path in unique_pages:
-                if not isinstance(page_path, str) or not page_path.strip():
-                    raise ValueError("page_path must be a non-empty string")
-                connection.execute(
-                    "INSERT INTO ukb_deferred_pages ("
-                    "source_id, page_path, unit_id, unit_revision_id, reason_code, reason_message, "
-                    "status, attempts, created_at, updated_at"
-                    ") VALUES (?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?) "
-                    "ON CONFLICT(source_id, page_path) DO UPDATE SET "
-                    "unit_id = COALESCE(excluded.unit_id, ukb_deferred_pages.unit_id), "
-                    "unit_revision_id = COALESCE(excluded.unit_revision_id, "
-                    "ukb_deferred_pages.unit_revision_id), "
-                    "reason_code = excluded.reason_code, "
-                    "reason_message = excluded.reason_message, "
-                    "status = 'pending', "
-                    "attempts = ukb_deferred_pages.attempts + 1, "
-                    "updated_at = excluded.updated_at",
-                    (
-                        source_id,
-                        page_path,
-                        unit_id,
-                        unit_revision_id,
-                        reason_code,
-                        reason_message,
-                        timestamp,
-                        timestamp,
-                    ),
-                )
                 row = connection.execute(
-                    "SELECT source_id, page_path, unit_id, unit_revision_id, reason_code, "
-                    "reason_message, status, attempts, created_at, updated_at "
-                    "FROM ukb_deferred_pages WHERE source_id = ? AND page_path = ?",
-                    (source_id, page_path),
+                    _DEFERRED_ROWS + "WHERE source_id = ? AND page_path = ? AND unit_id IS ?",
+                    (source_id, page_path, unit_id),
                 ).fetchone()
                 if row is not None:
                     records.append(_row_to_deferred(row))
@@ -349,6 +461,7 @@ class DiagnosticsStore:
         source_id: str | None = None,
         *,
         status: str | None = "pending",
+        current_only: bool = False,
     ) -> tuple[DeferredPageRecord, ...]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -360,13 +473,10 @@ class DiagnosticsStore:
                 raise ValueError(f"invalid deferred page status: {status!r}")
             clauses.append("status = ?")
             params.append(status)
+        if current_only:
+            clauses.append(_CURRENT_DEFERRED_TARGET)
         where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
-        sql = (
-            "SELECT source_id, page_path, unit_id, unit_revision_id, reason_code, "
-            "reason_message, status, attempts, created_at, updated_at "
-            f"FROM ukb_deferred_pages {where}"
-            "ORDER BY source_id, page_path"
-        )
+        sql = _DEFERRED_ROWS + where + "ORDER BY source_id, page_path, unit_id"
         with storage_stage(self.root, self.identity, read_only=True) as db:
             rows = db.connection.execute(sql, params).fetchall()
         return tuple(_row_to_deferred(row) for row in rows)
@@ -418,7 +528,7 @@ class DiagnosticsStore:
 
     def source_summary(self, source_id: str) -> dict[str, Any]:
         diagnostics = self.list_diagnostics(source_id)
-        deferred = self.list_deferred_pages(source_id, status=None)
+        deferred = self.list_deferred_pages(source_id, status=None, current_only=True)
         counts = {
             ValidationSeverity.HARD_ERROR.value: 0,
             ValidationSeverity.AUTO_REPAIRED.value: 0,

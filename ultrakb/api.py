@@ -126,7 +126,8 @@ def create_app(
         if current_tm is not None and current_tm.has_work(kb_dir):
             if not current_tm.has_only_concurrent_import_work(kb_dir):
                 return True
-        return False
+        outbox = managed_outbox[0]
+        return outbox is not None and outbox.has_pending(kb_dir)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -166,9 +167,11 @@ def create_app(
     _configure_cors(app)
     app.include_router(graph_router)
     from ultrakb.api_artifacts_router import artifacts_router
+    from ultrakb.api_docx_router import docx_router
 
     app.include_router(output_router)
     app.include_router(artifacts_router)
+    app.include_router(docx_router)
     app.include_router(config_router)
     app.include_router(kbs_router)
     app.include_router(pages_router)
@@ -283,6 +286,7 @@ def create_app(
             created=bool(result["created"]),
             env_written=EnvWritten(**result["env_written"]),
             message=str(result["message"]),
+            upgraded_from=result.get("upgraded_from"),
         )
 
     @app.api_route(

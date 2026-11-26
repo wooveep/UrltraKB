@@ -1926,6 +1926,8 @@ async def _compile_concepts(
     compact_doc_msg: dict | None = None,
     force_partition_planning: bool = False,
     compile_profile: str = DEFAULT_COMPILE_PROFILE,
+    retry_paths: tuple[str, ...] = (),
+    retained_plan=None,
 ) -> None:
     """Shared Steps 2-4: concepts plan → generate/update → index.
 
@@ -1989,52 +1991,68 @@ async def _compile_concepts(
         )
         return send_plan(messages)
 
-    try:
-        if force_partition_planning:
-            report_compile_issue("compile_planning_partition_preflight")
-        plan_messages = fit_planning_messages(
-            plan_messages, plan_capacity, compact_document_message=compact_doc_msg
-        )
-        plan = request_compile_plan(
-            request_plan,
-            _parse_json,
-            validate_updates=lambda plan: source_windows.validate_updates(
-                plan, long=doc_type == "pageindex"
+    if retry_paths and retained_plan is None:
+        plan_messages[-1] = {
+            **plan_messages[-1],
+            "content": plan_messages[-1]["content"]
+            + (
+                "\nPlan only these deferred pages, using these exact file slugs: "
+                + ", ".join(retry_paths)
             ),
-            existing={
-                kind: {path.stem for path in (wiki_dir / kind).glob("*.md")}
-                for kind in ("concepts", "entities")
-            },
-            entity_types=valid_types,
-            sanitize=_sanitize_concept_name,
-            checkpoints=checkpoints,
-            request_digest=digest([plan_messages, source_windows.original_identity()]),
-        )
-    except ContextCapacityError:
-        from ultrakb.agent.compile_plan import CompilePlanError
-        from ultrakb.agent.partition_planning import partitioned_plan
-
-        report_compile_issue("compile_planning_partitioned")
+        }
+    if retained_plan is None:
         try:
-            plan = partitioned_plan(
-                system=system_msg,
-                windows=source_windows,
-                fits=plan_capacity,
-                send=send_plan,
-                entity_types=entity_types,
+            if force_partition_planning:
+                report_compile_issue("compile_planning_partition_preflight")
+            plan_messages = fit_planning_messages(
+                plan_messages, plan_capacity, compact_document_message=compact_doc_msg
+            )
+            plan = request_compile_plan(
+                request_plan,
+                _parse_json,
+                validate_updates=lambda plan: source_windows.validate_updates(
+                    plan, long=doc_type == "pageindex"
+                ),
+                existing={
+                    kind: {path.stem for path in (wiki_dir / kind).glob("*.md")}
+                    for kind in ("concepts", "entities")
+                },
+                entity_types=valid_types,
                 sanitize=_sanitize_concept_name,
                 checkpoints=checkpoints,
-                wiki_dir=wiki_dir,
+                request_digest=digest([plan_messages, source_windows.original_identity()]),
             )
-        except CompilePlanError as error:
-            report_compile_issue(error.code, "concepts", "entities")
-            raise
         except ContextCapacityError:
-            report_compile_issue("compile_planning_capacity_exceeded", "concepts", "entities")
-            raise
+            from ultrakb.agent.compile_plan import CompilePlanError
+            from ultrakb.agent.partition_planning import partitioned_plan
+
+            report_compile_issue("compile_planning_partitioned")
+            try:
+                plan = partitioned_plan(
+                    system=system_msg,
+                    windows=source_windows,
+                    fits=plan_capacity,
+                    send=send_plan,
+                    entity_types=entity_types,
+                    sanitize=_sanitize_concept_name,
+                    checkpoints=checkpoints,
+                    wiki_dir=wiki_dir,
+                )
+            except CompilePlanError as error:
+                report_compile_issue(error.code, "concepts", "entities")
+                raise
+            except ContextCapacityError:
+                report_compile_issue("compile_planning_capacity_exceeded", "concepts", "entities")
+                raise
+    else:
+        plan = retained_plan
     from ultrakb.execution_budget import admit_compile_plan
 
-    if compile_profile == "fast":
+    if retry_paths:
+        from ultrakb.agent.deferred_compilation import select_deferred_actions
+
+        plan = select_deferred_actions(plan, wiki_dir, retry_paths, _sanitize_concept_name)
+    elif compile_profile == "fast":
         _apply_fast_compile_profile(plan)
 
     create_items, update_items, related_items = (
@@ -2313,6 +2331,15 @@ async def _compile_concepts(
         rewrite_summary=rewrite_summary,
         original_path=source_windows.original_path if doc_type != "short" else None,
     )
+
+    from ultrakb.compilation_report import active_compile_report
+
+    report = active_compile_report()
+    if checkpoints and not retry_paths and report and report.deferred_pages:
+        from dataclasses import asdict
+
+        resolved = asdict(plan)
+        checkpoints.save("resolved-plan", digest(resolved), resolved)
 
 
 def short_document_messages(

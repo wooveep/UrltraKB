@@ -17,6 +17,25 @@ def initialize_sdk_environment() -> None:
     import_module("pageindex")
 
 
+def bind_model_environment(
+    environment: dict[str, str],
+    model: str,
+    bundle: config.LlmCredentialBundle,
+    *,
+    replace_missing: bool,
+) -> None:
+    provider = model.split("/", 1)[0].upper() if "/" in model else "OPENAI"
+    for key in {f"{provider}_API_KEY", "OPENAI_API_KEY", "LLM_API_KEY"}:
+        if bundle.api_key:
+            environment[key] = bundle.api_key
+        elif replace_missing:
+            environment.pop(key, None)
+    if bundle.base_url:
+        environment["OPENAI_API_BASE"] = bundle.base_url
+    elif replace_missing:
+        environment.pop("OPENAI_API_BASE", None)
+
+
 def read_snapshot(
     kb_dir: Path, *, bundle: config.LlmCredentialBundle | None = None, **wait_options
 ) -> ConfigSnapshot:
@@ -62,19 +81,12 @@ def read_snapshot(
             recognition = capture_connections(kb_dir, effective, selected_bundle)
             if read_versions() != before:
                 continue
-            if selected_bundle.api_key or bundle is not None:
-                provider = str(effective["model"]).split("/")[0].upper()
-                if "/" not in str(effective["model"]):
-                    provider = "OPENAI"
-                for key in {f"{provider}_API_KEY", "OPENAI_API_KEY"}:
-                    if selected_bundle.api_key:
-                        environment[key] = selected_bundle.api_key
-                    else:
-                        environment.pop(key, None)
-                if selected_bundle.api_key:
-                    environment["LLM_API_KEY"] = selected_bundle.api_key
-            if selected_bundle.base_url:
-                environment["OPENAI_API_BASE"] = selected_bundle.base_url
+            bind_model_environment(
+                environment,
+                effective["model"],
+                selected_bundle,
+                replace_missing=bundle is not None or credential_sources["api_key"] == "global",
+            )
             from litellm.litellm_core_utils.get_model_cost_map import get_model_cost_map_source_info
 
             model_table = get_model_cost_map_source_info()

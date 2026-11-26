@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 from ultrakb import config as _config_module
 from ultrakb.application.settings import _has_line_separator, _merge_patch_env
 
+from .provider_credentials import saved_provider_connection
+
 ApiProtocol = Literal[
     "openai-completions",
     "openai-responses",
@@ -443,8 +445,6 @@ def list_model_providers(kb_dir: Path | None = None) -> dict[str, Any]:
             builtin = BUILTIN_BY_ID.get(pid)
             env_key = derive_provider_env_key(pid)
             provider_secret = env_map.get(env_key)
-            if not provider_secret and active_provider == pid:
-                provider_secret = env_map.get("LLM_API_KEY")
             raw_models_val = raw.get("models")
             raw_models: list[Any] = raw_models_val if isinstance(raw_models_val, list) else []
             models_list = [m for m in raw_models if isinstance(m, dict) and m.get("id")]
@@ -596,10 +596,7 @@ def upsert_model_provider(
                     base_url=resolved_base,
                 )
             env_updates["OPENAI_API_BASE"] = resolved_base or None
-            if effective_secret:
-                env_updates["LLM_API_KEY"] = effective_secret
-            elif clear_api_key:
-                env_updates["LLM_API_KEY"] = None
+            env_updates["LLM_API_KEY"] = effective_secret
 
         if env_updates:
             _merge_patch_env(env_path, env_updates)
@@ -679,9 +676,10 @@ def activate_model_provider(
 
         env_map = _read_global_env_map()
         secret = env_map.get(env_key)
-        env_updates: dict[str, str | None] = {"OPENAI_API_BASE": base_url or None}
-        if secret:
-            env_updates["LLM_API_KEY"] = secret
+        env_updates: dict[str, str | None] = {
+            "OPENAI_API_BASE": base_url or None,
+            "LLM_API_KEY": secret,
+        }
         _merge_patch_env(env_path, env_updates)
         _config_module._atomic_yaml_dump(_config_module.GLOBAL_CONFIG_PATH, gc)
 
@@ -699,19 +697,13 @@ def discover_provider_models(
     """Query a provider's live model-listing endpoint using unsaved draft or saved credentials."""
     import httpx
 
-    env_map = _read_global_env_map()
     resolved_base = (base_url or "").strip().rstrip("/")
     resolved_key = (api_key or "").strip()
     if provider_id:
-        pid = provider_id.strip().lower()
-        if not resolved_key:
-            resolved_key = (
-                env_map.get(derive_provider_env_key(pid)) or env_map.get("LLM_API_KEY") or ""
-            ).strip()
-        if not resolved_base:
-            builtin = BUILTIN_BY_ID.get(pid)
-            if builtin is not None:
-                resolved_base = builtin.default_base_url.rstrip("/")
+        saved_base, saved_protocol, saved_key = saved_provider_connection(provider_id)
+        resolved_base = resolved_base or saved_base
+        if api_key is None and resolved_base == saved_base and api_protocol == saved_protocol:
+            resolved_key = saved_key
 
     if not resolved_base:
         raise ValueError("请先填写 API 地址，再获取可用模型。")
@@ -738,9 +730,9 @@ def discover_provider_models(
             headers["Authorization"] = f"Bearer {resolved_key}"
 
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
             resp = client.get(url, headers=headers, params=params)
-            if resp.status_code >= 400:
+            if resp.status_code >= 300:
                 raise ValueError(f"获取模型列表失败 (HTTP {resp.status_code})：{resp.text[:160]}")
             data = resp.json()
     except httpx.HTTPError as exc:

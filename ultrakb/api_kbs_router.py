@@ -1,24 +1,44 @@
-"""Knowledge-base lifecycle endpoints beyond config (POST /api/v1/kb/delete).
-
-An APIRouter (sibling of api_config_router.py / api_graph.py / api_pages_router.py)
-so api.py stays under the per-file line gate (tests/test_file_size.py). delete_kb
-does its own filesystem removal (under the KB ingest lock) + global-registry
-unregister, so this endpoint needs no create_app closure and extracts cleanly.
-"""
+"""Open or delete a local knowledge base through its shared lifecycle operations."""
 
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from ultrakb.api_helpers import _is_kb_dir, require_bearer_token
-from ultrakb.api_models import KbDeleteRequest, KbDeleteResponse
+from ultrakb.api_helpers import _is_kb_dir, require_bearer_token, resolve_kb
+from ultrakb.api_models import KbDeleteRequest, KbDeleteResponse, KbOpenRequest, KbOpenResponse
+from ultrakb.application.knowledge_bases import open_workspace
 from ultrakb.config import registered_kbs
 from ultrakb.kb_admin import delete_kb, resolve_deletion_alias
+from ultrakb.mutation import RecoveryRequired
+from ultrakb.storage.database import SCHEMA_VERSION, StorageFormatError
 
 kbs_router = APIRouter()
+
+
+@kbs_router.post("/api/v1/kb/open", response_model=KbOpenResponse)
+async def open_kb_endpoint(
+    request: KbOpenRequest,
+    _: None = Depends(require_bearer_token),
+) -> KbOpenResponse:
+    kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
+    if request.expected_path is not None and Path(request.expected_path) != kb_dir:
+        raise HTTPException(status_code=409, detail="知识库位置已变化，请重新选择后打开。")
+    try:
+        upgraded_from = await run_in_threadpool(
+            open_workspace,
+            kb_dir,
+            expected=request.expected_storage_identity,
+            require_identity="expected_storage_identity" in request.model_fields_set,
+        )
+    except (StorageFormatError, OSError, RecoveryRequired) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return KbOpenResponse(kb=request.kb, schema_version=SCHEMA_VERSION, upgraded_from=upgraded_from)
 
 
 @kbs_router.post("/api/v1/kb/delete", response_model=KbDeleteResponse)

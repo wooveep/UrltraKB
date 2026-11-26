@@ -126,6 +126,7 @@ async def ask_question(
     save: bool = False,
     context: ExecutionContext | None = None,
     scope: KnowledgeScope | None = None,
+    answer_style: str | None = None,
 ) -> AnswerResult:
     query_scope = scope
     scope = resolve_scope(kb_dir, scope)
@@ -157,16 +158,12 @@ async def ask_question(
 
                 selection = resolve_query_views(root, question, scope=query_scope)
                 model = config["model"]
-                schema_options = {}
-                from ultrakb.schema import AGENTS_MD
-
-                schema_options["schema_md"] = (
-                    scope.knowledge.read("AGENTS.md").decode("utf-8")
-                    if "AGENTS.md" in scope.reading_view.files
-                    else AGENTS_MD
-                )
                 agent = build_query_agent(
-                    str(scope.wiki_dir), model, config["language"], bundle, **schema_options
+                    str(scope.wiki_dir),
+                    model,
+                    config["language"],
+                    bundle,
+                    answer_style=answer_style or config.get("answer_style"),
                 )
                 from ultrakb.model_tokenizer import ContextCapacityError, question_measure
 
@@ -289,6 +286,7 @@ async def continue_conversation(
     context: ExecutionContext | None = None,
     scope: KnowledgeScope | None = None,
     focus: tuple = (),
+    answer_style: str | None = None,
 ) -> AnswerResult:
     scope = resolve_scope(kb_dir, scope)
     assert scope.knowledge is not None
@@ -305,6 +303,7 @@ async def continue_conversation(
         submission_order=submission_order,
         context=context,
         focus=focus,
+        answer_style=answer_style,
     )
 
 
@@ -325,6 +324,7 @@ class ConversationView:
     start_ordinal: int = 0
     older_before: int | None = None
     next_pending: str | None = None
+    submission_ids: tuple[str, ...] = ()
 
     @property
     def timeline_answers(self):

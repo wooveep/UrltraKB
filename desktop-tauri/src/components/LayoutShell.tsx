@@ -58,7 +58,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
     activeNav,
     setActiveNav,
     activeKb,
-    setActiveKb,
+    kbOpening,
+    openKb,
     startNewChat,
     setPreferredValidationMode,
     connection,
@@ -322,7 +323,10 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         activeNav={activeNav}
         kbs={kbs}
         activeKb={activeKb}
-        onSelectKb={setActiveKb}
+        onSelectKb={(kb) => {
+          const entry = kbs.find((item) => item.name === kb);
+          void openKb(kb, entry?.path, entry?.storage_identity);
+        }}
         onOpenCreateKb={() => openNewKbModal()}
         onOpenNativeDir={() => void handleOpenNativeDir()}
         onOpenDiagnose={() => setKbRepairOpen(true)}
@@ -418,7 +422,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
       />
 
       <WorkspaceDialogs
-        activeKb={activeKb}
+        activeKb={kbOpening?.status === "failed" ? kbOpening.kb : activeKb}
+        failedOpenPath={kbOpening?.status === "failed" ? kbOpening.path : undefined}
         kbRoot={kbRoot}
         newKbOpen={newKbModalOpen}
         onNewKbOpenChange={setNewKbModalOpen}

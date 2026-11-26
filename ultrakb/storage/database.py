@@ -24,7 +24,7 @@ from ultrakb.storage.schema import SCHEMA
 
 FORMAT = "ultrakb.context-kb"
 FORMAT_VERSION = 2
-SCHEMA_VERSION = 41
+SCHEMA_VERSION = 42
 WRITER_VERSION = 2
 CAPABILITIES = frozenset(
     {
@@ -33,6 +33,9 @@ CAPABILITIES = frozenset(
         "condb-tree-scope-v2",
         "pdf-recognition-v1",
         "ingest-diagnostics-v1",
+        "deferred-retry-intents-v1",
+        "unit-deferred-pages-v1",
+        "artifact-epoch-groups-v1",
     }
 )
 BUSY_TIMEOUT_MS = 10_000
@@ -110,22 +113,22 @@ def _validate(connection: sqlite3.Connection, expected=None, *, allow_predecesso
             raise ValueError("Missing format identity")
         name, version, schema, writer, encoded, kb_id, generation = row
         capabilities = json.loads(encoded)
-        predecessor = allow_predecessor and (
-            (schema == 39 and writer == 1) or (schema == 40 and writer == 2)
-        )
+        if not isinstance(capabilities, list) or any(
+            not isinstance(item, str) for item in capabilities
+        ):
+            raise ValueError("Unsupported capabilities")
+        capability_set = frozenset(capabilities)
+        predecessor = schema != SCHEMA_VERSION or capability_set != CAPABILITIES
         if (
             name != FORMAT
             or type(version) is not int
             or version != FORMAT_VERSION
             or type(schema) is not int
-            or (schema != SCHEMA_VERSION and not predecessor)
+            or (predecessor and not allow_predecessor)
             or type(writer) is not int
             or not 1 <= writer <= WRITER_VERSION
-            or not isinstance(capabilities, list)
-            or any(not isinstance(item, str) for item in capabilities)
-            or not set(capabilities) <= CAPABILITIES
-            or not predecessor
-            and (writer != WRITER_VERSION or set(capabilities) != CAPABILITIES)
+            or not capability_set <= CAPABILITIES
+            or (not predecessor and writer != WRITER_VERSION)
             or not isinstance(kb_id, str)
             or not kb_id
             or not isinstance(generation, str)
@@ -133,12 +136,15 @@ def _validate(connection: sqlite3.Connection, expected=None, *, allow_predecesso
         ):
             raise ValueError("Unsupported format, schema, writer or capabilities")
         if predecessor:
-            from .upgrade import PREDECESSOR_SCHEMAS, schema_digest
+            from .upgrade import predecessor_schema, schema_digest
 
-            expected_writer, expected_caps, expected_digest = PREDECESSOR_SCHEMAS[schema]
+            spec = predecessor_schema(schema, capability_set)
+            if spec is None:
+                raise ValueError("Unsupported predecessor version")
+            expected_writer, expected_caps, expected_digest = spec
             if (
                 writer != expected_writer
-                or set(capabilities) != expected_caps
+                or capability_set != expected_caps
                 or schema_digest(connection) != expected_digest
             ):
                 raise ValueError("Unsupported predecessor shape")
@@ -225,13 +231,15 @@ def _create_database(root: Path, *, generation: str | None) -> DatabaseIdentity:
     return identity
 
 
-def _activate_database(root: Path, identity: DatabaseIdentity) -> None:
+def _activate_database(
+    root: Path, identity: DatabaseIdentity, *, allow_predecessor: bool = False
+) -> None:
     """Explicitly finalize only a newly created or validated private restore."""
     path = database_path(root)
     connection = sqlite3.connect(f"{path.as_uri()}?mode=rw", uri=True, isolation_level=None)
     try:
         _preserve_wal(connection)
-        _validate(connection, identity)
+        _validate(connection, identity, allow_predecessor=allow_predecessor)
         connection.execute("PRAGMA synchronous = FULL")
         if connection.execute("PRAGMA journal_mode = WAL").fetchone()[0] != "wal":
             raise StorageFormatError("The new active database could not enter WAL mode")
@@ -262,6 +270,20 @@ class Database:
         self.read_only: bool = read_only
         self.storage_lease: _Lease | None = None
         self.storage_owner: tuple | None = None
+
+    @property
+    def schema_version(self) -> int:
+        (version,) = self.connection.execute(
+            "SELECT schema_version FROM ukb_meta WHERE singleton = 1"
+        ).fetchone()
+        return int(version)
+
+    @property
+    def needs_upgrade(self) -> bool:
+        schema, capabilities = self.connection.execute(
+            "SELECT schema_version, required_capabilities FROM ukb_meta WHERE singleton = 1"
+        ).fetchone()
+        return schema != SCHEMA_VERSION or set(json.loads(capabilities)) != CAPABILITIES
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:

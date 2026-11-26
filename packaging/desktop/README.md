@@ -2,36 +2,37 @@
 
 ## Four-platform GitHub releases
 
-The `Desktop packages` workflow was ported from `dev-1.1.0` to `dev-1.2.0`.
-It builds the current branch's application and four local SDKs from committed
-sources and the existing dependency locks.
+The `Desktop packages` workflow builds the UltraKB 2.0.0 Tauri desktop and
+its bundled Python Sidecar from committed sources and pinned dependencies.
+The CPython 3.12.13 builds and SHA256 hashes are pinned in
+[`cpython-20260623.json`](cpython-20260623.json). The freezer verifies the SQLite
+version and WAL configuration inside the resulting Sidecar.
 
 | Output | Native build environment | Installation |
 | --- | --- | --- |
-| `UltraKB-VERSION-debian-amd64.deb` | Debian 13, x86_64 | `sudo apt install ./FILE.deb` |
-| `UltraKB-VERSION-debian-arm64.deb` | Debian 13, ARM64 | `sudo apt install ./FILE.deb` |
-| `UltraKB-VERSION-windows-x64.zip` | Windows x86_64 | Extract; run `UltraKB.exe` |
-| `UltraKB-VERSION-macos-arm64.zip` | macOS ARM64 | Extract; move `UltraKB.app` to Applications |
+| `UltraKB-VERSION-debian-amd64-desktop.deb` or `-desktop.AppImage` | Debian 13, x86_64 | Install the `.deb` with `apt`, or mark the AppImage executable and launch it |
+| `UltraKB-VERSION-debian-arm64-desktop.deb` or `-desktop.AppImage` | Debian 13, ARM64 | Install the `.deb` with `apt`, or mark the AppImage executable and launch it |
+| `UltraKB-VERSION-windows-x64-desktop-setup.exe`, `-desktop.msi` or `-desktop-portable.zip` | Windows x86_64 | Run an installer, or extract the portable ZIP and run `Launch UltraKB.cmd` |
+| `UltraKB-VERSION-macos-arm64-desktop.dmg` or `-desktop-app.zip` | macOS ARM64 | Open or extract the bundle and move `UltraKB.app` to Applications |
 
-Debian packages require glibc 2.41 or newer and install under `/opt/ultrakb`,
-with desktop integration and `ultrakb`, `ultrakb-cli`, `ultrakb-api` launchers.
-The macOS app requires Apple Silicon and macOS 14 or newer. It is ad-hoc signed,
-without Apple notarization; first launch may need approval in Privacy & Security.
+Debian packages require glibc 2.41 or newer. Windows requires the Evergreen
+WebView2 Runtime. The portable launcher checks for it and shows the official
+standalone installer link if it is missing. The macOS app targets Apple Silicon.
+Separate CLI and Sidecar `.deb` or `.zip` files use the same platform names
+without `-desktop` in the filenames.
 
-Windows x64, Debian amd64 and macOS arm64 bundle the complete pinned LibreOffice runtime for
-DOC/DOCX/PPT/PPTX conversion, including its private Python/UNO and licenses. The
-build verifies the official runtime and source archives against the existing
-Office lock. Linux requires x86-64-v2 for this converter. Debian arm64 retains
-PDF/text/workbook import and reports Office conversion as unavailable. Linux and Windows also build
-the locked CFB helper for embedded compound documents; macOS has no CFB helper.
+The base bundle uses the built-in lightweight document parser. DOC/DOCX/PPT/PPTX
+conversion can use a compatible local LibreOffice installation or a configured
+parser provider. Linux and Windows builds include the locked CFB helper for
+embedded compound documents.
 See [Office runtime details](../../docs/office-ingest.md).
 
-Pushes to `main`, `dev-1.2.0`, and `v*` tags trigger builds. Manual builds can
+Pushes to `main`, `release/2.0.0`, and `v*` tags trigger builds. Manual builds can
 select one platform or all four:
 
 ```sh
-gh workflow run desktop-build.yml --repo wooveep/UrltraKB --ref dev-1.2.0
-gh workflow run desktop-build.yml --repo wooveep/UrltraKB --ref dev-1.2.0 -f target=macos-arm64
+gh workflow run desktop-build.yml --repo wooveep/UrltraKB --ref release/2.0.0
+gh workflow run desktop-build.yml --repo wooveep/UrltraKB --ref release/2.0.0 -f target=macos-arm64
 make desktop
 make bundle
 make package  # Application wheel/sdist plus all four local SDK wheels
@@ -47,16 +48,16 @@ All stages export `COMMIT=HEAD` by default; commit changes before building.
 `BUILD_DIR` and `DIST_DIR` override `build/packages` and `dist`. Windows users
 can run `python scripts/make_packages.py desktop` and `bundle` without Make.
 
-Each installer is extracted and its CLI and native acceptance runner are
-executed before upload. Debian also installs, verifies and uninstalls in a clean
-container. Linux and macOS CI use Qt's `offscreen` platform; interactive desktop
-integration still needs testing on the destination machine.
+CI extracts and smoke-tests the standalone CLI and Sidecar package for each
+platform. The Debian jobs also install and uninstall it in a clean container and
+run the Sidecar from the extracted Tauri installer.
 
 Branch builds are development artifacts retained in Actions for 14 days. An
-exact stable tag such as `v1.2.0` sets the package version to `1.2.0`. After all
-four builds pass, the release job validates every version, source commit and
-SHA256. It uploads four installers, four matching `-source.zip` archives, four
-`-build.json` inventories and `SHA256SUMS.txt`, then publishes the draft Release.
+exact stable tag such as `v2.0.0` sets the Sidecar and release version to `2.0.0`.
+After all four builds pass, the release job verifies each receipt's version,
+commit and SHA256 hashes. It uploads the nine desktop assets, four CLI/Sidecar
+packages, four matching source archives, four build receipts and
+`SHA256SUMS.txt`, then publishes the draft release.
 Failed or incomplete builds cannot pass this publication check. The comprehensive
 third-party material audit below remains a separate process.
 
@@ -106,7 +107,7 @@ the commit and its exact release tag or development version. In the exported dir
 API and development extras explicitly:
 
 ```sh
-uv sync --frozen --python 3.12.13 --extra desktop --extra api --extra dev
+python3 scripts/release_python.py uv sync --frozen --python 3.12.13 --extra desktop --extra api --extra dev
 uv pip install --python .venv/bin/python -r packaging/desktop/build-requirements.txt
 .venv/bin/python scripts/build_desktop.py
 ```
@@ -138,59 +139,27 @@ and bundled private LibreOffice). The resulting `dist/UltraKBDaemon` directory c
 - `UltraKBCLI`: existing Click commands.
 - `UltraKBAPI`: independent REST service.
 
-Keep the program directory together. Data and settings use the existing
-user-selected KB directories and configured user profile, not this directory.
-The acceptance runner requires a **new** output directory and isolates its
-generated KBs/settings there. It leaves evidence for inspection:
-
-Linux builds share byte-identical entry points with hard links, retaining all
-four launch names without four copies of the embedded Python payload. Use an
-archive/copy tool that preserves hard links (`tar`, `cp -a`, or `rsync -H`);
-an ordinary file copy remains functional but uses more disk space. Runtime
-packaging preserves this sharing. The build excludes LiteLLM's proxy admin web
-assets and MathJax's duplicate development/module trees. Dynamic MathJax bundles,
-the complete NewCM font package, native renderers, document converters, model
-clients, fonts and original license files remain included.
+Keep the program directory together. Data and settings live in the configured
+user profile and user-selected KB directories. Linux shares the embedded Python
+payload between the three byte-identical entry points using hard links. `cp -a`
+preserves these links when staging the Sidecar for Tauri.
 
 ```sh
-packaging/desktop/dist/UltraKB/UltraKBVerify --output /tmp/native-check
-packaging/desktop/dist/UltraKB/UltraKBVerify --output /tmp/native-corpus \
-  --corpus tests/fixtures/native-render-corpus.json
-.venv/bin/python scripts/verify_desktop_model.py \
-  --program packaging/desktop/dist/UltraKB/UltraKBVerify \
-  --output /tmp/native-model --inputs /path/to/document-fixtures
+packaging/desktop/dist/UltraKBDaemon/UltraKBDaemon --verify-sqlite
+packaging/desktop/dist/UltraKBDaemon/UltraKBDaemon --help
+packaging/desktop/dist/UltraKBDaemon/UltraKBCLI --help
 ```
 
-The model runner hosts a controlled local HTTP fixture. It exercises actual
-SDK serialization, child processes, document compilation and persisted turns;
-it does not establish live model quality or a real provider connection.
-Corpus checks establish technical output/error handling; visual inspection
-of labels, relationships, baselines and clipping remains a separate check.
-
-The lifecycle runner exercises actual Qt event loops and spawned workers. It
-checks waiting-batch completion, stopping before execution, and shutdown during
-a pending KB deletion. Each restart is a separate process using the previous
-run's KB and history. Use a new output directory for every command:
-
-```sh
-packaging/desktop/dist/UltraKB/UltraKBVerify --output /tmp/exit-wait --lifecycle wait
-packaging/desktop/dist/UltraKB/UltraKBVerify --output /tmp/exit-stop --lifecycle stop
-packaging/desktop/dist/UltraKB/UltraKBVerify --output /tmp/exit-delete --lifecycle delete
-packaging/desktop/dist/UltraKB/UltraKBVerify --output /tmp/restarted \
-  --lifecycle restart --lifecycle-state /tmp/exit-wait
-```
-
-These checks trigger actual tray menu actions programmatically and record tray
-availability. They do not substitute for an OS tray click, stopping an in-flight
-model unit, replacing a program directory, or checking all descendant processes
-from an external observer. The `shutdown.png` and `lifecycle.json` files record
-the tested case and its scope; a restart checks KB/history retention, not the
-previous run's global settings.
+The [desktop workflow](../../.github/workflows/desktop-build.yml) stages this
+directory in `desktop-tauri/src-tauri/resources/sidecar` and builds the Tauri
+installers. Linux bundles the AppImage in a second step with
+`tauri.appimage.conf.json`. This puts the Sidecar in `usr/libexec/ultrakb/sidecar`
+and keeps its private libraries outside `linuxdeploy`'s dependency scan.
 
 ## Delivery names and contents
 
-The public program directory and executable names always use **UltraKB**:
-`UltraKB`, `UltraKBCLI`, `UltraKBAPI`, `UltraKBVerify` (with `.exe` on Windows).
+The frozen runtime entry points are `UltraKBDaemon`, `UltraKBCLI` and `UltraKBAPI`,
+with `.exe` on Windows.
 Python imports and installed CLI commands use `ultrakb`. User configuration is in
 `~/.config/ultrakb/`, and KB state is in `.ultrakb/`. See the
 [name-switch guidance](../../README.md#名称切换与旧数据) before opening older data.
@@ -202,7 +171,7 @@ archive and one runtime archive per platform with the committed packaging tool:
 .venv/bin/python scripts/package_desktop.py materials --source . \
   --materials /path/to/complete-distribution --output /path/to/delivery
 .venv/bin/python scripts/package_desktop.py runtime --source . \
-  --program packaging/desktop/dist/UltraKB --inventory /path/to/inventory.json \
+  --program packaging/desktop/dist/UltraKBDaemon --inventory /path/to/inventory.json \
   --materials /path/to/complete-distribution \
   --source-archive /path/to/delivery/UltraKB-VERSION-materials.zip \
   --output /path/to/delivery

@@ -113,7 +113,7 @@ def _root_child_names() -> set[str]:
     root = _cfg().kb_root_dir()
     if not root.is_dir():
         return set()
-    return {child.name for child in root.iterdir() if (child / ".ultrakb").exists()}
+    return {child.name for child in root.iterdir() if _is_kb_dir(child)}
 
 
 def resolve_init_kb_dir(kb_name: str, path: str | None = None) -> Path:
@@ -159,15 +159,15 @@ def resolve_kb_alias(name: str) -> Path:
     """Resolve a portable KB name to its path, using the unified name→path map."""
     cfg = _cfg()
     alias = validate_kb_name(name)
+    root_candidate = (cfg.kb_root_dir() / alias).resolve()
+    if _is_kb_dir(root_candidate):
+        return root_candidate
     gc = cfg.load_global_config()
     aliases = gc.get("kb_aliases", {})
     if isinstance(aliases, dict):
         raw = aliases.get(alias)
         if isinstance(raw, str):
             return Path(raw).expanduser().resolve()
-    root_candidate = (cfg.kb_root_dir() / alias).resolve()
-    if (root_candidate / ".ultrakb").exists():
-        return root_candidate
     for reg_name, reg_path in cfg.registered_kbs():
         if reg_name == alias:
             return reg_path

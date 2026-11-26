@@ -26,7 +26,7 @@ humans steer, agents execute. Optimize changes for agent legibility.
 - `runtime/` — Qt-free `TaskManager`, `RuntimeEventBus`, `ChatOutbox`, `PendingDispatcher`, `task_status`, `task_actions`, and directory watch registry.
 - `parsing/` — Pluggable `DocumentParser` Provider architecture (built-in lightweight `pymupdf`/`markitdown` + optional MinerU, Docling Serve, VLM-OCR, local LibreOffice).
 - `validation_policy.py` — Three-tier lenient/strict validation policy and structured `DiagnosticItem` contracts.
-- `storage/` — SQLite v2 (schema v41, `libsqlite3 >= 3.51.3`) + CAS Blob store, diagnostics & deferred pages.
+- `storage/` — SQLite v2 (`libsqlite3 >= 3.51.3`) + CAS Blob store, diagnostics & durable deferred-page retries.
 - `config.py` — config loading/validation (LiteLLM passthrough, env).
 - `converter.py` — document → markdown conversion (markitdown).
 - `url_ingest.py` — fetch & ingest URLs (trafilatura).

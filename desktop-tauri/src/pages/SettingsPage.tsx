@@ -6,6 +6,8 @@ import { providersApi } from "../api/providersApi";
 import type { ProviderUpsertPayload } from "../api/providerTypes";
 import { pickFile, saveFile } from "../api/tauriBridge";
 import type {
+  AnswerReasoningEffort,
+  AnswerStyle,
   CompileProfile,
   IndexReasoningEffort,
   OcrConfigValues,
@@ -14,6 +16,7 @@ import type {
   VisionConfigValues,
   VisionTestResponse,
 } from "../api/types";
+import { AnswerStyleSettingsCard } from "../components/settings/AnswerStyleSettingsCard";
 import { ModelSettingsPanel } from "../components/settings/ModelSettingsPanel";
 import {
   DEFAULT_PARSERS,
@@ -51,7 +54,8 @@ const DEFAULT_VISION_CONFIG: VisionConfigValues = {
 };
 
 export const SettingsPage: React.FC = () => {
-  const { activeKb, setPreferredValidationMode, pushToast } = useAppStore();
+  const { activeKb, setPreferredValidationMode, setPreferredAnswerStyle, pushToast } =
+    useAppStore();
   const queryClient = useQueryClient();
   const [section, setSection] = useState<SettingsSection>("model");
   const [scope, setScope] = useState<"global" | "kb">(activeKb ? "kb" : "global");
@@ -71,6 +75,10 @@ export const SettingsPage: React.FC = () => {
   const [indexModel, setIndexModel] = useState("");
   const [indexReasoningEffort, setIndexReasoningEffort] =
     useState<IndexReasoningEffort>("default");
+  const [answerStyle, setAnswerStyle] = useState<AnswerStyle>("natural");
+  const [answerTemperature, setAnswerTemperature] = useState<number | null>(null);
+  const [answerReasoningEffort, setAnswerReasoningEffort] =
+    useState<AnswerReasoningEffort>("default");
 
   // OCR & Vision recognition settings
   const [ocrConfig, setOcrConfig] = useState<OcrConfigValues>(DEFAULT_OCR_CONFIG);
@@ -144,6 +152,20 @@ export const SettingsPage: React.FC = () => {
     setIndexReasoningEffort(
       cfg.index_reasoning_effort === "low" || cfg.index_reasoning_effort === "none"
         ? cfg.index_reasoning_effort
+        : "default",
+    );
+    setAnswerStyle(
+      cfg.answer_style === "concise" || cfg.answer_style === "audit" ? cfg.answer_style : "natural",
+    );
+    setAnswerTemperature(
+      typeof cfg.answer_temperature === "number" ? cfg.answer_temperature : null,
+    );
+    setAnswerReasoningEffort(
+      cfg.answer_reasoning_effort === "none" ||
+        cfg.answer_reasoning_effort === "low" ||
+        cfg.answer_reasoning_effort === "medium" ||
+        cfg.answer_reasoning_effort === "high"
+        ? cfg.answer_reasoning_effort
         : "default",
     );
 
@@ -315,6 +337,10 @@ export const SettingsPage: React.FC = () => {
         index_model: indexModel.trim() ? indexModel.trim() : null,
         index_reasoning_effort:
           indexReasoningEffort === "default" ? null : indexReasoningEffort,
+        answer_style: answerStyle,
+        answer_temperature: answerTemperature,
+        answer_reasoning_effort:
+          answerReasoningEffort === "default" ? null : answerReasoningEffort,
         model_policy: { concurrency: preset.concurrency },
       };
       if (scope === "kb" && activeKb) {
@@ -323,6 +349,7 @@ export const SettingsPage: React.FC = () => {
         await apiClient.patchGlobalConfig({ config: perfPatch });
       }
       setPreferredValidationMode(validationMode);
+      setPreferredAnswerStyle(answerStyle);
       pushToast({ title: "配置已保存并立即生效", tone: "success" });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["validation-policy"] }),
@@ -567,7 +594,7 @@ export const SettingsPage: React.FC = () => {
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: "model", label: "模型", desc: "提供商 / 自定义 API / 模型目录", icon: Cpu },
-    { id: "validation", label: "导入与容错", desc: "智能容错 vs 严格审计", icon: ShieldCheck },
+    { id: "validation", label: "导入与容错", desc: "容错策略 / 问答风格 / 性能并发", icon: ShieldCheck },
     { id: "parsers", label: "文档解析器", desc: "本地解析 / 飞桨 OCR / 视觉理解", icon: FileStack },
     { id: "appearance", label: "知识库与外观", desc: "主题 / 存储修复 / 快捷键", icon: Palette },
   ];
@@ -666,6 +693,15 @@ export const SettingsPage: React.FC = () => {
 
             {section === "validation" && (
               <div className="space-y-5">
+                <AnswerStyleSettingsCard
+                  answerStyle={answerStyle}
+                  onSelectAnswerStyle={setAnswerStyle}
+                  answerTemperature={answerTemperature}
+                  onSelectAnswerTemperature={setAnswerTemperature}
+                  answerReasoningEffort={answerReasoningEffort}
+                  onSelectAnswerReasoningEffort={setAnswerReasoningEffort}
+                  sourceBadge={scope === "kb" ? kbQuery.data?.sources?.answer_style : undefined}
+                />
                 <ValidationSettingsPanel
                   validationMode={validationMode}
                   onSelectMode={(mode) => {

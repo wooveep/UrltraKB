@@ -21,6 +21,7 @@ from ultrakb.application.storage_sources import (
 )
 from ultrakb.application.views import storage_scope
 from ultrakb.documents import read_document_source
+from ultrakb.parsing.contracts import LayoutMode
 from ultrakb.storage.catalog_store import CatalogStore
 
 pytestmark = pytest.mark.integration
@@ -31,7 +32,8 @@ pytestmark = pytest.mark.integration
 )
 def test_unreadable_inputs_remain_managed_and_readable_without_model_work(tmp_path, kind):
     root, identity, _ = question_knowledge(tmp_path)
-    if kind.endswith("pdf"):
+    is_pdf = kind.endswith("pdf")
+    if is_pdf:
         import pymupdf
 
         source = tmp_path / "retained.pdf"
@@ -56,10 +58,16 @@ def test_unreadable_inputs_remain_managed_and_readable_without_model_work(tmp_pa
     with StreamTransport([{"content": "Unexpected model request"}]) as service:
         (root / ".env").write_text(f"LLM_API_KEY=offline-test-key\nOPENAI_API_BASE={service.url}\n")
         result = import_document(root, source, scope=before, context=context)
-        assert result.status == "blocked", result.message
+        assert result.status == ("added" if is_pdf else "blocked"), result.message
         assert result.source_id is not None
         assert len(result.units) == 1
         unit = result.units[0]
+        if is_pdf:
+            retained = LayoutMode.RETAINED_ONLY.value
+            expected_quality = "blank_original" if kind == "blank_pdf" else "no_reliable_text"
+            assert unit.status == retained
+            assert {retained, expected_quality} <= set(result.quality)
+            assert result.unfinished == unit.unfinished == ()
         assert unit.knowledge_revision_id is None
         assert storage_scope(root, identity).publication_id == before.publication_id
         source.unlink()

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -45,6 +45,20 @@ export interface CitationStatusMeta {
   description: string;
 }
 
+const READABLE_DOC_STATUSES = new Set([
+  "completed",
+  "succeeded",
+  "indexed",
+  "published",
+  "ok",
+  "ready",
+]);
+
+export function isDocumentPublished(doc: DocumentItem | null | undefined): boolean {
+  if (!doc || !doc.status) return true;
+  return READABLE_DOC_STATUSES.has(doc.status.trim().toLowerCase());
+}
+
 /**
  * Honest 3-state citation verification badge resolver (eliminates false green badges):
  * 1. `returned && !historical_unknown` -> 已回读核验 (repaired / teal-green)
@@ -80,6 +94,116 @@ export function resolveCitationStatus(ref: {
     semanticClass: "ukb-semantic-accent",
     description: "回答文本引用了该目标，但生成过程未直接回读对应原文片段，请人工核对。",
   };
+}
+
+/**
+ * Clean machine-generated structural artifacts (`[Physical page N]`, raw CAS image path lines)
+ * from PDF/document source text before displaying in the verification drawer.
+ */
+export function formatSourcePageText(raw: string): string {
+  if (!raw) return "";
+  const cleanedLines = raw
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (/^\[Physical\s+page\s+\d+(?:\s*[^\]]*)?\]$/i.test(trimmed)) return false;
+      if (/^(?:!\[[^\]]*\]\()?images\/[^\s)]+\.(?:png|jpe?g|webp|gif|svg|bmp)\)?$/i.test(trimmed)) {
+        return false;
+      }
+      return true;
+    });
+  return cleanedLines
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Extract inline page hints like `（P13）`, `(p. 20)`, `P20-22`, `第 39 页` from an answer
+ * so users can jump directly to cited pages even when natural-language prose omits `[[wikilink]]`.
+ */
+export function extractPageHints(markdown: string): number[] {
+  if (!markdown) return [];
+  const pages = new Set<number>();
+  const addNum = (raw: string) => {
+    const n = Number.parseInt(raw, 10);
+    if (Number.isFinite(n) && n >= 1 && n <= 9999) {
+      pages.add(n);
+    }
+  };
+
+  // Match Chinese "第 20 页" / "第13-15页" / "第 13、14 页"
+  const zhRe = /第\s*(\d{1,4})(?:\s*[-–—~、,，]\s*(\d{1,4}))*\s*页/g;
+  let m: RegExpExecArray | null;
+  while ((m = zhRe.exec(markdown)) !== null) {
+    const nums = m[0].match(/\d{1,4}/g) ?? [];
+    for (const token of nums) addNum(token);
+  }
+
+  // Match parenthetical or standalone page markers: (P13), （P20-21）, (p. 20), P13
+  const pRe = /(?:^|[\s(（【\[,;，；、])(?:[Pp]\.?\s*)(\d{1,4})(?:\s*[-–—~]\s*(\d{1,4}))?(?=$|[\s)）】\],;，；。、])/g;
+  while ((m = pRe.exec(markdown)) !== null) {
+    addNum(m[1]);
+    if (m[2]) addNum(m[2]);
+  }
+
+  return Array.from(pages)
+    .sort((a, b) => a - b)
+    .slice(0, 12);
+}
+
+export function extractFirstLocationPage(
+  locations?: Array<Record<string, unknown>>,
+): number | null {
+  if (!locations || locations.length === 0) return null;
+  for (const loc of locations) {
+    if (typeof loc.page === "number" && loc.page >= 1) return Math.trunc(loc.page);
+    if (typeof loc.page === "string") {
+      const m = loc.page.match(/\d+/);
+      if (m) return Number.parseInt(m[0], 10);
+    }
+    if (Array.isArray(loc.pages) && loc.pages.length > 0) {
+      for (const item of loc.pages) {
+        if (typeof item === "number" && item >= 1) return Math.trunc(item);
+        if (typeof item === "string") {
+          const m = item.match(/\d+/);
+          if (m) return Number.parseInt(m[0], 10);
+        }
+      }
+    }
+    if (typeof loc.pages === "string" && loc.pages.trim()) {
+      const m = loc.pages.match(/\d+/);
+      if (m) return Number.parseInt(m[0], 10);
+    }
+  }
+  return null;
+}
+
+function findMatchingDocument(
+  documents: DocumentItem[],
+  ref: CitationReference,
+): DocumentItem | null {
+  if (documents.length === 0) return null;
+  const identity = (ref.identity || "").trim();
+  const name = (ref.name || "").trim().toLowerCase();
+  const pathLower = (ref.path || "").trim().toLowerCase();
+
+  if (identity) {
+    const byId = documents.find((d) => d.source_id === identity || d.hash === identity);
+    if (byId) return byId;
+  }
+  if (name) {
+    const byName = documents.find((d) => d.name.toLowerCase() === name);
+    if (byName) return byName;
+  }
+  if (pathLower) {
+    const byPath = documents.find(
+      (d) => pathLower.includes(d.name.toLowerCase()) || (d.hash && pathLower.includes(d.hash)),
+    );
+    if (byPath) return byPath;
+  }
+  return null;
 }
 
 export function highlightText(content: string, keyword: string): React.ReactNode {
@@ -159,6 +283,7 @@ function buildVerifyReferencePayload(ref: CitationReference): Record<string, unk
   if (ref.locations !== undefined) payload.locations = ref.locations;
   if (ref.source_revision_id !== undefined) payload.source_revision_id = ref.source_revision_id;
   if (ref.unit_id !== undefined) payload.unit_id = ref.unit_id;
+  if (ref.unit_revision_id !== undefined) payload.unit_revision_id = ref.unit_revision_id;
   if (ref.knowledge_revision_id !== undefined) {
     payload.knowledge_revision_id = ref.knowledge_revision_id;
   }
@@ -218,9 +343,11 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
   const [highlightQuery, setHighlightQuery] = useState("");
   const [selectedTargetPath, setSelectedTargetPath] = useState("");
   const [activeRef, setActiveRef] = useState<CitationReference | null>(null);
+  const [browseCurrentDocument, setBrowseCurrentDocument] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<CitationVerifyResponse | null>(null);
   const [verifyError, setVerifyError] = useState<string | null>(null);
+  const verifySequence = useRef(0);
 
   const hasRealSnapshot = Boolean(anchorCitations && anchorCitations.length > 0);
 
@@ -250,36 +377,71 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
     return fallbackTargets.map((item) => buildFallbackCitationReference(item.target, item.path));
   }, [hasRealSnapshot, anchorCitations, extractedTargetsQuery.data?.targets, localTargets]);
 
+  const pageHints = useMemo(() => extractPageHints(anchorMessageContent), [anchorMessageContent]);
+  const snapshotRef = !browseCurrentDocument && activeRef && !activeRef.historical_unknown
+    ? activeRef
+    : null;
+  const pagedSnapshot = snapshotRef?.kind === "source" && snapshotRef.publication_id &&
+    snapshotRef.storage_identity && (
+      extractFirstLocationPage(snapshotRef.locations) !== null ||
+      (snapshotRef.path.endsWith(".json") && !snapshotRef.path.endsWith(".content.json"))
+    ) ? snapshotRef : null;
+  const browseLive = browseCurrentDocument || (
+    !snapshotRef && (citationItems.length === 0 || Boolean(activeRef?.historical_unknown))
+  );
+
   const sourcePageQuery = useQuery({
-    queryKey: ["doc-source-page", activeKb, selectedDoc?.hash, sourcePage],
+    queryKey: ["doc-source-page", activeKb, pagedSnapshot
+      ? buildVerifyReferencePayload(pagedSnapshot)
+      : selectedDoc?.hash, sourcePage],
     queryFn: () =>
-      apiClient.readDocumentSource({
-        kb: activeKb,
-        hash: selectedDoc!.hash,
-        pages: `${sourcePage}-${sourcePage}`,
-      }),
-    enabled: Boolean(activeKb && selectedDoc),
+      pagedSnapshot
+        ? apiClient.readCitationPage({
+          kb: activeKb, reference: buildVerifyReferencePayload(pagedSnapshot), page: sourcePage,
+        })
+        : apiClient.readDocumentSource({
+          kb: activeKb,
+          hash: selectedDoc!.hash,
+          pages: `${sourcePage}-${sourcePage}`,
+        }),
+    enabled: Boolean(activeKb && (pagedSnapshot || (browseLive && selectedDoc))),
     retry: false,
   });
 
   const documentOptions = useMemo<SelectOption[]>(
     () =>
-      documents.map((doc) => ({
-        value: doc.hash,
-        label: doc.name,
-        meta: doc.pages ? `${doc.pages}页` : undefined,
-        description: doc.display_type || doc.type,
-        group: "已入库原文档",
-      })),
+      documents.map((doc) => {
+        const published = isDocumentPublished(doc);
+        const pageLabel = doc.pages ? `${doc.pages}页` : undefined;
+        return {
+          value: doc.hash,
+          label: doc.name,
+          meta: published ? pageLabel : pageLabel ? `未发布 · ${pageLabel}` : "未发布",
+          description: published
+            ? doc.display_type || doc.type
+            : `${doc.display_type || doc.type} · ${doc.status || "暂停"}`,
+          group: published ? "已发布原文档" : "暂停 / 未发布文档",
+        };
+      }),
     [documents],
   );
 
   const runVerifyReference = async (ref: CitationReference) => {
     const cleanPath = ref.path.trim();
     if (!activeKb || !cleanPath) return;
+    const sequence = ++verifySequence.current;
     setActiveRef(ref);
+    setBrowseCurrentDocument(false);
     setSelectedTargetPath(cleanPath);
+
+    if (ref.historical_unknown) {
+      const matchedDoc = findMatchingDocument(documents, ref);
+      if (matchedDoc && matchedDoc.hash !== selectedDoc?.hash) onSelectDoc(matchedDoc);
+    }
+    onSourcePageChange(extractFirstLocationPage(ref.locations) ?? 1);
+
     setVerifying(true);
+    setVerifyResult(null);
     setVerifyError(null);
     const isHistoricalUnknown = Boolean(ref.historical_unknown);
     try {
@@ -288,12 +450,13 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
         historical_unknown: isHistoricalUnknown,
         reference: buildVerifyReferencePayload(ref),
       });
-      setVerifyResult(res);
+      if (sequence === verifySequence.current) setVerifyResult(res);
     } catch (err) {
-      setVerifyResult(null);
-      setVerifyError(err instanceof Error ? err.message : "引文原文核验失败");
+      if (sequence === verifySequence.current) {
+        setVerifyError(err instanceof Error ? err.message : "引文原文核验失败");
+      }
     } finally {
-      setVerifying(false);
+      if (sequence === verifySequence.current) setVerifying(false);
     }
   };
 
@@ -307,7 +470,13 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
   };
 
   useEffect(() => {
-    if (citationItems.length === 0) return;
+    if (citationItems.length === 0) {
+      setActiveRef(null);
+      setVerifyResult(null);
+      setVerifying(false);
+      setVerifyError(null);
+      return;
+    }
     const idx =
       selectedCitationIndex && selectedCitationIndex >= 1
         ? Math.min(selectedCitationIndex - 1, citationItems.length - 1)
@@ -316,6 +485,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
     if (picked) {
       void runVerifyReference(picked);
     }
+    return () => { verifySequence.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [citationItems, selectedCitationIndex, activeKb, anchorMessageId]);
 
@@ -329,15 +499,41 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
 
   const activeLocationsLabel = useMemo(() => formatLocations(activeRef?.locations), [activeRef]);
 
-  const totalPages = sourcePageQuery.data?.pages ?? selectedDoc?.pages ?? 1;
-  const renderedSourceText = useMemo(
-    () => highlightText(sourcePageQuery.data?.content || "该页无提取文本", highlightQuery),
-    [sourcePageQuery.data?.content, highlightQuery],
-  );
-  const renderedVerifiedExcerpt = useMemo(
-    () => (verifyResult ? highlightText(verifyResult.content, highlightQuery) : null),
-    [verifyResult, highlightQuery],
-  );
+  const totalPages = sourcePageQuery.data?.pages ?? (pagedSnapshot ? sourcePage : selectedDoc?.pages) ?? 1;
+
+  const pageImages = useMemo(() => {
+    const raw = sourcePageQuery.data?.images ?? [];
+    const seen = new Set<string>();
+    return raw.filter((img) => {
+      if (!img.path || seen.has(img.path)) return false;
+      seen.add(img.path);
+      return true;
+    });
+  }, [sourcePageQuery.data?.images]);
+
+  const renderedSourceText = useMemo(() => {
+    const cleaned = formatSourcePageText(sourcePageQuery.data?.content || "");
+    return highlightText(cleaned || "该页无提取文本", highlightQuery);
+  }, [sourcePageQuery.data?.content, highlightQuery]);
+
+  const renderedVerifiedExcerpt = useMemo(() => {
+    if (!verifyResult) return null;
+    const cleaned = formatSourcePageText(verifyResult.content);
+    return highlightText(cleaned || verifyResult.content, highlightQuery);
+  }, [verifyResult, highlightQuery]);
+
+  const handleJumpToPageHint = (page: number) => {
+    if (snapshotRef) {
+      if (pagedSnapshot) onSourcePageChange(page);
+      return;
+    }
+    if (!selectedDoc && documents.length > 0) {
+      const preferred = documents.find((d) => isDocumentPublished(d)) ?? documents[0];
+      onSelectDoc(preferred);
+    }
+    const maxPages = selectedDoc?.pages && selectedDoc.pages > 0 ? selectedDoc.pages : page;
+    onSourcePageChange(Math.max(1, Math.min(page, maxPages)));
+  };
 
   return (
     <aside
@@ -387,6 +583,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
           options={documentOptions}
           onValueChange={(nextHash) => {
             const found = documents.find((d) => d.hash === nextHash) ?? null;
+            setBrowseCurrentDocument(true);
             onSelectDoc(found);
             onSourcePageChange(1);
           }}
@@ -418,6 +615,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
             {citationItems.slice(0, 8).map((item, idx) => {
               const active = selectedTargetPath === item.path;
               const statusMeta = resolveCitationStatus(item);
+              const locLabel = formatLocations(item.locations);
               const dotColor =
                 statusMeta.tone === "repaired"
                   ? "bg-[var(--status-repaired)]"
@@ -428,7 +626,7 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
                 <button
                   key={`${item.path}-${idx}`}
                   type="button"
-                  title={`${item.name || item.path} · ${statusMeta.label}`}
+                  title={`${item.name || item.path}${locLabel ? ` (${locLabel})` : ""} · ${statusMeta.label}`}
                   onClick={() => void runVerifyReference(item)}
                   className={`inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium ${
                     active
@@ -436,10 +634,41 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
                       : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`}
+                    aria-hidden="true"
+                  />
                   <span className="truncate">
                     [{idx + 1}] {item.name || item.path}
+                    {locLabel ? ` · ${locLabel}` : ""}
                   </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {pageHints.length > 0 && (!snapshotRef || pagedSnapshot) && (
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            aria-label="回答提及页码快速跳转"
+            data-testid="source-page-hints"
+          >
+            <span className="text-xs font-medium text-[var(--text-muted)]">快速跳页：</span>
+            {pageHints.map((p) => {
+              const isCurrent = sourcePage === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => handleJumpToPageHint(p)}
+                  className={`inline-flex cursor-pointer items-center rounded-full border px-2 py-0.5 font-mono text-xs font-medium transition-colors ${
+                    isCurrent
+                      ? "border-transparent bg-[var(--accent-soft)] text-[var(--accent-text-soft)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  P{p}
                 </button>
               );
             })}
@@ -606,16 +835,45 @@ export const SourceVerificationDrawer: React.FC<SourceVerificationDrawerProps> =
           </section>
         )}
 
-        {sourcePageQuery.isLoading ? (
+        {!pagedSnapshot && !browseLive ? null : sourcePageQuery.isLoading ? (
           <SkeletonBlock lines={7} />
+        ) : sourcePageQuery.isError ? (
+          <section
+            aria-label="文档原文暂不可用"
+            data-testid="source-doc-unavailable"
+            className="ukb-semantic-card ukb-semantic-warning space-y-2 rounded-2xl p-4"
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+              <AlertTriangle className="h-4 w-4 text-[var(--status-warning)]" aria-hidden="true" />
+              <span>当前文档暂无可预览原文</span>
+            </div>
+            <p className="text-[0.8125rem] leading-relaxed text-[var(--text-secondary)]">
+              {!pagedSnapshot && selectedDoc && !isDocumentPublished(selectedDoc)
+                ? `文档「${selectedDoc.name}」当前处于未发布/暂停状态（${selectedDoc.status}），尚未生成可核对的正文快照。请前往「知识库 → 资料」查看诊断并修复重试。`
+                : sourcePageQuery.error instanceof Error
+                  ? sourcePageQuery.error.message
+                  : "读取该页原文失败，请切换其他已发布文档或稍后重试。"}
+            </p>
+            {selectedDoc?.message && (
+              <p className="rounded-xl bg-[var(--bg-elevated)] px-3 py-2 font-mono text-xs text-[var(--text-muted)]">
+                {selectedDoc.message}
+              </p>
+            )}
+          </section>
         ) : sourcePageQuery.data ? (
           <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-            {(sourcePageQuery.data.images ?? []).map((img, idx) =>
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--border-divider)] pb-2 text-xs text-[var(--text-muted)]">
+              <span className="truncate font-medium text-[var(--text-secondary)]">
+                {pagedSnapshot ? "生成时快照" : "当前版本"} · {sourcePageQuery.data.doc_name || selectedDoc?.name} · 第 {sourcePage} 页
+              </span>
+              {pageImages.length > 0 && <Badge tone="neutral">{pageImages.length} 张插图</Badge>}
+            </div>
+            {pageImages.map((img, idx) =>
               img.path &&
               sourcePageQuery.data?.source_id &&
               sourcePageQuery.data?.unit_revision_id ? (
                 <div
-                  key={idx}
+                  key={img.path || idx}
                   className="overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
                 >
                   <img

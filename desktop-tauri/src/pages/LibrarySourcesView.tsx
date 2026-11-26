@@ -185,13 +185,14 @@ export const LibrarySourcesView: React.FC = () => {
     }
   };
 
-  const handleRetryPage = async (sourceId: string, pagePath: string) => {
+  const handleRetryPage = async (sourceId: string, pagePath: string, unitRevisionId?: string) => {
     if (!activeKb) return;
-    setRetryingKey(`page:${sourceId}:${pagePath}`);
+    setRetryingKey(`page:${sourceId}:${pagePath}${unitRevisionId ? `:${unitRevisionId}` : ""}`);
     try {
       const res = await apiClient.retrySourcePages(sourceId, {
         kb: activeKb,
         page_paths: [pagePath],
+        ...(unitRevisionId ? { unit_revision_id: unitRevisionId } : {}),
       });
       upsertTask(res.task);
       setTaskDrawerOpen(true);
@@ -582,7 +583,7 @@ export const LibrarySourcesView: React.FC = () => {
                         diagnostics={diag?.diagnostics ?? []}
                         deferredPages={diag?.deferred_pages ?? []}
                         retryingKey={retryingKey}
-                        onRetryPage={(s, p) => void handleRetryPage(s, p)}
+                        onRetryPage={(s, p, revision) => void handleRetryPage(s, p, revision)}
                         onRetrySource={(s) => void handleRetrySource(s)}
                         onNavigateSettings={() => setActiveNav("settings")}
                       />

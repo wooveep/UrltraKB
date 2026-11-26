@@ -398,11 +398,8 @@ def process_admitted(
         and not workbook
         and needs_reprocessing(catalog, target, reprocessing)
     )
-    active_parser = (
-        context.snapshot.values().get("effective", {}).get("parser_provider")
-        if context.snapshot is not None
-        else None
-    )
+    config = context.snapshot.values()["effective"] if context.snapshot is not None else {}
+    active_parser = config.get("parser_provider")
     use_external_pdf_parser = ready.source.suffix.lower() == ".pdf" and active_parser in {
         "docling_local",
         "docling_serve",
@@ -425,10 +422,13 @@ def process_admitted(
         or forced
     ):
         assessment = text_assessment or preflight_import_text(
-            scope.kb_dir, ready, check_stop=context.check_stop
+            scope.kb_dir,
+            ready,
+            check_stop=context.check_stop,
+            validation_mode=config.get("validation_mode"),
         )
         try:
-            validate_text_preflight(ready, assessment)
+            validate_text_preflight(ready, assessment, policy=config.get("validation_mode"))
         except ImportTextRejected as error:
             if retainable_without_text(error.assessment):
                 from .storage_retained_inputs import retain_unreadable_input

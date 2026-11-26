@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ultrakb.config import load_config, register_kb, validate_runtime_config
+from ultrakb.config import load_config, register_kb, register_kb_alias, validate_runtime_config
 from ultrakb.knowledge_scope import KnowledgeScope, resolve_scope
+from ultrakb.storage.database import DatabaseIdentity, StorageFormatError
 
 from .storage_creation import initialize_kb as initialize_kb
 
@@ -38,11 +39,51 @@ def open_kb(kb_dir: Path) -> Path:
 
     require_current_kb(root)
     with read_lifecycle(root):
-        if not (root / ".ultrakb/config.yaml").is_file():
-            raise ValueError(f"Knowledge base configuration is missing: {root}")
-        validate_runtime_config(load_config(root / ".ultrakb/config.yaml"), allow_inherited=True)
+        _validate_open_config(root)
         register_kb(root)
     return root
+
+
+def _validate_open_config(root: Path) -> None:
+    path = root / ".ultrakb/config.yaml"
+    if not path.is_file():
+        raise ValueError(f"Knowledge base configuration is missing: {root}")
+    validate_runtime_config(load_config(path), allow_inherited=True)
+
+
+def open_workspace(
+    kb_dir: Path,
+    *,
+    register_as: str | None = None,
+    expected: DatabaseIdentity | None = None,
+    require_identity: bool = False,
+) -> int | None:
+    """Open a workbench KB for use and return the schema migrated by this request, if any."""
+    from ultrakb.lifecycle import current_generation, expected_generation, read_lifecycle
+    from ultrakb.storage.database import open_database
+    from ultrakb.storage.upgrade import migrate_database
+
+    root = kb_dir.expanduser().resolve()
+    with read_lifecycle(root), open_database(root, expected=expected, read_only=True) as db:
+        if require_identity and expected is None:
+            raise StorageFormatError("无法确认列表中的知识库身份，请刷新列表后重新选择。")
+        _validate_open_config(root)
+        if not db.needs_upgrade:
+            if register_as is not None:
+                register_kb_alias(register_as, root)
+            return None
+        identity = db.identity
+        generation = current_generation(root)
+
+    # Release the shared lease before acquiring the exclusive migration lease.
+    migration = migrate_database(root, expected=identity, generation=generation)
+    if register_as is not None:
+        with (
+            expected_generation(root, generation),
+            read_lifecycle(root, database_identity=identity),
+        ):
+            register_kb_alias(register_as, root)
+    return migration.upgraded_from
 
 
 def get_kb_list(

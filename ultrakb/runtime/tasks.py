@@ -260,11 +260,14 @@ class TaskManager:
         require_verified_connection: bool = False,
         not_applicable: Sequence[TaskExclusion] = (),
         validation_mode: Literal["lenient", "strict"] | None = None,
+        expected_kb_generation: str | None = None,
     ) -> str:
-        from ultrakb.lifecycle import current_generation
+        from ultrakb.lifecycle import KnowledgeBaseRemoved, current_generation
 
         root = kb_dir.expanduser().resolve()
         generation = current_generation(root)
+        if expected_kb_generation is not None and generation != expected_kb_generation:
+            raise KnowledgeBaseRemoved("Knowledge base changed before the queued task was accepted")
         units = tuple(requests)
         if not units or len(units) > 10000 or not all(isinstance(r, REQUEST_TYPES) for r in units):
             raise ValueError("Submit 1–10000 supported execution requests")

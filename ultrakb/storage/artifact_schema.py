@@ -1,5 +1,27 @@
 """Independent artifact acceptance, a fixed output epoch and per-file projection."""
 
+ARTIFACT_EPOCH_GROUPS = """CREATE TABLE ukb_artifact_epoch_groups (
+    first_epoch INTEGER PRIMARY KEY CHECK (first_epoch > 0),
+    last_epoch INTEGER NOT NULL UNIQUE CHECK (last_epoch > first_epoch)
+)"""
+
+# Studio's predecessor wrote the Word file and preview consecutively as one
+# transaction. Match the two exact paths and their shared acceptance metadata.
+LEGACY_DOCUMENT_GROUPS = (
+    "SELECT word.epoch, meta.epoch "
+    "FROM ukb_artifact_revisions word JOIN ukb_artifact_revisions meta "
+    "ON meta.epoch = word.epoch + 1 AND meta.execution_id = word.execution_id "
+    "AND meta.evidence_publication_id = word.evidence_publication_id "
+    "AND meta.accepted_at = word.accepted_at AND meta.expected_epoch = word.epoch "
+    "WHERE word.state = 'accepted' AND meta.state = 'accepted' "
+    "AND word.path GLOB 'output/docx/docs/*/*.docx' "
+    "AND meta.path GLOB 'output/docx/docs/*/meta.json' "
+    "AND word.path = substr(meta.path, 1, length(meta.path) - length('meta.json')) "
+    "|| substr(meta.path, length('output/docx/docs/') + 1, "
+    "length(meta.path) - length('output/docx/docs//meta.json')) || '.docx' "
+    "AND word.operation = 'write' AND meta.operation = 'write'"
+)
+
 ARTIFACT_SCHEMA = (
     "CREATE TABLE ukb_artifact_state (slot INTEGER PRIMARY KEY CHECK (slot = 1), "
     "epoch INTEGER NOT NULL CHECK (epoch >= 0))",
@@ -31,4 +53,5 @@ ARTIFACT_SCHEMA = (
         pending_base_digest TEXT REFERENCES ukb_blobs(digest),
         CHECK (pending_revision_id IS NOT NULL OR pending_base_digest IS NULL)
     )""",
+    ARTIFACT_EPOCH_GROUPS,
 )

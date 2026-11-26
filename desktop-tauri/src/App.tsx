@@ -9,9 +9,10 @@ import {
 } from "./api/tauriBridge";
 import type { SidecarConnection } from "./api/types";
 import { LayoutShell } from "./components/LayoutShell";
-import { SkeletonBlock, ToastCenter } from "./components/ui";
+import { Button, SkeletonBlock, ToastCenter } from "./components/ui";
 import { ChatPage } from "./pages/ChatPage";
 import { useAppStore } from "./store/useAppStore";
+import { useChatStore } from "./store/useChatStore";
 
 const LibraryWorkspacePage = React.lazy(() =>
   import("./pages/LibraryWorkspacePage").then((m) => ({ default: m.LibraryWorkspacePage })),
@@ -48,7 +49,10 @@ const WorkbenchRoot: React.FC = () => {
   const {
     activeNav,
     activeKb,
-    setActiveKb,
+    kbOpening,
+    openKb,
+    dismissKbOpening,
+    setKbRepairOpen,
     setConnection,
     setRuntimeEnv,
     setSseState,
@@ -88,8 +92,17 @@ const WorkbenchRoot: React.FC = () => {
     const stream = new RuntimeEventStream({
       client: apiClient,
       callbacks: {
-        onEvent: (ev) => applyRuntimeEvent(ev),
-        onStateChange: (state) => setSseState(state),
+        onEvent: (ev) => {
+          applyRuntimeEvent(ev);
+          if (ev.type === "chat.final" && typeof ev.payload?.submission_id === "string") {
+            useChatStore.getState().settleQueuedSubmission(ev);
+            void queryClient.invalidateQueries({ queryKey: ["chat-sessions"] });
+          }
+        },
+        onStateChange: (state) => {
+          setSseState(state);
+          if (state === "connected") useChatStore.getState().refreshQueuedSessions();
+        },
         onHeartbeat: (ts) => setLastHeartbeatAt(ts),
         onTaskReconciled: (task) => upsertTask(task),
         onSourceDiagnosticsReconciled: (diag) => upsertSourceDiagnostics(diag),
@@ -169,12 +182,59 @@ const WorkbenchRoot: React.FC = () => {
   });
 
   const kbs = kbsQuery.data?.knowledge_bases ?? [];
+  const firstKb = kbs[0];
 
   useEffect(() => {
-    if (!activeKb && kbs.length > 0) {
-      setActiveKb(kbs[0].name);
+    if (!activeKb && !kbOpening && firstKb) {
+      void openKb(firstKb.name, firstKb.path, firstKb.storage_identity);
     }
-  }, [activeKb, kbs, setActiveKb]);
+  }, [activeKb, firstKb, kbOpening, openKb]);
+
+  const retryKbOpening = async () => {
+    if (!kbOpening) return;
+    let { identity } = kbOpening;
+    if (identity === null) {
+      const { data } = await kbsQuery.refetch();
+      if (useAppStore.getState().kbOpening !== kbOpening) return;
+      identity = data?.knowledge_bases.find(
+        (item) => item.name === kbOpening.kb && item.path === kbOpening.path,
+      )?.storage_identity ?? null;
+    }
+    await openKb(kbOpening.kb, kbOpening.path, identity);
+  };
+
+  const renderKbOpening = () => {
+    if (!kbOpening) return null;
+    return (
+      <div className="flex h-full min-h-0 items-center justify-center p-6">
+        <section className="ukb-frosted w-full max-w-md space-y-4 rounded-[22px] p-6">
+          {kbOpening.status === "opening" ? (
+            <p role="status" className="font-medium">
+              正在打开知识库「{kbOpening.kb}」
+            </p>
+          ) : (
+            <>
+              <div role="alert" className="space-y-2">
+                <h2 className="font-medium">无法打开知识库「{kbOpening.kb}」</h2>
+                <p className="break-words text-sm text-[var(--text-muted)]">{kbOpening.message}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" onClick={() => void retryKbOpening()}>
+                  重试打开
+                </Button>
+                <Button onClick={() => setKbRepairOpen(true)}>存储诊断</Button>
+                {activeKb && (
+                  <Button variant="ghost" onClick={dismissKbOpening}>
+                    返回当前知识库
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    );
+  };
 
   const renderSpace = () => {
     switch (activeNav) {
@@ -212,7 +272,10 @@ const WorkbenchRoot: React.FC = () => {
         kbRoot={kbsQuery.data?.root}
         onRefreshKbs={() => void kbsQuery.refetch()}
       >
-        {renderSpace()}
+        <div className={kbOpening ? "hidden" : "contents"} hidden={Boolean(kbOpening)}>
+          {(!kbOpening || activeKb) && renderSpace()}
+        </div>
+        {renderKbOpening()}
       </LayoutShell>
       <ToastCenter />
     </>

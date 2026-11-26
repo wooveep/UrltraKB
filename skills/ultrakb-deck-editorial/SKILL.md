@@ -68,12 +68,16 @@ non-monochrome palette in the entire deck.
 }
 ```
 
-### Type system
+### Type system (local CJK-ready stacks — NO web fonts)
 
 ```css
-font-family-serif:  "Charter", "Iowan Old Style", "Times New Roman", Georgia, serif;
-font-family-sans:   "Inter", -apple-system, "Helvetica Neue", sans-serif;  /* labels only */
+font-family-serif:  "Charter", "Iowan Old Style", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", Georgia, serif;
+font-family-sans:   "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;  /* labels only */
 ```
+
+When writing Chinese decks, keep each slide body to ≤ 90 Chinese characters
+(or ≤ 4 concise points of ≤ 20 characters each) and include `@media print`
+rules (`@page { size: landscape; margin: 0; }`) so `P` prints 1 slide per page.
 
 Type scale (size / line-height / letter-spacing):
 

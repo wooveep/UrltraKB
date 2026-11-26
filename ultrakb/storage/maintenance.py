@@ -15,8 +15,9 @@ from ultrakb.storage.backup_receipts import capture_pending, restore_pending
 from ultrakb.storage.backup_state import (
     BackupManifest,
     capture_configuration,
+    capture_legacy_docx_templates,
     read_manifest,
-    restore_configuration,
+    restore_files,
 )
 from ultrakb.storage.backup_worktree import capture_worktrees, restore_worktrees
 from ultrakb.storage.blobs import blob_path
@@ -294,6 +295,7 @@ class Maintenance:
                         snapshot.close()
                     worktrees = capture_worktrees(db, temporary, _copy_verified)
                     packets = capture_pending(self.root, temporary, self.identity, _copy_verified)
+                    templates = capture_legacy_docx_templates(db, temporary, _copy_verified)
                 _, refs = _verify_snapshot(
                     temporary, expected=self.identity, sealed_archive=True, verify_blobs=False
                 )
@@ -306,7 +308,7 @@ class Maintenance:
                     kb_id=self.identity.kb_id,
                     generation=self.identity.generation,
                     referenced_blobs=len(refs),
-                    files=files,
+                    files=(*files, *templates),
                     worktrees=worktrees,
                     pending_receipts=packets,
                     coverage={
@@ -354,6 +356,7 @@ class Maintenance:
             with open_database(
                 backup, expected=identity, read_only=True, sealed_archive=True
             ) as db:
+                needs_upgrade = db.needs_upgrade
                 snapshot = sqlite3.connect(database_path(temporary), isolation_level=None)
                 try:
                     db.connection.backup(snapshot)
@@ -361,10 +364,14 @@ class Maintenance:
                     _prune_snapshot_orphans(snapshot)
                 finally:
                     snapshot.close()
-            _activate_database(temporary, identity)
+            _activate_database(temporary, identity, allow_predecessor=needs_upgrade)
             for digest, _ in refs:
                 _copy_verified(blob_path(backup, digest), blob_path(temporary, digest), digest)
-            restore_configuration(backup, temporary, manifest, _copy_verified)
+            restore_files(backup, temporary, manifest, _copy_verified)
+            if needs_upgrade:
+                from .upgrade import migrate_database
+
+                migrate_database(temporary, expected=identity)
             restore_worktrees(backup, temporary, identity, manifest)
             receipts = restore_pending(backup, temporary, identity, manifest, _copy_verified)
             with open_database(temporary, expected=identity) as db:

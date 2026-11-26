@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowRight, BookOpen, FileText, UploadCloud } from "lucide-react";
-import type { DocumentItem, ValidationMode } from "../../api/types";
+import type { AnswerStyle, DocumentItem, ValidationMode } from "../../api/types";
 import type { ModelProviderRecord } from "../../api/providerTypes";
 import type { ChatFocusContext, LibraryTab } from "../../store/useAppStore";
 import type { FriendlyErrorInfo, RecoveryActionKind } from "../../utils/friendlyErrors";
@@ -21,6 +21,7 @@ export interface ChatHeroViewProps {
   streaming: boolean;
   chatFocusContext: ChatFocusContext | null;
   validationMode: ValidationMode;
+  answerStyle: AnswerStyle;
   providers: ModelProviderRecord[];
   activeProviderId?: string | null;
   activeModelId?: string | null;
@@ -30,6 +31,7 @@ export interface ChatHeroViewProps {
   onStop: () => void;
   onChangeFocusContext: (ctx: ChatFocusContext | null) => void;
   onToggleValidationMode: (mode: ValidationMode) => void;
+  onChangeAnswerStyle: (style: AnswerStyle) => void;
   onOpenQuickImport: () => void;
   onSelectModel: (providerId: string, modelId: string) => void;
   onOpenModelSettings: () => void;
@@ -50,6 +52,7 @@ export const ChatHeroView: React.FC<ChatHeroViewProps> = ({
   streaming,
   chatFocusContext,
   validationMode,
+  answerStyle,
   providers,
   activeProviderId,
   activeModelId,
@@ -59,6 +62,7 @@ export const ChatHeroView: React.FC<ChatHeroViewProps> = ({
   onStop,
   onChangeFocusContext,
   onToggleValidationMode,
+  onChangeAnswerStyle,
   onOpenQuickImport,
   onSelectModel,
   onOpenModelSettings,
@@ -151,6 +155,8 @@ export const ChatHeroView: React.FC<ChatHeroViewProps> = ({
           onChangeFocusContext={onChangeFocusContext}
           validationMode={validationMode}
           onToggleValidationMode={onToggleValidationMode}
+          answerStyle={answerStyle}
+          onChangeAnswerStyle={onChangeAnswerStyle}
           onOpenQuickImport={onOpenQuickImport}
           providers={providers}
           activeProviderId={activeProviderId}

@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { apiClient } from "../api/client";
 import { CommandPalette } from "./CommandPalette";
 import { useAppStore } from "../store/useAppStore";
 import type { KbSummaryItem } from "../api/types";
@@ -25,10 +26,13 @@ describe("CommandPalette", () => {
     useAppStore.setState({
       activeNav: "overview",
       activeKb: "ai-papers",
+      kbOpening: null,
       themeMode: "system",
       commandPaletteOpen: false,
     });
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it("opens via Ctrl+K / Cmd+K shortcut", () => {
     const onOpenChange = vi.fn();
@@ -45,6 +49,11 @@ describe("CommandPalette", () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const onSwitchValidationMode = vi.fn();
+    const open = vi.spyOn(apiClient, "openKb").mockResolvedValue({
+      kb: "product-specs",
+      schema_version: 42,
+      upgraded_from: null,
+    });
 
     render(
       <CommandPalette
@@ -61,6 +70,7 @@ describe("CommandPalette", () => {
     await user.type(searchInput, "product-specs");
     expect(screen.getByText("product-specs")).toBeInTheDocument();
     await user.keyboard("{Enter}");
+    expect(open).toHaveBeenCalledWith("product-specs", "/data/kb/product-specs", undefined);
     expect(useAppStore.getState().activeKb).toBe("product-specs");
     expect(onOpenChange).toHaveBeenCalledWith(false);
 

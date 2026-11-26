@@ -1,36 +1,16 @@
-# UltraKB 1.2.2
+# UltraKB 2.0.0
 
-基于 `dev-1.2.0` 发布原生桌面工作台、命令行和独立 REST API。
+- Tauri v2 桌面工作台提供知识库、任务、对话、Wiki 和设置界面，使用随包提供的本地 Python Sidecar。
+- 导入默认使用宽松校验。可先发布摘要和通过校验的衍生页，再从任务诊断补跑选中的待补页。设置中可切换为严格校验。
+- 内置轻量文档解析器，支持配置其他解析服务。Office 文件可通过本机 LibreOffice 或支持对应格式的解析服务转换。
 
-## 本次更新
+## 下载桌面版
 
-- macOS Apple Silicon 新增 Word（DOC、DOCX）和 PowerPoint（PPT、PPTX）转换，内置完整锁定的 LibreOffice、私有 Python/UNO 和字体，无需安装 Microsoft Office。
-- 保留 Word 物理页、PowerPoint 隐藏幻灯片及演讲备注，继续使用统一的来源阅读与知识编译流程。
-- macOS 转换进程独立管理，应用被强制结束后清理转换子进程。
-- 修复 Windows PowerPoint 转换完成后，Office 退出时 UNO 连接释放导致成功结果被误判为失败的问题。
-- 安装包验收增加四种 Office 格式的实际转换，并检查页码、隐藏页与备注。
-
-## 下载与安装
-
-| 平台 | 安装包 | 使用方式 |
+| 平台 | 附件 | 安装方式 |
 | --- | --- | --- |
-| Debian amd64 | `UltraKB-1.2.2-debian-amd64.deb` | `sudo apt install ./UltraKB-1.2.2-debian-amd64.deb` |
-| Debian arm64 | `UltraKB-1.2.2-debian-arm64.deb` | `sudo apt install ./UltraKB-1.2.2-debian-arm64.deb` |
-| Windows x64 | `UltraKB-1.2.2-windows-x64.zip` | 解压后运行 `UltraKB.exe`，保留完整目录 |
-| macOS arm64 | `UltraKB-1.2.2-macos-arm64.zip` | 解压后将 `UltraKB.app` 移至 Applications |
+| Debian 13 amd64 | `UltraKB-2.0.0-debian-amd64-desktop.deb` / `UltraKB-2.0.0-debian-amd64-desktop.AppImage` | 用 `apt` 安装 `.deb`，或授予 AppImage 执行权限后运行 |
+| Debian 13 arm64 | `UltraKB-2.0.0-debian-arm64-desktop.deb` / `UltraKB-2.0.0-debian-arm64-desktop.AppImage` | 用 `apt` 安装 `.deb`，或授予 AppImage 执行权限后运行 |
+| Windows x64 | `UltraKB-2.0.0-windows-x64-desktop-setup.exe` / `UltraKB-2.0.0-windows-x64-desktop.msi` / `UltraKB-2.0.0-windows-x64-desktop-portable.zip` | 运行安装包，或将便携包完整解压后运行 `Launch UltraKB.cmd`。缺少 WebView2 时，启动脚本会给出官方下载入口 |
+| macOS arm64 | `UltraKB-2.0.0-macos-arm64-desktop.dmg` / `UltraKB-2.0.0-macos-arm64-desktop-app.zip` | 打开磁盘映像或解压，将 `UltraKB.app` 移到 Applications |
 
-附件同时提供各平台对应的 `-source.zip`、`-build.json` 和统一的
-`SHA256SUMS.txt`，全部绑定 `v1.2.2` 的同一提交。程序内含 Python 运行时，
-无需另行安装 Python；模型服务通过应用设置配置。
-
-## 运行要求与验证范围
-
-- Debian 13 或兼容系统（glibc 2.41+）；macOS 为 Apple Silicon、macOS 14+。
-- Windows x64、Debian amd64 与 macOS arm64 内置锁定的 LibreOffice，支持 Word/PPT 转换；Linux Office 需要 x86-64-v2 CPU。
-- Debian arm64 暂不支持 Office 转换，可导入 PDF、文本和工作簿。macOS 尚未包含用于恢复 CFB 内嵌附件的辅助工具。
-- macOS 使用 ad-hoc 签名，未经 Apple 公证；首次启动可能需要在“隐私与安全性”中允许。
-- 四个平台执行安装包提取及冻结程序自动验收；Debian 额外验证实际安装与卸载。
-- Linux/macOS 自动验收使用 Qt offscreen，不替代实机窗口、菜单和首次启动检查。
-- 应用源码和构建清单随附件提供；完整第三方源码与许可证材料审计范围另见构建文档。
-
-详见[桌面构建说明](https://github.com/wooveep/UrltraKB/blob/v1.2.2/packaging/desktop/README.md)。
+附件另含命令行和 Sidecar 包、对应的源码归档、构建收据与 `SHA256SUMS.txt`。

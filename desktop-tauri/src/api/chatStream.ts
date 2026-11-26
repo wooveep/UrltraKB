@@ -1,11 +1,12 @@
 import { parseSseFrames } from "./events";
-import type { ChatFocusPayload, ChatResponse, SidecarConnection } from "./types";
+import type { AnswerStyle, ChatFocusPayload, ChatResponse, SidecarConnection } from "./types";
 
 export interface StreamChatPayload {
   kb: string;
   message: string;
   session_id?: string | null;
   focus?: ChatFocusPayload | Record<string, unknown> | string | null;
+  answer_style?: AnswerStyle | null;
 }
 
 export interface StreamChatHandlers {
@@ -14,7 +15,7 @@ export interface StreamChatHandlers {
   onToolCall?: (name: string, args?: string, toolCallId?: string) => void;
   onToolDone?: (name: string, toolCallId?: string) => void;
   onStage?: (stage: string, detail?: string) => void;
-  onQueued?: (message: string, sessionId?: string) => void;
+  onQueued?: (message: string, sessionId?: string, submissionId?: string) => void;
   onError?: (message: string, code?: string) => void;
   onFinal?: (data: Partial<ChatResponse>) => void;
   signal?: AbortSignal;
@@ -75,11 +76,13 @@ export async function runChatSseStream(
     const json = (await res.json()) as Partial<ChatResponse> & {
       queued?: boolean;
       message?: string;
+      submission_id?: string;
     };
     if (json.queued) {
       handlers.onQueued?.(
         json.message || "知识库正在后台编译，该问题已加入队列，完成后将自动应答。",
         json.session_id,
+        json.submission_id,
       );
       return;
     }
@@ -122,7 +125,8 @@ export async function runChatSseStream(
           (typeof parsed.message === "string" && parsed.message) ||
           "知识库正在后台编译，该问题已加入队列，完成后将自动应答。";
         const sessionId = typeof parsed.session_id === "string" ? parsed.session_id : undefined;
-        handlers.onQueued?.(message, sessionId);
+        const submissionId = typeof parsed.submission_id === "string" ? parsed.submission_id : undefined;
+        handlers.onQueued?.(message, sessionId, submissionId);
         return;
       }
 

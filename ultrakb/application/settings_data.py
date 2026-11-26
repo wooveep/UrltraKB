@@ -39,6 +39,9 @@ class _KbConfigWritable(BaseModel):
     office_timeout_seconds: int | None = Field(default=None, ge=1, le=3600, strict=True)
     download_remote_assets: StrictBool | None = None
     language: str | None = None
+    answer_style: Literal["natural", "concise", "audit"] | None = None
+    answer_temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    answer_reasoning_effort: Literal["default", "none", "low", "medium", "high"] | None = None
     pageindex_threshold: int | None = None
     pdf_short_max_pages: int | None = Field(default=None, ge=0)
     model_capacity: ModelCapacity | None = None
@@ -61,6 +64,13 @@ class _KbConfigWritable(BaseModel):
             from ultrakb.config_validation import validate_model_policy
 
             validate_model_policy({"model_policy": value})
+        return value
+
+    @field_validator("answer_temperature", mode="before")
+    @classmethod
+    def reject_boolean_temperature(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("answer_temperature must be a number, not a boolean")
         return value
 
     @field_validator("pageindex_threshold", "pdf_short_max_pages", mode="before")
@@ -102,6 +112,9 @@ class GlobalConfigValues(BaseModel):
     office_timeout_seconds: int | None = None
     download_remote_assets: StrictBool | None = None
     language: str | None = None
+    answer_style: Literal["natural", "concise", "audit"] | None = None
+    answer_temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    answer_reasoning_effort: Literal["default", "none", "low", "medium", "high"] | None = None
     pageindex_threshold: int | None = None
     pdf_short_max_pages: int | None = None
     model_capacity: ModelCapacity | None = None
@@ -126,6 +139,9 @@ class GlobalConfigResponse(BaseModel):
     document_summary_concurrency: int = 4
     model_policy: dict[str, Any] | None = None
     language: str
+    answer_style: Literal["natural", "concise", "audit"] = "natural"
+    answer_temperature: float | None = None
+    answer_reasoning_effort: Literal["default", "none", "low", "medium", "high"] | None = None
     pageindex_threshold: int
     pdf_short_max_pages: int
     pdf_limit: PdfLimit
@@ -181,6 +197,9 @@ class KbConfigResponse(BaseModel):
     document_summary_concurrency: int = 4
     model_policy: dict[str, Any] | None = None
     language: str
+    answer_style: Literal["natural", "concise", "audit"] = "natural"
+    answer_temperature: float | None = None
+    answer_reasoning_effort: Literal["default", "none", "low", "medium", "high"] | None = None
     pageindex_threshold: int
     pdf_short_max_pages: int
     pdf_limit: PdfLimit

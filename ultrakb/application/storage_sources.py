@@ -191,6 +191,40 @@ def _payload(
                 else "wiki/" + str(PurePosixPath(native_path).parent),
             }
         )
+    selected_images = [
+        {"path": alias if publication else original, "digest": files[original].digest}
+        for alias, original in images
+    ]
+    if pages is not None and isinstance(selection.get("units"), list):
+        page_digests: set[str] = set()
+        page_paths: set[str] = set()
+        for unit in selection["units"]:
+            if not isinstance(unit, dict):
+                continue
+            for img in unit.get("images") or ():
+                if isinstance(img, dict):
+                    if isinstance(img.get("digest"), str) and img["digest"]:
+                        page_digests.add(img["digest"])
+                    if isinstance(img.get("path"), str) and img["path"]:
+                        page_paths.add(img["path"])
+        filtered_images = []
+        seen_digests: set[str] = set()
+        for item in selected_images:
+            digest = item["digest"]
+            path = item["path"]
+            matches_page = (
+                digest in page_digests
+                or path in page_paths
+                or any(path.endswith("/" + p) for p in page_paths)
+            )
+            if not matches_page:
+                continue
+            if digest and digest in seen_digests:
+                continue
+            if digest:
+                seen_digests.add(digest)
+            filtered_images.append(item)
+        selected_images = filtered_images
     return {
         **selection,
         **metadata,
@@ -233,8 +267,5 @@ def _payload(
         "processing_fingerprint": processing.fingerprint,
         "length_class": processing.decision.length_class,
         "execution_mode": processing.decision.execution_mode,
-        "images": [
-            {"path": alias if publication else original, "digest": files[original].digest}
-            for alias, original in images
-        ],
+        "images": selected_images,
     }

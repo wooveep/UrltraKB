@@ -28,6 +28,11 @@ def _repository(tmp_path):
         "vendor/ConDB/dist/old.whl": "generated build artifact",
         "vendor/private/notes.txt": "not a vendored dependency",
         "ultrakb/web/index.html": "retired browser bundle",
+        "desktop-tauri/src/main.tsx": "desktop entry point",
+        "desktop-tauri/src-tauri/src/main.rs": "native shell",
+        "desktop-tauri/pnpm-lock.yaml": "pinned frontend dependencies",
+        "desktop-tauri/src-tauri/resources/sidecar/generated.exe": "built executable",
+        "desktop-tauri/dist/index.html": "generated frontend",
         "pyproject.toml": "[project]\nname = 'ultrakb'\n",
         "LICENSE": "original license",
         "Makefile": "help:\n\t@echo build\n",
@@ -89,10 +94,15 @@ def test_source_export_uses_commit_and_excludes_private_or_retired_files(tmp_pat
         "vendor/private/notes.txt",
         "vendor/LiteLLM/enterprise",
         "vendor/ConDB/dist",
+        "desktop-tauri/dist",
+        "desktop-tauri/src-tauri/resources/sidecar",
     ):
         assert not (output / name).exists()
     assert (output / "Makefile").is_file()
     assert (output / ".github/workflows/desktop-build.yml").is_file()
+    assert (output / "desktop-tauri/src/main.tsx").read_text() == "desktop entry point"
+    assert (output / "desktop-tauri/src-tauri/src/main.rs").read_text() == "native shell"
+    assert (output / "desktop-tauri/pnpm-lock.yaml").is_file()
     assert json.loads((output / "ultrakb/_build_info.json").read_text("utf-8")) == identity
     assert verify_source(output) == identity
     assert (

@@ -130,6 +130,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "document_summary_concurrency": 4,
     "model_policy": None,
     "language": "en",
+    "answer_style": "natural",
+    "answer_temperature": None,
+    "answer_reasoning_effort": None,
     "pageindex_threshold": 11,  # Compatibility projection; only explicit legacy values are policy.
     "pdf_short_max_pages": 10,
     "entity_types": list(DEFAULT_ENTITY_TYPES),
@@ -431,38 +434,21 @@ class LlmCredentialBundle:
 def _resolve_active_provider_env(
     global_values: dict[str, Any],
     global_env: dict[str, str | None],
-    *,
-    model: str | None,
-) -> dict[str, str]:
-    """Return explicit credentials for the globally activated provider profile.
-
-    Prevents ambient CWD ``.env`` variables (e.g. loaded into ``os.environ`` by
-    third-party SDKs) from silently overriding an explicitly activated named
-    provider's ``base_url`` and API key when the KB uses that provider's model.
-    """
+) -> dict[str, str | None] | None:
+    """Bind the endpoint and the named profile's own key, including a keyless profile."""
     active_pid = str(global_values.get("active_provider") or "").strip()
     providers = global_values.get("model_providers")
     if not active_pid or not isinstance(providers, dict):
-        return {}
+        return None
     profile = providers.get(active_pid)
     if not isinstance(profile, dict):
-        return {}
-    global_model = str(global_values.get("model") or "").strip()
-    if model and global_model and model != global_model:
-        return {}
-    resolved: dict[str, str] = {}
-    base_url = str(profile.get("base_url") or "").strip()
-    if base_url:
-        resolved["OPENAI_API_BASE"] = base_url
+        return None
     slug = re.sub(r"[^A-Za-z0-9]+", "_", active_pid).strip("_").upper()
     provider_key_name = f"ULTRAKB_PROVIDER_{slug}_API_KEY"
-    provider_key = (
-        str(global_env.get(provider_key_name) or "").strip()
-        or str(global_env.get("LLM_API_KEY") or "").strip()
-    )
-    if provider_key:
-        resolved["LLM_API_KEY"] = provider_key
-    return resolved
+    return {
+        "OPENAI_API_BASE": str(profile.get("base_url") or "").strip() or None,
+        "LLM_API_KEY": (global_env.get(provider_key_name) or "").strip() or None,
+    }
 
 
 def resolve_connection_credentials(
@@ -481,25 +467,34 @@ def resolve_connection_credentials(
     )
     lock_cm = _with_global_config_lock() if needs_global_lock else contextlib.nullcontext()
     with lock_cm:
-        layers: list[tuple[str, Any]] = []
-        if kb_dir is not None:
-            kb_env_path = kb_dir / ".env"
-            layers.append(("kb", dotenv_values(kb_env_path) if kb_env_path.exists() else {}))
+        kb_env_path = kb_dir / ".env" if kb_dir is not None else None
+        kb_env = dotenv_values(kb_env_path) if kb_env_path and kb_env_path.exists() else {}
         global_env = dotenv_values(global_env_path) if global_env_path.exists() else {}
-        if GLOBAL_CONFIG_PATH.exists():
-            active_provider_env = _resolve_active_provider_env(
-                _load_global_config_unlocked(),
-                global_env,
-                model=model,
-            )
-            if active_provider_env:
-                layers.append(("global", active_provider_env))
-        layers.extend(
-            [
-                ("environment", os.environ),
-                ("global", global_env),
-            ]
-        )
+        global_values = _load_global_config_unlocked() if GLOBAL_CONFIG_PATH.exists() else {}
+        active = _resolve_active_provider_env(global_values, global_env)
+        global_model = str(global_values.get("model") or "").strip()
+        if active is not None and (not model or not global_model or model == global_model):
+            kb_key, kb_base = kb_env.get("LLM_API_KEY"), kb_env.get("OPENAI_API_BASE")
+            profile_base = active["OPENAI_API_BASE"]
+            profile_key = active["LLM_API_KEY"]
+            if kb_base and kb_base.rstrip("/") != (profile_base or "").rstrip("/"):
+                profile_key = None
+            return LlmCredentialBundle(
+                api_key=kb_key or profile_key,
+                base_url=kb_base or profile_base,
+            ), {
+                "api_key": "kb" if kb_key else "global",
+                "openai_api_base": "kb" if kb_base else "global",
+            }
+        environment = dict(os.environ)
+        if active is not None:
+            # The flat aliases mirror the active profile. A different KB model
+            # can use its own environment, including when dotenv loaded an alias.
+            for key in active:
+                mirror = global_env.pop(key, None)
+                if mirror and environment.get(key) == mirror:
+                    environment.pop(key)
+        layers = [("kb", kb_env), ("environment", environment), ("global", global_env)]
         values: dict[str, str | None] = {}
         sources: dict[str, str] = {}
         for field_name, key in (
@@ -598,6 +593,9 @@ GLOBAL_SCALAR_KEYS: tuple[str, ...] = (
     "document_summary_concurrency",
     "model_policy",
     "language",
+    "answer_style",
+    "answer_temperature",
+    "answer_reasoning_effort",
     "pageindex_threshold",
     "pdf_short_max_pages",
     "model_capacity",

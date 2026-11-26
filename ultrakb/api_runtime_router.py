@@ -55,6 +55,7 @@ class RetryTaskRequest(BaseModel):
 class RetrySourcePagesRequest(BaseModel):
     kb: str = Field(..., min_length=1)
     page_paths: list[str] | None = None
+    unit_revision_id: str | None = None
     view_id: str | None = None
     retry_failed_response: bool = False
     full_source: bool = False
@@ -256,14 +257,15 @@ def build_runtime_router(
         _: None = Depends(require_bearer_token),
     ) -> dict[str, Any]:
         kb_dir = await asyncio.to_thread(resolve_kb, request.kb)
-        plan = await asyncio.to_thread(
-            plan_source_page_retry,
-            kb_dir,
-            source_id,
-            page_paths=request.page_paths,
-            full_source=request.full_source,
-        )
         try:
+            plan = await asyncio.to_thread(
+                plan_source_page_retry,
+                kb_dir,
+                source_id,
+                page_paths=request.page_paths,
+                full_source=request.full_source,
+                unit_revision_id=request.unit_revision_id,
+            )
             if plan.mode == "refresh_pages":
                 unit: UnitRequest = RefreshKnowledge(
                     source_ids=(source_id,), page_paths=plan.page_paths, view_id=request.view_id
@@ -273,6 +275,9 @@ def build_runtime_router(
                     source_id=source_id,
                     view_id=request.view_id,
                     retry_failed_response=request.retry_failed_response,
+                    deferred_page_paths=plan.page_paths,
+                    source_revision_id=plan.source_revision_id,
+                    deferred_unit_revisions=plan.deferred_unit_revisions,
                 )
         except ValueError as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc

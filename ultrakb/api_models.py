@@ -29,6 +29,7 @@ from ultrakb.application.settings_data import (
     KbConfigResponse as KbConfigResponse,
 )
 from ultrakb.ingest_result import ImportUnitOutcome
+from ultrakb.storage.database import DatabaseIdentity
 
 
 class CitationReference(BaseModel):
@@ -43,6 +44,7 @@ class CitationReference(BaseModel):
     view_id: str = "legacy"
     source_revision_id: str | None = None
     unit_id: str | None = None
+    unit_revision_id: str | None = None
     knowledge_revision_id: str | None = None
     stored_path: str | None = None
     stored_root: str | None = None
@@ -181,6 +183,7 @@ class QueryRequest(ViewRequest):
     question: str = Field(..., min_length=1)
     stream: bool = True
     save: bool = False
+    answer_style: Literal["natural", "concise", "audit"] | None = None
 
 
 class QueryResponse(BaseModel):
@@ -201,6 +204,7 @@ class ChatRequest(ViewRequest):
     session_id: str | None = None
     stream: bool = True
     focus: dict[str, Any] | list[dict[str, Any] | str] | str | None = None
+    answer_style: Literal["natural", "concise", "audit"] | None = None
 
 
 class ChatResponse(BaseModel):
@@ -260,6 +264,7 @@ class ChatSessionLoadResponse(BaseModel):
     turn_count: int
     user_turns: list[str]
     assistant_texts: list[str]
+    submission_ids: tuple[str, ...] = ()
     answer_outcomes: list[str | None] = Field(default_factory=list)
     # Parallel to assistant_texts (1:1 by index); an empty inner list means
     # "no trace for this turn — render the flat assistant_texts entry instead".
@@ -315,6 +320,19 @@ class InitResponse(BaseModel):
     created: bool
     env_written: EnvWritten
     message: str
+    upgraded_from: int | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class KbOpenRequest(BaseModel):
+    kb: str = Field(..., min_length=1)
+    expected_path: str | None = None
+    expected_storage_identity: DatabaseIdentity | None = None
+
+
+class KbOpenResponse(BaseModel):
+    kb: str
+    schema_version: int
+    upgraded_from: int | None = None
 
 
 class AddFileItem(BaseModel):
@@ -500,6 +518,7 @@ class DeckRequest(ViewRequest):
     stream: bool = True
     replace: bool = False
     version: str | None = None
+    skill_name: str | None = None
 
 
 class DeckResponse(BaseModel):
@@ -733,6 +752,7 @@ class KbSummaryItem(BaseModel):
     # OUTSIDE kb_root_dir() is addressable/locatable by the UI, not just root
     # children.
     path: str
+    storage_identity: DatabaseIdentity | None = None
     document_count: int = 0
     last_compile: str | None = None
     has_raw: bool = False

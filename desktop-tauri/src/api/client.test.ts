@@ -659,7 +659,7 @@ describe("UltraKbClient", () => {
     // 3. `queued` event completes cleanly via onQueued without throwing empty_stream
     const queuedSse =
       `event: start\ndata: {"endpoint":"chat","session_id":"s-q","queued":true}\n\n` +
-      `event: queued\ndata: {"status":"queued","session_id":"s-q","message":"KB busy"}\n\n` +
+      `event: queued\ndata: {"status":"queued","session_id":"s-q","submission_id":"sub-q","message":"KB busy"}\n\n` +
       `event: done\ndata: {}\n\n`;
     const queuedClient = new UltraKbClient({
       connectionProvider: async () => mockConn,
@@ -681,6 +681,6 @@ describe("UltraKbClient", () => {
       { kb: "demo", message: "queued msg" },
       { onDelta: () => {}, onQueued },
     );
-    expect(onQueued).toHaveBeenCalledWith("KB busy", "s-q");
+    expect(onQueued).toHaveBeenCalledWith("KB busy", "s-q", "sub-q");
   });
 });

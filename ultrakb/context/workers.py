@@ -7,6 +7,18 @@ from typing import TypeVar
 T = TypeVar("T")
 
 
+async def settle_tasks(*tasks: asyncio.Future) -> bool:
+    """Wait for task cleanup and report any further cancellation of the waiter."""
+    finished = asyncio.gather(*tasks, return_exceptions=True)
+    cancelled = False
+    while not finished.done():
+        try:
+            await asyncio.shield(finished)
+        except asyncio.CancelledError:
+            cancelled = True
+    return cancelled
+
+
 async def run_blocking(
     operation: Callable[[], T], *, on_cancel: Callable[[], None] | None = None
 ) -> T:

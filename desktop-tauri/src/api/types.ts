@@ -201,9 +201,15 @@ export interface HealthResponse {
 
 /* ==================== Knowledge Bases ==================== */
 
+export interface KbStorageIdentity {
+  kb_id: string;
+  generation: string;
+}
+
 export interface KbSummaryItem {
   name: string;
   path: string;
+  storage_identity?: KbStorageIdentity | null;
   document_count: number;
   last_compile?: string | null;
   has_raw: boolean;
@@ -218,6 +224,13 @@ export interface InitResponse {
   kb: string;
   created: boolean;
   message: string;
+  upgraded_from?: number;
+}
+
+export interface KbOpenResponse {
+  kb: string;
+  schema_version: number;
+  upgraded_from: number | null;
 }
 
 export interface StatusResponse {
@@ -335,6 +348,7 @@ export interface CitationReference {
   returned: boolean;
   source_revision_id?: string | null;
   unit_id?: string | null;
+  unit_revision_id?: string | null;
   view_id?: string | null;
   knowledge_revision_id?: string | null;
   stored_path?: string | null;
@@ -393,6 +407,7 @@ export interface DeferredPageItem {
   page_path: string;
   unit_id?: string | null;
   unit_revision_id?: string | null;
+  unit_label?: string | null;
   reason_code?: string;
   reason_message?: string;
   reason?: string;
@@ -483,7 +498,7 @@ export interface RetrySourcePagesResponse {
   task_id: string;
   source_id: string;
   kb: string;
-  mode: "refresh_pages" | "retry_source";
+  mode: "refresh_pages" | "retry_source" | "retry_deferred_pages";
   page_paths: string[];
   deferred_matched?: number;
   task: RuntimeTaskDetail;
@@ -583,6 +598,7 @@ export interface ChatSessionLoadResponse {
   turn_count: number;
   user_turns: string[];
   assistant_texts: string[];
+  submission_ids?: string[];
   answer_outcomes?: Array<string | null>;
   assistant_traces?: ChatTraceStep[][];
   assistant_citations?: ChatCitationsField[];
@@ -658,10 +674,40 @@ export interface SkillResponse {
   path: string;
 }
 
+export interface DocxTemplateItem {
+  id: string;
+  name: string;
+  filename: string;
+  builtin?: boolean;
+  mode: "placeholder" | "style_outline" | string;
+  placeholders: string[];
+  headings: string[];
+  table_count?: number;
+  created_at?: string | null;
+}
+
+export interface DocxDocumentItem {
+  name: string;
+  title: string;
+  template_id: string;
+  template_name: string;
+  intent: string;
+  path: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export interface DocxDocumentPreview extends DocxDocumentItem {
+  preview_html: string;
+  content_version: string;
+}
+
 /* ==================== Settings & Connections ==================== */
 
 export type CompileProfile = "standard" | "fast";
 export type IndexReasoningEffort = "default" | "low" | "none";
+export type AnswerStyle = "natural" | "concise" | "audit";
+export type AnswerReasoningEffort = "default" | "none" | "low" | "medium" | "high";
 
 export interface ModelPolicyConfig {
   concurrency?: number;
@@ -744,6 +790,9 @@ export interface GlobalConfigResponse {
   ocr?: OcrConfigValues;
   vision?: VisionConfigValues;
   language: string;
+  answer_style?: AnswerStyle;
+  answer_temperature?: number | null;
+  answer_reasoning_effort?: AnswerReasoningEffort | null;
   pageindex_threshold: number;
   pdf_short_max_pages: number;
   office_runtime_path?: string | null;
@@ -769,6 +818,9 @@ export interface KbConfigResponse {
   ocr?: OcrConfigValues;
   vision?: VisionConfigValues;
   language: string;
+  answer_style?: AnswerStyle;
+  answer_temperature?: number | null;
+  answer_reasoning_effort?: AnswerReasoningEffort | null;
   pageindex_threshold: number;
   pdf_short_max_pages: number;
   office_runtime_path?: string | null;

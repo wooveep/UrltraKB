@@ -416,4 +416,29 @@ describe("ChatPage (Default Blue-White AI Home, Focus, Cold-Start & Error Recove
     });
     expect(await screen.findByText(/对话 A 正在流式输出...对话 A 完整结论。/)).toBeInTheDocument();
   });
+
+  it("lets user switch answer style in ChatComposer and sends answer_style with streamChat", async () => {
+    const user = userEvent.setup();
+    const patchSpy = vi.spyOn(apiClient, "patchKbConfig").mockResolvedValue({} as never);
+    const streamSpy = vi.spyOn(apiClient, "streamChat").mockImplementationOnce(async (_p, h) => {
+      h.onStart?.("sess-style-1");
+      h.onDelta("精炼直给回答。");
+      h.onFinal?.({ session_id: "sess-style-1", answer: "精炼直给回答。", turn_count: 1 });
+    });
+
+    renderChat();
+    await screen.findByText(/已索引 1 篇资料/);
+
+    await user.click(screen.getByRole("button", { name: "回答风格：自然顾问" }));
+    await user.click(screen.getByRole("option", { name: /精炼直给/ }));
+
+    expect(patchSpy).toHaveBeenCalledWith({
+      kb: "ai-papers",
+      config: { answer_style: "concise" },
+    });
+
+    await user.type(screen.getByLabelText("输入问题"), "用一句话总结{Enter}");
+    expect(streamSpy).toHaveBeenCalledTimes(1);
+    expect(streamSpy.mock.calls[0][0].answer_style).toBe("concise");
+  });
 });

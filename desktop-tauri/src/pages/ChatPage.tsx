@@ -5,6 +5,7 @@ import { apiClient, formatFriendlyError } from "../api/client";
 import { providersApi } from "../api/providersApi";
 import { isTauriRuntime, pickDirectory } from "../api/tauriBridge";
 import type {
+  AnswerStyle,
   ChatFocusPayload,
   CitationReference,
   DocumentItem,
@@ -13,7 +14,10 @@ import type {
 import { ChatComposer } from "../components/ChatComposer";
 import { ChatHeroView } from "../components/chat/ChatHeroView";
 import { ChatMessageList, type ChatMessageItem } from "../components/chat/ChatMessageList";
-import { SourceVerificationDrawer } from "../components/SourceVerificationDrawer";
+import {
+  isDocumentPublished,
+  SourceVerificationDrawer,
+} from "../components/SourceVerificationDrawer";
 import { Badge, Button } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
 import { chatThreadKey, useChatStore } from "../store/useChatStore";
@@ -34,6 +38,8 @@ export const ChatPage: React.FC = () => {
     setChatDraftPrompt,
     preferredValidationMode,
     setPreferredValidationMode,
+    preferredAnswerStyle,
+    setPreferredAnswerStyle,
     setActiveNav,
     navigateToWikiPage,
     openLibrarySpace,
@@ -83,6 +89,7 @@ export const ChatPage: React.FC = () => {
   const sessionError = currentThread?.sessionError ?? noKbError;
   const lastPrompt = currentThread?.lastPrompt ?? "";
   const streaming = activeRun !== null;
+  const waitingForAnswer = Boolean(currentThread?.queuedSubmission);
 
   const docsQuery = useQuery({
     queryKey: ["kb-docs", activeKb],
@@ -202,6 +209,36 @@ export const ChatPage: React.FC = () => {
     }
   }, [messages, activeRun?.stage, scrollToBottom]);
 
+  // Sync preferred answer style when KB/global config resolves
+  const configuredAnswerStyle =
+    kbConfigQuery.data?.answer_style ?? globalConfigQuery.data?.answer_style;
+  useEffect(() => {
+    if (
+      configuredAnswerStyle === "natural" ||
+      configuredAnswerStyle === "concise" ||
+      configuredAnswerStyle === "audit"
+    ) {
+      setPreferredAnswerStyle(configuredAnswerStyle);
+    }
+  }, [configuredAnswerStyle, setPreferredAnswerStyle]);
+
+  const handleChangeAnswerStyle = async (style: AnswerStyle) => {
+    setPreferredAnswerStyle(style);
+    try {
+      if (activeKb) {
+        await apiClient.patchKbConfig({ kb: activeKb, config: { answer_style: style } });
+      } else {
+        await apiClient.patchGlobalConfig({ config: { answer_style: style } });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["kb-config", activeKb] }),
+        queryClient.invalidateQueries({ queryKey: ["global-config"] }),
+      ]);
+    } catch {
+      // Keep local preference even if sidecar persistence temporarily fails
+    }
+  };
+
   const handleToggleValidationMode = async (mode: ValidationMode) => {
     setPreferredValidationMode(mode);
     try {
@@ -242,18 +279,20 @@ export const ChatPage: React.FC = () => {
   };
 
   const openVerificationDrawer = (msg?: ChatMessageItem, citationNum?: number) => {
-    if (msg) {
-      setAnchorMessageId(msg.id);
-      setAnchorMessageContent(msg.content);
-      setAnchorCitations(msg.citations);
+    const targetMsg =
+      msg ??
+      [...messages].reverse().find((m) => m.role === "assistant" && m.content.trim().length > 0);
+    if (targetMsg) {
+      setAnchorMessageId(targetMsg.id);
+      setAnchorMessageContent(targetMsg.content);
+      setAnchorCitations(targetMsg.citations);
     }
     setSelectedCitationIndex(citationNum ?? null);
     setDrawerOpen(true);
     if (!selectedDoc && documents.length > 0) {
-      setSelectedDoc(documents[0]);
-    }
-    if (citationNum && citationNum >= 1) {
-      setSourcePage(citationNum);
+      const preferredDoc = documents.find((d) => isDocumentPublished(d)) ?? documents[0];
+      setSelectedDoc(preferredDoc);
+      setSourcePage(1);
     }
   };
 
@@ -287,7 +326,7 @@ export const ChatPage: React.FC = () => {
 
   const sendPrompt = async (rawText: string) => {
     const prompt = rawText.trim();
-    if (!prompt || streaming) return;
+    if (!prompt || streaming || waitingForAnswer) return;
     if (!activeKb) {
       setNoKbError(formatFriendlyError(null, { activeKb: "" }));
       return;
@@ -304,6 +343,7 @@ export const ChatPage: React.FC = () => {
       sessionId: activeChatSessionId,
       draftKey: activeDraftKey,
       focus: structuredFocus,
+      answerStyle: preferredAnswerStyle,
       sidecarOnline: connection?.online,
       onSessionsInvalidated: (kb) => {
         void queryClient.invalidateQueries({ queryKey: ["chat-sessions", kb] });
@@ -416,6 +456,7 @@ export const ChatPage: React.FC = () => {
             streaming={streaming}
             chatFocusContext={chatFocusContext}
             validationMode={preferredValidationMode}
+            answerStyle={preferredAnswerStyle}
             providers={providersQuery.data?.providers ?? []}
             activeProviderId={providersQuery.data?.active_provider}
             activeModelId={providersQuery.data?.active_model}
@@ -425,6 +466,7 @@ export const ChatPage: React.FC = () => {
             onStop={handleStopStream}
             onChangeFocusContext={(ctx) => focusContextInChat(ctx)}
             onToggleValidationMode={(m) => void handleToggleValidationMode(m)}
+            onChangeAnswerStyle={(st) => void handleChangeAnswerStyle(st)}
             onOpenQuickImport={() => setQuickImportOpen(true)}
             onSelectModel={(pid, mid) => void handleQuickSelectModel(pid, mid)}
             onOpenModelSettings={() => setActiveNav("settings")}
@@ -477,13 +519,15 @@ export const ChatPage: React.FC = () => {
                   onSubmit={() => void sendPrompt(input)}
                   onStop={handleStopStream}
                   streaming={streaming}
-                  disabled={!activeKb}
+                  disabled={!activeKb || waitingForAnswer}
                   activeKb={activeKb}
                   documents={documents}
                   focusContext={chatFocusContext}
                   onChangeFocusContext={(ctx) => focusContextInChat(ctx)}
                   validationMode={preferredValidationMode}
                   onToggleValidationMode={(m) => void handleToggleValidationMode(m)}
+                  answerStyle={preferredAnswerStyle}
+                  onChangeAnswerStyle={(st) => void handleChangeAnswerStyle(st)}
                   onOpenQuickImport={() => setQuickImportOpen(true)}
                   providers={providersQuery.data?.providers ?? []}
                   activeProviderId={providersQuery.data?.active_provider}

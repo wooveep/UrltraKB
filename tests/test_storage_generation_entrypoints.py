@@ -188,6 +188,11 @@ def test_unavailable_main_scope_is_a_streamed_error_before_any_model_work(tmp_pa
 
     root, identity = deck_knowledge(tmp_path)
     stale = replace(identity, generation="0" * 32)
+
+    async def unexpected_generation(*args, **kwargs):
+        pytest.fail("Unavailable storage must stop before artifact generation")
+
+    monkeypatch.setattr("ultrakb.api_generators.generate_artifact", unexpected_generation)
     monkeypatch.setattr(api, "_resolve_kb", lambda *args: root)
     monkeypatch.setattr(
         views,
@@ -197,19 +202,21 @@ def test_unavailable_main_scope_is_a_streamed_error_before_any_model_work(tmp_pa
         ),
     )
     monkeypatch.delenv("ULTRAKB_API_TOKEN", raising=False)
+    payload = {"kb": str(root), "name": "value", "intent": "Present.", "view_id": "legacy"}
     with TestClient(api.create_app()) as client:
-        response = client.post(
-            "/api/v1/deck",
-            json={"kb": str(root), "name": "value", "intent": "Present.", "view_id": "legacy"},
-        )
+        response = client.post("/api/v1/deck", json={**payload, "stream": True})
+        non_stream = client.post("/api/v1/deck", json={**payload, "stream": False})
     assert response.status_code == 200
-    errors = [
-        json.loads(chunk.split("data: ", 1)[1])
-        for chunk in response.text.split("\n\n")
-        if chunk.startswith("event: error\n")
+    frames = response.text.strip().split("\n\n")
+    assert [frame.splitlines()[0] for frame in frames] == [
+        "event: start",
+        "event: error",
+        "event: done",
     ]
-    assert len(errors) == 1 and errors[0]["code"] == 400
-    assert response.text.endswith("event: done\ndata: {}\n\n")
+    error = json.loads(frames[1].split("data: ", 1)[1])
+    assert error["code"] == non_stream.status_code == 503
+    assert error["message"].startswith("StorageFormatError:")
+    assert non_stream.json() == {"detail": error["message"]}
 
 
 def _execute_native(root, scenario):

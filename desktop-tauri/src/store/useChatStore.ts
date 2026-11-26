@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { apiClient, formatFriendlyError, normalizeCitationReferences } from "../api/client";
-import type { ChatFocusPayload } from "../api/types";
+import type { AnswerStyle, ChatFocusPayload, RuntimeEvent } from "../api/types";
 import type { ActiveRunState, ChatMessageItem } from "../components/chat/ChatMessageList";
 import type { FriendlyErrorInfo } from "../utils/friendlyErrors";
 import { useAppStore } from "./useAppStore";
@@ -18,6 +18,7 @@ export interface ChatThreadState {
   sessionError: FriendlyErrorInfo | null;
   lastPrompt: string;
   loadedFromServer: boolean;
+  queuedSubmission: { id: string; assistantId: string } | null;
   updatedAt: number;
 }
 
@@ -27,6 +28,7 @@ export interface SendChatMessageParams {
   sessionId?: string | null;
   draftKey?: string | null;
   focus?: ChatFocusPayload;
+  answerStyle?: AnswerStyle;
   sidecarOnline?: boolean;
   onSessionsInvalidated?: (kb: string) => void;
 }
@@ -43,7 +45,7 @@ export function isDraftThreadKey(key: string): boolean {
 // Keep AbortControllers and load promises outside Zustand state so they are
 // never cloned/serialized and survive React component mount/unmount cycles.
 const controllersByKey = new Map<string, AbortController>();
-const inFlightLoads = new Map<string, Promise<void>>();
+const inFlightLoads = new Map<string, { promise?: Promise<void> }>();
 let draftSeq = 0;
 
 interface ChatStoreState {
@@ -60,6 +62,8 @@ interface ChatStoreState {
     opts?: { sidecarOnline?: boolean; force?: boolean },
   ) => Promise<void>;
   sendMessage: (params: SendChatMessageParams) => Promise<void>;
+  settleQueuedSubmission: (event: RuntimeEvent) => void;
+  refreshQueuedSessions: () => void;
   stopRun: (key: string) => void;
   removeSession: (kb: string, sessionId: string) => void;
   reset: () => void;
@@ -90,6 +94,7 @@ function makeEmptyThread(key: string, kb: string, sessionId: string | null): Cha
     sessionError: null,
     lastPrompt: "",
     loadedFromServer: false,
+    queuedSubmission: null,
     updatedAt: Date.now(),
   };
 }
@@ -116,6 +121,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
   const rekeyThread = (oldKey: string, kb: string, realSessionId: string): string => {
     const realKey = chatThreadKey(kb, realSessionId);
     if (oldKey === realKey) return realKey;
+    inFlightLoads.delete(realKey);
 
     const controller = controllersByKey.get(oldKey);
     if (controller) {
@@ -207,13 +213,17 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       if (existing?.loadedFromServer && !opts?.force) return;
 
       const inflight = inFlightLoads.get(key);
-      if (inflight) return inflight;
+      if (inflight) return inflight.promise;
 
-      const promise = (async () => {
+      const load: { promise?: Promise<void> } = {};
+      inFlightLoads.set(key, load);
+      const current = () => inFlightLoads.get(key) === load;
+      load.promise = (async () => {
         try {
           const loaded = await apiClient.loadChatSession(kb, sessionId);
-          // Re-check in case a stream started on this session while loading
-          if (get().threadsByKey[key]?.activeRun) return;
+          if (!current() || get().threadsByKey[key]?.activeRun) return;
+          const queued = get().threadsByKey[key]?.queuedSubmission;
+          if (queued && !loaded.submission_ids?.includes(queued.id)) return;
 
           const perTurnCitations = loaded.assistant_citations ?? loaded.citations ?? [];
           const nextMessages: ChatMessageItem[] = [];
@@ -235,7 +245,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           }
 
           set((state) => {
-            if (state.threadsByKey[key]?.activeRun) return state;
+            if (!current() || state.threadsByKey[key]?.activeRun) return state;
             return {
               threadsByKey: {
                 ...state.threadsByKey,
@@ -246,17 +256,21 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
                   title: loaded.title || sessionId,
                   messages: nextMessages,
                   activeRun: null,
-                  unreadStatus: state.threadsByKey[key]?.unreadStatus ?? null,
+                  unreadStatus: queued && !isThreadCurrentlyVisible(kb, sessionId, key, state.activeDraftKeyByKb)
+                    ? "completed"
+                    : state.threadsByKey[key]?.unreadStatus ?? null,
                   sessionError: null,
                   lastPrompt: loaded.user_turns[loaded.user_turns.length - 1] ?? "",
                   loadedFromServer: true,
+                  queuedSubmission: null,
                   updatedAt: Date.now(),
                 },
               },
             };
           });
         } catch (err) {
-          if (get().threadsByKey[key]?.activeRun) return;
+          const thread = get().threadsByKey[key];
+          if (!current() || thread?.activeRun || thread?.queuedSubmission) return;
           const friendly = formatFriendlyError(err, {
             activeKb: kb,
             sidecarOnline: opts?.sidecarOnline,
@@ -275,12 +289,45 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
             };
           });
         } finally {
-          inFlightLoads.delete(key);
+          if (current()) inFlightLoads.delete(key);
         }
       })();
 
-      inFlightLoads.set(key, promise);
-      return promise;
+      return load.promise;
+    },
+
+    settleQueuedSubmission: (event) => {
+      const submissionId = event.payload?.submission_id;
+      if (event.type !== "chat.final" || typeof submissionId !== "string") return;
+      const thread = Object.values(get().threadsByKey).find(
+        (item) => item.queuedSubmission?.id === submissionId && item.sessionId === event.session_id,
+      );
+      if (!thread || thread.activeRun || !thread.sessionId) return;
+      inFlightLoads.delete(thread.key);
+      if (event.status === "completed") {
+        void get().loadSession(thread.kb, thread.sessionId, { force: true });
+        return;
+      }
+      const message = event.message || "排队的问题未能完成。";
+      const visible = isThreadCurrentlyVisible(thread.kb, thread.sessionId, thread.key, get().activeDraftKeyByKb);
+      updateThread(thread.key, (t) => ({
+        ...t,
+        queuedSubmission: null,
+        unreadStatus: visible ? null : "error",
+        sessionError: formatFriendlyError(new Error(message), { activeKb: thread.kb }),
+        messages: t.messages.map((item) => item.id === t.queuedSubmission?.assistantId
+          ? { ...item, queuedNotice: null, stopped: event.status === "stopped" }
+          : item),
+        updatedAt: Date.now(),
+      }));
+    },
+
+    refreshQueuedSessions: () => {
+      for (const thread of Object.values(get().threadsByKey)) {
+        if (thread.queuedSubmission && thread.sessionId) {
+          void get().loadSession(thread.kb, thread.sessionId, { force: true });
+        }
+      }
     },
 
     sendMessage: async ({
@@ -289,6 +336,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       sessionId = null,
       draftKey = null,
       focus,
+      answerStyle,
       sidecarOnline,
       onSessionsInvalidated,
     }) => {
@@ -308,9 +356,11 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       }
 
       // Guard against duplicate concurrent sends within the SAME conversation thread
-      if (get().threadsByKey[currentKey]?.activeRun) {
+      const thread = get().threadsByKey[currentKey];
+      if (thread?.activeRun || thread?.queuedSubmission) {
         return;
       }
+      const reloadHistory = inFlightLoads.delete(currentKey);
 
       const userMsg: ChatMessageItem = { id: `u-${startedAt}`, role: "user", content: prompt };
       const assistantId = `a-${startedAt}`;
@@ -356,6 +406,8 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
 
       let hadError = false;
       let wasAborted = false;
+      let completed = false;
+      let queued = false;
 
       const ensureRekeyed = (serverSessionId?: string) => {
         if (!serverSessionId) return;
@@ -373,6 +425,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
             message: prompt,
             session_id: sessionId,
             ...(focus ? { focus } : {}),
+            ...(answerStyle ? { answer_style: answerStyle } : {}),
           },
           {
             signal: controller.signal,
@@ -470,10 +523,13 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
                 updatedAt: Date.now(),
               }));
             },
-            onQueued: (message, serverSessionId) => {
+            onQueued: (message, serverSessionId, submissionId) => {
+              queued = true;
               ensureRekeyed(serverSessionId);
               updateThread(currentKey, (t) => ({
                 ...t,
+                loadedFromServer: false,
+                queuedSubmission: submissionId ? { id: submissionId, assistantId } : null,
                 messages: t.messages.map((m) =>
                   m.id === assistantId
                     ? { ...m, queuedNotice: message, durationMs: Date.now() - startedAt }
@@ -483,6 +539,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
               }));
             },
             onFinal: (finalData) => {
+              completed = true;
               ensureRekeyed(finalData.session_id);
               const parsedCitations = normalizeCitationReferences(finalData.citations);
               const durationMs = Date.now() - startedAt;
@@ -562,13 +619,25 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
           currentKey,
           get().activeDraftKeyByKb,
         );
-        const nextUnread: ThreadUnreadStatus =
-          !wasAborted && !stillVisible ? (hadError ? "error" : "completed") : null;
+        const nextUnread: ThreadUnreadStatus = !queued && !wasAborted && !stillVisible
+          ? (hadError ? "error" : completed ? "completed" : null)
+          : null;
         updateThread(currentKey, (t) =>
           t.activeRun?.assistantId === assistantId
             ? { ...t, activeRun: null, unreadStatus: nextUnread }
             : t,
         );
+        if (reloadHistory && completed && currentSessionId && get().threadsByKey[currentKey]) {
+          void get().loadSession(kb, currentSessionId, { force: true, sidecarOnline });
+        }
+        const submission = get().threadsByKey[currentKey]?.queuedSubmission;
+        if (submission && currentSessionId) {
+          const event = useAppStore.getState().recentEvents.find(
+            (item) => item.type === "chat.final" && item.payload?.submission_id === submission.id,
+          );
+          if (event) get().settleQueuedSubmission(event);
+          else void get().loadSession(kb, currentSessionId, { force: true, sidecarOnline });
+        }
       }
     },
 
@@ -581,6 +650,7 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
 
     removeSession: (kb, sessionId) => {
       const key = chatThreadKey(kb, sessionId);
+      inFlightLoads.delete(key);
       const controller = controllersByKey.get(key);
       if (controller) {
         controller.abort();

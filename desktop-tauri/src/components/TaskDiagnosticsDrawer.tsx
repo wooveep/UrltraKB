@@ -219,13 +219,14 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
     }
   };
 
-  const handleRetryPage = async (sourceId: string, pagePath: string) => {
+  const handleRetryPage = async (sourceId: string, pagePath: string, unitRevisionId?: string) => {
     if (!activeKb) return;
-    setRetryingKey(`page:${sourceId}:${pagePath}`);
+    setRetryingKey(`page:${sourceId}:${pagePath}${unitRevisionId ? `:${unitRevisionId}` : ""}`);
     try {
       const res = await apiClient.retrySourcePages(sourceId, {
         kb: activeKb,
         page_paths: [pagePath],
+        ...(unitRevisionId ? { unit_revision_id: unitRevisionId } : {}),
       });
       upsertTask(res.task);
       pushToast({ title: `已触发单页补跑：${pagePath}`, tone: "success" });
@@ -570,7 +571,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                       deferredPages={mergedDeferred}
                       retryingKey={retryingKey}
                       collapsible
-                      onRetryPage={(sid, path) => void handleRetryPage(sid, path)}
+                      onRetryPage={(sid, path, revision) => void handleRetryPage(sid, path, revision)}
                       onRetrySource={(sid) => void handleRetrySource(sid)}
                       onNavigateSettings={() => {
                         onOpenChange(false);

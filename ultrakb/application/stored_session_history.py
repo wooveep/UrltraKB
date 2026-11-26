@@ -9,11 +9,11 @@ from .answer_records import CompletedAnswer
 from .conversations import ConversationView
 
 
-def restored_answer_citations(scope, snapshot):
+def restored_answer_citations(scope, snapshot, markdown):
     """Rebind only a trusted committed result, preserving its original provenance."""
     from ultrakb.storage.database import DatabaseIdentity
 
-    from .answer_citations import validate_citation_snapshot
+    from .answer_citations import retained_answer_references, validate_citation_snapshot
     from .views import storage_scope
 
     if snapshot is None:
@@ -22,7 +22,7 @@ def restored_answer_citations(scope, snapshot):
     assert scope.knowledge is not None
     current = scope.knowledge.identity
     references, publications = [], {}
-    for reference in snapshot["references"]:
+    for reference in retained_answer_references(markdown, snapshot["references"]):
         original = reference.get("storage_identity")
         if original is None:
             references.append(reference)
@@ -84,7 +84,7 @@ def read_stored_conversation(scope, session_id, *, context=None, **page):
                 result.get("usage"),
                 tuple(restore_trace(metadata["trace"], original[1])) if metadata else (),
                 result.get("answer_outcome"),
-                restored_answer_citations(scope, result.get("citations")),
+                restored_answer_citations(scope, result.get("citations"), original[1]),
                 str(scope.kb_dir),
                 scope.view_id,
             )
@@ -105,4 +105,5 @@ def read_stored_conversation(scope, session_id, *, context=None, **page):
         start_ordinal=history.start_ordinal,
         older_before=history.older_before,
         next_pending=history.next_pending,
+        submission_ids=history.submission_ids,
     )

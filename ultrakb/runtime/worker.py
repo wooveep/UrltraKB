@@ -227,6 +227,8 @@ def _execute(
                     source_revision_id=request.source_revision_id,
                     unit_revision_id=request.unit_revision_id,
                     retry_failed_response=request.retry_failed_response,
+                    deferred_page_paths=request.deferred_page_paths,
+                    deferred_unit_revisions=request.deferred_unit_revisions,
                 )
                 if isinstance(request, RetrySource)
                 else retry_worksheet(
@@ -614,6 +616,10 @@ def _execute(
 
         from ultrakb.application.conversations import ask_question, continue_conversation
 
+        queued = (
+            isinstance(request, ContinueConversation)
+            and request.queued_database_identity is not None
+        )
         if isinstance(request, AskQuestion):
             answer = asyncio.run(
                 ask_question(
@@ -621,6 +627,11 @@ def _execute(
                 )
             )
         else:
+            expected = request.queued_database_identity
+            if expected is not None and (
+                scope is None or scope.knowledge is None or scope.knowledge.identity != expected
+            ):
+                raise ValueError("The queued conversation belongs to an earlier knowledge base")
             answer = asyncio.run(
                 continue_conversation(
                     root,
@@ -630,6 +641,7 @@ def _execute(
                     attempt_id=request.attempt_id,
                     submission_order=request.submission_order,
                     focus=request.focus,
+                    answer_style=request.answer_style,
                     context=context,
                     scope=scope,
                 )
@@ -643,12 +655,12 @@ def _execute(
             halt=answer.status == "blocked",
             session_id=answer.session_id,
             turn_count=answer.turn_count,
-            output=answer.answer,
+            output="" if queued else answer.answer,
             answer_outcome=answer.answer_outcome,
             usage=answer.usage,
             model_usage=answer.model_usage,
             context=answer.context,
-            output_state="available",
+            output_state="none" if queued else "available",
         )
     raise ValueError("Unsupported task request")
 

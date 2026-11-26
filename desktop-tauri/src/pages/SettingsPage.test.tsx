@@ -186,6 +186,8 @@ describe("SettingsPage (DeepSeek-Harness-Inspired Model Provider Flow)", () => {
     expect(testSpy).toHaveBeenCalledWith({
       kb: "ai-papers",
       model: "openai/deepseek-v4.1-flash-1017",
+      api_protocol: "openai-completions",
+      provider_id: "ocloud-gw",
       api_key: "sk-draft-test-001",
       api_base: "https://api.test.ocloudmodel.com/v1",
     });

@@ -209,6 +209,40 @@ def test_libreoffice_provider_fallback_when_unavailable(
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("mode", [ValidationMode.LENIENT, ValidationMode.STRICT])
+def test_explicit_parser_failure_never_calls_a_different_remote_provider(tmp_path, mode):
+    pdf = _create_sample_pdf(tmp_path / "retained.pdf")
+    requests = []
+
+    def unavailable(request):
+        requests.append("docling")
+        raise httpx.ReadTimeout("synthetic timeout", request=request)
+
+    def unrelated(request):
+        requests.append("mineru")
+        return httpx.Response(200, json={"markdown": "Unselected service"})
+
+    registry = ParserRegistry()
+    registry.register(BuiltinLightParser())
+    for cls, provider_id, handler in (
+        (DoclingServeParser, "docling_serve", unavailable),
+        (MinerUApiParser, "mineru_api", unrelated),
+    ):
+        config = ParserConfig(provider_id=provider_id, endpoint="http://127.0.0.1:18081")
+        registry.register(cls(config=config, transport=httpx.MockTransport(handler)), config)
+
+    options = ParseOptions(preferred_provider="docling_serve", validation_mode=mode)
+    if mode is ValidationMode.STRICT:
+        with pytest.raises(RuntimeError, match="synthetic timeout"):
+            registry.parse(pdf, options=options)
+    else:
+        parsed = registry.parse(pdf, options=options)
+        assert parsed.provider_id == "builtin_light"
+        assert parsed.metadata["fallback_from"] == "docling_serve"
+    assert requests == ["docling"]
+
+
+@pytest.mark.unit
 def test_external_http_providers_parse_probe_and_fallback(tmp_path: Path):
     pdf = _create_sample_pdf(tmp_path / "paper.pdf")
 

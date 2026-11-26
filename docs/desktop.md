@@ -8,7 +8,10 @@
 > SSE + `ultrakb-asset://` authenticated asset proxy). Mathematics (KaTeX), diagrams
 > (Mermaid.js), and syntax highlighting (Shiki) render natively in the WebView.
 
-The desktop opens local knowledge bases in the current UltraKB SQLite v2 (schema v41) format.
+The desktop uses UltraKB SQLite v2 (schema v42). The workbench upgrades supported v39–v42
+predecessors before loading their pages, preserving data and history. If opening fails, the
+workbench offers a retry and storage diagnostics, including for folders outside the workspace.
+The CLI uses the same migration through `ultrakb --kb-dir /path/to/kb storage upgrade`.
 The CLI, independent REST API, and Tauri v2 Sidecar use the same `ultrakb/application/`
 operations and `ultrakb/runtime/` task execution boundary.
 
