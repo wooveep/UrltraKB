@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, apiClient } from "../api/client";
 import { providersApi } from "../api/providersApi";
 import { useAppStore } from "../store/useAppStore";
+import { useChatStore } from "../store/useChatStore";
 import { ChatPage } from "./ChatPage";
 
 function renderChat() {
@@ -19,6 +20,7 @@ function renderChat() {
 describe("ChatPage (Default Blue-White AI Home, Focus, Cold-Start & Error Recovery)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    useChatStore.getState().reset();
     useAppStore.setState({
       activeKb: "ai-papers",
       activeNav: "chat",
@@ -292,5 +294,126 @@ describe("ChatPage (Default Blue-White AI Home, Focus, Cold-Start & Error Recove
 
     await user.click(screen.getByRole("button", { name: "一键体检并恢复" }));
     expect(useAppStore.getState().kbRepairOpen).toBe(true);
+  });
+
+  it("keeps streaming answer alive when switching away to another space and remounting ChatPage", async () => {
+    const user = userEvent.setup();
+    let emitRemaining!: () => void;
+    let aborted = false;
+
+    vi.spyOn(apiClient, "streamChat").mockImplementationOnce(async (_payload, handlers) => {
+      handlers.signal?.addEventListener("abort", () => {
+        aborted = true;
+      });
+      handlers.onStart?.("sess-bg-1");
+      handlers.onDelta("前半段回答，");
+      await new Promise<void>((resolve) => {
+        emitRemaining = resolve;
+      });
+      handlers.onDelta("切换页面期间继续生成的后半段。");
+      handlers.onFinal?.({
+        session_id: "sess-bg-1",
+        answer: "前半段回答，切换页面期间继续生成的后半段。",
+        turn_count: 1,
+        answer_outcome: "answered",
+      });
+    });
+
+    const first = renderChat();
+    await screen.findByText(/已索引 1 篇资料/);
+
+    const input = screen.getByLabelText("输入问题");
+    await user.type(input, "切页面会不会断掉？{Enter}");
+    expect(await screen.findByText(/前半段回答，/)).toBeInTheDocument();
+
+    // User switches to Knowledge Space / Studio -> ChatPage unmounts
+    act(() => {
+      useAppStore.getState().setActiveNav("wiki");
+    });
+    first.unmount();
+
+    // Backend continues delivering tokens while ChatPage is unmounted
+    await act(async () => {
+      emitRemaining();
+      await Promise.resolve();
+    });
+    expect(aborted).toBe(false);
+
+    // User returns to Chat -> full answer is preserved without interruption
+    act(() => {
+      useAppStore.getState().setActiveNav("chat");
+    });
+    renderChat();
+    expect(await screen.findByText(/前半段回答，切换页面期间继续生成的后半段。/)).toBeInTheDocument();
+  });
+
+  it("allows starting a second parallel conversation while the first keeps streaming in background", async () => {
+    const user = userEvent.setup();
+    let finishFirst!: () => void;
+    let firstAborted = false;
+
+    vi.spyOn(apiClient, "streamChat")
+      .mockImplementationOnce(async (_payload, handlers) => {
+        handlers.signal?.addEventListener("abort", () => {
+          firstAborted = true;
+        });
+        handlers.onStart?.("sess-parallel-a");
+        handlers.onDelta("对话 A 正在流式输出...");
+        await new Promise<void>((resolve) => {
+          finishFirst = resolve;
+        });
+        handlers.onDelta("对话 A 完整结论。");
+        handlers.onFinal?.({
+          session_id: "sess-parallel-a",
+          answer: "对话 A 正在流式输出...对话 A 完整结论。",
+          turn_count: 1,
+          answer_outcome: "answered",
+        });
+      })
+      .mockImplementationOnce(async (_payload, handlers) => {
+        handlers.onStart?.("sess-parallel-b");
+        handlers.onDelta("对话 B 独立并行回答完成。");
+        handlers.onFinal?.({
+          session_id: "sess-parallel-b",
+          answer: "对话 B 独立并行回答完成。",
+          turn_count: 1,
+          answer_outcome: "answered",
+        });
+      });
+
+    renderChat();
+    await screen.findByText(/已索引 1 篇资料/);
+
+    // Start conversation A
+    await user.type(screen.getByLabelText("输入问题"), "并行问题 A{Enter}");
+    expect(await screen.findByText(/对话 A 正在流式输出/)).toBeInTheDocument();
+
+    // Click "+ 新建对话" while A is still running -> opens blank chat B without aborting A
+    act(() => {
+      useAppStore.getState().startNewChat();
+    });
+    expect(firstAborted).toBe(false);
+    expect(
+      await screen.findByRole("heading", { name: /问点什么，或直接拖入文档构建知识库/ }),
+    ).toBeInTheDocument();
+
+    // Send prompt in conversation B in parallel
+    await user.type(screen.getByLabelText("输入问题"), "并行问题 B{Enter}");
+    expect(await screen.findByText(/对话 B 独立并行回答完成/)).toBeInTheDocument();
+    expect(useAppStore.getState().activeChatSessionId).toBe("sess-parallel-b");
+
+    // Let conversation A finish in background -> must not hijack active view from B
+    await act(async () => {
+      finishFirst();
+      await Promise.resolve();
+    });
+    expect(useAppStore.getState().activeChatSessionId).toBe("sess-parallel-b");
+    expect(screen.getByText(/对话 B 独立并行回答完成/)).toBeInTheDocument();
+
+    // Switch back to conversation A -> full streamed answer is intact
+    act(() => {
+      useAppStore.getState().setActiveChatSessionId("sess-parallel-a");
+    });
+    expect(await screen.findByText(/对话 A 正在流式输出...对话 A 完整结论。/)).toBeInTheDocument();
   });
 });

@@ -9,6 +9,7 @@ export interface StreamChatPayload {
 }
 
 export interface StreamChatHandlers {
+  onStart?: (sessionId?: string) => void;
   onDelta: (chunk: string) => void;
   onToolCall?: (name: string, args?: string, toolCallId?: string) => void;
   onToolDone?: (name: string, toolCallId?: string) => void;
@@ -183,6 +184,11 @@ export async function runChatSseStream(
       }
 
       if (type === "start") {
+        const sessionId =
+          typeof parsed.session_id === "string" && parsed.session_id.trim()
+            ? parsed.session_id.trim()
+            : undefined;
+        handlers.onStart?.(sessionId);
         handlers.onStage?.("preparing");
         return;
       }

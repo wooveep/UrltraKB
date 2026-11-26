@@ -24,7 +24,8 @@ export const StudioPage: React.FC = () => {
   const [deckIntent, setDeckIntent] = useState("");
   const [skillName, setSkillName] = useState("");
   const [skillIntent, setSkillIntent] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [deckBusy, setDeckBusy] = useState(false);
+  const [skillBusy, setSkillBusy] = useState(false);
 
   const decksQuery = useQuery({
     queryKey: ["decks", activeKb],
@@ -43,7 +44,7 @@ export const StudioPage: React.FC = () => {
   const handleCreateDeck = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeKb || !deckName.trim() || !deckIntent.trim()) return;
-    setBusy(true);
+    setDeckBusy(true);
     try {
       const res = await apiClient.createDeck({
         kb: activeKb,
@@ -62,14 +63,14 @@ export const StudioPage: React.FC = () => {
         tone: "error",
       });
     } finally {
-      setBusy(false);
+      setDeckBusy(false);
     }
   };
 
   const handleCreateSkill = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeKb || !skillName.trim() || !skillIntent.trim()) return;
-    setBusy(true);
+    setSkillBusy(true);
     try {
       const res = await apiClient.createSkill({
         kb: activeKb,
@@ -87,7 +88,7 @@ export const StudioPage: React.FC = () => {
         tone: "error",
       });
     } finally {
-      setBusy(false);
+      setSkillBusy(false);
     }
   };
 
@@ -175,10 +176,10 @@ export const StudioPage: React.FC = () => {
                     variant="primary"
                     size="sm"
                     className="w-full"
-                    loading={busy}
+                    loading={deckBusy}
                     disabled={!activeKb}
                   >
-                    {busy ? "编译生成中..." : "生成幻灯片"}
+                    {deckBusy ? "编译生成中..." : "生成幻灯片"}
                   </Button>
                 </form>
               </Card>
@@ -351,10 +352,10 @@ export const StudioPage: React.FC = () => {
                   variant="primary"
                   size="sm"
                   className="w-full"
-                  loading={busy}
+                  loading={skillBusy}
                   disabled={!activeKb}
                 >
-                  {busy ? "构建中..." : "构建 Skill 技能包"}
+                  {skillBusy ? "构建中..." : "构建 Skill 技能包"}
                 </Button>
               </form>
             </Card>

@@ -21,6 +21,7 @@ import { apiClient } from "../api/client";
 import type { StreamConnectionState } from "../api/events";
 import type { KbSummaryItem, NavSection, SidecarConnection } from "../api/types";
 import { useAppStore, type TaskStatusCapsule } from "../store/useAppStore";
+import { useChatStore } from "../store/useChatStore";
 import { formatModShortcut } from "../utils/shortcuts";
 import { KbSwitcherDropdown } from "./KbSwitcherDropdown";
 import { Kbd } from "./ui";
@@ -91,6 +92,27 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   });
 
   const sessions = sessionsQuery.data?.sessions ?? [];
+  const threadsByKey = useChatStore((s) => s.threadsByKey);
+  const activeDraftKey = useChatStore((s) =>
+    activeKb ? (s.activeDraftKeyByKb[activeKb] ?? null) : null,
+  );
+
+  const runningChatsCount = Object.values(threadsByKey).filter((t) => t.activeRun !== null).length;
+  const runningSessionIds = new Set(
+    Object.values(threadsByKey)
+      .filter((t) => t.kb === activeKb && t.activeRun !== null && t.sessionId)
+      .map((t) => t.sessionId as string),
+  );
+  const serverSessionIds = new Set(sessions.map((s) => s.id));
+  const liveOnlyThreads = Object.values(threadsByKey)
+    .filter(
+      (t) =>
+        t.kb === activeKb &&
+        t.messages.length > 0 &&
+        (!t.sessionId || !serverSessionIds.has(t.sessionId)) &&
+        t.activeRun !== null,
+    )
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 
   React.useEffect(() => {
     if (!kbMenuOpen) return;
@@ -145,6 +167,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const handleDeleteSession = async (sessionId: string, version?: string) => {
     if (!activeKb) return;
     try {
+      useChatStore.getState().removeSession(activeKb, sessionId);
       await apiClient.deleteChatSession(activeKb, sessionId, version);
       if (activeChatSessionId === sessionId) {
         startNewChat();
@@ -295,6 +318,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               active: isChatActive,
               icon: MessageSquare,
               onClick: () => setActiveNav("chat"),
+              badge: runningChatsCount > 0 ? runningChatsCount : undefined,
+              pulsingBadge: runningChatsCount > 0,
             },
             {
               id: "library",
@@ -335,7 +360,13 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
               />
               {!collapsed && <span className="truncate">{item.label}</span>}
               {!collapsed && "badge" in item && item.badge ? (
-                <span className="ml-auto rounded-[5px] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
+                <span className="ml-auto inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-xs font-medium text-[var(--accent-text-soft)] tabular-nums">
+                  {"pulsingBadge" in item && item.pulsingBadge && (
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] ukb-motion-pulse"
+                      aria-hidden="true"
+                    />
+                  )}
                   {item.badge}
                 </span>
               ) : null}
@@ -350,66 +381,126 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <>
             <div className="flex items-center justify-between px-4 pb-2 text-xs font-medium tracking-wide text-[var(--text-muted)]">
               <span>近期对话</span>
-              <span className="font-mono tabular-nums">{sessions.length}</span>
+              <span className="font-mono tabular-nums">
+                {sessions.length + liveOnlyThreads.length}
+              </span>
             </div>
             <div className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
               {!activeKb ? (
                 <p className="px-2.5 py-3 text-[0.8125rem] text-[var(--text-muted)]">
                   选择知识库后显示对话记录
                 </p>
-              ) : sessions.length === 0 ? (
+              ) : sessions.length === 0 && liveOnlyThreads.length === 0 ? (
                 <p className="px-2.5 py-3 text-[0.8125rem] text-[var(--text-muted)]">
                   暂无历史对话，开始你的第一个提问吧
                 </p>
               ) : (
-                sessions.map((s) => {
-                  const selected = isChatActive && activeChatSessionId === s.id;
-                  return (
-                    <div
-                      key={s.id}
-                      className={`ukb-interactive group flex items-center gap-1 rounded-xl px-2.5 py-2 text-sm ${
-                        selected
-                          ? "bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
-                          : "font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveChatSessionId(s.id);
-                          setActiveNav("chat");
-                        }}
-                        className="min-w-0 flex-1 cursor-pointer text-left"
+                <>
+                  {liveOnlyThreads.map((t) => {
+                    const selected =
+                      isChatActive &&
+                      (t.sessionId
+                        ? activeChatSessionId === t.sessionId
+                        : activeChatSessionId === null && activeDraftKey === t.key);
+                    return (
+                      <div
+                        key={t.key}
+                        className={`ukb-interactive group flex items-center gap-1 rounded-xl px-2.5 py-2 text-sm ${
+                          selected
+                            ? "bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                            : "font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                        }`}
                       >
-                        <div className="truncate text-sm">{s.title || s.id}</div>
-                        <div className="mt-0.5 text-xs font-normal text-[var(--text-muted)] tabular-nums">
-                          {s.turn_count} 轮对话
-                        </div>
-                      </button>
-
-                      <div className="ukb-hover-actions flex shrink-0 items-center gap-0.5">
                         <button
                           type="button"
-                          onClick={() => void handleExportSession(s.id, s.title || s.id)}
-                          aria-label={`导出对话 ${s.title || s.id}`}
-                          title="导出为 Markdown"
-                          className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text-soft)]"
+                          onClick={() => {
+                            if (t.sessionId) {
+                              setActiveChatSessionId(t.sessionId);
+                              setActiveNav("chat");
+                            } else {
+                              useChatStore.getState().selectDraftThread(activeKb, t.key);
+                            }
+                          }}
+                          className="min-w-0 flex-1 cursor-pointer text-left"
                         >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSession(s.id, s.version)}
-                          aria-label={`删除对话 ${s.title || s.id}`}
-                          title="删除对话"
-                          className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--status-error-soft)] hover:text-[var(--status-error)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)] ukb-motion-pulse"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate text-sm">{t.title || "新对话"}</span>
+                          </div>
+                          <div className="mt-0.5 text-xs font-normal text-[var(--accent-text-soft)]">
+                            回答中...
+                          </div>
                         </button>
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                  {sessions.map((s) => {
+                    const selected = isChatActive && activeChatSessionId === s.id;
+                    const isRunning = runningSessionIds.has(s.id);
+                    return (
+                      <div
+                        key={s.id}
+                        className={`ukb-interactive group flex items-center gap-1 rounded-xl px-2.5 py-2 text-sm ${
+                          selected
+                            ? "bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                            : "font-normal text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveChatSessionId(s.id);
+                            setActiveNav("chat");
+                          }}
+                          className="min-w-0 flex-1 cursor-pointer text-left"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            {isRunning && (
+                              <span
+                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)] ukb-motion-pulse"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="truncate text-sm">{s.title || s.id}</span>
+                          </div>
+                          <div
+                            className={`mt-0.5 text-xs font-normal tabular-nums ${
+                              isRunning
+                                ? "text-[var(--accent-text-soft)]"
+                                : "text-[var(--text-muted)]"
+                            }`}
+                          >
+                            {isRunning ? "回答中..." : `${s.turn_count} 轮对话`}
+                          </div>
+                        </button>
+
+                        <div className="ukb-hover-actions flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleExportSession(s.id, s.title || s.id)}
+                            aria-label={`导出对话 ${s.title || s.id}`}
+                            title="导出为 Markdown"
+                            className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text-soft)]"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteSession(s.id, s.version)}
+                            aria-label={`删除对话 ${s.title || s.id}`}
+                            title="删除对话"
+                            className="inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--status-error-soft)] hover:text-[var(--status-error)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
               )}
             </div>
           </>

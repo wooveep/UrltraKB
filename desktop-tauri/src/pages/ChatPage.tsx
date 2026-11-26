@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, FileSearch } from "lucide-react";
-import { apiClient, formatFriendlyError, normalizeCitationReferences } from "../api/client";
+import { apiClient, formatFriendlyError } from "../api/client";
 import { providersApi } from "../api/providersApi";
 import { isTauriRuntime, pickDirectory } from "../api/tauriBridge";
 import type {
@@ -12,16 +12,15 @@ import type {
 } from "../api/types";
 import { ChatComposer } from "../components/ChatComposer";
 import { ChatHeroView } from "../components/chat/ChatHeroView";
-import {
-  ChatMessageList,
-  type ActiveRunState,
-  type ChatMessageItem,
-} from "../components/chat/ChatMessageList";
+import { ChatMessageList, type ChatMessageItem } from "../components/chat/ChatMessageList";
 import { SourceVerificationDrawer } from "../components/SourceVerificationDrawer";
 import { Badge, Button } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
+import { chatThreadKey, useChatStore } from "../store/useChatStore";
 import type { FriendlyErrorInfo, RecoveryActionKind } from "../utils/friendlyErrors";
 import { inferKbNameFromPath } from "../utils/kbName";
+
+const EMPTY_MESSAGES: ChatMessageItem[] = [];
 
 export const ChatPage: React.FC = () => {
   const {
@@ -29,8 +28,6 @@ export const ChatPage: React.FC = () => {
     connection,
     setConnection,
     activeChatSessionId,
-    setActiveChatSessionId,
-    chatNewSessionNonce,
     chatFocusContext,
     focusContextInChat,
     chatDraftPrompt,
@@ -46,13 +43,21 @@ export const ChatPage: React.FC = () => {
     pushToast,
   } = useAppStore();
 
+  const activeDraftKey = useChatStore((s) =>
+    activeKb ? (s.activeDraftKeyByKb[activeKb] ?? null) : null,
+  );
+  const currentThreadKey = activeKb
+    ? activeChatSessionId
+      ? chatThreadKey(activeKb, activeChatSessionId)
+      : activeDraftKey
+    : null;
+  const currentThread = useChatStore((s) =>
+    currentThreadKey ? (s.threadsByKey[currentThreadKey] ?? null) : null,
+  );
+
   const queryClient = useQueryClient();
-  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
-  const [sessionTitle, setSessionTitle] = useState<string>("");
   const [input, setInput] = useState(chatDraftPrompt);
-  const [activeRun, setActiveRun] = useState<ActiveRunState | null>(null);
-  const [sessionError, setSessionError] = useState<FriendlyErrorInfo | null>(null);
-  const [lastPrompt, setLastPrompt] = useState<string>("");
+  const [noKbError, setNoKbError] = useState<FriendlyErrorInfo | null>(null);
   const [recovering, setRecovering] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -71,9 +76,12 @@ export const ChatPage: React.FC = () => {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pinnedToBottomRef = useRef(true);
   const messageRefs = useRef<Record<string, HTMLElement | null>>({});
-  const abortRef = useRef<AbortController | null>(null);
-  const lastLoadedSessionRef = useRef<string | null>(null);
 
+  const messages = currentThread?.messages ?? EMPTY_MESSAGES;
+  const activeRun = currentThread?.activeRun ?? null;
+  const sessionTitle = currentThread?.title ?? "";
+  const sessionError = currentThread?.sessionError ?? noKbError;
+  const lastPrompt = currentThread?.lastPrompt ?? "";
   const streaming = activeRun !== null;
 
   const docsQuery = useQuery({
@@ -142,69 +150,21 @@ export const ChatPage: React.FC = () => {
     }
   }, [chatDraftPrompt, setChatDraftPrompt]);
 
-  // Reset messages when user clicks "+ 新建对话" or switches KB
+  // Reset view-only chrome (never abort running streams!) when switching KB or thread
   useEffect(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    setActiveRun(null);
-    setMessages([]);
-    setSessionTitle("");
-    setSessionError(null);
+    setNoKbError(null);
     setDrawerOpen(false);
     setAnchorCitations(undefined);
     setShowScrollBottom(false);
     pinnedToBottomRef.current = true;
-    lastLoadedSessionRef.current = null;
-  }, [activeKb, chatNewSessionNonce]);
+  }, [activeKb, currentThreadKey]);
 
-  // Load session when selected from left sidebar
+  // Load persisted session from backend if not already cached/streaming in useChatStore
   useEffect(() => {
     if (!activeKb || !activeChatSessionId) return;
-    if (lastLoadedSessionRef.current === activeChatSessionId) return;
-
-    let cancelled = false;
-    lastLoadedSessionRef.current = activeChatSessionId;
-    setSessionError(null);
-
-    void apiClient
-      .loadChatSession(activeKb, activeChatSessionId)
-      .then((loaded) => {
-        if (cancelled) return;
-        setSessionTitle(loaded.title || activeChatSessionId);
-        const perTurnCitations = loaded.assistant_citations ?? loaded.citations ?? [];
-        const next: ChatMessageItem[] = [];
-        for (let i = 0; i < loaded.user_turns.length; i++) {
-          const userText = loaded.user_turns[i];
-          next.push({ id: `u-${i}`, role: "user", content: userText });
-          if (loaded.assistant_texts[i] !== undefined) {
-            const turnCitations = normalizeCitationReferences(perTurnCitations[i]);
-            next.push({
-              id: `a-${i}`,
-              role: "assistant",
-              content: loaded.assistant_texts[i],
-              traces: loaded.assistant_traces?.[i],
-              outcome: loaded.answer_outcomes?.[i] ?? null,
-              citations: turnCitations.length > 0 ? turnCitations : undefined,
-              promptForRegen: userText,
-            });
-          }
-        }
-        setMessages(next);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setSessionError(
-            formatFriendlyError(err, {
-              activeKb,
-              sidecarOnline: connection?.online,
-            }),
-          );
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    void useChatStore
+      .getState()
+      .loadSession(activeKb, activeChatSessionId, { sidecarOnline: connection?.online });
   }, [activeKb, activeChatSessionId, connection?.online]);
 
   // Auto-follow conversation tail while user stays pinned near bottom
@@ -322,202 +282,26 @@ export const ChatPage: React.FC = () => {
     const prompt = rawText.trim();
     if (!prompt || streaming) return;
     if (!activeKb) {
-      setSessionError(formatFriendlyError(null, { activeKb: "" }));
+      setNoKbError(formatFriendlyError(null, { activeKb: "" }));
       return;
     }
 
     const structuredFocus = buildStructuredFocus();
-    const startedAt = Date.now();
-    setLastPrompt(prompt);
     setInput("");
-    setSessionError(null);
+    setNoKbError(null);
     pinnedToBottomRef.current = true;
 
-    const userMsg: ChatMessageItem = { id: `u-${startedAt}`, role: "user", content: prompt };
-    const assistantId = `a-${startedAt}`;
-    const assistantMsg: ChatMessageItem = {
-      id: assistantId,
-      role: "assistant",
-      content: "",
-      traces: [],
-      promptForRegen: prompt,
-    };
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
-    if (!sessionTitle) setSessionTitle(prompt.slice(0, 32));
-    setActiveRun({
-      assistantId,
-      stage: "connecting",
-      activeToolName: null,
-      startedAt,
-      lastActivityAt: startedAt,
+    await useChatStore.getState().sendMessage({
+      kb: activeKb,
+      prompt,
+      sessionId: activeChatSessionId,
+      draftKey: activeDraftKey,
+      focus: structuredFocus,
+      sidecarOnline: connection?.online,
+      onSessionsInvalidated: (kb) => {
+        void queryClient.invalidateQueries({ queryKey: ["chat-sessions", kb] });
+      },
     });
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    try {
-      await apiClient.streamChat(
-        {
-          kb: activeKb,
-          message: prompt,
-          session_id: activeChatSessionId,
-          ...(structuredFocus ? { focus: structuredFocus } : {}),
-        },
-        {
-          signal: controller.signal,
-          onStage: (stage) => {
-            setActiveRun((prev) =>
-              prev && prev.assistantId === assistantId
-                ? {
-                    ...prev,
-                    stage,
-                    activeToolName: stage === "answering" ? null : prev.activeToolName,
-                    lastActivityAt: Date.now(),
-                  }
-                : prev,
-            );
-          },
-          onDelta: (chunk) => {
-            setActiveRun((prev) =>
-              prev && prev.assistantId === assistantId
-                ? { ...prev, stage: "answering", activeToolName: null, lastActivityAt: Date.now() }
-                : prev,
-            );
-            setMessages((prev) =>
-              prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + chunk } : m)),
-            );
-          },
-          onToolCall: (name, args, toolCallId) => {
-            setActiveRun((prev) =>
-              prev && prev.assistantId === assistantId
-                ? { ...prev, stage: "tool", activeToolName: name, lastActivityAt: Date.now() }
-                : prev,
-            );
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? {
-                      ...m,
-                      traces: [
-                        ...(m.traces ?? []),
-                        {
-                          kind: "tool",
-                          name,
-                          arguments: args,
-                          tool_call_id: toolCallId ?? null,
-                          status: "running",
-                        },
-                      ],
-                    }
-                  : m,
-              ),
-            );
-          },
-          onToolDone: (name, toolCallId) => {
-            setActiveRun((prev) =>
-              prev && prev.assistantId === assistantId
-                ? { ...prev, activeToolName: null, lastActivityAt: Date.now() }
-                : prev,
-            );
-            setMessages((prev) =>
-              prev.map((m) => {
-                if (m.id !== assistantId || !m.traces?.length) return m;
-                let matched = false;
-                const nextTraces = m.traces.map((step) => {
-                  if (matched) return step;
-                  const byId = toolCallId && step.tool_call_id === toolCallId;
-                  const byName = !toolCallId && step.name === name && step.status === "running";
-                  if (byId || byName) {
-                    matched = true;
-                    return { ...step, status: "done" as const };
-                  }
-                  return step;
-                });
-                return { ...m, traces: nextTraces };
-              }),
-            );
-          },
-          onQueued: (message, sessionId) => {
-            if (sessionId) {
-              lastLoadedSessionRef.current = sessionId;
-              setActiveChatSessionId(sessionId);
-            }
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? { ...m, queuedNotice: message, durationMs: Date.now() - startedAt }
-                  : m,
-              ),
-            );
-          },
-          onFinal: (finalData) => {
-            if (finalData.session_id) {
-              lastLoadedSessionRef.current = finalData.session_id;
-              setActiveChatSessionId(finalData.session_id);
-            }
-            const parsedCitations = normalizeCitationReferences(finalData.citations);
-            const durationMs = Date.now() - startedAt;
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? {
-                      ...m,
-                      content: m.content || finalData.answer || m.content,
-                      outcome: finalData.answer_outcome ?? m.outcome,
-                      citations: parsedCitations.length > 0 ? parsedCitations : m.citations,
-                      traces: m.traces?.map((t) =>
-                        t.status === "running" ? { ...t, status: "done" } : t,
-                      ),
-                      durationMs,
-                    }
-                  : m,
-              ),
-            );
-          },
-        },
-      );
-      await queryClient.invalidateQueries({ queryKey: ["chat-sessions", activeKb] });
-    } catch (err) {
-      const durationMs = Date.now() - startedAt;
-      if ((err as Error)?.name === "AbortError") {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId
-              ? {
-                  ...m,
-                  stopped: true,
-                  durationMs,
-                  traces: m.traces?.map((t) =>
-                    t.status === "running" ? { ...t, status: "done" } : t,
-                  ),
-                }
-              : m,
-          ),
-        );
-      } else {
-        const friendly = formatFriendlyError(err, {
-          activeKb,
-          sidecarOnline: connection?.online,
-        });
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId
-              ? {
-                  ...m,
-                  error: friendly,
-                  durationMs,
-                  traces: m.traces?.map((t) =>
-                    t.status === "running" ? { ...t, status: "error" } : t,
-                  ),
-                }
-              : m,
-          ),
-        );
-      }
-    } finally {
-      abortRef.current = null;
-      setActiveRun(null);
-    }
   };
 
   const handleRecoveryAction = async (action: RecoveryActionKind, retryPrompt?: string) => {
@@ -533,7 +317,8 @@ export const ChatPage: React.FC = () => {
         const next = await apiClient.restartSidecar();
         setConnection(next);
         if (next.online) {
-          setSessionError(null);
+          setNoKbError(null);
+          if (currentThreadKey) useChatStore.getState().clearSessionError(currentThreadKey);
           pushToast({ title: `Sidecar 已恢复在线 (:${next.port})`, tone: "success" });
         }
       } finally {
@@ -542,14 +327,17 @@ export const ChatPage: React.FC = () => {
     } else if (action === "retry") {
       const targetPrompt = retryPrompt || lastPrompt;
       if (targetPrompt) {
-        setSessionError(null);
+        setNoKbError(null);
+        if (currentThreadKey) useChatStore.getState().clearSessionError(currentThreadKey);
         await sendPrompt(targetPrompt);
       }
     }
   };
 
   const handleStopStream = () => {
-    abortRef.current?.abort();
+    if (currentThreadKey) {
+      useChatStore.getState().stopRun(currentThreadKey);
+    }
   };
 
   const handleCopyMessage = (msg: ChatMessageItem) => {
