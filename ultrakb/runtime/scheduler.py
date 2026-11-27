@@ -640,7 +640,10 @@ def finish_attempt(
         )
         return
     result = receipt
-    if attempt.result is not None and attempt.result.summary() == receipt.summary():
+    # Round-tripping the receipt through JSON converts nested context tuples to lists.
+    if attempt.result is not None and json.dumps(
+        attempt.result.summary(), sort_keys=True
+    ) == json.dumps(receipt.summary(), sort_keys=True):
         result = attempt.result
     current = task.requests[len(task.view.results)]
     if isinstance(current, RecompileDocument) and result.revision and not result.halt:

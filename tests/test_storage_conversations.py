@@ -13,6 +13,30 @@ from ultrakb.storage.session_store import SessionStore
 pytestmark = pytest.mark.integration
 
 
+def test_runtime_continuation_keeps_answer_after_receipt_readback(tmp_path):
+    from ultrakb.runtime.requests import ContinueConversation
+    from ultrakb.runtime.tasks import TaskManager
+
+    root, identity, _ = question_knowledge(tmp_path)
+    answer = "The committed value is 17."
+    with StreamTransport([{"content": answer}]) as service:
+        (root / ".env").write_text(f"LLM_API_KEY=offline-test-key\nOPENAI_API_BASE={service.url}\n")
+        manager = TaskManager(history_dir=tmp_path / "task-history", max_workers=1)
+        try:
+            task_id = manager.submit(root, [ContinueConversation("Read the committed value.")])
+            task = manager.wait(task_id, timeout=25)
+            assert task.state == "completed", task.error
+            [result] = task.results
+            assert result.output_state == "available" and result.output == answer
+            assert SessionStore(root, identity).turns(result.session_id)[0]["messages"][-1] == {
+                "role": "assistant",
+                "content": answer,
+            }
+        finally:
+            manager.shutdown(stop=True)
+            assert manager.join(10)
+
+
 @pytest.mark.asyncio
 async def test_continuation_keeps_originals_and_reuses_only_committed_user_intent(tmp_path):
     root, identity, _ = question_knowledge(tmp_path)
