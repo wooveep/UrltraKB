@@ -79,6 +79,10 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
     model_service,
 ):
     import shutil
+    from pathlib import Path
+
+    from ultrakb.application.views import published_scope
+    from ultrakb.storage.execution_store import ExecutionStore
 
     url, requests, arrived, release = model_service
     other = tmp_path.parent / (tmp_path.name + "-other")
@@ -123,8 +127,10 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
             assert len(task.results) == task.total
             assert task.succeeded == task.total
             assert task.error is None
+            root = Path(task.kb_dir)
+            executions = ExecutionStore(root, published_scope(root).knowledge.identity)
             cumulative = 0
-            model_task_ids = set()
+            budget_ids = set()
             for result in task.results:
                 assert result.status == "completed"
                 assert result.output_state == "available"
@@ -139,11 +145,12 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
                 assert 1 <= current["actual_sends"] == current["requests"] <= 4
                 assert current["unsent_attempts"] == 0
                 cumulative += current["actual_sends"]
-                [model_task] = result.model_usage["model_tasks"]
-                model_task_ids.add(model_task["task_id"])
-                assert model_task["actual_sends"] == cumulative
-                assert model_task["limit"] == (8 if task.id == batch else 4)
-            assert len(model_task_ids) == 1
+                [execution_id] = result.model_usage["execution_ids"]
+                budget_ids.add(executions.execution(execution_id).model_budget_id)
+            [budget_id] = budget_ids
+            budget = executions.budget(budget_id)
+            assert budget.used == cumulative
+            assert budget.max_calls == (8 if task.id == batch else 4)
             task_counts[task.id] = cumulative
         seen = [requests.get_nowait() for _ in range(requests.qsize())]
         assert all(captured for _, captured in seen)
