@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -202,12 +203,12 @@ def smoke(executable: Path, receipt: dict) -> None:
                         os.killpg(application.pid, signal.SIGKILL)
                     application.wait(timeout=5)
         if base:
-            client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 try:
-                    client.open(base + "/health", timeout=2).close()
-                except urllib.error.URLError:
+                    with socket.create_connection(("127.0.0.1", port), timeout=2):
+                        pass
+                except ConnectionRefusedError:
                     if sys.platform != "linux" or not Path(f"/proc/{sidecar_pid}/exe").is_symlink():
                         break
                 time.sleep(0.25)
@@ -220,7 +221,8 @@ def main() -> None:
     parser.add_argument("executable", type=Path)
     parser.add_argument("receipt", type=Path)
     args = parser.parse_args()
-    smoke(args.executable.absolute(), json.loads(args.receipt.read_text("utf-8")))
+    # Tauri on macOS rejects symlinks in the launch path, including /var.
+    smoke(args.executable.resolve(strict=True), json.loads(args.receipt.read_text("utf-8")))
 
 
 if __name__ == "__main__":
