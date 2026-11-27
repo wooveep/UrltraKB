@@ -31,4 +31,4 @@ macOS 包使用 ad-hoc 签名，尚未经过 Apple 公证。先核对下载来�
 **仍要打开**。[Apple 首次打开说明](https://support.apple.com/zh-cn/102445)
 
 桌面侧栏底部的 **关于 UltraKB · 源码与许可** 提供版本、源码提交、校验值和本机许可文件。
-完整对应源码与第三方声明见同一发行页的 `UltraKB-2.0.0-materials.zip`。
+应用源码、依赖锁文件与构建脚本见本发行页各平台的 `-source.zip`。

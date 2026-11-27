@@ -536,8 +536,8 @@ limits and retained evidence.
 Open **关于 UltraKB · 源码与许可** in the sidebar footer to see the build version,
 source commit and material filenames with their SHA-256 checksums. Open the
 license and notice text in the dialog or download the bundled license archive.
-The release page has the corresponding source, component inventory and build
-records for published versions.
+The release page has the application source ZIPs, build receipts and download
+checksums for published versions.
 
 The independent REST API advertises `/api/v1/distribution` in its `Link` response
 header. This public endpoint lists only fixed release materials; its download

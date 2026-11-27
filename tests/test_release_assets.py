@@ -203,7 +203,7 @@ def test_installers_stage_a_matching_manifest_and_original_notices(tmp_path):
         assert licenses.read("pymupdf-1.dist-info/COPYING") == b"PyMuPDF license"
 
 
-def test_materials_gate_checks_exact_commit_and_archive_members(tmp_path):
+def test_split_delivery_archive_checks_exact_commit_and_archive_members(tmp_path):
     identity = {"version": "2.0.0", "commit": "a" * 40}
     path = tmp_path / "UltraKB-2.0.0-materials.zip"
     files = []

@@ -56,18 +56,18 @@ window, a matching Sidecar and the public distribution manifest and downloads.
 
 Branch builds are development artifacts retained in Actions for 14 days. An
 exact stable tag such as `v2.0.0` sets the Sidecar and release version to `2.0.0`.
-After all four builds pass, the release job verifies each receipt's version,
-commit and SHA-256 hashes. A draft release for that tag must contain the reviewed
-`UltraKB-VERSION-materials.zip` for the same commit. The workflow verifies its
-manifest and file hashes, uploads the desktop packages, CLI/Sidecar packages,
-source exports and build receipts, and then publishes the release.
+After the quality checks and all four native smoke tests pass, the release job
+verifies each receipt's version, commit and SHA-256 hashes. It creates a draft
+GitHub Release for the tag, uploads the desktop and CLI/Sidecar packages,
+source exports, build receipts and `SHA256SUMS.txt`, then publishes it.
 
 ## Source and license materials
 
 Runtime packages include the original UltraKB license, available Python package
 license texts, a notice and a manifest with the version, commit and application
-source archive checksum. The separate reviewed materials archive covers the
-complete source and license mappings for the distributed components.
+source archive checksum. The per-platform `-source.zip` archives include the
+application source, vendored SDKs, lockfiles and build scripts from that commit.
+See the [distribution guide](DISTRIBUTION.md) for upstream source references.
 
 PageIndex, ChatIndex, ConDB and LiteLLM are built from tracked `vendor/` sources.
 The root `uv.lock` resolves them as editable local dependencies. Both the build
@@ -165,8 +165,11 @@ Python imports and installed CLI commands use `ultrakb`. User configuration is i
 `~/.config/ultrakb/`, and KB state is in `.ultrakb/`. See the
 [name-switch guidance](../../README.md#名称切换与旧数据) before opening older data.
 
-After inventory and complete material assembly, create one separate source/build
-archive and one runtime archive per platform with the committed packaging tool:
+### Optional split delivery
+
+A separate split delivery can include an assembled materials archive. After
+inventory and material assembly, create one source/build archive and one
+runtime archive per platform with the committed packaging tool:
 
 ```sh
 .venv/bin/python scripts/package_desktop.py materials --source . \

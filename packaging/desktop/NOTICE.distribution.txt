@@ -9,11 +9,10 @@ statements continue to apply to the independently licensed components.
 Source and build information
 ----------------------------
 The distribution manifest identifies the exact application source archive and
-its SHA-256 checksum. The published release page supplies the four platform
-build receipts and the reviewed UltraKB-VERSION-materials.zip for that commit.
-The reviewed archive contains the complete corresponding-source and build
-records, component inventories, licenses and notices. Its release.json
-identifies the files and their checksums.
+its SHA-256 checksum. The published release page supplies the per-platform
+source ZIPs, build receipts and SHA256SUMS.txt. Each source ZIP includes the
+application source, vendored SDKs, lockfiles and build scripts. Upstream source
+references are listed in packaging/desktop/DISTRIBUTION.md in the source ZIP.
 
 Open the About / Source and licenses dialog in the sidebar footer to see the
 version, source commit and checksum, read the bundled license and notice, and
@@ -38,5 +37,6 @@ Third-party components
   Microsoft redistributable files retain their respective terms.
 
 For file-level terms, copyright notices and builds, consult the original
-licenses and component records in the matching materials archive. The upstream
-authors and trademark holders do not endorse UltraKB or supply support for it.
+licenses bundled with the package and the upstream source references. The
+upstream authors and trademark holders do not endorse UltraKB or supply support
+for it.

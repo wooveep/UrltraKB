@@ -371,12 +371,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-          RELEASE_COMMIT: ${{ github.sha }}
         run: |
+          if ! gh release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "UltraKB $RELEASE_TAG" \
+              --notes-file packaging/desktop/RELEASE_NOTES.md
+          fi
           test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
-          gh release download "$RELEASE_TAG" --pattern "UltraKB-${RELEASE_TAG#v}-materials.zip" --dir release-assets
-          python3 -m scripts.prepare_release_assets verify-materials \
-            --directory release-assets --tag "$RELEASE_TAG" --commit "$RELEASE_COMMIT"
           gh release upload "$RELEASE_TAG" release-assets/* --clobber
-          gh release edit "$RELEASE_TAG" --title "UltraKB $RELEASE_TAG" \
-            --notes-file packaging/desktop/RELEASE_NOTES.md --draft=false --latest
+          gh release edit "$RELEASE_TAG" --draft=false --latest

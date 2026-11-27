@@ -310,5 +310,5 @@ UltraKB 基于 [VectifyAI 的 OpenKB](https://github.com/VectifyAI/OpenKB) 开�
 原始源码的 Apache-2.0 许可和版权声明见 [LICENSE](LICENSE)。
 
 桌面发行包含分别许可的第三方组件，包括 PyMuPDF / MuPDF。组合发行采用 AGPLv3，
-正式发行附件提供对应源码、构建资料和第三方声明。侧栏底部的 **关于 UltraKB · 源码与许可**
-提供本机的构建版本、源码提交、许可证和文件校验值。[发行资料说明](packaging/desktop/DISTRIBUTION.md)
+正式发行附件提供该版本的应用源码、构建收据和校验值。侧栏底部的 **关于 UltraKB · 源码与许可**
+提供本机的构建版本、源码提交、许可证和第三方声明。[发行资料说明](packaging/desktop/DISTRIBUTION.md)
