@@ -235,30 +235,41 @@ async def test_run_skill_default_max_turns(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_real_skill_writes_and_validates_the_requested_artifact(
-    tmp_path, live_llm, monkeypatch
-):
+async def test_real_deck_skill_publishes_the_requested_artifact(kb_dir, live_llm, monkeypatch):
+    from verification_data import retain_document
+
+    from ultrakb.application.generators import GenerationOptions, generate_artifact
+    from ultrakb.application.views import published_scope
+    from ultrakb.config import save_config
+    from ultrakb.storage.artifact_store import ArtifactStore
+
     live_llm.install(monkeypatch)
-    kb_dir = _make_kb(tmp_path)
+    save_config(
+        kb_dir / ".ultrakb/config.yaml",
+        {
+            "model": "deepseek/deepseek-flash",
+            "role_generation": {"answer": {"max_tokens": 2048, "reasoning_effort": "none"}},
+        },
+    )
+    fact = "Orion costs 17 credits."
+    retain_document(kb_dir, "orion.md", "orion", fact, summary=f"# Orion\n\n{fact}")
     _install_skill(
         kb_dir,
-        "real-note",
+        "real-deck",
         body=(
-            "Write a short Markdown note using only the supplied user facts. "
-            "Write the whole output once with write_file. No wiki search is needed."
+            'Create a short self-contained HTML deck with five <section class="slide"> '
+            "slides and the supplied fact. Use one short heading per slide, no scripts, "
+            "and keep the HTML under 800 characters. Write the whole file once with write_file."
         ),
-        od={"mode": "note", "output_path_template": "output/notes/{slug}.md"},
+        od={"mode": "deck", "output_path_template": "output/decks/{slug}/index.html"},
     )
-    result = await run_skill(
-        skill_name="real-note",
-        intent="Supplied fact: Orion costs 17 credits.",
-        kb_dir=kb_dir,
-        model="deepseek/deepseek-flash",
-        bundle=live_llm.credentials,
-        slug="orion",
-        max_turns=4,
+    result = await generate_artifact(
+        kb_dir, GenerationOptions("deck", "orion", fact, skill_name="real-deck")
     )
-    assert result.output_path.is_file()
-    text = result.output_path.read_text()
-    assert "Orion" in text and "17" in text
-    assert result.validation is None and result.metadata["mode"] == "note"
+    assert result.status == "completed", result
+    assert result.validation is not None and result.validation.ok, result.validation
+    target = "output/decks/orion/index.html"
+    assert result.artifact_path == kb_dir / target
+    retained = ArtifactStore(kb_dir, published_scope(kb_dir).knowledge.identity).read(target)
+    assert b"Orion" in retained and b"17" in retained
+    assert (kb_dir / target).read_bytes() == retained

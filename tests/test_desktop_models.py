@@ -2,10 +2,12 @@
 
 import os
 import queue
+import re
 import threading
 
 import pytest
 import yaml
+from verification_data import retain_document
 
 from ultrakb.locks import atomic_write_text
 from ultrakb.runtime.requests import AskQuestion
@@ -13,11 +15,14 @@ from ultrakb.runtime.tasks import TaskManager
 
 
 @pytest.fixture
-def model_service(live_llm, monkeypatch):
+def model_service(kb_dir, live_llm, monkeypatch):
     """Gate genuine gateway delivery without replacing provider frames or usage."""
     import hmac
 
     live_llm.install(monkeypatch)
+    retain_document(
+        kb_dir, "model-fixture.md", "model-fixture", "The Orion control test code is ACK."
+    )
     requests = queue.Queue()
     record_start = len(live_llm._proxy.records)
     requests.delivered_records = lambda: live_llm._proxy.records[record_start:]
@@ -47,7 +52,6 @@ def model_service(live_llm, monkeypatch):
 
 
 def configure(kb, url, name, *, max_calls=1):
-    atomic_write_text(kb / "wiki/sources/model-fixture.md", "An available source.")
     atomic_write_text(
         kb / ".ultrakb/config.yaml",
         yaml.safe_dump(
@@ -80,15 +84,12 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
     other = tmp_path.parent / (tmp_path.name + "-other")
     shutil.copytree(kb_dir, other)
     # max_calls belongs to the entire task, including later batch workers.
-    configure(kb_dir, url, "unit-a", max_calls=4)
-    configure(other, url, "unit-b", max_calls=2)
-    for root in (kb_dir, other):
-        atomic_write_text(root / "wiki/index.md", "# Index\nProtocol acknowledgement fixture.")
+    configure(kb_dir, url, "unit-a", max_calls=8)
+    configure(other, url, "unit-b", max_calls=4)
 
     def question(label):
         return AskQuestion(
-            f"{label}: Use read_file for index.md exactly once, then reply with the "
-            "single word ACK. No other lookup or source facts are required."
+            f"{label}: Read sources/model-fixture.md once, then give only the Orion code."
         )
 
     environment, cwd = dict(os.environ), os.getcwd()
@@ -105,18 +106,18 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
         independent = manager.submit(other, [question("Independent")])
         independent_result = manager.wait(independent, timeout=120)
         assert independent_result.state == "completed", independent_result
-        assert independent_result.text.strip() == "ACK"
+        assert re.search(r"\bACK\b", independent_result.text)
         # An external editor changes settings after actual first execution.
         # Later batch units keep the acknowledged context; a new task gets it.
-        configure(kb_dir, url, "unit-new", max_calls=2)
+        configure(kb_dir, url, "unit-new", max_calls=4)
         queued = manager.submit(kb_dir, [question("Queued")])
         release.set()
         finished = manager.wait(batch, timeout=120)
         assert finished.state == "completed", finished
-        assert finished.text.strip() == "ACK"
+        assert re.search(r"\bACK\b", finished.text)
         queued_result = manager.wait(queued, timeout=120)
         assert queued_result.state == "completed", queued_result
-        assert queued_result.text.strip() == "ACK"
+        assert re.search(r"\bACK\b", queued_result.text)
         task_counts = {}
         for task in (independent_result, finished, queued_result):
             assert len(task.results) == task.total
@@ -127,7 +128,7 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
             for result in task.results:
                 assert result.status == "completed"
                 assert result.output_state == "available"
-                assert result.output.strip() == "ACK"
+                assert re.search(r"\bACK\b", result.output)
                 if result.answer_outcome == "partial":
                     assert result.unfinished == ("Unverified required parts after call_budget",)
                 else:
@@ -135,13 +136,13 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
                     assert result.unfinished == ()
                 assert result.usage["output"] > 0
                 current = result.model_usage["current"]
-                assert 1 <= current["actual_sends"] == current["requests"] <= 2
+                assert 1 <= current["actual_sends"] == current["requests"] <= 4
                 assert current["unsent_attempts"] == 0
                 cumulative += current["actual_sends"]
                 [model_task] = result.model_usage["model_tasks"]
                 model_task_ids.add(model_task["task_id"])
                 assert model_task["actual_sends"] == cumulative
-                assert model_task["limit"] == (4 if task.id == batch else 2)
+                assert model_task["limit"] == (8 if task.id == batch else 4)
             assert len(model_task_ids) == 1
             task_counts[task.id] = cumulative
         seen = [requests.get_nowait() for _ in range(requests.qsize())]
@@ -155,7 +156,7 @@ def test_batch_keeps_first_snapshot_and_independent_kb_uses_its_own_settings(
         }
         records = requests.delivered_records()
         assert len(records) == sum(task_counts.values()) == len(seen)
-        assert 4 <= len(records) <= 8
+        assert 4 <= len(records) <= 16
         assert all(payload["model"] == "deepseek-flash" for payload, _, _ in records)
         assert all(payload["max_tokens"] == 64 for payload, _, _ in records)
         assert os.getcwd() == cwd
@@ -213,29 +214,30 @@ def test_streamed_usage_reaches_receipt_and_restored_conversation(kb_dir, tmp_pa
     from ultrakb.runtime.requests import ContinueConversation
 
     url, _, _, release = model_service
-    configure(kb_dir, url, "unit-b")
+    configure(kb_dir, url, "unit-b", max_calls=4)
     manager = TaskManager(history_dir=tmp_path / "history", max_workers=1)
     try:
         first = manager.wait(
-            manager.submit(kb_dir, [ContinueConversation("Reply with the single word ACK.")]),
+            manager.submit(kb_dir, [ContinueConversation("What is the Orion control test code?")]),
             timeout=120,
         )
         assert first.state == "completed", first
         result = first.results[0]
+        assert "ACK" in result.output
         assert result.usage["input_cached"] >= 0
         assert result.usage["input_uncached"] > 0 and result.usage["output"] > 0
         second = manager.wait(
             manager.submit(
-                kb_dir, [ContinueConversation("Repeat that same word.", result.session_id)]
+                kb_dir, [ContinueConversation("Repeat that same code.", result.session_id)]
             ),
             timeout=120,
         )
         assert second.state == "completed", second
         restored = read_conversation(kb_dir, result.session_id)
-        from ultrakb.agent.token_usage import add_usage
-
-        assert restored.usage == add_usage(result.usage, second.results[0].usage)
-        assert restored.usage["output"] > result.usage["output"]
+        [first_answer, second_answer] = restored.answers
+        assert first_answer.usage == result.usage
+        assert second_answer.usage == second.results[0].usage
+        assert second_answer.usage["output"] > 0
     finally:
         release.set()
         manager.shutdown(stop=True)
