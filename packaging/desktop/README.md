@@ -15,8 +15,9 @@ version and WAL configuration inside the resulting Sidecar.
 | `UltraKB-VERSION-windows-x64-desktop-setup.exe`, `-desktop.msi` or `-desktop-portable.zip` | Windows x86_64 | Run an installer, or extract the portable ZIP and run `Launch UltraKB.cmd` |
 | `UltraKB-VERSION-macos-arm64-desktop.dmg` or `-desktop-app.zip` | macOS ARM64 | Open or extract the bundle and move `UltraKB.app` to Applications |
 
-Debian packages require glibc 2.41 or newer. Windows requires the Evergreen
-WebView2 Runtime. The portable launcher checks for it and shows the official
+Debian packages require glibc 2.41 or newer. The AppImage uses the system's
+desktop libraries, including ALSA (`libasound2t64` on Debian 13). Windows
+requires the Evergreen WebView2 Runtime. The portable launcher checks for it and shows the official
 standalone installer link if it is missing. The macOS app targets Apple Silicon.
 Separate CLI and Sidecar `.deb` or `.zip` files use the same platform names
 without `-desktop` in the filenames.

@@ -150,6 +150,8 @@ jobs:
               receipt=(/artifacts/*/UltraKB-*-debian-"$ARCH"-build.json)
               runuser -u nobody -- dbus-run-session -- xvfb-run -a python3 /smoke_desktop.py /usr/bin/ultrakb-desktop "${receipt[@]}"
               test -x /usr/bin/ultrakb-desktop
+              # linuxdeploy leaves ALSA to the desktop system. Debian slim does not install it.
+              apt-get install -y --no-install-recommends libasound2t64
               run_dir=$(mktemp -d)
               cd "$run_dir"
               chmod 755 "$run_dir"

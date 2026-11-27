@@ -2,7 +2,10 @@
 
 import hashlib
 import json
+import sys
 import zipfile
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +20,51 @@ DESKTOP_SUFFIXES = {
     "windows-x64": ("-desktop-setup.exe", "-desktop.msi", "-desktop-portable.zip"),
     "macos-arm64": ("-desktop.dmg", "-desktop-app.zip"),
 }
+
+
+def test_frozen_windows_inventory_tracks_only_known_redistributable_system_dlls(
+    tmp_path, monkeypatch
+):
+    source = Path(__file__).resolve().parents[1]
+    monkeypatch.syspath_prepend(str(source / "scripts"))
+    from scripts import inventory_desktop
+
+    windows = tmp_path / "Windows"
+    system = windows / "System32"
+    system.mkdir(parents=True)
+    runtime = system / "MSVCP140_1.dll"
+    runtime.write_bytes(b"redistributable input")
+    other = system / "kernel32.dll"
+    other.write_bytes(b"system input")
+    unrelated = tmp_path / runtime.name
+    unrelated.write_bytes(b"unrelated input")
+
+    def version_info(filename, subblock):
+        assert (filename, subblock) == (str(runtime), "\\")
+        return {"FileVersionMS": 14 << 16 | 44, "FileVersionLS": 35211 << 16}
+
+    monkeypatch.setenv("SystemRoot", str(windows))
+    monkeypatch.setattr(
+        inventory_desktop, "sys", SimpleNamespace(platform="win32", base_prefix=sys.base_prefix)
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "win32api",
+        SimpleNamespace(
+            GetFileVersionInfo=version_info,
+            HIWORD=lambda part: part >> 16,
+            LOWORD=lambda part: part & 0xFFFF,
+        ),
+    )
+    inputs = inventory_desktop.Inputs(source, {"version": "2.0.0", "commit": "a" * 40})
+    assert inputs.record(str(runtime)) == {
+        "component": "runtime/Microsoft-Visual-C++@14.44.35211.0",
+        "input": "System32/MSVCP140_1.dll",
+        "input_sha256": hashlib.sha256(runtime.read_bytes()).hexdigest(),
+    }
+    for unowned in (other, unrelated):
+        with pytest.raises(ValueError, match="No component owns collected input"):
+            inputs.owner(unowned)
 
 
 def _artifacts(tmp_path):

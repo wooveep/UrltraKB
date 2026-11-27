@@ -24,6 +24,8 @@
 
 附件另含命令行和 Sidecar 包、对应的源码归档、构建收据与 `SHA256SUMS.txt`。
 
+AppImage 使用系统的桌面库。若 Debian 13 最小化安装缺少 `libasound.so.2`，请安装 `libasound2t64`。
+
 macOS 包使用 ad-hoc 签名，尚未经过 Apple 公证。先核对下载来源和 `SHA256SUMS.txt`。
 首次打开后若 Gatekeeper 拦截，可在 **系统设置 → 隐私与安全性** 中为 UltraKB 选择
 **仍要打开**。[Apple 首次打开说明](https://support.apple.com/zh-cn/102445)

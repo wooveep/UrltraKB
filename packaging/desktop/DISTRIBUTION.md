@@ -39,6 +39,7 @@ and any exceptions that apply to each shipped file.
 | Tauri v2 Rust host and plugins | `desktop-tauri/src-tauri/Cargo.lock` and the target-specific Cargo dependency graph |
 | React 19, Markdown-it, KaTeX, Mermaid and Shiki | `desktop-tauri/pnpm-lock.yaml`, frontend bundle inputs and upstream licenses. Record KaTeX font licenses separately from its code. |
 | Python Sidecar, vendored SDKs, SQLite and native extensions | `uv.lock`, the pinned CPython build, the frozen file inventory, and the source and notice records for PyMuPDF/MuPDF and its bundled libraries |
+| Microsoft Visual C++ runtime | The Windows Sidecar inventory records the exact file versions and hashes of the redistributable runtime libraries collected from the build host. [Microsoft redistribution terms](https://learn.microsoft.com/visualstudio/releases/2022/redistribution#visual-c-runtime-files) |
 | System WebViews | WKWebView on macOS, WebView2 Evergreen on Windows, and WebKitGTK 4.1 on Linux. Record files actually included by the installer, including the Windows WebView2 bootstrapper and libraries carried by the AppImage. |
 | Optional parsers | Record separately installed OCR and LibreOffice packages separately from the default Sidecar. |
 

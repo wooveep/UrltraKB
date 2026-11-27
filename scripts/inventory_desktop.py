@@ -22,6 +22,13 @@ from pathlib import Path
 from export_desktop_source import verify_source
 from local_vendors import VENDORS
 
+WINDOWS_VC_RUNTIME_DLLS = {
+    "msvcp140.dll",
+    "msvcp140_1.dll",
+    "vcruntime140.dll",
+    "vcruntime140_1.dll",
+}
+
 
 def digest(path: Path) -> str:
     with path.open("rb") as stream:
@@ -131,6 +138,26 @@ class Inputs:
             return self.python, path.relative_to(Path(sys.base_prefix).resolve()).as_posix()
         if sys.platform == "linux" and path.is_relative_to(Path("/usr/lib")):
             return self.debian(path)
+        if (
+            sys.platform == "win32"
+            and path.name.lower() in WINDOWS_VC_RUNTIME_DLLS
+            and path.parent == (Path(os.environ["SystemRoot"]) / "System32").resolve()
+        ):
+            from win32api import HIWORD, LOWORD, GetFileVersionInfo
+
+            version = GetFileVersionInfo(str(path), "\\")
+            file_version = ".".join(
+                str(word)
+                for part in (version["FileVersionMS"], version["FileVersionLS"])
+                for word in (HIWORD(part), LOWORD(part))
+            )
+            key = self.add(
+                "runtime/Microsoft-Visual-C++",
+                file_version,
+                declared_license="Microsoft Visual Studio Software License Terms",
+                redistribution="https://learn.microsoft.com/visualstudio/releases/2022/redistribution#visual-c-runtime-files",
+            )
+            return key, "System32/" + path.name
         raise ValueError(f"No component owns collected input: {path}")
 
     def record(self, source: str, *, namespace: str | None = None) -> dict:

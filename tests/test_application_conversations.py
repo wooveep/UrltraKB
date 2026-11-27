@@ -60,16 +60,18 @@ async def test_concurrent_continuations_reload_completed_history(kb_dir, monkeyp
 
     monkeypatch.setattr(Runner, "run_streamed", observe)
     first = asyncio.create_task(continue_conversation(kb_dir, "First", session_id=session.id))
-    await asyncio.wait_for(first_running.wait(), 30)
-    context = ExecutionContext(
-        on_event=lambda event: second_waiting.set() if event.get("stage") == "waiting" else None
-    )
-    second = asyncio.create_task(
-        continue_conversation(kb_dir, "Second", session_id=session.id, context=context)
-    )
-    await asyncio.wait_for(second_waiting.wait(), 30)
-    assert len(inputs) == 1
-    finish_first.set()
+    try:
+        await asyncio.wait_for(first_running.wait(), 30)
+        context = ExecutionContext(
+            on_event=lambda event: second_waiting.set() if event.get("stage") == "waiting" else None
+        )
+        second = asyncio.create_task(
+            continue_conversation(kb_dir, "Second", session_id=session.id, context=context)
+        )
+        await asyncio.wait_for(second_waiting.wait(), 30)
+        assert len(inputs) == 1
+    finally:
+        finish_first.set()
     outcomes = await asyncio.wait_for(asyncio.gather(first, second), 90)
     assert [result.turn_count for result in outcomes] == [2, 3]
     assert len(inputs[1]) == 1 and inputs[1][0]["role"] == "user"
