@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -14,11 +15,9 @@ import pytest
 
 from ultrakb.parsing import (
     BuiltinLightParser,
-    DoclingServeParser,
     DocumentParser,
     LayoutMode,
     LocalLibreOfficeParser,
-    MinerUApiParser,
     ParsedDocument,
     ParseOptions,
     ParserCapabilities,
@@ -61,6 +60,211 @@ def _create_scan_only_pdf(path: Path) -> Path:
     doc.save(str(path))
     doc.close()
     return path
+
+
+@pytest.mark.integration
+def test_parser_probe_and_execution_use_the_same_effective_config(kb_dir, monkeypatch):
+    from ultrakb import config
+    from ultrakb.config_snapshot import read_snapshot
+
+    config.save_global_config(
+        {
+            "parser_provider": "vlm_ocr",
+            "office_runtime_path": "/global/soffice",
+            "office_timeout_seconds": 37,
+            "parser_providers": {"vlm_ocr": {"enabled": False}},
+        }
+    )
+    path = kb_dir / ".ultrakb/config.yaml"
+    config.save_config(
+        path,
+        config.load_config(path)
+        | {
+            "parser_provider": None,
+            "office_runtime_path": "/kb/soffice",
+            "office_timeout_seconds": 23,
+            "parser_providers": {"vlm_ocr": None},
+        },
+    )
+    monkeypatch.delenv("ULTRAKB_VLM_OCR_ENDPOINT", raising=False)
+    endpoint = "http://127.0.0.1:18083"
+    (kb_dir / ".env").write_text(f"ULTRAKB_VLM_OCR_ENDPOINT={endpoint}\n", encoding="utf-8")
+
+    live = config.resolve_parser_configs(kb_dir)
+    with read_snapshot(kb_dir).activate():
+        captured = config.resolve_parser_configs(kb_dir)
+
+    assert live == captured
+    active, providers = live
+    assert active == "vlm_ocr"
+    assert providers["local_libreoffice"].executable_path == "/kb/soffice"
+    assert providers["local_libreoffice"].timeout_seconds == 23
+    assert providers["vlm_ocr"].endpoint == endpoint
+    assert providers["vlm_ocr"].enabled is False
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("provider_id", ["docling_local", "docling_serve", "mineru_api"])
+@pytest.mark.parametrize("scope", ["global", "kb"])
+def test_legacy_parser_selection_uses_builtin_parser(kb_dir, tmp_path, provider_id, scope):
+    from ultrakb import config
+    from ultrakb.config_snapshot import read_snapshot
+    from ultrakb.converter import convert_document
+    from ultrakb.locks import PrivateMaterialization
+
+    legacy_settings = {
+        "parser_provider": provider_id,
+        "parser_providers": {provider_id: {"endpoint": "http://retired.test"}},
+    }
+    if scope == "kb":
+        config_path = kb_dir / ".ultrakb/config.yaml"
+        config.save_config(config_path, config.load_config(config_path) | legacy_settings)
+    else:
+        config_path = config.GLOBAL_CONFIG_PATH
+        config.save_global_config(legacy_settings)
+    original_config = config_path.read_bytes()
+    active, configs = config.resolve_parser_configs(kb_dir)
+    assert active == "builtin_light"
+    assert provider_id not in configs
+
+    pdf = _create_sample_pdf(tmp_path / "legacy.pdf")
+    with read_snapshot(kb_dir).activate(), PrivateMaterialization() as workspace:
+        active, configs = config.resolve_parser_configs(kb_dir)
+        assert active == "builtin_light"
+        assert provider_id not in configs
+        converted = convert_document(
+            pdf,
+            kb_dir,
+            staging_dir=workspace.directory,
+            doc_name="legacy",
+            private_workspace=workspace,
+            validation_mode=ValidationMode.STRICT,
+        )
+        assert converted.source_path is not None
+        assert "Second Page Section" in converted.source_path.read_text(encoding="utf-8")
+    assert config_path.read_bytes() == original_config
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("scan_only,has_ocr_text", [(True, True), (False, True), (False, False)])
+def test_enhanced_pdf_conversion_uses_frozen_parser_and_physical_pages(
+    kb_dir, tmp_path, monkeypatch, scan_only, has_ocr_text
+):
+    from ultrakb.config import save_global_config
+    from ultrakb.config_snapshot import read_snapshot
+    from ultrakb.converter import convert_document
+    from ultrakb.locks import PrivateMaterialization
+    from ultrakb.source_pages import read_page_selection
+
+    if scan_only:
+        pdf = _create_scan_only_pdf(tmp_path / "source.pdf")
+    else:
+        pdf = tmp_path / "source.pdf"
+        with pymupdf.open() as doc:
+            doc.new_page()
+            doc.new_page().insert_text((72, 110), "Body on the second physical page.")
+            doc.save(pdf)
+    physical_page = 1 if scan_only else 2
+    captured_endpoint = "http://127.0.0.1:18081"
+    saved_settings = {
+        "parser_provider": "vlm_ocr",
+        "parser_providers": {"vlm_ocr": {"endpoint": captured_endpoint}},
+    }
+    save_global_config(saved_settings)
+    monkeypatch.setenv("ULTRAKB_VLM_OCR_CREDENTIAL_ENDPOINT", captured_endpoint)
+    monkeypatch.setenv("ULTRAKB_VLM_OCR_API_KEY", "captured-test-key")
+    snapshot = read_snapshot(kb_dir)
+    monkeypatch.setenv("ULTRAKB_VLM_OCR_API_KEY", "later-test-key")
+    saved_settings["parser_providers"]["vlm_ocr"]["endpoint"] = "http://127.0.0.1:18082"
+    save_global_config(saved_settings)
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        if len(requests) < physical_page:
+            return httpx.Response(503)
+        content = "Recovered PDF text." if has_ocr_text else ""
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
+        )
+
+    def registry(*, configs, preferred_provider):
+        parsers = ParserRegistry(preferred_provider=preferred_provider)
+        config = configs["vlm_ocr"]
+        parsers.register(
+            VlmOcrParser(config=config, transport=httpx.MockTransport(respond)), config
+        )
+        parsers.register(BuiltinLightParser())
+        return parsers
+
+    monkeypatch.setattr("ultrakb.converter.create_default_parser_registry", registry)
+    with snapshot.activate(), PrivateMaterialization() as workspace:
+        stage = workspace.directory
+        converted = convert_document(
+            pdf, kb_dir, staging_dir=stage, doc_name="source", private_workspace=workspace
+        )
+        assert converted.source_path is not None
+        pages = json.loads(converted.source_path.with_suffix(".json").read_text("utf-8"))
+
+    assert len(requests) == physical_page
+    for sent in requests:
+        assert sent.url == httpx.URL(f"{captured_endpoint}/v1/chat/completions")
+        assert sent.headers["Authorization"] == "Bearer captured-test-key"
+    assert [page["page"] for page in pages] == list(range(1, physical_page + 1))
+    expected = "Recovered PDF text." if has_ocr_text else "Body on the second physical page."
+    assert expected in read_page_selection(pages, str(physical_page))["content"]
+    if not scan_only:
+        assert pages[0]["content"] == ""
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("permission", ["allowed", "deferred"])
+def test_unavailable_or_deferred_ocr_retains_original_without_compiling(
+    kb_dir, tmp_path, monkeypatch, permission
+):
+    from ultrakb.application.diagnostics import read_source_diagnostics
+    from ultrakb.application.documents import import_document
+    from ultrakb.application.execution import ExecutionContext
+    from ultrakb.config import save_global_config
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.database import open_database
+
+    save_global_config(
+        {
+            "parser_provider": "vlm_ocr",
+            "parser_providers": {
+                "vlm_ocr": {
+                    "enabled": permission == "deferred",
+                    "endpoint": "http://explicit-parser.test",
+                },
+            },
+        }
+    )
+
+    def unexpected_compile(*args, **kwargs):
+        pytest.fail("An OCR gap reached the compiler")
+
+    def unexpected_parser(*args, **kwargs):
+        pytest.fail("An unavailable or deferred OCR provider received a document")
+
+    monkeypatch.setattr(
+        "ultrakb.application.storage_ingestion.compile_stored_unit", unexpected_compile
+    )
+    monkeypatch.setattr(VlmOcrParser, "transcribe", unexpected_parser)
+    pdf = _create_scan_only_pdf(tmp_path / "scan.pdf")
+    result = import_document(
+        kb_dir, pdf, context=ExecutionContext(recognition_permission=permission)
+    )
+    assert result.status == "added" and result.units[0].status == "retained_only", result
+    assert result.publication_id is None
+    with open_database(kb_dir, read_only=True) as db:
+        catalog = CatalogStore(kb_dir, db.identity)
+        assert catalog.read_original(result.source_revision_id) == pdf.read_bytes()
+        unit = catalog.unit_for_source(result.source_id, key="body")
+        assert catalog.processing(unit.processing_id).content_state == "unreadable"
+    if permission == "allowed":
+        diagnostics = read_source_diagnostics(kb_dir, result.source_id)
+        assert any(row["code"] == "pdf_scan_only_retained" for row in diagnostics["diagnostics"])
 
 
 def _create_minimal_docx(path: Path) -> Path:
@@ -215,95 +419,140 @@ def test_explicit_parser_failure_never_calls_a_different_remote_provider(tmp_pat
     requests = []
 
     def unavailable(request):
-        requests.append("docling")
+        requests.append(request)
         raise httpx.ReadTimeout("synthetic timeout", request=request)
 
-    def unrelated(request):
-        requests.append("mineru")
-        return httpx.Response(200, json={"markdown": "Unselected service"})
+    def unexpected(request):
+        pytest.fail("The unselected remote provider received a document")
+
+    class UnselectedRemoteParser(VlmOcrParser):
+        capabilities = replace(VlmOcrParser.capabilities, provider_id="unselected_remote")
 
     registry = ParserRegistry()
     registry.register(BuiltinLightParser())
-    for cls, provider_id, handler in (
-        (DoclingServeParser, "docling_serve", unavailable),
-        (MinerUApiParser, "mineru_api", unrelated),
-    ):
-        config = ParserConfig(provider_id=provider_id, endpoint="http://127.0.0.1:18081")
+    for cls, handler in ((VlmOcrParser, unavailable), (UnselectedRemoteParser, unexpected)):
+        config = ParserConfig(
+            provider_id=cls.capabilities.provider_id, endpoint="http://127.0.0.1:18081"
+        )
         registry.register(cls(config=config, transport=httpx.MockTransport(handler)), config)
 
-    options = ParseOptions(preferred_provider="docling_serve", validation_mode=mode)
+    options = ParseOptions(preferred_provider="vlm_ocr", validation_mode=mode, max_pages=1)
     if mode is ValidationMode.STRICT:
         with pytest.raises(RuntimeError, match="synthetic timeout"):
             registry.parse(pdf, options=options)
     else:
         parsed = registry.parse(pdf, options=options)
         assert parsed.provider_id == "builtin_light"
-        assert parsed.metadata["fallback_from"] == "docling_serve"
-    assert requests == ["docling"]
+        assert parsed.metadata["fallback_from"] == "vlm_ocr"
+    assert len(requests) == 1
 
 
 @pytest.mark.unit
-def test_external_http_providers_parse_probe_and_fallback(tmp_path: Path):
+def test_vlm_key_is_bound_to_the_configured_completion_endpoint(kb_dir):
+    from ultrakb.config import resolve_parser_configs, update_parser_settings
+
+    original = "http://127.0.0.1:18081/gateway"
+    update_parser_settings("vlm_ocr", {"vlm_ocr": {"endpoint": original, "api_key": "test-key"}})
+    update_parser_settings(providers={"vlm_ocr": {"endpoint": original + "/v1/"}}, kb_dir=kb_dir)
+    config = resolve_parser_configs(kb_dir)[1]["vlm_ocr"]
+    assert config.api_key == "test-key"
+    assert VlmOcrParser(config=config).completion_endpoint == original + "/v1/chat/completions"
+
+    update_parser_settings(
+        providers={"vlm_ocr": {"endpoint": "http://127.0.0.1:18081/other"}}, kb_dir=kb_dir
+    )
+    assert resolve_parser_configs(kb_dir)[1]["vlm_ocr"].api_key is None
+    update_parser_settings(providers={"vlm_ocr": {"endpoint": original + "/other"}})
+    assert resolve_parser_configs()[1]["vlm_ocr"].api_key is None
+
+
+def test_vlm_probe_uses_only_the_draft_endpoint_credentials(monkeypatch):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    from fastapi.testclient import TestClient
+
+    from ultrakb.api import create_app
+    from ultrakb.config import update_parser_settings
+
+    observed = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            observed.append((self.path, self.headers.get("Authorization")))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"version": "fixture"}')
+
+        def log_message(self, *_args):
+            pass
+
+    monkeypatch.setenv("ULTRAKB_API_TOKEN", "sidecar-fixture")
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            target = f"http://127.0.0.1:{server.server_port}"
+            update_parser_settings(
+                "vlm_ocr", {"vlm_ocr": {"endpoint": target + "/configured", "api_key": "old-key"}}
+            )
+            headers = {"Authorization": "Bearer sidecar-fixture"}
+            probes = (("/configured/v1/", None), ("/draft/v1", None), ("/draft/v1", "new-key"))
+            with TestClient(create_app(), headers=headers) as client:
+                for base, key in probes:
+                    response = client.post(
+                        "/api/v1/parsers/probe",
+                        json={"provider_id": "vlm_ocr", "endpoint": target + base, "api_key": key},
+                    )
+                    assert response.status_code == 200, response.text
+                    assert response.json()["available"], response.text
+        finally:
+            server.shutdown()
+            thread.join(3)
+    assert observed == [
+        ("/configured/v1/models", "Bearer old-key"),
+        ("/draft/v1/models", None),
+        ("/draft/v1/models", "Bearer new-key"),
+    ]
+
+
+@pytest.mark.unit
+def test_vlm_key_from_one_dotenv_layer_cannot_bind_to_another(kb_dir, monkeypatch):
+    from ultrakb import config
+
+    config.GLOBAL_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    (config.GLOBAL_CONFIG_DIR / ".env").write_text("ULTRAKB_VLM_OCR_API_KEY=global-fixture\n")
+    endpoint = "http://127.0.0.1:18081/kb"
+    (kb_dir / ".env").write_text(f"ULTRAKB_VLM_OCR_ENDPOINT={endpoint}\n")
+    # CLI dotenv convenience may already have exported both individual values.
+    monkeypatch.setenv("ULTRAKB_VLM_OCR_ENDPOINT", endpoint)
+    monkeypatch.setenv("ULTRAKB_VLM_OCR_API_KEY", "global-fixture")
+    candidate = config.resolve_parser_configs(kb_dir)[1]["vlm_ocr"]
+    assert candidate.api_key is None
+    assert (
+        VlmOcrParser(config=candidate).probe().reason == "请重新保存与当前 VLM OCR 端点配对的密钥"
+    )
+
+
+@pytest.mark.unit
+def test_vlm_ocr_parse_probe_and_fallback(tmp_path: Path):
     pdf = _create_sample_pdf(tmp_path / "paper.pdf")
 
-    # 1. MinerUApiParser
-    def mineru_handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers.get("authorization") == "Bearer mineru-key"
-        if request.url.path == "/health":
-            return httpx.Response(200, json={"status": "ok", "version": "1.2.3"})
-        if request.url.path == "/api/v1/parse":
-            return httpx.Response(
-                200,
-                json={
-                    "markdown": "# Parsed By MinerU",
-                    "pages": [{"page_number": 1, "markdown": "# Parsed By MinerU"}],
-                },
-            )
-        return httpx.Response(404)
-
-    mineru = MinerUApiParser(
-        config=ParserConfig(
-            provider_id="mineru_api",
-            endpoint="http://127.0.0.1:18081",
-            api_key="mineru-key",
-        ),
-        transport=httpx.MockTransport(mineru_handler),
-    )
-    status = mineru.probe()
-    assert status.available is True
-    assert status.health is ProviderHealth.AVAILABLE
-    assert status.version == "1.2.3"
-    m_doc = mineru.parse(pdf, options=ParseOptions())
-    assert m_doc.provider_id == "mineru_api"
-    assert "Parsed By MinerU" in m_doc.markdown
-
-    # 2. DoclingServeParser
-    def docling_handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/health":
-            return httpx.Response(200, json={"status": "ok"})
-        if request.url.path == "/v1/convert/file":
-            return httpx.Response(200, json={"document": {"md_content": "# Docling Markdown"}})
-        return httpx.Response(404)
-
-    docling = DoclingServeParser(
-        config=ParserConfig(provider_id="docling_serve", endpoint="http://127.0.0.1:18082"),
-        transport=httpx.MockTransport(docling_handler),
-    )
-    assert docling.probe().available is True
-    d_doc = docling.parse(pdf, options=ParseOptions())
-    assert d_doc.provider_id == "docling_serve"
-    assert "Docling Markdown" in d_doc.markdown
-
-    # 3. VlmOcrParser success & server-500 fallback
     def vlm_ok_handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("authorization") == "Bearer test-vlm-key"
         if request.url.path == "/v1/models":
-            return httpx.Response(200, json={"data": [{"id": "qwen-vl-ocr"}]})
+            return httpx.Response(200, json={"data": [{"id": "qwen-vl-ocr"}], "version": "1.2.3"})
         if request.url.path == "/v1/chat/completions":
             body = json.loads(request.read().decode("utf-8"))
             assert body["model"] == "qwen-vl-ocr"
             return httpx.Response(
                 200,
-                json={"choices": [{"message": {"content": "OCR Transcribed Text"}}]},
+                json={
+                    "choices": [
+                        {"message": {"content": "OCR Transcribed Text"}, "finish_reason": "stop"}
+                    ]
+                },
             )
         return httpx.Response(404)
 
@@ -311,11 +560,15 @@ def test_external_http_providers_parse_probe_and_fallback(tmp_path: Path):
         config=ParserConfig(
             provider_id="vlm_ocr",
             endpoint="http://127.0.0.1:18083",
+            api_key="test-vlm-key",
             model="qwen-vl-ocr",
         ),
         transport=httpx.MockTransport(vlm_ok_handler),
     )
-    assert vlm.probe().available is True
+    status = vlm.probe()
+    assert status.available is True
+    assert status.health is ProviderHealth.AVAILABLE
+    assert status.version == "1.2.3"
     v_doc = vlm.parse(pdf, options=ParseOptions(max_pages=1))
     assert v_doc.provider_id == "vlm_ocr"
     assert v_doc.pages[0].ocr_applied is True
@@ -348,7 +601,7 @@ def test_parser_registry_routes_and_never_blocks_on_enhanced_crash(tmp_path: Pat
 
     class ExplodingParser:
         capabilities = ParserCapabilities(
-            provider_id="mineru_api",
+            provider_id="failing_parser",
             extensions=(".pdf",),
             supports_layout_pdf=True,
             supports_ocr=True,
@@ -362,11 +615,11 @@ def test_parser_registry_routes_and_never_blocks_on_enhanced_crash(tmp_path: Pat
         def parse(self, source_path: Path, *, options: ParseOptions) -> ParsedDocument:
             raise RuntimeError("remote service exploded")
 
-    registry = ParserRegistry(preferred_provider="mineru_api")
+    registry = ParserRegistry(preferred_provider="failing_parser")
     registry.register(BuiltinLightParser())
     registry.register(ExplodingParser())
 
-    doc = registry.parse(pdf, options=ParseOptions(preferred_provider="mineru_api"))
+    doc = registry.parse(pdf, options=ParseOptions())
     assert doc.provider_id == "builtin_light"
     assert "Main Architecture Title" in doc.markdown
     assert any(

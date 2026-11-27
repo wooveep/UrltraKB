@@ -17,6 +17,19 @@ def initialize_sdk_environment() -> None:
     import_module("pageindex")
 
 
+def configuration_environment(kb_dir: Path | None) -> dict[str, str]:
+    """Apply the same dotenv precedence to settings reads and execution capture."""
+    environment = dict(os.environ)
+    for key, value in dotenv_values(config.GLOBAL_CONFIG_DIR / ".env").items():
+        if value and not environment.get(key):
+            environment[key] = value
+    if kb_dir is not None:
+        for key, value in dotenv_values(kb_dir / ".env").items():
+            if value:
+                environment[key] = value
+    return environment
+
+
 def bind_model_environment(
     environment: dict[str, str],
     model: str,
@@ -37,7 +50,11 @@ def bind_model_environment(
 
 
 def read_snapshot(
-    kb_dir: Path, *, bundle: config.LlmCredentialBundle | None = None, **wait_options
+    kb_dir: Path,
+    *,
+    bundle: config.LlmCredentialBundle | None = None,
+    model_override: str | None = None,
+    **wait_options,
 ) -> ConfigSnapshot:
     # PageIndex initializes dotenv on import. Freeze the actual SDK environment,
     # including lazy/fresh worker entry, before resolving any credentials.
@@ -56,18 +73,17 @@ def read_snapshot(
         for _ in range(3):
             before = read_versions()
             effective, sources = config.resolve_effective_config(kb_dir)
+            if model_override is not None:
+                effective = {**effective, "model": model_override}
+                sources = {**sources, "model": "explicit"}
             config.validate_runtime_config(effective)
             raw = config.load_config(paths[0])
             config.validate_runtime_config(raw, allow_inherited=True)
-            environment = dict(os.environ)
-            for key, value in dotenv_values(paths[3]).items():
-                if value and not environment.get(key):
-                    environment[key] = value
-            for key, value in dotenv_values(paths[1]).items():
-                if value:
-                    environment[key] = value
+            environment = configuration_environment(kb_dir)
             selected_bundle = (
-                bundle if bundle is not None else config.resolve_credential_bundle(kb_dir)
+                bundle
+                if bundle is not None
+                else config.resolve_credential_bundle(kb_dir, model=effective["model"])
             )
             _, credential_sources = config.resolve_connection_credentials(
                 kb_dir, model=effective["model"]
@@ -79,6 +95,9 @@ def read_snapshot(
 
             asset = tokenizer_asset(effective)
             recognition = capture_connections(kb_dir, effective, selected_bundle)
+            from ultrakb.config_registry import capture_vlm_credential
+
+            vlm_credential = capture_vlm_credential(kb_dir, effective)
             if read_versions() != before:
                 continue
             bind_model_environment(
@@ -108,6 +127,7 @@ def read_snapshot(
                         "model_table": model_table,
                         "tokenizer_asset": asset,
                         "recognition_connections": recognition,
+                        "vlm_ocr_credential": asdict(vlm_credential),
                     },
                     ensure_ascii=False,
                 ),

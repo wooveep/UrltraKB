@@ -24,7 +24,7 @@ humans steer, agents execute. Optimize changes for agent legibility.
 - `daemon.py`, `api.py`, `api_*_router.py` — Local Sidecar daemon (`ultrakb-daemon`), FastAPI REST API, and unified SSE stream (`ultrakb.runtime.event.v1`).
 - `application/` — Shared use cases called by CLI, REST API, and Sidecar (never imports entrypoint adapters).
 - `runtime/` — Qt-free `TaskManager`, `RuntimeEventBus`, `ChatOutbox`, `PendingDispatcher`, `task_status`, `task_actions`, and directory watch registry.
-- `parsing/` — Pluggable `DocumentParser` Provider architecture (built-in lightweight `pymupdf`/`markitdown` + optional MinerU, Docling Serve, VLM-OCR, local LibreOffice).
+- `parsing/` — Pluggable `DocumentParser` Provider architecture (built-in lightweight `pymupdf`/`markitdown` + optional VLM-OCR, RapidOCR, local LibreOffice).
 - `validation_policy.py` — Three-tier lenient/strict validation policy and structured `DiagnosticItem` contracts.
 - `storage/` — SQLite v2 (`libsqlite3 >= 3.51.3`) + CAS Blob store, diagnostics & durable deferred-page retries.
 - `config.py` — config loading/validation (LiteLLM passthrough, env).

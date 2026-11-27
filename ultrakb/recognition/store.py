@@ -403,7 +403,14 @@ class RecognitionStore:
                 retain_blob(connection, "recognition-outcome", request_id, "result", content)
 
 
-def request_payload(revision_id, settings, action, previous_request_id=None, intent_digest=None):
+def request_payload(
+    revision_id,
+    settings,
+    action,
+    previous_request_id=None,
+    intent_digest=None,
+    approved_vlm_attempts=(),
+):
     import json
 
     return json.dumps(
@@ -415,6 +422,7 @@ def request_payload(revision_id, settings, action, previous_request_id=None, int
             "previous_request_id": previous_request_id,
             "intent_digest": intent_digest,
             "unit_key": "body",
+            **({"approved_vlm_attempts": approved_vlm_attempts} if approved_vlm_attempts else {}),
         },
         sort_keys=True,
         ensure_ascii=False,

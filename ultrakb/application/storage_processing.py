@@ -55,6 +55,7 @@ def _persist_conversion_diagnostics(scope, ready, context, diagnostics, *, revis
 def convert_native_input(
     scope, ready, baseline, private, doc_name, context, bundle, *, policy=None, revision=None
 ):
+    """Materialize usable input, or return None when the PDF requires retention."""
     snapshot = getattr(context, "snapshot", None)
     snapshot_mode = (
         snapshot.values().get("effective", {}).get("validation_mode")
@@ -74,6 +75,8 @@ def convert_native_input(
         validation_mode=snapshot_mode,
     )
     _persist_conversion_diagnostics(scope, ready, context, converted.diagnostics, revision=revision)
+    if converted.retained_only:
+        return None
     wiki = baseline.directory / "wiki"
     body = wiki / f"sources/{doc_name}.md"
     native = body.with_suffix(".json")

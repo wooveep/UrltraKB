@@ -17,6 +17,8 @@ use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -27,6 +29,8 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(15);
 const POLL_INTERVAL: Duration = Duration::from_millis(15);
 const SHUTDOWN_WAIT: Duration = Duration::from_secs(5);
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HandshakePayload {
@@ -441,10 +445,11 @@ impl SidecarManager {
         }
 
         let token = generate_api_token();
+        let nonce = generate_api_token();
         let parent_pid = std::process::id();
         let handshake_path = env::temp_dir().join(format!(
             "ultrakb-sidecar-handshake-{parent_pid}-{}.json",
-            &token[..12]
+            &nonce[..12]
         ));
         let _ = fs::remove_file(&handshake_path);
 
@@ -467,6 +472,8 @@ impl SidecarManager {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit());
+        #[cfg(windows)]
+        command.creation_flags(CREATE_NO_WINDOW);
 
         let mut child = match command.spawn() {
             Ok(c) => c,

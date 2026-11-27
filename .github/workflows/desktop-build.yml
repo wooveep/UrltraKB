@@ -14,6 +14,8 @@ on:
     paths:
       - '.github/workflows/desktop-build.yml'
       - '.github/workflows/import-regressions.yml'
+      - 'docs/**'
+      - 'README.md'
       - 'desktop-tauri/**'
       - 'scripts/**'
       - 'packaging/**'
@@ -35,7 +37,7 @@ concurrency:
 
 jobs:
   import-regressions:
-    name: Verify offline import safeguards before packaging
+    name: Verify release quality checks before packaging
     uses: ./.github/workflows/import-regressions.yml
 
   targets:
@@ -90,10 +92,11 @@ jobs:
           TAURI_TARGET: ${{ matrix.tauri_target }}
           ARCH: ${{ matrix.arch }}
         run: |
-          docker run --rm -e TAURI_TARGET="$TAURI_TARGET" -e ARCH="$ARCH" -v "$PWD:/workspace" ultrakb-builder bash -euc '
+          docker run --rm -e APPIMAGE_EXTRACT_AND_RUN=1 -e TAURI_TARGET="$TAURI_TARGET" -e ARCH="$ARCH" -v "$PWD:/workspace" ultrakb-builder bash -euc '
             git config --global --add safe.directory /workspace
             # 1. Freeze slim Python Sidecar (`UltraKBDaemon` onedir) with libsqlite3 >= 3.51.3 check
             python3 scripts/make_packages.py desktop
+            python3 scripts/make_packages.py bundle
             COMMIT_SHORT=$(git rev-parse HEAD | cut -c1-12)
             SIDECAR_SRC="build/packages/${COMMIT_SHORT}/debian-${ARCH}/source/packaging/desktop/dist/UltraKBDaemon"
             test -x "${SIDECAR_SRC}/UltraKBDaemon"
@@ -103,6 +106,7 @@ jobs:
             rm -rf "${STAGE_RES}"
             mkdir -p "${STAGE_RES}"
             cp -a "${SIDECAR_SRC}/." "${STAGE_RES}/"
+            cp -a dist/"${COMMIT_SHORT}"/UltraKB-*-debian-"${ARCH}"-distribution "${STAGE_RES}/distribution"
 
             # 3. Build React 19 frontend + Tauri v2 .deb / .AppImage
             pushd desktop-tauri
@@ -113,23 +117,22 @@ jobs:
             popd
 
             # 4. Record both the CLI/Sidecar installer and the desktop bundles.
-            python3 scripts/make_packages.py bundle
             python3 scripts/prepare_release_assets.py stage \
               --receipt "dist/${COMMIT_SHORT}"/UltraKB-*-debian-"${ARCH}"-build.json \
               --bundles "desktop-tauri/src-tauri/target/${TAURI_TARGET}/release/bundle"
             rm -rf "${STAGE_RES}"
           '
       - name: Smoke-test Debian packages and the bundled Sidecar on clean Debian 13.6
-        # Linux WebKitGTK GPU fallback note: launch with WEBKIT_DISABLE_DMABUF_RENDERER=1
-        # on VMs, Wayland/X11 headless sessions, or older GPU drivers.
+        shell: bash
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          sudo mkdir -p build/installed-check
-          docker run --rm -e ARCH="$ARCH" -v "$PWD/dist:/artifacts:ro" -v "$PWD/build/installed-check:/evidence" \
+          mkdir -p build/installed-check
+          docker run --rm -e ARCH="$ARCH" -v "$PWD/dist:/artifacts:ro" \
+            -v "$PWD/scripts/smoke_desktop.py:/smoke_desktop.py:ro" \
             debian:13.6-slim@sha256:d7e12182ce18b85b93007c1dedf31f2d29e01ccf3182cc4017c709b6259bc132 \
             bash -euc '
-              export WEBKIT_DISABLE_DMABUF_RENDERER=1
+              export APPIMAGE_EXTRACT_AND_RUN=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
               apt-get update
               apt-get install -y --no-install-recommends /artifacts/*/UltraKB-*-debian-"$ARCH".deb
               ultrakb --help
@@ -137,18 +140,27 @@ jobs:
               apt-get remove -y ultrakb
               test ! -e /opt/ultrakb/UltraKBDaemon
               test ! -e /usr/bin/ultrakb
-              dpkg-deb --extract /artifacts/*/UltraKB-*-debian-"$ARCH"-desktop.deb /tmp/ultrakb-desktop
-              SIDECAR=$(find /tmp/ultrakb-desktop -path "*/resources/sidecar/UltraKBDaemon")
+              deb=(/artifacts/*/UltraKB-*-debian-"$ARCH"-desktop.deb)
+              apt-get install -y --no-install-recommends "${deb[@]}"
+              package=$(dpkg-deb -f "${deb[0]}" Package)
+              SIDECAR=$(dpkg -L "$package" | sed -n "/\/resources\/sidecar\/UltraKBDaemon$/p")
               test -x "$SIDECAR"
               "$SIDECAR" --verify-sqlite
-              "$SIDECAR" --help
-              cp /artifacts/*/UltraKB-*-debian-"$ARCH"-desktop.AppImage /tmp/UltraKB.AppImage
-              chmod +x /tmp/UltraKB.AppImage
-              cd /tmp
+              apt-get install -y --no-install-recommends python3 xvfb xauth x11-utils dbus-x11
+              receipt=(/artifacts/*/UltraKB-*-debian-"$ARCH"-build.json)
+              runuser -u nobody -- xvfb-run -a python3 /smoke_desktop.py /usr/bin/ultrakb-desktop "${receipt[@]}"
+              test -x /usr/bin/ultrakb-desktop
+              run_dir=$(mktemp -d)
+              cd "$run_dir"
+              chmod 755 "$run_dir"
+              cp /artifacts/*/UltraKB-*-debian-"$ARCH"-desktop.AppImage UltraKB.AppImage
+              chmod +x UltraKB.AppImage
               ./UltraKB.AppImage --appimage-extract >/dev/null
               ./squashfs-root/usr/libexec/ultrakb/sidecar/UltraKBDaemon --verify-sqlite
-              ./squashfs-root/usr/libexec/ultrakb/sidecar/UltraKBDaemon --help
-            '
+              runuser -u nobody -- xvfb-run -a python3 /smoke_desktop.py "$run_dir/squashfs-root/AppRun" "${receipt[@]}"
+              apt-get remove -y "$package"
+              test ! -e /usr/bin/ultrakb-desktop
+            ' 2>&1 | tee build/installed-check/smoke.log
       - name: Upload Debian packages and source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -213,9 +225,9 @@ jobs:
       - name: Setup Node.js and pnpm for Tauri v2 frontend
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '22'
-      - name: Enable pnpm
-        run: corepack enable && corepack prepare pnpm@10 --activate
+          node-version: '22.23.5'
+      - name: Install pinned pnpm
+        run: npm install --global pnpm@10.33.0
       - name: Freeze slim Sidecar onedir and inventory
         env:
           BUILD_DIRECTORY: ${{ matrix.build-dir }}
@@ -230,11 +242,13 @@ jobs:
           RELEASE_PYTHON: ${{ steps.python.outputs.executable }}
         run: |
           COMMIT_SHORT=$(git rev-parse HEAD | cut -c1-12)
+          "$RELEASE_PYTHON" scripts/make_packages.py bundle --build-dir "$BUILD_DIRECTORY"
           SIDECAR_SRC="${BUILD_DIRECTORY}/${COMMIT_SHORT}/${TARGET_NAME}/source/packaging/desktop/dist/UltraKBDaemon"
           STAGE_RES="desktop-tauri/src-tauri/resources/sidecar"
           rm -rf "${STAGE_RES}"
           mkdir -p "${STAGE_RES}"
           cp -a "${SIDECAR_SRC}/." "${STAGE_RES}/"
+          cp -a dist/"${COMMIT_SHORT}"/UltraKB-*-"${TARGET_NAME}"-distribution "${STAGE_RES}/distribution"
           pushd desktop-tauri
           pnpm install --frozen-lockfile
           if [[ "$RUNNER_OS" == "Windows" ]]; then
@@ -243,7 +257,6 @@ jobs:
             pnpm tauri build --target "${TAURI_TARGET}" --bundles app,dmg
           fi
           popd
-          "$RELEASE_PYTHON" scripts/make_packages.py bundle --build-dir "$BUILD_DIRECTORY"
           TAURI_RELEASE="desktop-tauri/src-tauri/target/${TAURI_TARGET}/release"
           "$RELEASE_PYTHON" scripts/prepare_release_assets.py stage \
             --receipt "dist/${COMMIT_SHORT}"/UltraKB-*-"${TARGET_NAME}"-build.json \
@@ -251,6 +264,58 @@ jobs:
             --desktop-executable "${TAURI_RELEASE}/ultrakb-desktop.exe" \
             --sidecar "$STAGE_RES"
           rm -rf "${STAGE_RES}"
+      - name: Install and smoke-test the Windows desktop packages
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RELEASE_PYTHON: ${{ steps.python.outputs.executable }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $receipt = (Get-ChildItem dist -Recurse -Filter '*-windows-x64-build.json').FullName
+          function Test-Desktop([string]$Executable) {
+            & $env:RELEASE_PYTHON scripts/smoke_desktop.py $Executable $receipt
+            if ($LASTEXITCODE -ne 0) { throw "Desktop smoke test failed" }
+          }
+          function Invoke-Installer([string]$Executable, [string[]]$Arguments) {
+            $result = Start-Process -FilePath $Executable -ArgumentList $Arguments -Wait -PassThru
+            if ($result.ExitCode -ne 0) { throw "Installer exit code $($result.ExitCode)" }
+          }
+          $portable = (Get-ChildItem dist -Recurse -Filter '*-desktop-portable.zip').FullName
+          $portableDir = Join-Path $env:RUNNER_TEMP 'ultrakb-portable'
+          Expand-Archive -Path $portable -DestinationPath $portableDir
+          Test-Desktop (Join-Path $portableDir 'UltraKB/UltraKB.exe')
+
+          $setup = (Get-ChildItem dist -Recurse -Filter '*-desktop-setup.exe').FullName
+          $nsisDir = Join-Path $env:RUNNER_TEMP 'ultrakb-nsis'
+          Invoke-Installer $setup @('/S', "/D=$nsisDir")
+          try {
+            Test-Desktop (Join-Path $nsisDir 'ultrakb-desktop.exe')
+          } finally {
+            Invoke-Installer (Join-Path $nsisDir 'uninstall.exe') @('/S')
+          }
+
+          $msi = (Get-ChildItem dist -Recurse -Filter '*-desktop.msi').FullName
+          Invoke-Installer 'msiexec.exe' @('/i', "`"$msi`"", '/qn', '/norestart')
+          try {
+            Test-Desktop (Join-Path $env:ProgramFiles 'UltraKB/ultrakb-desktop.exe')
+          } finally {
+            Invoke-Installer 'msiexec.exe' @('/x', "`"$msi`"", '/qn', '/norestart')
+          }
+      - name: Mount and smoke-test the macOS desktop packages
+        if: runner.os == 'macOS'
+        env:
+          RELEASE_PYTHON: ${{ steps.python.outputs.executable }}
+        run: |
+          receipt=(dist/*/UltraKB-*-macos-arm64-build.json)
+          mount=$(mktemp -d)
+          hdiutil attach dist/*/UltraKB-*-desktop.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict "$mount/UltraKB.app"
+          "$RELEASE_PYTHON" scripts/smoke_desktop.py "$mount/UltraKB.app/Contents/MacOS/ultrakb-desktop" "${receipt[@]}"
+          unpacked=$(mktemp -d)
+          ditto -x -k dist/*/UltraKB-*-desktop-app.zip "$unpacked"
+          codesign --verify --deep --strict "$unpacked/UltraKB.app"
+          "$RELEASE_PYTHON" scripts/smoke_desktop.py "$unpacked/UltraKB.app/Contents/MacOS/ultrakb-desktop" "${receipt[@]}"
       - name: Upload application and source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -297,10 +362,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_COMMIT: ${{ github.sha }}
         run: |
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --title "UltraKB $RELEASE_TAG" \
-              --notes-file packaging/desktop/RELEASE_NOTES.md --draft
-          fi
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          gh release download "$RELEASE_TAG" --pattern "UltraKB-${RELEASE_TAG#v}-materials.zip" --dir release-assets
+          python3 -m scripts.prepare_release_assets verify-materials \
+            --directory release-assets --tag "$RELEASE_TAG" --commit "$RELEASE_COMMIT"
           gh release upload "$RELEASE_TAG" release-assets/* --clobber
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release edit "$RELEASE_TAG" --title "UltraKB $RELEASE_TAG" \
+            --notes-file packaging/desktop/RELEASE_NOTES.md --draft=false --latest

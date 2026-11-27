@@ -262,6 +262,7 @@ class TaskManager:
         validation_mode: Literal["lenient", "strict"] | None = None,
         expected_kb_generation: str | None = None,
     ) -> str:
+        from ultrakb.config_registry import kb_name_for_path
         from ultrakb.lifecycle import KnowledgeBaseRemoved, current_generation
 
         root = kb_dir.expanduser().resolve()
@@ -276,11 +277,15 @@ class TaskManager:
         resolved_mode: str | None = (
             parse_validation_mode(validation_mode).value if validation_mode is not None else None
         )
+        kb_name = kb_name_for_path(root)
         with self._condition:
             if not self._accepting:
                 raise RuntimeError("Application is no longer accepting work")
-            if resolved_mode is None and retry_of is not None and retry_of in self._tasks:
-                resolved_mode = self._tasks[retry_of].validation_mode
+            predecessor = self._tasks.get(retry_of) if retry_of is not None else None
+            if predecessor is not None:
+                if resolved_mode is None:
+                    resolved_mode = predecessor.validation_mode
+                require_verified_connection |= predecessor.require_verified_connection
             task_id = uuid.uuid4().hex
             view = TaskView(
                 task_id,
@@ -295,6 +300,7 @@ class TaskManager:
                 retry_of=retry_of,
                 not_applicable=tuple(not_applicable),
                 current_source=self.request_source(units[0]),
+                kb=kb_name,
             )
             task = _Task(
                 view,

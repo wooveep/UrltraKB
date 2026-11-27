@@ -167,12 +167,19 @@ async def test_optional_recognition_reaches_published_knowledge_reader_and_quest
             )
         main.responses.extend(
             [
-                read_tool("read_file", {"path": f"sources/{unit.doc_name}.md"}),
-                {"content": BODY},
+                read_tool("get_page_content", {"doc_name": unit.doc_name, "pages": "1"}),
+                {"content": BODY + " See page 1. It does not contain any material from page 3."},
             ]
         )
         answer = await ask_question(kb_dir, "Read the retained pressure notice.")
         assert answer.status == "completed"
+        [reference] = answer.citations["references"]
+        assert reference["source_revision_id"] == result.source_revision_id
+        assert reference["locations"] == [{"pages": [1]}]
+        from ultrakb.application.answer_citations import read_answer_reference_page
+
+        retained = read_answer_reference_page(kb_dir, reference, 1)
+        assert BODY in retained["content"]
         [tool] = [message for message in main.requests[-1]["messages"] if message["role"] == "tool"]
         assert BODY in tool["content"]
         assert (OBSERVATION in tool["content"]) == visual

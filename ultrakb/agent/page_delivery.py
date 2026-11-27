@@ -130,32 +130,10 @@ def validate_page_delivery(
     if figure_context is not None and obj is not None:
         from ultrakb.agent.page_figures import validate_ranges
 
-        try:
-            validate_ranges(obj, figure_context.ids)
-        except PageResponseError:
-            if mode is ValidationMode.STRICT:
-                raise
-            raw_ranges = obj.get("source_ranges")
-            cleaned_ranges = (
-                list(
-                    dict.fromkeys(
-                        r for r in raw_ranges if isinstance(r, str) and r in figure_context.ids
-                    )
-                )
-                if isinstance(raw_ranges, list)
-                else []
-            )
-            obj = {**obj, "source_ranges": cleaned_ranges}
+        selected_ranges = validate_ranges(obj, figure_context.ids, policy=mode)
+        if obj.get("source_ranges") != selected_ranges:
+            obj["source_ranges"] = selected_ranges
             raw = json.dumps(obj, ensure_ascii=False)
-            report_diagnostic(
-                DiagnosticItem(
-                    code="figure_ranges_repaired",
-                    severity=ValidationSeverity.AUTO_REPAIRED,
-                    stage=PipelineStage.COMPILING_PAGES.value,
-                    message="页面引用了无效的图表 source_ranges，已自动过滤为有效区间",
-                    repair_action="filtered_invalid_source_ranges",
-                )
-            )
     if expected_coverage:
         covered = obj.get("covered_ranges") if obj else None
         valid_coverage = (

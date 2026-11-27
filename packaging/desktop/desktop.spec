@@ -44,7 +44,12 @@ datas += [
 datas += [(str(packaging / "build/token-cache"), "ultrakb/token-cache")]
 datas += copy_metadata("ultrakb", recursive=True)
 datas += copy_metadata("pymupdf")
-for skill in ("ultrakb-deck-neon", "ultrakb-deck-editorial", "ultrakb-html-critic"):
+for skill in (
+    "ultrakb-deck-business",
+    "ultrakb-deck-neon",
+    "ultrakb-deck-editorial",
+    "ultrakb-html-critic",
+):
     datas.append((str(repo / "skills" / skill), "ultrakb/_skills/" + skill))
 
 hidden = [

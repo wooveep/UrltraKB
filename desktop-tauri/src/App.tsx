@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { apiClient } from "./api/client";
-import { RuntimeEventStream } from "./api/events";
+import { RuntimeEventStream, sameSidecarInstance } from "./api/events";
 import {
   getRuntimeEnvironment,
   isTauriRuntime,
@@ -89,6 +89,19 @@ const WorkbenchRoot: React.FC = () => {
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
     let unlistenReady: (() => void) | null = null;
 
+    const updateConnection = (conn: SidecarConnection) => {
+      if (!active) return;
+      const previous = useAppStore.getState().connection;
+      const changedInstance = !previous || !sameSidecarInstance(conn, previous);
+      if (
+        changedInstance || previous.online !== conn.online || previous.version !== conn.version ||
+        previous.statusMessage !== conn.statusMessage
+      ) setConnection(conn);
+      if (conn.online && (changedInstance || !previous.online)) {
+        void queryClient.invalidateQueries();
+      }
+    };
+
     const stream = new RuntimeEventStream({
       client: apiClient,
       callbacks: {
@@ -103,35 +116,32 @@ const WorkbenchRoot: React.FC = () => {
           setSseState(state);
           if (state === "connected") useChatStore.getState().refreshQueuedSessions();
         },
+        onConnection: updateConnection,
         onHeartbeat: (ts) => setLastHeartbeatAt(ts),
         onTaskReconciled: (task) => upsertTask(task),
         onSourceDiagnosticsReconciled: (diag) => upsertSourceDiagnostics(diag),
         getTrackedTaskIds: () => Object.keys(useAppStore.getState().tasksById),
-        getTrackedSourceIds: () => Object.keys(useAppStore.getState().diagnosticsBySource),
+        getTrackedSourceIds: () => {
+          const { activeKb, diagnosticsBySource } = useAppStore.getState();
+          return Object.values(diagnosticsBySource)
+            .filter((diagnostics) => diagnostics.kb === activeKb)
+            .map((diagnostics) => diagnostics.source_id);
+        },
         getActiveKb: () => useAppStore.getState().activeKb || undefined,
       },
     });
 
-    const handleReadyConnection = (conn: SidecarConnection) => {
-      if (!active) return;
-      apiClient.setConnection(conn);
-      setConnection(conn);
-      if (conn.online) {
-        if (pollTimer !== null) {
-          clearTimeout(pollTimer);
-          pollTimer = null;
-        }
-        stream.triggerReconnect();
-        void queryClient.invalidateQueries();
-      }
-    };
-
     const pollUntilReady = async (attemptsLeft: number) => {
       if (!active) return;
+      if (pollTimer !== null) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
       try {
         const conn = await apiClient.ensureConnection(true);
         if (!active) return;
-        handleReadyConnection(conn);
+        updateConnection(conn);
+        if (conn.version !== "initializing") stream.triggerReconnect(conn);
         if (!conn.online && conn.version === "initializing" && attemptsLeft > 0) {
           pollTimer = setTimeout(() => {
             void pollUntilReady(attemptsLeft - 1);
@@ -145,8 +155,8 @@ const WorkbenchRoot: React.FC = () => {
     void pollUntilReady(160);
 
     if (isTauriRuntime()) {
-      void listenSidecarReady((conn) => {
-        handleReadyConnection(conn);
+      void listenSidecarReady(() => {
+        void pollUntilReady(160);
       }).then((fn) => {
         if (!active) fn();
         else unlistenReady = fn;

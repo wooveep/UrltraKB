@@ -201,6 +201,7 @@ def _execute(
             model_usage=outcome.get("model_usage"),
             changes=(f"Pending job: {request.job_id}; {status}",),
             revision=outcome.get("publication_id"),
+            source_id=(outcome.get("result") or {}).get("source_id"),
             import_units=TypeAdapter(tuple[ImportUnitOutcome, ...]).validate_python(
                 (outcome.get("result") or {}).get("units", ())
             ),
@@ -254,6 +255,7 @@ def _execute(
             model_usage=result.model_usage,
             unfinished=result.unfinished,
             revision=result.input_version,
+            source_id=result.source_id,
         )
 
     if isinstance(request, (AcceptRefreshProposal, ConfirmEmptySource, RefreshKnowledge)):
@@ -561,6 +563,7 @@ def _execute(
             unfinished=result.unfinished,
             changes=describe_ingest(result),
             import_units=result.units,
+            source_id=result.source_id,
         )
     if isinstance(request, (ImportFile, ImportUrl)):
         context.recognition_permission = (
@@ -610,6 +613,7 @@ def _execute(
             revision=result.input_version,
             changes=describe_ingest(result),
             import_units=result.units,
+            source_id=result.source_id,
         )
     if isinstance(request, (AskQuestion, ContinueConversation)):
         import asyncio

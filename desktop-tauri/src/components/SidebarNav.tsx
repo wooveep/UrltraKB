@@ -5,6 +5,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
+  Info,
   Library,
   Loader2,
   MessageSquare,
@@ -39,6 +40,7 @@ export interface SidebarNavProps {
   onOpenCreateKb: () => void;
   onOpenNativeDir: () => void;
   onOpenDiagnose: () => void;
+  onOpenAbout: () => void;
   capsule: TaskStatusCapsule;
   connection: SidecarConnection | null;
   sseState: StreamConnectionState;
@@ -56,6 +58,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   onOpenCreateKb,
   onOpenNativeDir,
   onOpenDiagnose,
+  onOpenAbout,
   capsule,
   connection,
   sseState,
@@ -661,6 +664,15 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </button>
 
           <div className={`flex items-center gap-1 ${collapsed ? "flex-col" : ""}`}>
+            <button
+              type="button"
+              onClick={onOpenAbout}
+              aria-label="关于 UltraKB · 源码与许可"
+              title="关于 UltraKB · 源码与许可"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <Info className="h-4 w-4" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={onRestartSidecar}

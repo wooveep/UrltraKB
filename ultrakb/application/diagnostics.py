@@ -34,6 +34,13 @@ def read_source_diagnostics(kb_dir: Path, source_id: str) -> dict[str, Any]:
             identity = db.identity
         store = DiagnosticsStore(root, identity)
         summary = store.source_summary(source_id)
+        from .recognition_diagnostics import current_vlm_recovery
+
+        try:
+            summary.update(current_vlm_recovery(root, identity, source_id))
+        except (KeyError, OSError, ValueError, RuntimeError):
+            # Diagnostic rows remain usable even if a recognition round is not visible.
+            pass
         return {
             **summary,
             "storage_available": True,
@@ -162,11 +169,14 @@ def plan_source_page_retry(
     page_paths: Sequence[str] | None = None,
     full_source: bool = False,
     unit_revision_id: str | None = None,
+    deferred_only: bool = False,
 ) -> SourceRetryPlan:
     """Resolve whether a source retry targets specific/deferred pages or the full source."""
     explicit_pages = tuple(p.strip() for p in (page_paths or ()) if p and p.strip())
     if full_source and explicit_pages:
         raise ValueError("Select either a full-source retry or individual pages")
+    if deferred_only and (full_source or not explicit_pages):
+        raise ValueError("Select explicit deferred pages to retry")
     if unit_revision_id is not None and (full_source or not explicit_pages):
         raise ValueError("A processing revision requires explicit deferred pages")
     deferred: dict[str, list[DeferredPageRecord]] = {}
@@ -180,7 +190,7 @@ def plan_source_page_retry(
         )
     selected_pages = explicit_pages or (tuple(deferred) if page_paths is None else ())
     deferred_matched = len(set(selected_pages).intersection(deferred))
-    if unit_revision_id is not None and deferred_matched != len(selected_pages):
+    if (unit_revision_id is not None or deferred_only) and deferred_matched != len(selected_pages):
         raise ValueError("所选待补页的处理版本已变化，请重新查看诊断。")
     if deferred_matched and deferred_matched != len(selected_pages):
         raise ValueError("Select only distinct deferred pages for one retry")

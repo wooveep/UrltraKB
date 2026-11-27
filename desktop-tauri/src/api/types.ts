@@ -435,6 +435,16 @@ export interface SourceDiagnosticsResponse {
   };
   storage_available?: boolean;
   updated_at?: string | null;
+  vlm_unknown_pages?: number[];
+  vlm_revalidation_pages?: number[];
+}
+
+export interface VlmResubmissionPreview extends Record<string, unknown> {
+  vlm_resubmission: {
+    pages: number[];
+    max_model_calls: number | null;
+    max_ocr_calls: number;
+  };
 }
 
 export interface RuntimeTaskUnit {
@@ -446,7 +456,7 @@ export interface RuntimeTaskUnit {
   progress?: EventProgress | null;
   usage?: EventUsage | null;
   diagnostics: DiagnosticItem[];
-  deferred_pages: DeferredPageItem[];
+  deferred_pages?: DeferredPageItem[];
   message?: string | null;
   last_heartbeat_at?: string | null;
 }
@@ -461,6 +471,9 @@ export interface RuntimeTaskDetail {
   progress?: EventProgress | null;
   usage?: EventUsage | null;
   units: RuntimeTaskUnit[];
+  source_ids?: string[];
+  queued_retry_recoverable?: boolean;
+  retry_of?: string | null;
   summary?: {
     total: number;
     succeeded: number;
@@ -864,3 +877,20 @@ export type NavSection =
   | "lint"
   | "studio"
   | "settings";
+
+export interface DistributionFile {
+  name: string;
+  kind: "source" | "licenses" | "notice" | "components" | "build";
+  size: number;
+  sha256: string;
+}
+
+export interface DistributionSummary {
+  status: "development" | "packaged";
+  version: string;
+  commit: string | null;
+  source_license: string;
+  distribution_terms: string;
+  files: DistributionFile[];
+  source_archive?: DistributionFile;
+}

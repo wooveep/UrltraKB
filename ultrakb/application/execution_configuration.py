@@ -28,6 +28,7 @@ def capture_storage_config(
     identity: DatabaseIdentity,
     *,
     bundle: config.LlmCredentialBundle | None = None,
+    model_override: str | None = None,
     **wait_options,
 ) -> ConfigSnapshot:
     root = kb_dir.resolve()
@@ -40,7 +41,7 @@ def capture_storage_config(
         _require_prepared(config.GLOBAL_CONFIG_DIR)
         if not (root / ".ultrakb/config.yaml").is_file():
             raise FileNotFoundError("Prepare execution configuration before starting work")
-        return read_snapshot(root, bundle=bundle, **wait_options)
+        return read_snapshot(root, bundle=bundle, model_override=model_override, **wait_options)
 
 
 def _validate_settings_journals(root: Path):

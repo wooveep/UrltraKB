@@ -18,13 +18,14 @@ try:
     from scripts.desktop_platform import desktop_target
     from scripts.export_desktop_source import verify_source
     from scripts.macos_bundle import stage_macos
-    from scripts.package_desktop import _program_copy, digest, record
+    from scripts.package_desktop import _program_copy, digest, record, write_split_manifest
 except ModuleNotFoundError:
     from desktop_platform import desktop_target
     from export_desktop_source import verify_source
     from macos_bundle import stage_macos
-    from package_desktop import _program_copy, digest, record
+    from package_desktop import _program_copy, digest, record, write_split_manifest
 
+from ultrakb.distribution import ReleaseFile
 
 DEBIAN_DEPENDS = (
     "libc6 (>= 2.41), libstdc++6, libgcc-s1, libglib2.0-0t64, libdbus-1-3, "
@@ -81,6 +82,40 @@ def source_archive(source: Path, target: Path) -> None:
             archive.write(source / name, "program-source/" + name)
 
 
+def stage_distribution(source: Path, program: Path, identity: dict, companion: ReleaseFile) -> Path:
+    directory = program / "distribution"
+    directory.mkdir()
+    license_file = directory / "UltraKB-LICENSE.txt"
+    notice = directory / "UltraKB-NOTICE.txt"
+    shutil.copy2(source / "LICENSE", license_file)
+    shutil.copy2(source / "packaging/desktop/NOTICE.distribution.txt", notice)
+    licenses = directory / "Python-runtime-licenses.zip"
+    with zipfile.ZipFile(licenses, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        internal = program / "_internal"
+        for metadata in sorted(internal.glob("*.dist-info")):
+            for path in sorted(metadata.rglob("*")):
+                if not path.is_file():
+                    continue
+                if path.name.lower().startswith(
+                    ("license", "copying", "notice", "copyright")
+                ) or any(
+                    part in {"licenses", "license_files"}
+                    for part in path.relative_to(metadata).parts
+                ):
+                    archive.write(path, path.relative_to(internal).as_posix())
+    write_split_manifest(
+        directory,
+        identity,
+        companion,
+        [
+            record(license_file, "licenses"),
+            record(licenses, "licenses"),
+            record(notice, "notice"),
+        ],
+    )
+    return directory
+
+
 def package(source: Path, program: Path, inventory: dict, output: Path) -> Path:
     identity = verify_source(source)
     channel = "development build" if ".dev" in identity["version"] else "release"
@@ -91,7 +126,8 @@ def package(source: Path, program: Path, inventory: dict, output: Path) -> Path:
     stem = f"UltraKB-{identity['version']}-{target.name}"
     extension = ".deb" if target.deb_arch else ".zip"
     names = [stem + extension, stem + "-source.zip", stem + "-build.json"]
-    if any((output / name).exists() for name in names):
+    distribution_name = stem + "-distribution"
+    if any((output / name).exists() for name in (*names, distribution_name)):
         raise FileExistsError("Build artifacts already exist; select a fresh output directory")
     with tempfile.TemporaryDirectory(prefix="installer-", dir=output) as temporary:
         work = Path(temporary)
@@ -99,6 +135,8 @@ def package(source: Path, program: Path, inventory: dict, output: Path) -> Path:
         _program_copy(program, inventory, staged, identity)
         source_archive(source, work / names[1])
         source_record = record(work / names[1], "source")
+        distribution = stage_distribution(source, staged, identity, source_record)
+        shutil.copytree(distribution, work / distribution_name)
         write(
             staged / "BUILD-NOTICE.txt",
             f"UltraKB {channel} {identity['version']}\nCommit: {identity['commit']}\n"
@@ -169,7 +207,7 @@ def package(source: Path, program: Path, inventory: dict, output: Path) -> Path:
         write(work / names[2], json.dumps(evidence, indent=2) + "\n")
         if verify_source(source) != identity:
             raise ValueError("Source changed while packaging")
-        for name in names:
+        for name in (*names, distribution_name):
             (work / name).rename(output / name)
     return output / names[0]
 

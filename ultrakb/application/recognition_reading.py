@@ -80,6 +80,23 @@ def recognition_snapshot(kb_dir, request_id, *, scope=None):
                 (request_id,),
             )
         ]
+        candidates = []
+        for page, result in db.connection.execute(
+            "SELECT page,result_digest FROM ukb_recognition_attempts "
+            "WHERE request_id=? AND state='candidate' AND result_digest IS NOT NULL "
+            "ORDER BY rowid DESC LIMIT 20",
+            (request_id,),
+        ):
+            value = json.loads(read_bytes(db, result))
+            candidates.append(
+                {
+                    "page": page,
+                    "result_digest": result,
+                    "text_preview": value["text"][:16000],
+                    "reason": value.get("candidate_reason"),
+                    "raw": value["raw"],
+                }
+            )
         frozen = FrozenRecognition.model_validate_json(read_bytes(db, row[1])) if row[1] else None
         if frozen and (frozen.request_id != request_id or frozen.source_revision_id != row[0]):
             raise ValueError("Recognition manifest does not match the selected request")
@@ -91,5 +108,6 @@ def recognition_snapshot(kb_dir, request_id, *, scope=None):
         "state": row[3],
         "frozen": frozen.model_dump(mode="json") if frozen else None,
         "checkpoints": checkpoints,
+        "candidates": candidates,
         "automatic_work": False,
     }

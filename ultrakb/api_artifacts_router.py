@@ -15,6 +15,36 @@ from ultrakb.application.artifacts import list_artifacts, read_artifact, write_a
 from ultrakb.application.generators import validate_name
 
 artifacts_router = APIRouter()
+DECK_PREVIEW_FRAME_PATH = "/api/v1/deck-preview-frame"
+
+
+@artifacts_router.get(DECK_PREVIEW_FRAME_PATH, include_in_schema=False)
+def deck_preview_frame() -> Response:
+    """Host the deck on a loopback origin outside Tauri's local IPC origins."""
+    return Response(
+        """<!doctype html><meta charset="utf-8"><title>UltraKB Deck</title>
+<script>
+function showDeck(event) {
+  if (event.source !== window.parent || event.data?.type !== "ultrakb-deck"
+      || typeof event.data.html !== "string") return;
+  window.removeEventListener("message", showDeck);
+  document.open();
+  document.write(event.data.html);
+  document.close();
+}
+window.addEventListener("message", showDeck);
+</script>""",
+        media_type="text/html",
+        headers={
+            "Content-Security-Policy": (
+                "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
+                "base-uri 'none'; form-action 'none'"
+            ),
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+        },
+    )
 
 
 @artifacts_router.get("/api/v1/deck", response_model=DeckListResponse)

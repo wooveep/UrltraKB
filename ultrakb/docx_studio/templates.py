@@ -5,8 +5,12 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from html import escape as html_escape
+from pathlib import PurePosixPath
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 from lxml import etree
 
@@ -18,10 +22,19 @@ XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 
 BUILTIN_TEMPLATE_ID = "builtin-report"
 MAX_TEMPLATE_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_TEMPLATE_EXPANDED_BYTES = 64 * 1024 * 1024
 
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z0-9_\-\u4e00-\u9fff]+)\s*\}\}")
 
 _SAFE_XML_PARSER = etree.XMLParser(resolve_entities=False, no_network=True, recover=False)
+_CONTENT_TYPE = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+_RELATIONSHIP = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+_OFFICE_DOCUMENT = (
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+)
+_DOCX_MAIN = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+_RELS_TYPE = "application/vnd.openxmlformats-package.relationships+xml"
+_WORD_DOCUMENT = "word/document.xml"
 
 _CONTENT_TYPES_XML = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -136,7 +149,98 @@ def build_builtin_template_bytes() -> bytes:
 
 
 def _parse_xml(data: bytes) -> etree._Element:
-    return etree.fromstring(data, parser=_SAFE_XML_PARSER)
+    try:
+        return etree.fromstring(data, parser=_SAFE_XML_PARSER)
+    except etree.XMLSyntaxError as exc:
+        raise ValueError("无效的 .docx 文档：XML 无法解析") from exc
+
+
+@contextmanager
+def _bounded_docx(docx_bytes: bytes) -> Iterator[zipfile.ZipFile]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(docx_bytes), "r") as archive:
+            members = archive.infolist()
+            if len({member.filename.casefold() for member in members}) != len(members):
+                raise ValueError("Word 文档包含重复的包部件")
+            if any(member.flag_bits & 1 for member in members):
+                raise ValueError("Word 模板包不能加密")
+            if any(
+                member.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
+                for member in members
+            ):
+                raise ValueError("Word 文档须使用 ZIP 存储或 Deflate 压缩")
+            expanded = sum(member.file_size for member in members)
+            if expanded > MAX_TEMPLATE_EXPANDED_BYTES:
+                raise ValueError("Word 文档解包后超过 64 MiB 限制")
+            yield archive
+    except zipfile.BadZipFile as exc:
+        raise ValueError("上传文件不是有效的 .docx 文档") from exc
+
+
+def _read_docx_member(archive: zipfile.ZipFile, member: str | zipfile.ZipInfo) -> bytes:
+    """Read a member of a size-checked archive in bounded chunks."""
+    data = bytearray()
+    with archive.open(member) as source:
+        while chunk := source.read(64 * 1024):
+            data.extend(chunk)
+    return bytes(data)
+
+
+def _verify_word_package(archive: zipfile.ZipFile) -> None:
+    try:
+        types = _parse_xml(_read_docx_member(archive, "[Content_Types].xml"))
+        relationships = _parse_xml(_read_docx_member(archive, "_rels/.rels"))
+    except KeyError as exc:
+        raise ValueError(f"无效的 .docx 模板：缺少包部件 {exc.args[0]}") from exc
+    if types.tag != f"{_CONTENT_TYPE}Types" or relationships.tag != f"{_RELATIONSHIP}Relationships":
+        raise ValueError("无效的 .docx 模板：包类型或根关系 XML 无效")
+
+    targets = [
+        rel
+        for rel in relationships.findall(f"{_RELATIONSHIP}Relationship")
+        if rel.get("Type") == _OFFICE_DOCUMENT
+    ]
+    if len(targets) != 1 or targets[0].get("TargetMode", "Internal") != "Internal":
+        raise ValueError("无效的 .docx 模板：正文须有唯一的包内根关系")
+    target = targets[0].get("Target", "")
+    url = urlsplit(target)
+    if (
+        url.scheme
+        or url.netloc
+        or "?" in target
+        or "#" in target
+        or "\\" in target
+        or PurePosixPath(unquote(url.path).lstrip("/")).as_posix() != _WORD_DOCUMENT
+    ):
+        raise ValueError("无效的 .docx 模板：正文关系须指向 word/document.xml")
+
+    for path, expected in ((_WORD_DOCUMENT, _DOCX_MAIN), ("_rels/.rels", _RELS_TYPE)):
+        overrides = [
+            item.get("ContentType")
+            for item in types.findall(f"{_CONTENT_TYPE}Override")
+            if item.get("PartName", "").casefold() == f"/{path}".casefold()
+        ]
+        extension = path.rsplit(".", 1)[1]
+        defaults = [
+            item.get("ContentType")
+            for item in types.findall(f"{_CONTENT_TYPE}Default")
+            if item.get("Extension", "").casefold() == extension
+        ]
+        declared = overrides or defaults
+        if len(declared) != 1 or (declared[0] or "").casefold() != expected:
+            raise ValueError(f"无效的 .docx 模板：{path} 的内容类型无效")
+
+
+def _read_word_document(archive: zipfile.ZipFile) -> tuple[etree._Element, etree._Element]:
+    _verify_word_package(archive)
+    try:
+        root = _parse_xml(_read_docx_member(archive, _WORD_DOCUMENT))
+    except KeyError as exc:
+        raise ValueError("无效的 .docx 模板：缺少 word/document.xml") from exc
+    body = root.find(f"{W}body")
+    if root.tag != f"{W}document" or body is None:
+        raise ValueError("无效的 .docx 模板：缺少有效的 Word 正文")
+    return root, body
 
 
 def _paragraph_text(p: etree._Element) -> str:
@@ -188,17 +292,12 @@ def inspect_docx_template(docx_bytes: bytes) -> dict[str, Any]:
     """Validate a .docx archive and extract placeholders, outline headings, and styles."""
     if len(docx_bytes) > MAX_TEMPLATE_BYTES:
         raise ValueError("模板文件超过 20 MB 限制")
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(docx_bytes), "r")
-    except zipfile.BadZipFile as exc:
-        raise ValueError("上传文件不是有效的 .docx 文档") from exc
-
-    with zf:
+    with _bounded_docx(docx_bytes) as zf:
         names = set(zf.namelist())
-        if "word/document.xml" not in names:
-            raise ValueError("无效的 .docx 模板：缺少 word/document.xml")
-        doc_root = _parse_xml(zf.read("word/document.xml"))
-        styles_xml = zf.read("word/styles.xml") if "word/styles.xml" in names else None
+        doc_root, body = _read_word_document(zf)
+        styles_xml = (
+            _read_docx_member(zf, "word/styles.xml") if "word/styles.xml" in names else None
+        )
         style_map = _resolve_style_map(styles_xml)
 
         placeholders: list[str] = []
@@ -207,7 +306,9 @@ def inspect_docx_template(docx_bytes: bytes) -> dict[str, Any]:
             n for n in names if re.fullmatch(r"word/(?:header|footer)\d*\.xml", n)
         )
         for part in xml_parts:
-            part_root = doc_root if part == "word/document.xml" else _parse_xml(zf.read(part))
+            part_root = (
+                doc_root if part == "word/document.xml" else _parse_xml(_read_docx_member(zf, part))
+            )
             for p in part_root.findall(f".//{W}p"):
                 txt = _paragraph_text(p)
                 for match in _PLACEHOLDER_RE.finditer(txt):
@@ -218,22 +319,20 @@ def inspect_docx_template(docx_bytes: bytes) -> dict[str, Any]:
 
         heading_ids = {style_map["h1"], style_map["h2"], style_map["h3"], "1", "2", "3"}
         headings: list[str] = []
-        body = doc_root.find(f"{W}body")
-        if body is not None:
-            for p in body.findall(f"{W}p"):
-                ppr = p.find(f"{W}pPr")
-                pstyle = ppr.find(f"{W}pStyle") if ppr is not None else None
-                style_val = pstyle.get(f"{W}val") if pstyle is not None else ""
-                outline = ppr.find(f"{W}outlineLvl") if ppr is not None else None
-                is_heading = (
-                    style_val in heading_ids
-                    or (style_val or "").lower().startswith(("heading", "标题"))
-                    or outline is not None
-                )
-                if is_heading:
-                    text = _paragraph_text(p).strip()
-                    if text and not _PLACEHOLDER_RE.fullmatch(text):
-                        headings.append(text)
+        for p in body.findall(f"{W}p"):
+            ppr = p.find(f"{W}pPr")
+            pstyle = ppr.find(f"{W}pStyle") if ppr is not None else None
+            style_val = pstyle.get(f"{W}val") if pstyle is not None else ""
+            outline = ppr.find(f"{W}outlineLvl") if ppr is not None else None
+            is_heading = (
+                style_val in heading_ids
+                or (style_val or "").lower().startswith(("heading", "标题"))
+                or outline is not None
+            )
+            if is_heading:
+                text = _paragraph_text(p).strip()
+                if text and not _PLACEHOLDER_RE.fullmatch(text):
+                    headings.append(text)
 
         table_count = len(doc_root.findall(f".//{W}tbl"))
 
@@ -400,41 +499,34 @@ def render_docx_from_template(
     values = placeholder_values(payload)
 
     out_buf = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(template_bytes), "r") as src_zip:
+    with _bounded_docx(template_bytes) as src_zip:
+        doc_root, body = _read_word_document(src_zip)
+        sect_pr = body.find(f"{W}sectPr")
+        if meta["mode"] == "placeholder":
+            _replace_placeholders_in_xml(doc_root, values)
+            elements = _build_section_elements(
+                {"sections": payload.get("sections") or []}, style_map
+            )
+        else:
+            for child in list(body):
+                if child is not sect_pr:
+                    body.remove(child)
+            elements = _build_section_elements(payload, style_map)
+        for element in elements:
+            if sect_pr is not None:
+                sect_pr.addprevious(element)
+            else:
+                body.append(element)
+        document_xml = etree.tostring(
+            doc_root, xml_declaration=True, encoding="UTF-8", standalone=True
+        )
         with zipfile.ZipFile(out_buf, "w", compression=zipfile.ZIP_DEFLATED) as dst_zip:
             for item in src_zip.infolist():
-                raw = src_zip.read(item.filename)
                 if item.filename == "word/document.xml":
-                    doc_root = _parse_xml(raw)
-                    body = doc_root.find(f"{W}body")
-                    if body is not None:
-                        sect_pr = body.find(f"{W}sectPr")
-                        if meta["mode"] == "placeholder":
-                            _replace_placeholders_in_xml(doc_root, values)
-                            # Append structured sections when template only holds placeholders
-                            extra_sections = payload.get("sections") or []
-                            if extra_sections:
-                                extra_els = _build_section_elements(
-                                    {"sections": extra_sections}, style_map
-                                )
-                                for el in extra_els:
-                                    if sect_pr is not None:
-                                        sect_pr.addprevious(el)
-                                    else:
-                                        body.append(el)
-                        else:
-                            for child in list(body):
-                                if child is not sect_pr:
-                                    body.remove(child)
-                            for el in _build_section_elements(payload, style_map):
-                                if sect_pr is not None:
-                                    sect_pr.addprevious(el)
-                                else:
-                                    body.append(el)
-                    raw = etree.tostring(
-                        doc_root, xml_declaration=True, encoding="UTF-8", standalone=True
-                    )
-                elif re.fullmatch(r"word/(?:header|footer)\d*\.xml", item.filename) and values:
+                    dst_zip.writestr(item, document_xml)
+                    continue
+                raw = _read_docx_member(src_zip, item)
+                if re.fullmatch(r"word/(?:header|footer)\d*\.xml", item.filename) and values:
                     hf_root = _parse_xml(raw)
                     if _replace_placeholders_in_xml(hf_root, values):
                         raw = etree.tostring(
@@ -446,17 +538,16 @@ def render_docx_from_template(
 
 def render_docx_preview_html(docx_bytes: bytes) -> str:
     """Convert generated .docx bytes into clean HTML for Studio live preview."""
-    try:
-        import mammoth
+    with _bounded_docx(docx_bytes) as zf:
+        try:
+            import mammoth
 
-        result = mammoth.convert_to_html(io.BytesIO(docx_bytes))
-        if result.value and result.value.strip():
-            return result.value
-    except Exception:
-        pass
-    # Safe fallback: extract plain paragraphs
-    with zipfile.ZipFile(io.BytesIO(docx_bytes), "r") as zf:
-        root = _parse_xml(zf.read("word/document.xml"))
+            result = mammoth.convert_to_html(io.BytesIO(docx_bytes))
+            if result.value and result.value.strip():
+                return result.value
+        except Exception:
+            pass
+        root = _parse_xml(_read_docx_member(zf, "word/document.xml"))
     paras = [_paragraph_text(p).strip() for p in root.findall(f".//{W}p")]
     return "".join(f"<p>{html_escape(line)}</p>" for line in paras if line)
 

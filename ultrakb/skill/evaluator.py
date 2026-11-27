@@ -47,6 +47,7 @@ from agents.exceptions import MaxTurnsExceeded
 from agents.model_settings import ModelSettings
 
 from ultrakb.config import get_extra_headers, get_timeout_extra_args
+from ultrakb.llm_execution import ModelRequest, active_executor
 from ultrakb.skill import extract_body, extract_frontmatter
 
 EVAL_DEFAULT_COUNT = 10  # 10 trigger + 10 no-trigger = 20 prompts
@@ -242,18 +243,34 @@ def build_eval_set_agent(
     )
 
 
+async def _run_eval_agent(agent: Agent, prompt: str, *, max_turns: int) -> str:
+    executor = active_executor()
+    if executor is None:
+        result = await Runner.run(agent, prompt, max_turns=max_turns)
+        return result.final_output or ""
+    if max_turns < 1:
+        raise MaxTurnsExceeded("Evaluation requires one model turn")
+    assert isinstance(agent.instructions, str)
+    request = ModelRequest(
+        [{"role": "system", "content": agent.instructions}, {"role": "user", "content": prompt}],
+        operation="skill_eval",
+        stage=agent.name,
+    )
+    return (await executor.acomplete("answer", request)).text
+
+
 async def generate_eval_set(
     skill_dir: Path, *, model: str, count: int = EVAL_DEFAULT_COUNT, max_turns: int = 3
 ) -> list[EvalPrompt]:
     agent = build_eval_set_agent(skill_dir, model=model, count=count)
     try:
-        result = await Runner.run(agent, "Generate the eval set now.", max_turns=max_turns)
+        raw = await _run_eval_agent(agent, "Generate the eval set now.", max_turns=max_turns)
     except MaxTurnsExceeded as exc:
         raise RuntimeError(
             "Eval set generation hit the max-turn cap. The model may be "
             "looping; try a different model or a smaller --count."
         ) from exc
-    return parse_eval_set(result.final_output or "")
+    return parse_eval_set(raw)
 
 
 def parse_eval_set(raw: str) -> list[EvalPrompt]:
@@ -319,13 +336,13 @@ async def grade_one(
 ) -> Literal["trigger", "no-trigger"]:
     agent = build_trigger_grader(description, model=model)
     try:
-        result = await Runner.run(agent, f"Question: {question}", max_turns=max_turns)
+        raw = await _run_eval_agent(agent, f"Question: {question}", max_turns=max_turns)
     except MaxTurnsExceeded as exc:
         raise RuntimeError(
             f"Trigger grader hit the max-turn cap on question: {question!r}. "
             f"Try a more capable model."
         ) from exc
-    return parse_trigger_verdict(result.final_output or "")
+    return parse_trigger_verdict(raw)
 
 
 def parse_trigger_verdict(raw: str) -> Literal["trigger", "no-trigger"]:
@@ -381,13 +398,13 @@ async def grade_coverage(
 ) -> tuple[Literal["supported", "unsupported", "ambiguous"], str]:
     agent = build_coverage_grader(skill_content, model=model)
     try:
-        result = await Runner.run(agent, f"Question: {question}", max_turns=max_turns)
+        raw = await _run_eval_agent(agent, f"Question: {question}", max_turns=max_turns)
     except MaxTurnsExceeded as exc:
         raise RuntimeError(
             f"Coverage grader hit the max-turn cap on question: {question!r}. "
             f"Try a more capable model."
         ) from exc
-    return parse_coverage_verdict(result.final_output or "")
+    return parse_coverage_verdict(raw)
 
 
 def parse_coverage_verdict(

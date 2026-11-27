@@ -389,25 +389,37 @@ class NativeWatchRegistry:
         self.manager = manager
         self._watches: dict[Path, NativeWatch] = {}
         self._accepting = True
+        self._lock = threading.Lock()
 
-    def start(self, root: Path) -> NativeWatch:
+    def start(self, root: Path, *, debounce: float = 2.0) -> NativeWatch:
         root = root.expanduser().resolve()
-        if not self._accepting:
-            raise RuntimeError("Application is no longer accepting subscriptions")
-        prior = self._watches.get(root)
-        if prior and not prior.join(0):
-            return prior
-        watch = NativeWatch(root, self.manager)
-        self._watches[root] = watch
-        return watch
+        with self._lock:
+            if not self._accepting:
+                raise RuntimeError("Application is no longer accepting subscriptions")
+            prior = self._watches.get(root)
+            if prior is not None and not prior.join(0):
+                return prior
+            watch = NativeWatch(
+                root, self.manager, debounce=debounce, scan_interval=min(1.0, debounce)
+            )
+            self._watches[root] = watch
+            return watch
+
+    def discard(self, watch: NativeWatch) -> None:
+        with self._lock:
+            if self._watches.get(watch.root) is watch:
+                del self._watches[watch.root]
 
     def watches(self) -> tuple[NativeWatch, ...]:
-        return tuple(self._watches.values())
+        with self._lock:
+            return tuple(self._watches.values())
 
     def stop_all(self, *, close: bool = True) -> None:
-        self._accepting = not close
-        for watch in self._watches.values():
+        with self._lock:
+            self._accepting = not close
+            watches = tuple(self._watches.values())
+        for watch in watches:
             watch.stop()
 
     def stopped(self) -> bool:
-        return all(watch.join(0) for watch in self._watches.values())
+        return all(watch.join(0) for watch in self.watches())

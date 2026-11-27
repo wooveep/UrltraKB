@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DiagnosticInspector } from "./DiagnosticInspector";
 import type { DeferredPageItem, DiagnosticItem } from "../api/types";
+import { apiClient } from "../api/client";
 
 const sampleDiagnostics: DiagnosticItem[] = [
   {
@@ -47,6 +49,42 @@ const sampleDeferred: DeferredPageItem[] = [
 ];
 
 describe("DiagnosticInspector", () => {
+  it("shows the frozen unknown-send approval before sending a replacement OCR request", async () => {
+    const user = userEvent.setup();
+    const preview = {
+      operation_id: "fixed-operation",
+      vlm_resubmission: { pages: [2], max_ocr_calls: 8, max_model_calls: 5 },
+    };
+    const prepare = vi.spyOn(apiClient, "previewVlmResubmission").mockResolvedValue(preview);
+    const confirm = vi.spyOn(apiClient, "confirmVlmResubmission").mockResolvedValue();
+    const diagnostics = vi.spyOn(apiClient, "getSourceDiagnostics").mockResolvedValue({
+      kb: "manuals", source_id: "source", diagnostics: [], deferred_pages: [],
+    });
+    const queries = new QueryClient();
+    const invalidateQueries = vi.spyOn(queries, "invalidateQueries");
+    try {
+      render(
+        <QueryClientProvider client={queries}>
+          <DiagnosticInspector kb="manuals" sourceId="source" diagnostics={[]} vlmUnknownPages={[2]} />
+        </QueryClientProvider>,
+      );
+      await user.click(screen.getByRole("button", { name: "查看 OCR 重发范围" }));
+      expect(prepare).toHaveBeenCalledWith("manuals", "source");
+      expect(screen.getByText(/可能重复计费/)).toBeInTheDocument();
+      expect(screen.getByText(/总模型调用上限 5/)).toBeInTheDocument();
+      expect(confirm).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "确认重发 OCR" }));
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(confirm).toHaveBeenCalledWith("manuals", preview);
+      expect(diagnostics).toHaveBeenCalledWith("source", "manuals");
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["kb-docs", "manuals"] });
+    } finally {
+      prepare.mockRestore();
+      confirm.mockRestore();
+      diagnostics.mockRestore();
+    }
+  });
+
   it("filters across auto_repaired, soft_warning, deferred_pages and hard_error categories", async () => {
     const user = userEvent.setup();
     render(
@@ -96,7 +134,7 @@ describe("DiagnosticInspector", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "重试单页" }));
-    expect(onRetryPage).toHaveBeenCalledWith("src-101", "wiki/concepts/kv-cache.md");
+    expect(onRetryPage).toHaveBeenCalledWith("src-101", "wiki/concepts/kv-cache.md", undefined, true);
 
     const retryDocButtons = screen.getAllByRole("button", { name: "重试文档" });
     await user.click(retryDocButtons[0]);

@@ -67,11 +67,9 @@ program files after a full exit does not move or delete these data.
 
 ## Workbench navigation and appearance
 
-The compact top bar selects the active KB; hover the selection to inspect its
-full location. **管理** opens knowledge-base administration. The application menu
-(**⋯**) also provides Create, Open, diagnosis without opening a damaged KB, About
-and explicit Quit. Opening a KB starts on **概览** (Overview), with existing
-statistics, recent compilation/inspection times and shortcuts.
+The sidebar knowledge-base selector shows the active KB and offers Create, Open
+and storage diagnosis. The sidebar footer has the **关于 UltraKB · 源码与许可**
+button. Use the system tray menu to exit the application and its Sidecar.
 
 The left navigation contains **概览、资料、知识、对话、产物、任务**, with **设置** at the
 bottom. The navigation toggle switches between text labels and an icon rail.
@@ -84,10 +82,10 @@ initially hide the directory. Sources and links always belong to the current
 page; task outputs belong to their task on **任务**, including tasks from another KB.
 
 **设置 → 外观** offers **跟随系统** (default), **浅色**, and **深色**. The selected
-mode applies to all pages and newly opened dialogs. Appearance and sidebar
-choices use the Qt `UltraKB/UltraKB` application identity in the user's
-platform settings, separately from KB/model/credential configuration. The reader's
-zoom is available on the Knowledge page and applies to content previews as well.
+mode applies to all pages and newly opened dialogs. The Tauri WebView stores
+appearance and sidebar preferences locally, separately from the Sidecar's
+knowledge-base and model settings. The reader's zoom is available on the
+Knowledge page and applies to content previews as well.
 
 New knowledge bases dynamically inherit the global model connection and defaults.
 **设置 → 所有知识库** changes the global defaults; **当前知识库** shows each effective
@@ -535,11 +533,11 @@ limits and retained evidence.
 
 ## Version, source and licenses
 
-Open **Application menu (⋯) → 关于 UltraKB · 源码与许可** to inspect and copy the
-installed version, source commit, material filenames and SHA256 checksums. The
-license tab displays original copyright and license texts without opening a
-browser. The material-directory button locates the matching source archives,
-component inventory and build records supplied with a complete distribution.
+Open **关于 UltraKB · 源码与许可** in the sidebar footer to see the build version,
+source commit and material filenames with their SHA-256 checksums. Open the
+license and notice text in the dialog or download the bundled license archive.
+The release page has the corresponding source, component inventory and build
+records for published versions.
 
 The independent REST API advertises `/api/v1/distribution` in its `Link` response
 header. This public endpoint lists only fixed release materials; its download

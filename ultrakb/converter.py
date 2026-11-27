@@ -7,7 +7,7 @@ import re
 import shutil
 import unicodedata
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -29,7 +29,7 @@ from ultrakb.locks import (
     atomic_write_text,
 )
 from ultrakb.mutation import RecoveryRequired
-from ultrakb.parsing.contracts import ParsedDocument, ParseOptions
+from ultrakb.parsing.contracts import LayoutMode, ParsedDocument, ParsedPage, ParseOptions
 from ultrakb.parsing.registry import create_default_parser_registry
 from ultrakb.processing_policy import ProcessingDecision, classify_markdown_tokens, classify_pdf
 from ultrakb.source_records import TextDecoding
@@ -45,9 +45,7 @@ from ultrakb.validation_policy import (
 
 logger = logging.getLogger(__name__)
 
-_EXTERNAL_PARSER_PROVIDERS = frozenset(
-    {"docling_local", "rapidocr_local", "mineru_api", "docling_serve", "vlm_ocr"}
-)
+_EXTERNAL_PARSER_PROVIDERS = frozenset({"rapidocr_local", "vlm_ocr"})
 
 
 @dataclass
@@ -67,6 +65,7 @@ class ConvertResult:
     cnki_path: Path | None = None
     diagnostics: tuple[DiagnosticItem, ...] = ()
     parser_provider: str | None = None
+    retained_only: bool = False
 
 
 def _portable_path(resolved_path: Path, resolved_kb: Path) -> str:
@@ -104,6 +103,7 @@ def _materialize_parsed_document(
     images_dir: Path,
     config: dict,
     source_ext: str,
+    pdf_page_count: int | None = None,
 ) -> tuple[str, Path, ProcessingDecision]:
     """Persist a ``ParsedDocument`` into standard wiki source markdown, JSON, and image assets."""
     from ultrakb.parsing.builtin_light import LONG_MARKDOWN_CHUNK_THRESHOLD, chunk_long_markdown
@@ -132,7 +132,14 @@ def _materialize_parsed_document(
     if parsed.pages:
         page_records: list[dict] = []
         assigned_unpaged: set[str] = set()
-        for idx, page in enumerate(parsed.pages, start=1):
+        pages = parsed.pages
+        if pdf_page_count is not None:
+            by_number = {page.page_number: page for page in pages}
+            pages = tuple(
+                by_number[number] if number in by_number else ParsedPage(number, "")
+                for number in range(1, pdf_page_count + 1)
+            )
+        for idx, page in enumerate(pages, start=1):
             page_md = page.markdown
             page_images = list(image_refs_by_page.get(page.page_number, []))
             for asset in parsed.assets:
@@ -156,8 +163,10 @@ def _materialize_parsed_document(
             page_records.append(record)
         for asset in unpaged_assets:
             rel_path = f"sources/images/{doc_name}/{asset.filename}"
-            if rel_path not in assigned_unpaged and page_records:
+            if rel_path not in assigned_unpaged and page_records and pdf_page_count is None:
                 page_records[0]["images"].append({"path": rel_path})
+        if pdf_page_count is not None:
+            markdown = "\n\n---\n\n".join(row["content"] for row in page_records if row["content"])
     elif source_ext in _AUTO_CHUNK_EXTENSIONS and len(markdown) > LONG_MARKDOWN_CHUNK_THRESHOLD:
         chunks = chunk_long_markdown(markdown)
         all_images = [img for imgs in image_refs_by_page.values() for img in imgs]
@@ -197,8 +206,8 @@ def _materialize_parsed_document(
     dest_md = sources_dir / f"{doc_name}.md"
     atomic_write_text(dest_md, markdown)
 
-    if parsed.pages and source_ext == ".pdf":
-        processing = classify_pdf(len(parsed.pages), config)
+    if pdf_page_count is not None:
+        processing = classify_pdf(pdf_page_count, config)
     else:
         processing = classify_markdown_tokens(measure_markdown(markdown))
     return markdown, dest_md, processing
@@ -220,20 +229,20 @@ def _convert_with_parser_registry(
     preferred_provider: str,
     parser_configs: dict,
     fallback_reason: str | None = None,
+    pdf_page_count: int | None = None,
+    enable_ocr: bool = False,
 ) -> ConvertResult:
     registry = create_default_parser_registry(
         configs=parser_configs,
         preferred_provider=preferred_provider,
     )
-    parsed = registry.parse(
-        prepared,
-        options=ParseOptions(
-            validation_mode=validation_mode,
-            preferred_provider=preferred_provider,
-            asset_output_dir=images_dir,
-        ),
+    options = ParseOptions(
+        validation_mode=validation_mode,
         preferred_provider=preferred_provider,
+        asset_output_dir=images_dir,
+        enable_ocr=enable_ocr,
     )
+    parsed = registry.parse(prepared, options=options, preferred_provider=preferred_provider)
     if (
         validation_mode is ValidationMode.STRICT
         and preferred_provider != "builtin_light"
@@ -244,6 +253,64 @@ def _convert_with_parser_registry(
             f"(fell back to {parsed.provider_id!r})"
         )
     diagnostics = list(parsed.diagnostics)
+    if pdf_page_count is not None and parsed.layout_mode is not LayoutMode.RETAINED_ONLY:
+        numbers = {page.page_number for page in parsed.pages}
+        invalid_pages = len(numbers) != len(parsed.pages) or any(
+            number > pdf_page_count for number in numbers
+        )
+        if invalid_pages or not any(page.markdown.strip() for page in parsed.pages):
+            if validation_mode is ValidationMode.STRICT:
+                raise ValueError("解析器没有返回可与原件核对的 PDF 页码和正文。")
+            if parsed.provider_id != "builtin_light":
+                parsed = registry.parse(
+                    prepared,
+                    options=replace(options, preferred_provider="builtin_light", enable_ocr=False),
+                    preferred_provider="builtin_light",
+                )
+                diagnostics.append(
+                    DiagnosticItem(
+                        code="pdf_parser_unverified_pages",
+                        severity=ValidationSeverity.SOFT_WARNING,
+                        stage=PipelineStage.PARSING.value,
+                        message="增强解析结果无法与原件页码核对，已改用内置解析器。",
+                        target_path=str(src),
+                        recoverable=True,
+                        suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
+                    )
+                )
+                diagnostics.extend(parsed.diagnostics)
+    retained_only = parsed.layout_mode is LayoutMode.RETAINED_ONLY
+    if pdf_page_count is not None:
+        numbers = {page.page_number for page in parsed.pages}
+        if len(numbers) != len(parsed.pages) or any(number > pdf_page_count for number in numbers):
+            raise ValueError("解析器返回的 PDF 页码与原件不一致。")
+        usable_pages = {page.page_number for page in parsed.pages if page.markdown.strip()}
+        if not usable_pages or enable_ocr and len(usable_pages) != pdf_page_count:
+            if not retained_only:
+                diagnostics.append(
+                    DiagnosticItem(
+                        code="pdf_parser_incomplete_body",
+                        severity=ValidationSeverity.SOFT_WARNING,
+                        stage=PipelineStage.PARSING.value,
+                        message="解析结果缺少可核对的 PDF 正文，已保留原件。",
+                        target_path=str(src),
+                        recoverable=True,
+                        suggested_action=SuggestedAction.CONFIGURE_PARSER.value,
+                    )
+                )
+            retained_only = True
+        elif len(numbers) != pdf_page_count:
+            diagnostics.append(
+                DiagnosticItem(
+                    code="pdf_parser_page_gap",
+                    severity=ValidationSeverity.SOFT_WARNING,
+                    stage=PipelineStage.PARSING.value,
+                    message="解析结果缺少部分页，已按原件页码保留位置。",
+                    target_path=str(src),
+                    recoverable=True,
+                    suggested_action=SuggestedAction.RETRY_ITEM.value,
+                )
+            )
     if fallback_reason and not any(d.code == "parser_fallback_builtin_light" for d in diagnostics):
         diagnostics.insert(
             0,
@@ -263,6 +330,16 @@ def _convert_with_parser_registry(
         )
     for item in diagnostics:
         report_diagnostic(item)
+    if retained_only and pdf_page_count is not None:
+        return ConvertResult(
+            raw_path=raw_dest,
+            file_hash=file_hash,
+            doc_name=doc_name,
+            source_identity=source_identity,
+            diagnostics=tuple(diagnostics),
+            parser_provider=parsed.provider_id,
+            retained_only=True,
+        )
     _, dest_md, processing = _materialize_parsed_document(
         parsed,
         doc_name=doc_name,
@@ -270,6 +347,7 @@ def _convert_with_parser_registry(
         images_dir=images_dir,
         config=config,
         source_ext=src.suffix.lower(),
+        pdf_page_count=pdf_page_count,
     )
     return ConvertResult(
         raw_path=raw_dest,
@@ -368,24 +446,28 @@ def _convert_prepared_document(
     )
     from ultrakb.import_text import preflight_import_text, validate_text_preflight
 
-    validate_text_preflight(
+    ext = src.suffix.lower()
+    active_provider, parser_configs = resolve_parser_configs(kb_dir)
+    external_pdf = ext == ".pdf" and active_provider in _EXTERNAL_PARSER_PROVIDERS
+    assessment = preflight_import_text(
+        kb_dir,
         ready,
-        preflight_import_text(
-            kb_dir,
-            ready,
-            check_stop=check_stop,
-            cnki_identity=cnki_identity,
-            validation_mode=resolved_mode,
-        ),
-        policy=resolved_mode,
+        check_stop=check_stop,
+        cnki_identity=cnki_identity,
+        validation_mode=resolved_mode,
     )
+    # A missing text layer is an OCR input. Corrupt or protected PDFs still fail validation.
+    needs_ocr = external_pdf and assessment.unavailable == "no_readable_text"
+    validate_text_preflight(ready, assessment, retain_only=needs_ocr, policy=resolved_mode)
+    pdf_page_count = get_pdf_page_count(prepared) if external_pdf else None
+    if pdf_page_count == 0:
+        raise ValueError(f"PDF has no pages: {src.name}")
     source_identity = _portable_path(ready.identity, kb_dir.resolve())
     with nullcontext():
         # ------------------------------------------------------------------
         # Load config & state
         # ------------------------------------------------------------------
         validation_mode = resolved_mode
-        active_provider, parser_configs = resolve_parser_configs(kb_dir)
         processing = None
         artifact_root = staging_dir if staging_dir is not None else kb_dir
         if not isinstance(doc_name, str) or _sanitize_stem(doc_name) != doc_name:
@@ -412,7 +494,6 @@ def _convert_prepared_document(
             TEXT_SOURCE_EXTENSIONS,
         )
 
-        ext = src.suffix.lower()
         sources_dir = artifact_root / "wiki" / "sources"
         images_dir = artifact_root / "wiki" / "sources" / "images" / doc_name
 
@@ -437,6 +518,8 @@ def _convert_prepared_document(
                 validation_mode=validation_mode,
                 preferred_provider=active_provider,
                 parser_configs=parser_configs,
+                pdf_page_count=pdf_page_count,
+                enable_ocr=needs_ocr,
             )
 
         pdf_input = prepared if ext == ".pdf" else None

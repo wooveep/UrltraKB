@@ -24,6 +24,7 @@ export type StreamConnectionState = "idle" | "connecting" | "connected" | "recon
 export interface RuntimeEventStreamCallbacks {
   onEvent: (event: RuntimeEvent) => void;
   onStateChange?: (state: StreamConnectionState) => void;
+  onConnection?: (connection: SidecarConnection) => void;
   onHeartbeat?: (timestampMs: number) => void;
   onTaskReconciled?: (task: RuntimeTaskDetail) => void;
   onSourceDiagnosticsReconciled?: (diag: SourceDiagnosticsResponse) => void;
@@ -44,6 +45,10 @@ export interface ParsedSseFrame {
   id?: string;
   event?: string;
   data: string;
+}
+
+export function sameSidecarInstance(a: SidecarConnection, b: SidecarConnection): boolean {
+  return a.pid === b.pid && a.baseUrl === b.baseUrl && a.token === b.token;
 }
 
 /**
@@ -91,6 +96,8 @@ export class RuntimeEventStream {
   private readonly maxReconnectMs: number;
 
   private lastEventId: number | null = null;
+  private streamConnection: SidecarConnection | null = null;
+  private connectionAttempt = 0;
   private state: StreamConnectionState = "idle";
   private abortController: AbortController | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -122,27 +129,36 @@ export class RuntimeEventStream {
 
   stop(): void {
     this.stopped = true;
+    this.connectionAttempt += 1;
+    this.cancelConnection();
+    this.setState("idle");
+  }
+
+  private cancelConnection(): void {
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
     this.abortController?.abort();
     this.abortController = null;
-    this.setState("idle");
   }
 
   /**
    * Immediately wake and reconnect the SSE stream (e.g. when `sidecar://ready` fires).
    */
-  triggerReconnect(): void {
+  triggerReconnect(connection?: SidecarConnection): void {
     if (this.stopped) return;
-    if (this.state === "connected") return;
-    if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
+    if (connection) this.client.setConnection(connection);
+    if (
+      connection?.online &&
+      this.streamConnection &&
+      this.abortController &&
+      this.reconnectTimer === null &&
+      sameSidecarInstance(connection, this.streamConnection)
+    ) return;
+    this.cancelConnection();
     this.reconnectAttempts = 0;
-    void this.connect();
+    void this.connect(connection === undefined);
   }
 
   private setState(next: StreamConnectionState): void {
@@ -152,17 +168,20 @@ export class RuntimeEventStream {
     }
   }
 
-  private async connect(): Promise<void> {
+  private async connect(refresh = false): Promise<void> {
     if (this.stopped) return;
+    const attempt = ++this.connectionAttempt;
     this.setState(this.hasConnectedOnce ? "reconnecting" : "connecting");
 
     let conn: SidecarConnection;
     try {
-      conn = await this.client.ensureConnection();
+      conn = await this.client.ensureConnection(refresh);
     } catch {
-      this.scheduleReconnect();
+      if (attempt === this.connectionAttempt) this.scheduleReconnect();
       return;
     }
+    if (attempt !== this.connectionAttempt) return;
+    this.callbacks.onConnection?.(conn);
 
     if (!conn.online || conn.port === 0) {
       this.setState(conn.version === "initializing" ? "connecting" : "offline");
@@ -173,7 +192,12 @@ export class RuntimeEventStream {
     const controller = new AbortController();
     this.abortController = controller;
 
-    const url = `${conn.baseUrl.replace(/\/+$/, "")}/api/v1/runtime/events`;
+    const baseUrl = conn.baseUrl.replace(/\/+$/, "");
+    if (!this.streamConnection || !sameSidecarInstance(conn, this.streamConnection)) {
+      this.lastEventId = null;
+    }
+    this.streamConnection = conn;
+    const url = `${baseUrl}/api/v1/runtime/events`;
     const headers: Record<string, string> = {
       Accept: "text/event-stream",
       "Cache-Control": "no-cache",
@@ -192,7 +216,12 @@ export class RuntimeEventStream {
         signal: controller.signal,
       });
 
+      if (attempt !== this.connectionAttempt) {
+        void response.body?.cancel().catch(() => {});
+        return;
+      }
       if (!response.ok || !response.body) {
+        void response.body?.cancel().catch(() => {});
         this.scheduleReconnect();
         return;
       }
@@ -205,37 +234,43 @@ export class RuntimeEventStream {
 
       // Reconcile persisted state after every reconnect so missed events are recovered.
       if (wasReconnect) {
-        void this.reconcileTrackedEntities();
+        void this.reconcileTrackedEntities(attempt);
       }
 
-      await this.readStream(response.body);
-      if (!this.stopped) {
+      await this.readStream(response.body, controller.signal, attempt);
+      if (attempt === this.connectionAttempt) {
         this.scheduleReconnect();
       }
     } catch {
-      if (!this.stopped) {
+      if (attempt === this.connectionAttempt) {
         this.scheduleReconnect();
       }
     }
   }
 
-  private async readStream(body: ReadableStream<Uint8Array>): Promise<void> {
+  private async readStream(
+    body: ReadableStream<Uint8Array>, signal: AbortSignal, attempt: number,
+  ): Promise<void> {
     const reader = body.getReader();
     const decoder = new TextDecoder("utf-8");
     let buffer = "";
+    const abort = () => { void reader.cancel().catch(() => {}); };
+    signal.addEventListener("abort", abort, { once: true });
 
     try {
-      while (!this.stopped) {
+      while (attempt === this.connectionAttempt) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done || attempt !== this.connectionAttempt) break;
         buffer += decoder.decode(value, { stream: true });
         const { frames, remainder } = parseSseFrames(buffer);
         buffer = remainder;
         for (const frame of frames) {
+          if (attempt !== this.connectionAttempt) break;
           this.handleFrame(frame);
         }
       }
     } finally {
+      signal.removeEventListener("abort", abort);
       reader.releaseLock();
     }
   }
@@ -274,63 +309,61 @@ export class RuntimeEventStream {
   }
 
   async reconcileFinishedUnit(taskId?: string, sourceId?: string, kbId?: string): Promise<void> {
-    const kb = kbId ?? this.callbacks.getActiveKb?.();
-    const ops: Array<Promise<void>> = [];
-
-    if (taskId) {
-      ops.push(
-        this.client
-          .getRuntimeTask(taskId)
-          .then((task) => {
-            this.callbacks.onTaskReconciled?.(task);
-          })
-          .catch(() => {
-            // Best-effort reconciliation; UI keeps live event state until next sync.
-          }),
-      );
-    }
-
-    if (sourceId && kb) {
-      ops.push(
-        this.client
-          .getSourceDiagnostics(sourceId, kb)
-          .then((diag) => {
-            this.callbacks.onSourceDiagnosticsReconciled?.(diag);
-          })
-          .catch(() => {
-            // Best-effort reconciliation.
-          }),
-      );
-    }
-
-    await Promise.all(ops);
+    const attempt = this.connectionAttempt;
+    const task = taskId ? await this.client.getRuntimeTask(taskId).catch(() => undefined) : undefined;
+    if (attempt !== this.connectionAttempt) return;
+    if (task) this.callbacks.onTaskReconciled?.(task);
+    const kb = task?.kb || kbId || this.callbacks.getActiveKb?.();
+    if (kb) await this.reconcileDiagnostics(kb, sourceId ? [sourceId] : task?.source_ids ?? [], attempt);
   }
 
-  async reconcileTrackedEntities(): Promise<void> {
+  async reconcileTrackedEntities(attempt = this.connectionAttempt): Promise<void> {
     const kb = this.callbacks.getActiveKb?.();
     const taskIds = this.callbacks.getTrackedTaskIds?.() ?? [];
-    const sourceIds = this.callbacks.getTrackedSourceIds?.() ?? [];
+    const sourcesByKb = new Map<string, Set<string>>();
+    if (kb) sourcesByKb.set(kb, new Set(this.callbacks.getTrackedSourceIds?.() ?? []));
 
-    await Promise.all([
-      ...taskIds.map((id) =>
-        this.client
-          .getRuntimeTask(id)
-          .then((task) => this.callbacks.onTaskReconciled?.(task))
-          .catch(() => undefined),
-      ),
-      ...(kb
-        ? sourceIds.map((id) =>
-            this.client
-              .getSourceDiagnostics(id, kb)
-              .then((diag) => this.callbacks.onSourceDiagnosticsReconciled?.(diag))
-              .catch(() => undefined),
-          )
-        : []),
-    ]);
+    const observe = (task: RuntimeTaskDetail, taskKb: string) => {
+      if (attempt !== this.connectionAttempt) return;
+      this.callbacks.onTaskReconciled?.(task);
+      if (!taskKb || !task.source_ids?.length) return;
+      const sources = sourcesByKb.get(taskKb) ?? new Set<string>();
+      for (const sourceId of task.source_ids) sources.add(sourceId);
+      sourcesByKb.set(taskKb, sources);
+    };
+
+    const recent = kb ? await this.client.listRuntimeTasks(kb).catch(() => undefined) : undefined;
+    if (attempt !== this.connectionAttempt) return;
+    const seen = new Set<string>();
+    for (const task of recent?.tasks ?? []) {
+      seen.add(task.task_id);
+      observe(task, kb ?? task.kb);
+    }
+    await Promise.all(taskIds.filter((id) => !seen.has(id)).map(async (id) => {
+      const task = await this.client.getRuntimeTask(id).catch(() => undefined);
+      if (task) observe(task, task.kb);
+    }));
+    await Promise.all(
+      [...sourcesByKb].map(([taskKb, ids]) => this.reconcileDiagnostics(taskKb, ids, attempt)),
+    );
+  }
+
+  private async reconcileDiagnostics(kb: string, ids: Iterable<string>, attempt: number): Promise<void> {
+    const sources = [...ids];
+    const concurrency = 8;
+    for (let offset = 0; offset < sources.length; offset += concurrency) {
+      if (attempt !== this.connectionAttempt) return;
+      await Promise.all(sources.slice(offset, offset + concurrency).map(async (id) => {
+        const diag = await this.client.getSourceDiagnostics(id, kb).catch(() => undefined);
+        if (diag && attempt === this.connectionAttempt) {
+          this.callbacks.onSourceDiagnosticsReconciled?.(diag);
+        }
+      }));
+    }
   }
 
   private scheduleReconnect(overrideDelayMs?: number): void {
-    if (this.stopped) return;
+    if (this.stopped || this.reconnectTimer !== null) return;
     if (overrideDelayMs === undefined) {
       this.setState("reconnecting");
     }
@@ -342,7 +375,7 @@ export class RuntimeEventStream {
     }
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      void this.connect();
+      void this.connect(true);
     }, delay);
   }
 }

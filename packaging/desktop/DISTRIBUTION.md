@@ -1,10 +1,10 @@
 # UltraKB source and distribution materials
 
-Program archives are named `UltraKB-VERSION-windows-x64.zip` and
-`UltraKB-VERSION-debian13.6-x64.tar.gz`, containing `UltraKB/` and the
-UltraKB executable names. Full source/build materials are delivered separately
-as `UltraKB-VERSION-materials.zip`; runtime archives retain full licenses,
-notices and the companion archive identity. This separation is the default.
+The desktop release provides Tauri installers and portable bundles for Debian
+13 (amd64 and arm64), Windows x64 and macOS arm64. Each ships the frozen Python
+Sidecar. Separate packages contain the CLI, Sidecar and standalone REST service.
+See the [asset list](README.md). `UltraKB-VERSION-materials.zip` supplies the
+reviewed source, build and license materials for the release.
 
 The program identity is the commit and version embedded in
 `ultrakb/_build_info.json`, not a later materials-only checkout. Follow the
@@ -30,10 +30,17 @@ The material directory contains `release.json` and five kinds of materials:
 
 The original OpenKB source remains Apache-2.0. The combined distribution that
 includes PyMuPDF/MuPDF follows the approved AGPLv3 distribution arrangement.
-Original third-party terms are preserved: this does not relicense every file
-as AGPL. Independent font resources retain OFL or GUST/LPPL notices; Microsoft
-runtime files retain their own terms. Component-specific exceptions are
-documented against the actual files, not inferred for all native libraries.
+Keep the original third-party terms and file-level notices alongside the
+combined distribution's terms. The component records identify the licenses
+and any exceptions that apply to each shipped file.
+
+| Component | Build and provenance records |
+| --- | --- |
+| Tauri v2 Rust host and plugins | `desktop-tauri/src-tauri/Cargo.lock` and the target-specific Cargo dependency graph |
+| React 19, Markdown-it, KaTeX, Mermaid and Shiki | `desktop-tauri/pnpm-lock.yaml`, frontend bundle inputs and upstream licenses. Record KaTeX font licenses separately from its code. |
+| Python Sidecar, vendored SDKs, SQLite and native extensions | `uv.lock`, the pinned CPython build, the frozen file inventory, and the source and notice records for PyMuPDF/MuPDF and its bundled libraries |
+| System WebViews | WKWebView on macOS, WebView2 Evergreen on Windows, and WebKitGTK 4.1 on Linux. Record files actually included by the installer, including the Windows WebView2 bootstrapper and libraries carried by the AppImage. |
+| Optional parsers | Record separately installed OCR and LibreOffice packages separately from the default Sidecar. |
 
 ## Rebuilding the application
 
@@ -41,11 +48,12 @@ Extract the source assets into one empty input directory, preserving paths.
 `program-source/` is a clean Git-object export with `source-export.json` and
 the matching `_build_info.json`. It contains no private configuration or KB.
 
-Build on Windows 11 x86_64 or Debian 13.6 x86_64. The recorded baseline uses
-CPython 3.12.13, Rust 1.95.0, Node 24.20.0, and the pinned `uv.lock`, npm lock,
-Cargo lock, and `packaging/desktop/build-requirements.txt`. The provenance
-records distinguish the two platforms' Python runtime builds and native
-dependencies even where their public package versions are identical.
+Build on the supported target architecture. CI pins CPython 3.12.13, Rust
+1.95.0, pnpm 10.33.0 and Node.js 22.23.5 on Windows and macOS. The Debian
+Dockerfile pins the base images and Debian package snapshot, including Node.js.
+Keep `uv.lock`, `pnpm-lock.yaml`, `Cargo.lock` and
+`packaging/desktop/build-requirements.txt` with the matching source export.
+Use the target's provenance records for the native Python runtime and libraries.
 
 From `program-source/`, follow `packaging/desktop/README.md`. Set
 `SETUPTOOLS_SCM_PRETEND_VERSION` to the exported version before installation.
@@ -59,10 +67,8 @@ uv pip install --python .venv/bin/python -r packaging/desktop/build-requirements
 ```
 
 On Windows use `.venv\Scripts\python.exe`. Install the MSVC C++ build tools and
-Windows SDK for the Rust MSVC target. Node is a non-browser runtime; the
-renderer does not require Chromium or Qt WebEngine. Ordinary, unmodified
-development tools can be installed separately; they are not program runtimes
-that end users must install.
+Windows SDK for the Rust MSVC target. Node.js and pnpm build the frontend.
+The installed application renders it in the target's system WebView.
 
 The source archives support modification and rebuilding. They do not promise
 byte-for-byte reproduction of upstream wheels or signed executables. To make
@@ -78,11 +84,9 @@ library without checking ABI compatibility.
 - PyMuPDF's fixed source and `setup.py` accompany the full MuPDF source release,
   including its third-party tree. Preserve the original GPL/AGPL file-level
   declarations and build against the recorded MuPDF version.
-- Qt and PySide source include the exact Qt supermodule dependency and public
-  CI/configuration scripts. PySide wheels are not assumed to cover separately
-  supplied ICU or Windows Mesa/LLVM; these have their own source records.
-  Qt remains dynamically loaded, and the full application source allows
-  rebuilding against a modified compatible Qt/PySide installation.
+- Rebuild the Tauri host using the locked crates. Include source and license
+  records for the Rust dependencies and the JavaScript packages used by the
+  shipped bundle, including scripts and assets needed to rebuild it.
 - Debian libraries include their matching `.dsc`, original source and Debian
   patch archives. Use `dpkg-source -x package.dsc` and that package's
   `debian/rules` with its declared build dependencies.
@@ -138,26 +142,24 @@ license copies through their conversion manifest. Provenance-only binary
 downloads and rejected source candidates are intentionally not source inputs;
 the component records explain those distinctions.
 
-The runtime package has a compact `distribution/` directory with licenses and
-a notice. For full local source access, extract the independent materials archive
-at the same location as the runtime archive, merging `UltraKB/distribution/`.
-The native **About / Source and licenses** dialog loads the matching version,
-source identity, notices and selectable full license texts. With the compact
-manifest it also identifies the separate archive and its checksum. The standalone
-REST service exposes only locally installed verified material files at
+The runtime package has a compact `distribution/` directory with the original
+UltraKB license, available Python wheel license files and the distribution
+notice. The **关于 UltraKB · 源码与许可** dialog in the sidebar shows the matching
+build version, source commit and checksums, displays bundled text files and
+offers the bundled license ZIP for download. Published versions link to the
+release page with the complete materials archive. The Sidecar and standalone
+REST service expose the locally installed verified material files at
 `/api/v1/distribution`, including to users who lack KB credentials. For a
 source/wheel REST deployment, install the matching exported package and set
 `ULTRAKB_DISTRIBUTION_DIR` to the complete material directory.
 
 ## Publication
 
-Material assembly is a local operation. Publishing the program, pushing a
-branch or creating a release is a separate action. At publication, put the
-program archives and every matching source asset on the same freely
-accessible download page, together with `release.json`, checksums, notices
-and build information. Verify the actual public download paths before
-describing the release as published. A development branch URL or a source
-archive for a different commit is not a substitute.
+Assemble the reviewed materials for the release version and exact commit.
+Attach `UltraKB-VERSION-materials.zip` to the draft GitHub Release for the tag.
+The desktop workflow verifies the manifest identity and member checksums before
+it publishes the draft. Verify that the same public release page serves the
+installers, source assets, build records and checksums. [GNU AGPLv3](https://www.gnu.org/licenses/agpl-3.0.html)
 
 ## Acceptance record
 

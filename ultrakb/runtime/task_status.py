@@ -141,8 +141,13 @@ def needs_attention(task: Any) -> bool:
 
 def serialize_task_view(task: Any) -> dict[str, Any]:
     """Serialize a ``TaskView`` with localized status, stage, and progress labels."""
+    summary = task.summary()
+    if not summary.get("kb"):
+        from ultrakb.config_registry import kb_name_for_path
+
+        summary["kb"] = kb_name_for_path(Path(task.kb_dir))
     return {
-        **task.summary(),
+        **summary,
         "succeeded": task.succeeded,
         "skipped": task.skipped,
         "failed": task.failed,

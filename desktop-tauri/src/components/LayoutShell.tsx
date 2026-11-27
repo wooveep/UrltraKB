@@ -13,6 +13,7 @@ import { inferKbNameFromPath } from "../utils/kbName";
 import { CommandPalette } from "./CommandPalette";
 import { QuickImportModal } from "./QuickImportModal";
 import { SidebarNav } from "./SidebarNav";
+import { AboutDialog } from "./AboutDialog";
 import { TaskDiagnosticsDrawer } from "./TaskDiagnosticsDrawer";
 import { WorkspaceDialogs } from "./WorkspaceDialogs";
 
@@ -73,6 +74,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
   } = useAppStore();
 
   const [dismissEnvHint, setDismissEnvHint] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [restartingSidecar, setRestartingSidecar] = useState(false);
   const [windowDragActive, setWindowDragActive] = useState(false);
   const [nativeDragCount, setNativeDragCount] = useState(0);
@@ -330,6 +332,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         onOpenCreateKb={() => openNewKbModal()}
         onOpenNativeDir={() => void handleOpenNativeDir()}
         onOpenDiagnose={() => setKbRepairOpen(true)}
+        onOpenAbout={() => setAboutOpen(true)}
         capsule={capsule}
         connection={connection}
         sseState={sseState}
@@ -420,6 +423,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         onOpenCreateKb={() => openNewKbModal()}
         onSwitchValidationMode={(mode) => void handleSwitchValidationMode(mode)}
       />
+
+      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
 
       <WorkspaceDialogs
         activeKb={kbOpening?.status === "failed" ? kbOpening.kb : activeKb}

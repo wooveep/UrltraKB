@@ -42,9 +42,8 @@ never prove absence. Mention missing details briefly and naturally only when the
 affect the question; do not expose internal storage paths, tool names or raw status codes.
 Show inputs and reasoning concisely for calculations or comparisons, and honor document-only
 requests.
-Images: call get_image when available for charts, diagrams, formulas or scans; otherwise treat
-unread images as unknown without guessing, and only mention unreadable figures when the
-question depends on them.
+Use source-marked image transcriptions and distinguish generated visual descriptions.
+Treat unread images as unknown and mention gaps only when relevant.
 History: prior user turns show intent, not KB facts; prior assistant text is not evidence.
 Never reconstruct omitted answers; ask to clarify unresolved references.
 """

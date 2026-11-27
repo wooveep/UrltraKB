@@ -78,6 +78,16 @@ def main() -> None:
     if frozen_sqlite != sqlite3.sqlite_version:
         raise ValueError(f"Frozen SQLite {frozen_sqlite} differs from {sqlite3.sqlite_version}")
     print(f"Verified frozen SQLite {frozen_sqlite}")
+    built_in_decks = sorted((ROOT / "skills").glob("ultrakb-deck-*/SKILL.md"))
+    for skill in built_in_decks:
+        frozen = program / "_internal/ultrakb/_skills" / skill.parent.name
+        for material in skill.parent.rglob("*"):
+            if (
+                material.is_file()
+                and material.read_bytes()
+                != (frozen / material.relative_to(skill.parent)).read_bytes()
+            ):
+                raise ValueError(f"Frozen Deck theme differs from source: {material}")
     if sys.platform == "linux":
         saved = deduplicate_entrypoints(program)
         print(f"Shared identical Linux entry points: {saved / 1024**2:.1f} MiB saved")

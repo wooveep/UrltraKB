@@ -1,4 +1,4 @@
-name: Import regression safeguards
+name: Release quality checks
 
 on:
   pull_request:
@@ -10,9 +10,9 @@ permissions:
 
 jobs:
   offline:
-    name: Offline import regression safeguards
+    name: Python checks and offline tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       PYTHON_DOTENV_DISABLED: '1'
       OPENAI_AGENTS_DISABLE_TRACING: '1'
@@ -28,25 +28,16 @@ jobs:
           enable-cache: false
       - name: Install pinned test dependencies
         run: python3 scripts/release_python.py uv sync --locked --python 3.12.13 --extra dev --extra api
-      - name: Verify saved responses, provenance, recovery and published scopes offline
+      - name: Lint, type-check and verify source dependencies
+        run: |
+          uv lock --check
+          uv run --offline --no-sync python scripts/local_vendors.py
+          uv run --offline --no-sync ruff check .
+          uv run --offline --no-sync ruff format --check .
+          uv run --offline --no-sync mypy ultrakb
+      - name: Run the complete offline suite
         run: |
           uv run --offline --no-sync pytest --test-layer=offline -q -ra \
-            tests/test_summary_contract.py tests/test_summary_protocol.py \
-            tests/test_document_summary.py tests/test_failed_response_capture.py \
-            tests/test_deepseek_summary_delivery.py tests/test_excerpt_resolution.py \
-            tests/test_excerpt_source_contract.py tests/test_compiler_literal_excerpts.py \
-            tests/test_summary_reference_delivery.py tests/test_retained_summary_reuse.py \
-            tests/test_saved_summary_replay.py tests/test_storage_summary_retry.py \
-            tests/test_summary_budget_recovery.py tests/test_summary_length_recovery.py \
-            tests/test_gui_task_progress.py tests/test_live_task_stages.py \
-            tests/test_create_assembly.py tests/test_published_scope_acceptance.py \
-            tests/test_vendor_packages.py tests/test_import_usage.py \
-            tests/test_backend_seams.py tests/test_cancelled_usage_receipts.py \
-            tests/test_model_providers.py tests/test_release_assets.py tests/test_desktop_source.py \
-            tests/test_partial_publish.py tests/test_release2_integration.py \
-            tests/test_storage_v40_to_v41.py \
-            tests/test_task_actions.py tests/test_file_size.py \
-            -k 'not capacity and not schema_overhead and not short_summary_classification' \
             --junitxml=build/import-regressions/junit.xml \
             --test-layer-report=build/import-regressions/layers.json
       - name: Retain offline test evidence
@@ -57,3 +48,36 @@ jobs:
           path: build/import-regressions/
           if-no-files-found: warn
           retention-days: 14
+
+  desktop:
+    name: React and Rust checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: desktop-tauri
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.23.5'
+      - name: Check and build the locked frontend
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      - name: Prepare the native Tauri toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+          rustup toolchain install 1.95.0 --profile minimal --component clippy
+      - name: Test and lint the Rust host
+        working-directory: desktop-tauri/src-tauri
+        run: |
+          cargo +1.95.0 test --locked
+          cargo +1.95.0 clippy --locked --all-targets -- -D warnings

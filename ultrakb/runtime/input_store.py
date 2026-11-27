@@ -94,17 +94,33 @@ def reap_orphaned_inputs(group: Path) -> None:
         _reap_locked(group)
 
 
+def _reap_previous_groups(base: Path) -> None:
+    # Starting up without prior inputs must not create any private storage.
+    if not base.is_dir() or not _local(base):
+        return
+    with file_write_lock(base / ".collection.lock"):
+        for previous in base.iterdir():
+            if re.fullmatch(r"[0-9a-f]{32}", previous.name):
+                try:
+                    _reap_locked(previous)
+                except OSError:
+                    logging.getLogger(__name__).warning("Previous task input cleanup failed")
+
+
 class InputStore:
     """One application's private roots, lazily initialized on first task execution."""
 
     def __init__(self, history_dir: Path) -> None:
-        self._history_dir = history_dir
         self._base = history_dir / ".inputs"
         self._lock = threading.Lock()
         self._initialized = False
         self.group: Path | None = None
         self._owner: portalocker.Lock | None = None
         self._name: str | None = None
+        try:
+            _reap_previous_groups(self._base)
+        except OSError:
+            logging.getLogger(__name__).warning("Task input storage scan failed")
 
     @property
     def initialized(self) -> bool:
@@ -121,14 +137,6 @@ class InputStore:
                 raise ValueError("Task input storage must remain in its history directory")
             base.mkdir(parents=True, exist_ok=True, mode=0o700)
             with file_write_lock(base / ".collection.lock"):
-                for previous in base.iterdir():
-                    if re.fullmatch(r"[0-9a-f]{32}", previous.name):
-                        try:
-                            _reap_locked(previous)
-                        except OSError:
-                            logging.getLogger(__name__).warning(
-                                "Previous task input cleanup failed"
-                            )
                 group = base / uuid.uuid4().hex
                 group.mkdir(mode=0o700)
                 (group / "leases").mkdir(mode=0o700)
@@ -157,7 +165,6 @@ class InputStore:
             owner = self._owner
             group = self.group
             self._owner = None
-            self.group = None
             self._name = None
             self._initialized = False
         if owner is not None:

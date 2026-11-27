@@ -38,6 +38,7 @@ from ultrakb.config_registry import (
 from ultrakb.config_registry import (
     kb_root_dir as kb_root_dir,
 )
+from ultrakb.config_registry import merge_parser_provider_settings
 from ultrakb.config_registry import (
     register_kb as register_kb,
 )
@@ -519,14 +520,15 @@ def resolve_connection_credentials(
         ), sources
 
 
-def resolve_credential_bundle(kb_dir: Path) -> LlmCredentialBundle:
+def resolve_credential_bundle(kb_dir: Path, *, model: str | None = None) -> LlmCredentialBundle:
     """Build an :class:`LlmCredentialBundle` from a KB's config, purely."""
     from ultrakb.config_state import active_values
 
     captured = active_values(kb_dir)
     if captured is not None:
         return LlmCredentialBundle(**captured["credentials"])
-    model = resolve_effective_config(kb_dir)[0]["model"]
+    if model is None:
+        model = resolve_effective_config(kb_dir)[0]["model"]
     credentials, _ = resolve_connection_credentials(kb_dir, model=model)
 
     extra_headers: dict[str, str] = {}
@@ -613,7 +615,6 @@ def resolve_effective_config(kb_dir: Path) -> tuple[dict[str, Any], dict[str, st
     if captured is not None:
         return captured["effective"], captured["sources"]
     effective: dict[str, Any] = dict(DEFAULT_CONFIG)
-    effective["parser_providers"] = {}
     sources: dict[str, str] = {key: "default" for key in GLOBAL_SCALAR_KEYS}
 
     global_config = load_global_config()
@@ -626,11 +627,6 @@ def resolve_effective_config(kb_dir: Path) -> tuple[dict[str, Any], dict[str, st
         value = global_config.get(key)
         if value is not None:
             effective[key] = value
-    if isinstance(global_config.get("parser_providers"), dict):
-        effective["parser_providers"] = {
-            pid: dict(entry) if isinstance(entry, dict) else entry
-            for pid, entry in global_config["parser_providers"].items()
-        }
     if isinstance(global_config.get("validation_policy"), dict):
         effective["validation_policy"] = dict(global_config["validation_policy"])
 
@@ -646,14 +642,7 @@ def resolve_effective_config(kb_dir: Path) -> tuple[dict[str, Any], dict[str, st
                 continue
             if key in _EXTENDED_INHERITED_KEYS and value is None:
                 continue
-            if key == "parser_providers" and isinstance(value, dict):
-                merged = dict(effective["parser_providers"])
-                for pid, entry in value.items():
-                    if isinstance(entry, dict) and isinstance(merged.get(pid), dict):
-                        merged[pid] = {**merged[pid], **entry}
-                    else:
-                        merged[pid] = entry
-                effective["parser_providers"] = merged
+            if key == "parser_providers":
                 continue
             if key == "validation_policy" and isinstance(value, dict):
                 existing_vp = effective.get("validation_policy")
@@ -667,6 +656,7 @@ def resolve_effective_config(kb_dir: Path) -> tuple[dict[str, Any], dict[str, st
 
     effective["validation_mode"] = resolve_validation_mode(effective).value
     effective["parser_provider"] = resolve_parser_provider(effective)
+    effective["parser_providers"] = merge_parser_provider_settings(global_config, kb_config)
 
     from ultrakb.processing_policy import resolve_pdf_limit
 

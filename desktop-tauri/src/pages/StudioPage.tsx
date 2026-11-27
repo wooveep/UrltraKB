@@ -17,7 +17,9 @@ import {
   Tablet,
 } from "lucide-react";
 import { apiClient } from "../api/client";
+import { isTauriRuntime } from "../api/tauriBridge";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
+import { DeckPreviewFrame } from "../components/studio/DeckPreviewFrame";
 import { DocxStudioTab } from "../components/studio/DocxStudioTab";
 import { Badge, Button, Card, CardHeader, EmptyState, SkeletonBlock } from "../components/ui";
 import { useAppStore } from "../store/useAppStore";
@@ -602,14 +604,12 @@ export const StudioPage: React.FC = () => {
                       viewport === "tablet" ? "w-[768px] max-w-full" : "w-full"
                     }`}
                   >
-                    <iframe
-                      ref={iframeRef}
-                      key={iframeKey}
+                    <DeckPreviewFrame
+                      frameRef={iframeRef}
+                      key={`${activeKb}:${previewDeckName}:${iframeKey}:${connection?.baseUrl}`}
                       title={`Deck 幻灯片沙箱预览：${previewDeckName}`}
-                      srcDoc={deckHtmlQuery.data ?? ""}
-                      sandbox="allow-scripts allow-modals allow-popups"
-                      allowFullScreen
-                      className="h-full w-full border-0 bg-white"
+                      html={deckHtmlQuery.data ?? ""}
+                      baseUrl={isTauriRuntime() ? connection?.baseUrl : undefined}
                     />
                   </div>
                 )}

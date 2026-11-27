@@ -261,7 +261,7 @@ class TestMaterializedParserSourceContract:
             ),
             assets=(),
             layout_mode="fixed_layout",
-            provider_id="mineru_api",
+            provider_id="vlm_ocr",
         )
         _materialize_parsed_document(
             parsed_paged,

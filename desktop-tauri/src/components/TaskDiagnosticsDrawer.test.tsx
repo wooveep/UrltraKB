@@ -62,6 +62,61 @@ describe("TaskDiagnosticsDrawer", () => {
     });
   });
 
+  it("continues the saved page selection by task ID after a Sidecar restart", async () => {
+    const interrupted = {
+      ...sampleTask,
+      status: "interrupted",
+      queued_retry_recoverable: true,
+      units: [],
+    };
+    const resumed = {
+      ...sampleTask,
+      task_id: "continued-task",
+      retry_of: interrupted.task_id,
+      status: "queued",
+    };
+    useAppStore.setState({ tasksById: { [interrupted.task_id]: interrupted } });
+    vi.spyOn(apiClient, "listRuntimeTasks").mockResolvedValue({ tasks: [interrupted], total: 1 });
+    const retry = vi.spyOn(apiClient, "retryRuntimeTask").mockResolvedValue({
+      task_id: resumed.task_id,
+      retry_of: interrupted.task_id,
+      task: resumed,
+    });
+
+    renderWithQuery(<TaskDiagnosticsDrawer open={true} onOpenChange={vi.fn()} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "继续已选待补页" }));
+    expect(retry).toHaveBeenCalledWith(interrupted.task_id);
+    expect(useAppStore.getState().activeTaskId).toBe(resumed.task_id);
+  });
+
+  it("uses persisted pending pages and clears a stale task's selection when the last page resolves", async () => {
+    vi.spyOn(apiClient, "listRuntimeTasks").mockResolvedValue({ tasks: [sampleTask], total: 1 });
+    const user = userEvent.setup();
+    const pending = { page_path: "wiki/concepts/current.md", status: "pending" };
+    const resolved = { page_path: "wiki/concepts/resolved.md", status: "resolved" };
+    const snapshot = {
+      kb: sampleTask.kb,
+      source_id: sampleTask.units[0].source_id,
+      diagnostics: [],
+      deferred_pages: [pending, resolved],
+    };
+    useAppStore.getState().upsertSourceDiagnostics(snapshot);
+    renderWithQuery(<TaskDiagnosticsDrawer open onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText(pending.page_path)).toBeInTheDocument();
+    expect(screen.queryByText(resolved.page_path)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "重试单页" })).toHaveLength(1);
+    expect(useAppStore.getState().getTaskCapsule().deferredPages).toBe(1);
+    await user.click(screen.getByRole("checkbox", { name: /勾选补跑/ }));
+
+    act(() => useAppStore.getState().upsertSourceDiagnostics({ ...snapshot, deferred_pages: [] }));
+    expect(screen.queryByRole("checkbox", { name: /勾选补跑/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /补跑已选/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "重试单页" })).not.toBeInTheDocument();
+    expect(useAppStore.getState().getTaskCapsule().deferredPages).toBe(0);
+  });
+
   it("renders 6-stage progress, telemetry, diagnostics, and triggers single-page retry", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "listRuntimeTasks").mockResolvedValue({
@@ -90,6 +145,7 @@ describe("TaskDiagnosticsDrawer", () => {
     expect(retrySpy).toHaveBeenCalledWith("src-paper-1", {
       kb: "ai-papers",
       page_paths: ["wiki/concepts/multi-head.md"],
+      deferred_only: true,
     });
 
     await user.click(screen.getByRole("button", { name: "关闭任务与诊断抽屉" }));

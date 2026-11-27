@@ -179,7 +179,11 @@ def test_release2_full_sidecar_diagnostics_retry_validation_parsers_and_sse(
             single_retry = client.post(
                 f"/api/v1/runtime/sources/{source_id}/retry-pages",
                 headers=headers,
-                json={"kb": "rel2-kb", "page_paths": ["concepts/kv-cache.md"]},
+                json={
+                    "kb": "rel2-kb",
+                    "page_paths": ["concepts/kv-cache.md"],
+                    "deferred_only": True,
+                },
             )
             assert single_retry.status_code == 200, single_retry.text
             single_body = single_retry.json()
@@ -193,6 +197,19 @@ def test_release2_full_sidecar_diagnostics_retry_validation_parsers_and_sse(
                     deferred_unit_revisions=(("concepts/kv-cache.md", None),),
                 ),
             )
+
+            count_before_stale_retry = len(submitted_requests)
+            stale_retry = client.post(
+                f"/api/v1/runtime/sources/{source_id}/retry-pages",
+                headers=headers,
+                json={
+                    "kb": "rel2-kb",
+                    "page_paths": ["concepts/removed-deferred-page.md"],
+                    "deferred_only": True,
+                },
+            )
+            assert stale_retry.status_code == 400
+            assert len(submitted_requests) == count_before_stale_retry
 
             # 3c. POST /retry-pages with full_source=True submits RetrySource
             full_retry = client.post(
@@ -352,8 +369,8 @@ def test_cross_track_validation_mode_parser_registry_and_worker_diagnostics(
 
     kb_dir = _setup_kb(tmp_path, monkeypatch, "seam-kb")
     update_parser_settings(
-        "mineru_api",
-        {"mineru_api": {"enabled": True, "endpoint": "", "api_key": ""}},
+        "vlm_ocr",
+        {"vlm_ocr": {"enabled": False}},
         kb_dir=kb_dir,
     )
 

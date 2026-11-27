@@ -641,6 +641,7 @@ def test_skill_eval_application_use_case_and_query_renderer_decoupling(
         encoding="utf-8",
     )
 
+    from ultrakb.llm_execution import active_executor
     from ultrakb.skill import evaluator as ev_mod
 
     prompts = [
@@ -648,7 +649,9 @@ def test_skill_eval_application_use_case_and_query_renderer_decoupling(
         ev_mod.EvalPrompt(question="Unrelated?", expected="no-trigger"),
     ]
 
-    async def _fake_run_eval(*args: Any, **kwargs: Any) -> ev_mod.EvalResult:
+    async def _fake_run_eval(*args: Any, model: str, **kwargs: Any) -> ev_mod.EvalResult:
+        executor = active_executor()
+        assert executor is not None and executor.bindings.model("answer") == model
         return ev_mod.assemble_eval_result(
             prompts,
             ["trigger", "no-trigger"],
@@ -661,6 +664,8 @@ def test_skill_eval_application_use_case_and_query_renderer_decoupling(
     report = "\n".join(format_skill_eval_lines(outcome))
     assert "Trigger accuracy: 2/2 (100%)" in report
     assert "Body coverage:    1/1 (100%)" in report
+    override = evaluate_skill_sync(kb_dir, "demo-skill", eval_set=prompts, model="openai/gpt-4o")
+    assert override.model == "openai/gpt-4o" and override.all_passed
 
     # Query run_query with on_event callback produces zero stdout side effects
     from ultrakb.agent.query import run_query

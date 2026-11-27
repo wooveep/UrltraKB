@@ -4,10 +4,23 @@ pub mod sidecar;
 pub mod tray;
 
 use crate::asset_proxy::handle_asset_protocol;
-use crate::sidecar::SidecarManager;
-use tauri::{Emitter, Manager, RunEvent};
+use crate::sidecar::{SidecarConnection, SidecarManager};
+use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 pub const SIDECAR_READY_EVENT: &str = "sidecar://ready";
+
+fn notify_sidecar_changed(app: &AppHandle) {
+    let _ = app.emit_to("main", SIDECAR_READY_EVENT, ());
+}
+
+pub(crate) fn restart_sidecar_and_notify(
+    app: &AppHandle,
+    manager: &SidecarManager,
+) -> SidecarConnection {
+    let connection = manager.restart();
+    notify_sidecar_changed(app);
+    connection
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -30,8 +43,8 @@ pub fn run() {
             let app_handle = app.handle().clone();
             // Non-blocking background Sidecar startup so the main window renders immediately.
             std::thread::spawn(move || {
-                let conn = setup_sidecar.initialize(resource_dir);
-                let _ = app_handle.emit(SIDECAR_READY_EVENT, &conn);
+                setup_sidecar.initialize(resource_dir);
+                notify_sidecar_changed(&app_handle);
             });
             // System tray setup is best-effort on headless Linux environments.
             let _ = tray::setup_tray(app.handle());

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import {
   highlightCodeWithShiki,
   MarkdownRenderer,
@@ -14,14 +15,18 @@ describe("MarkdownRenderer & asset rewriting", () => {
     delete window.__TAURI_INTERNALS__;
   });
 
-  it("rewrites relative image paths to ultrakb-asset:// inside Tauri runtime", () => {
-    window.__TAURI_INTERNALS__ = {};
+  it.each([
+    ["linux", "ultrakb-asset://localhost"],
+    ["macos", "ultrakb-asset://localhost"],
+    ["windows", "http://ultrakb-asset.localhost"],
+  ])("routes Wiki images through Tauri's %s asset origin", (platform, origin) => {
+    mockConvertFileSrc(platform);
     const url = rewriteAssetImageSrc("images/fig1.png", "demo-kb");
-    expect(url).toBe("ultrakb-asset://localhost/api/v1/image?kb=demo-kb&path=images%2Ffig1.png");
+    expect(url).toBe(`${origin}/api/v1/image?kb=demo-kb&path=images%2Ffig1.png`);
 
     const apiUrl = rewriteAssetImageSrc("/api/v1/image?path=charts/c.png", "demo-kb");
     expect(apiUrl).toBe(
-      "ultrakb-asset://localhost/api/v1/image?path=charts%2Fc.png&kb=demo-kb",
+      `${origin}/api/v1/image?path=charts%2Fc.png&kb=demo-kb`,
     );
   });
 
@@ -93,6 +98,45 @@ describe("MarkdownRenderer & asset rewriting", () => {
 
     await user.click(screen.getByRole("button", { name: "核对出处 2" }));
     expect(onCitationClick).toHaveBeenCalledWith(2);
+  });
+
+  it("renders imported HTML as text and keeps formatted Markdown", () => {
+    const { container } = render(
+      <MarkdownRenderer content={'<span data-document-html="true">Imported</span>\n\n**Wiki**'} />,
+    );
+
+    expect(container.querySelector("[data-document-html]")).toBeNull();
+    expect(container).toHaveTextContent('<span data-document-html="true">Imported</span>');
+    expect(container.querySelector("strong")).toHaveTextContent("Wiki");
+  });
+
+  it("limits wiki links, citations and math to Markdown content", () => {
+    const content = [
+      "| Page |",
+      "| ---- |",
+      '| [[concepts/cache\\|Cache & <label>]] |',
+      "",
+      '[1](https://example.com "[[wiki]] [2] $x$") and [3]',
+      "",
+      "`[[code]] [4] $literal$`",
+      "",
+      "~~~text",
+      "[[fenced]] [5] $literal$",
+      "~~~",
+    ].join("\n");
+
+    const { container } = render(<MarkdownRenderer content={content} enableCitations />);
+    const wiki = screen.getByRole("link", { name: "Cache & <label>" });
+    expect(wiki).toHaveAttribute("data-wikilink", "concepts/cache");
+    expect(wiki.closest("td")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "1" })).toHaveAttribute("title", "[[wiki]] [2] $x$");
+    expect(screen.getAllByRole("button", { name: /核对出处/ })).toEqual([
+      screen.getByRole("button", { name: "核对出处 3" }),
+    ]);
+    expect(container.querySelectorAll("[data-wikilink]")).toHaveLength(1);
+    expect(container.querySelector("[data-katex-expr]")).toBeNull();
+    expect(container).toHaveTextContent("[[code]] [4] $literal$");
+    expect(container).toHaveTextContent("[[fenced]] [5] $literal$");
   });
 
   it("highlights curated shiki/core languages with aliases and gracefully falls back for unknown or plain text", async () => {

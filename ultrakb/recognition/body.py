@@ -4,11 +4,16 @@ import pymupdf
 
 from ultrakb.import_text import assess_import_text
 from ultrakb.locks import LockCancelled
+from ultrakb.mutation import RecoveryRequired
 
 from .models import Asset, Evidence, RecognitionGap
 from .ocr import OcrInput, OcrOutput
 from .policy import digest
-from .runtime import RecognitionLimitReached
+from .runtime import (
+    RecognitionDispatchUncertain,
+    RecognitionLimitReached,
+    RecognitionRecoveryRequired,
+)
 
 
 def recognize_body(
@@ -38,38 +43,35 @@ def recognize_body(
 
         cached = reuse(runtime, page, image, getattr(ocr, "profile", None))
         try:
-            known = (
-                ocr.known_submission(image, request_id)
-                if cached is None and hasattr(ocr, "known_submission")
-                else None
-            )
-        except Exception:
-            remaining = _replace_gap(
-                remaining,
-                page.page,
-                "unverified",
-                "Previous cloud submission requires explicit recovery; no new POST was made",
-            )
+            attempt = runtime.admit_ocr(page, image, ocr) if cached is None else None
+        except RecognitionRecoveryRequired as error:
+            remaining = _replace_gap(remaining, page.page, "unverified", str(error))
             continue
-        try:
-            attempt = runtime.admit(page, dispatch=known is None) if cached is None else None
         except RecognitionLimitReached:
             break
+        returned = False
         try:
             if cached is not None:
                 result_digest, value, output = cached
             else:
                 output = ocr(image, attempt)
+                returned = True
                 if not isinstance(output, OcrOutput) or output.profile.backend != settings.route:
                     raise ValueError("OCR returned an invalid result or a different route")
                 result_digest, value = runtime.retain(page, image, output, attempt)
-        except LockCancelled:
+        except (LockCancelled, RecoveryRequired):
             raise
-        except RecognitionLimitReached:
-            runtime.failure(attempt)
+        except RecognitionLimitReached as error:
+            if attempt is not None:
+                runtime.failure(
+                    attempt,
+                    unknown=settings.route == "cloud_full"
+                    and (returned or isinstance(error, RecognitionDispatchUncertain)),
+                )
             break
         except Exception:
-            runtime.failure(attempt, unknown=settings.route == "cloud_full")
+            if attempt is not None:
+                runtime.failure(attempt, unknown=settings.route == "cloud_full")
             remaining = _replace_gap(remaining, page.page, "failed", "OCR attempt failed")
             continue
         if output.archive_status == "partial":
@@ -87,6 +89,9 @@ def recognize_body(
             Asset.model_validate({key: item[key] for key in ("digest", "byte_count", "media_type")})
             for item in value["assets"]
         )
+        if output.candidate_reason:
+            remaining = _replace_gap(remaining, page.page, "unverified", output.candidate_reason)
+            continue
         text = output.text.strip()
         usable = bool(text) and not assess_import_text(text)
         if usable and output.page_verified:

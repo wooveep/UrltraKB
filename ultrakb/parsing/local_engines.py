@@ -1,15 +1,8 @@
-"""Optional local open-source document parsing engines (Docling & RapidOCR).
-
-Both providers use lazy imports via ``importlib.util.find_spec`` so UltraKB stays
-lightweight and fast on cold start with zero forced GPU/PyTorch dependencies, while
-allowing users who install ``docling`` or ``rapidocr-onnxruntime`` to unlock local
-high-precision layout/table parsing and offline CJK OCR directly on CPU.
-"""
+"""Optional RapidOCR parser for offline CPU OCR."""
 
 from __future__ import annotations
 
 import importlib.util
-import logging
 from pathlib import Path
 
 import pymupdf
@@ -29,94 +22,6 @@ from ultrakb.validation_policy import (
     ValidationMode,
     ValidationSeverity,
 )
-
-logger = logging.getLogger(__name__)
-
-
-class DoclingLocalParser:
-    """In-process IBM Docling parser (MIT code / Apache-2.0 models, CPU-friendly)."""
-
-    capabilities = ParserCapabilities(
-        provider_id="docling_local",
-        extensions=(
-            ".pdf",
-            ".docx",
-            ".pptx",
-            ".xlsx",
-            ".html",
-            ".htm",
-            ".md",
-            ".png",
-            ".jpg",
-            ".jpeg",
-            ".tiff",
-        ),
-        supports_layout_pdf=True,
-        supports_ocr=True,
-        requires_network=False,
-        display_name="本地 Docling（高精度多格式与表格）",
-        priority=70,
-    )
-
-    def __init__(self, *, config: ParserConfig | None = None) -> None:
-        self._config = config or ParserConfig(provider_id="docling_local")
-
-    def is_available(self, config: ParserConfig) -> tuple[bool, str | None]:
-        if not config.enabled:
-            return False, "provider disabled in configuration"
-        if importlib.util.find_spec("docling") is None:
-            return False, "未安装本地 docling，可执行 `pip install docling` 启用高精度解析"
-        return True, None
-
-    def parse(self, source_path: Path, *, options: ParseOptions) -> ParsedDocument:
-        path = Path(source_path)
-        if not path.exists() or not path.is_file():
-            raise FileNotFoundError(f"Source file not found: {path}")
-        ok, reason = self.is_available(self._config)
-        if not ok:
-            raise RuntimeError(reason or "docling_local unavailable")
-
-        from docling.document_converter import DocumentConverter
-
-        converter = DocumentConverter()
-        result = converter.convert(str(path))
-        doc = getattr(result, "document", None)
-        if doc is None:
-            raise RuntimeError("Docling returned an empty document result")
-
-        markdown = (doc.export_to_markdown() or "").strip()
-        ext = path.suffix.lower()
-        pages: list[ParsedPage] = []
-        raw_pages = getattr(doc, "pages", None)
-        if isinstance(raw_pages, dict) and raw_pages and hasattr(doc, "export_to_markdown"):
-            for page_no in sorted(raw_pages):
-                try:
-                    page_md = (doc.export_to_markdown(page_no=page_no) or "").strip()
-                except TypeError:
-                    page_md = ""
-                if page_md:
-                    pages.append(
-                        ParsedPage(
-                            page_number=int(page_no),
-                            markdown=page_md,
-                            text=page_md,
-                            ocr_applied=bool(options.enable_ocr),
-                        )
-                    )
-
-        layout_mode = LayoutMode.FIXED_LAYOUT if ext == ".pdf" else LayoutMode.STRUCTURED_MARKDOWN
-        return ParsedDocument(
-            markdown=markdown,
-            pages=tuple(pages),
-            assets=(),
-            layout_mode=layout_mode,
-            provider_id=self.capabilities.provider_id,
-            diagnostics=(),
-            metadata={
-                "source_extension": ext,
-                "page_count": len(pages) or (len(raw_pages) if isinstance(raw_pages, dict) else 1),
-            },
-        )
 
 
 class RapidOcrLocalParser:
@@ -278,4 +183,4 @@ class RapidOcrLocalParser:
         )
 
 
-__all__ = ["DoclingLocalParser", "RapidOcrLocalParser"]
+__all__ = ["RapidOcrLocalParser"]

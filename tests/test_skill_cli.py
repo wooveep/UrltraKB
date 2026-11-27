@@ -327,6 +327,67 @@ def _make_skill_dir(kb_dir, name="demo", description="Triggers for demo question
     return skill_dir
 
 
+def test_skill_eval_shares_the_captured_connection_and_call_budget(kb_dir, monkeypatch):
+    import os
+
+    import httpx
+    import litellm
+
+    from ultrakb.application.model_providers import upsert_model_provider
+    from ultrakb.config import save_config
+
+    _make_skill_dir(kb_dir)
+    save_config(kb_dir / ".ultrakb/config.yaml", {"model_policy": {"max_calls": 1}})
+    upsert_model_provider(
+        "eval-provider",
+        api_protocol="openai-completions",
+        base_url="http://127.0.0.1:8123/v1",
+        api_key="configured-eval-key",
+        models=[{"id": "gpt-4o-mini", "input_types": ["text"]}],
+        set_active=True,
+    )
+    monkeypatch.setenv("OPENAI_API_BASE", "http://127.0.0.1:8124/v1")
+    monkeypatch.setenv("OPENAI_API_KEY", "ambient-eval-key")
+    monkeypatch.setenv("LLM_API_KEY", "ambient-eval-key")
+    monkeypatch.setattr(litellm, "api_key", None)
+    sends = []
+
+    async def reply(_client, request):
+        sends.append((str(request.url), request.headers.get("authorization")))
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "id": "chatcmpl-eval",
+                "created": 1,
+                "object": "chat.completion",
+                "model": "gpt-4o-mini",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {
+                            "role": "assistant",
+                            "content": '{"should_trigger":["demo"],"should_not":["other"]}',
+                        },
+                    }
+                ],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 10, "total_tokens": 20},
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "_send_single_request", reply)
+    result = CliRunner().invoke(
+        cli, ["--kb-dir", str(kb_dir), "skill", "eval", "demo", "--count", "1"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert sends == [("http://127.0.0.1:8123/v1/chat/completions", "Bearer configured-eval-key")]
+    assert os.environ["OPENAI_API_BASE"] == "http://127.0.0.1:8124/v1"
+    assert litellm.api_key is None
+    assert "2 trigger and 1 coverage grader call(s)" in result.output
+
+
 def test_skill_eval_runs_with_provided_eval_set(tmp_path):
     """Render a complete domain scorecard loaded from the provided eval set."""
     from ultrakb.skill.evaluator import assemble_eval_result
@@ -359,7 +420,6 @@ def test_skill_eval_runs_with_provided_eval_set(tmp_path):
     runner = CliRunner()
     with (
         patch("ultrakb.cli._find_kb_dir", return_value=kb),
-        patch("ultrakb.cli._setup_llm_key", return_value=None),
         patch("ultrakb.skill.evaluator.run_eval", side_effect=delivered_scorecard),
     ):
         result = runner.invoke(
@@ -411,7 +471,6 @@ def test_skill_eval_reports_misses(tmp_path):
     runner = CliRunner()
     with (
         patch("ultrakb.cli._find_kb_dir", return_value=kb),
-        patch("ultrakb.cli._setup_llm_key", return_value=None),
         patch("ultrakb.skill.evaluator.run_eval", side_effect=delivered_scorecard),
     ):
         result = runner.invoke(

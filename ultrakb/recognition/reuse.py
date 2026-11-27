@@ -1,5 +1,36 @@
 """Reuse verified fixed evidence without changing historical results or page identity."""
 
+import json
+
+from ultrakb.storage.blobs import read_bytes
+from ultrakb.storage.coordination import storage_stage
+
+
+def _legacy_vlm_verified(db, value):
+    profile = value.get("profile") or {}
+    if profile.get("engine") != "vlm_ocr":
+        return True
+
+    from ultrakb.parsing.external_providers import VLM_OCR_POLICY, decode_vlm_response
+
+    if profile.get("parameters", {}).get("adapter") == VLM_OCR_POLICY:
+        return bool(value.get("body_verified")) and not value.get("candidate_reason")
+    capture = value.get("raw", {}).get("digest")
+    if not capture:
+        return False
+    response = decode_vlm_response(read_bytes(db, capture))
+    return response.problem is None and response.text == value.get("text", "").strip()
+
+
+def unverified_vlm_locations(db, frozen):
+    return {
+        (e.page, e.region)
+        for e in frozen.evidence
+        if e.kind == "ocr_transcription"
+        and e.result_digest
+        and not _legacy_vlm_verified(db, json.loads(read_bytes(db, e.result_digest)))
+    }
+
 
 def reuse_previous(store, request_id, owner, previous_id, revision_id, pages, evidence, gaps):
     try:
@@ -13,11 +44,14 @@ def reuse_previous(store, request_id, owner, previous_id, revision_id, pages, ev
         raise ValueError("Completion must use the same retained original revision")
     if [p.image.digest for p in previous.pages] != [p.image.digest for p in pages]:
         raise ValueError("Completion requires identical original page inputs")
+    with storage_stage(store.root, store.identity, read_only=True) as db:
+        unverified = unverified_vlm_locations(db, previous)
     retained = [
         e
         for e in previous.evidence
         if e.kind == "ocr_transcription"
         and e.region == "page"
+        and (e.page, e.region) not in unverified
         and not any(
             g.page == e.page
             and g.region == e.region
@@ -45,11 +79,6 @@ def reuse_previous(store, request_id, owner, previous_id, revision_id, pages, ev
 def reuse_checkpoints(
     store, request_id, owner, pages, evidence, gaps, *, previous_id=None, include_candidates=False
 ):
-    import json
-
-    from ultrakb.storage.blobs import read_bytes
-    from ultrakb.storage.coordination import storage_stage
-
     from .models import Evidence
     from .policy import digest
 
@@ -71,7 +100,11 @@ def reuse_checkpoints(
             "request_id=? AND region='page'",
             (source_id,),
         ).fetchall()
-        values = [(page, result, json.loads(read_bytes(db, result))) for page, result in rows]
+        values = []
+        for page, result in rows:
+            value = json.loads(read_bytes(db, result))
+            if _legacy_vlm_verified(db, value):
+                values.append((page, result, value))
         assets = db.connection.execute(
             "SELECT digest,media_type FROM ukb_recognition_assets WHERE request_id=?",
             (source_id,),

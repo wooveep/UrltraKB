@@ -309,6 +309,6 @@ UltraKB 基于 [VectifyAI 的 OpenKB](https://github.com/VectifyAI/OpenKB) 开�
 并使用 PageIndex、ChatIndex、ConDB、LiteLLM 等项目。
 原始源码的 Apache-2.0 许可和版权声明见 [LICENSE](LICENSE)。
 
-便携发行包含分别许可的第三方组件，包括 PyMuPDF / MuPDF；当前组合发行采用
-AGPLv3 路线，并配套提供对应源码、构建资料和第三方声明。
-分发要求与资料清单见[发行说明](packaging/desktop/DISTRIBUTION.md)。
+桌面发行包含分别许可的第三方组件，包括 PyMuPDF / MuPDF。组合发行采用 AGPLv3，
+正式发行附件提供对应源码、构建资料和第三方声明。侧栏底部的 **关于 UltraKB · 源码与许可**
+提供本机的构建版本、源码提交、许可证和文件校验值。[发行资料说明](packaging/desktop/DISTRIBUTION.md)

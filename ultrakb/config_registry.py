@@ -38,28 +38,11 @@ DEFAULT_PARSER_PROVIDER: Final[str] = "builtin_light"
 SUPPORTED_PARSER_PROVIDERS: Final[tuple[str, ...]] = (
     "builtin_light",
     "local_libreoffice",
-    "docling_local",
     "rapidocr_local",
-    "mineru_api",
-    "docling_serve",
     "vlm_ocr",
 )
 
-_ENV_PROVIDER_MAP: Final[dict[str, dict[str, str]]] = {
-    "mineru_api": {
-        "endpoint": "ULTRAKB_MINERU_ENDPOINT",
-        "api_key": "ULTRAKB_MINERU_API_KEY",
-    },
-    "docling_serve": {
-        "endpoint": "ULTRAKB_DOCLING_ENDPOINT",
-        "api_key": "ULTRAKB_DOCLING_API_KEY",
-    },
-    "vlm_ocr": {
-        "endpoint": "ULTRAKB_VLM_OCR_ENDPOINT",
-        "api_key": "ULTRAKB_VLM_OCR_API_KEY",
-        "model": "ULTRAKB_VLM_OCR_MODEL",
-    },
-}
+_VLM_ENV_PREFIX = "ULTRAKB_VLM_OCR_"
 
 
 def _cfg():
@@ -108,12 +91,17 @@ def _is_kb_dir(kb_dir: Path) -> bool:
     return (kb_dir / ".ultrakb/config.yaml").is_file() and (kb_dir / ".ultrakb/kb.sqlite").is_file()
 
 
+def root_kb_claims_name(kb_dir: Path) -> bool:
+    """Reserve the name of a root-level KB even when its storage needs repair."""
+    return (kb_dir / ".ultrakb").is_dir()
+
+
 def _root_child_names() -> set[str]:
     """Directory names of ``kb_root_dir()`` children that look like a KB."""
     root = _cfg().kb_root_dir()
     if not root.is_dir():
         return set()
-    return {child.name for child in root.iterdir() if _is_kb_dir(child)}
+    return {child.name for child in root.iterdir() if root_kb_claims_name(child)}
 
 
 def resolve_init_kb_dir(kb_name: str, path: str | None = None) -> Path:
@@ -160,7 +148,7 @@ def resolve_kb_alias(name: str) -> Path:
     cfg = _cfg()
     alias = validate_kb_name(name)
     root_candidate = (cfg.kb_root_dir() / alias).resolve()
-    if _is_kb_dir(root_candidate):
+    if root_kb_claims_name(root_candidate):
         return root_candidate
     gc = cfg.load_global_config()
     aliases = gc.get("kb_aliases", {})
@@ -213,6 +201,15 @@ def registered_kbs() -> list[tuple[str, Path]]:
             seen_paths.add(str(resolved))
             result.append((name, resolved))
     return result
+
+
+def kb_name_for_path(kb_dir: Path) -> str | None:
+    """Return the API name used for this knowledge base, if registered."""
+    root = kb_dir.resolve()
+    cfg = _cfg()
+    if root.parent == cfg.kb_root_dir() and KB_NAME_RE.fullmatch(root.name):
+        return root.name
+    return next((name for name, path in cfg.registered_kbs() if path == root), None)
 
 
 # ---------------------------------------------------------------------------
@@ -361,17 +358,89 @@ def resolve_parser_provider(config: Mapping[str, Any]) -> str:
     return DEFAULT_PARSER_PROVIDER
 
 
-def _build_parser_config(provider_id: str, raw: Mapping[str, Any]) -> ParserConfig:
+def merge_parser_provider_settings(
+    *layers: Mapping[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Overlay supported provider entries, inheriting when a layer has no mapping."""
+    merged: dict[str, dict[str, Any]] = {}
+    for layer in layers:
+        providers = layer.get("parser_providers")
+        if isinstance(providers, Mapping):
+            for provider_id in SUPPORTED_PARSER_PROVIDERS:
+                entry = providers.get(provider_id)
+                if isinstance(entry, Mapping):
+                    settings = merged.setdefault(provider_id, {})
+                    settings.update(
+                        {
+                            key: value
+                            for key, value in entry.items()
+                            if provider_id != "vlm_ocr"
+                            or key not in {"api_key", "credential_endpoint"}
+                        }
+                    )
+    return merged
+
+
+def capture_vlm_credential(kb_dir: Path | None, values: Mapping[str, Any]):
+    from dotenv import dotenv_values
+
+    from ultrakb.parsing.external_providers import vlm_completion_url
+    from ultrakb.recognition_config import PairedCredential, match_paired_credential
+
+    cfg = _cfg()
+    local_env = dotenv_values(kb_dir / ".env") if kb_dir else {}
+    global_env = dotenv_values(cfg.GLOBAL_CONFIG_DIR / ".env")
+    # CLI startup can copy dotenv values to os.environ. Keep those values at
+    # their file layer so a key and endpoint from different files cannot pair.
+    process = {
+        name: value
+        for name, value in os.environ.items()
+        if name.startswith(_VLM_ENV_PREFIX)
+        and value not in (local_env.get(name), global_env.get(name))
+    }
+    env_layers = (("kb_env", local_env), ("environment", process), ("global_env", global_env))
+    endpoint_var = _VLM_ENV_PREFIX + "ENDPOINT"
+    settings = merge_parser_provider_settings(values).get("vlm_ocr", {})
+    configured_endpoint = settings.get("endpoint") or next(
+        (env[endpoint_var] for _, env in env_layers if env.get(endpoint_var)),
+        "",
+    )
+    endpoint = configured_endpoint if isinstance(configured_endpoint, str) else ""
+
+    def yaml_pair(source, config):
+        providers = config.get("parser_providers")
+        entry = providers.get("vlm_ocr") if isinstance(providers, Mapping) else None
+        if not isinstance(entry, Mapping):
+            return source, None, None
+        return source, entry.get("credential_endpoint"), entry.get("api_key")
+
+    layers = (
+        yaml_pair("kb", _read_raw_kb_yaml(kb_dir)),
+        yaml_pair("global", cfg.load_global_config()),
+        *(
+            (
+                source,
+                env.get(_VLM_ENV_PREFIX + "CREDENTIAL_ENDPOINT") or env.get(endpoint_var),
+                env.get(_VLM_ENV_PREFIX + "API_KEY"),
+            )
+            for source, env in env_layers
+        ),
+    )
+    credential = match_paired_credential(endpoint, layers, identify=vlm_completion_url)
+    if credential.key is None and any(key and not binding for _, binding, key in layers):
+        return PairedCredential(endpoint, source="needs_confirmation")
+    return credential
+
+
+def _build_parser_config(
+    provider_id: str, raw: Mapping[str, Any], environment: Mapping[str, str], vlm_credential
+) -> ParserConfig:
     from ultrakb.parsing.contracts import ParserConfig
 
-    env_keys = _ENV_PROVIDER_MAP.get(provider_id, {})
-    endpoint = raw.get("endpoint") or (
-        os.environ.get(env_keys["endpoint"]) if "endpoint" in env_keys else None
-    )
-    api_key = raw.get("api_key") or (
-        os.environ.get(env_keys["api_key"]) if "api_key" in env_keys else None
-    )
-    model = raw.get("model") or (os.environ.get(env_keys["model"]) if "model" in env_keys else None)
+    endpoint, api_key, model = raw.get("endpoint"), raw.get("api_key"), raw.get("model")
+    if provider_id == "vlm_ocr":
+        endpoint, api_key = vlm_credential["endpoint"], vlm_credential["key"]
+        model = model or environment.get(_VLM_ENV_PREFIX + "MODEL")
     executable_path = raw.get("executable_path")
     enabled = raw.get("enabled")
     if not isinstance(enabled, bool):
@@ -385,6 +454,10 @@ def _build_parser_config(provider_id: str, raw: Mapping[str, Any]) -> ParserConf
         timeout = 120.0
     raw_options = raw.get("options")
     options: dict[str, Any] = dict(raw_options) if isinstance(raw_options, Mapping) else {}
+    if provider_id == "vlm_ocr":
+        from ultrakb.parsing.external_providers import VLM_NEEDS_KEY_CONFIRMATION
+
+        options[VLM_NEEDS_KEY_CONFIRMATION] = vlm_credential["source"] == "needs_confirmation"
     return ParserConfig(
         provider_id=provider_id,
         enabled=enabled,
@@ -403,35 +476,42 @@ def _build_parser_config(provider_id: str, raw: Mapping[str, Any]) -> ParserConf
 
 def resolve_parser_configs(kb_dir: Path | None = None) -> tuple[str, dict[str, ParserConfig]]:
     """Resolve effective active ``parser_provider`` and per-provider :class:`ParserConfig`."""
-    cfg = _cfg()
-    global_cfg = cfg.load_global_config()
-    kb_cfg = _read_raw_kb_yaml(kb_dir)
+    from dataclasses import asdict
 
-    active_raw: Any = global_cfg.get("parser_provider")
-    if kb_cfg.get("parser_provider") is not None:
-        active_raw = kb_cfg.get("parser_provider")
-    active = resolve_parser_provider({"parser_provider": active_raw})
+    from ultrakb.config_snapshot import configuration_environment
+    from ultrakb.config_state import active_values
 
-    merged_raw: dict[str, dict[str, Any]] = {pid: {} for pid in SUPPORTED_PARSER_PROVIDERS}
-    for layer in (global_cfg, kb_cfg):
-        providers_map = layer.get("parser_providers")
-        if isinstance(providers_map, Mapping):
-            for pid, entry in providers_map.items():
-                if isinstance(pid, str) and isinstance(entry, Mapping):
-                    merged_raw.setdefault(pid, {}).update(entry)
-        office_path = layer.get("office_runtime_path")
-        if isinstance(office_path, str) and office_path.strip():
-            merged_raw.setdefault("local_libreoffice", {}).setdefault(
-                "executable_path", office_path
-            )
-        office_timeout = layer.get("office_timeout_seconds")
-        if isinstance(office_timeout, (int, float)) and not isinstance(office_timeout, bool):
-            merged_raw.setdefault("local_libreoffice", {}).setdefault(
-                "timeout_seconds", float(office_timeout)
-            )
+    captured = active_values(kb_dir) if kb_dir is not None else None
+    if captured is not None:
+        values = captured["effective"]
+        environment = captured["environment"]
+        vlm = captured.get("vlm_ocr_credential") or {
+            "endpoint": merge_parser_provider_settings(values).get("vlm_ocr", {}).get("endpoint"),
+            "key": None,
+            "source": "unconfigured",
+        }
+    else:
+        cfg = _cfg()
+        values = (
+            cfg.resolve_effective_config(kb_dir)[0]
+            if kb_dir is not None
+            else cfg.load_global_config()
+        )
+        environment = configuration_environment(kb_dir)
+        vlm = asdict(capture_vlm_credential(kb_dir, values))
 
-    resolved = {pid: _build_parser_config(pid, entry) for pid, entry in merged_raw.items()}
-    return active, resolved
+    entries = merge_parser_provider_settings(values)
+    office = entries.setdefault("local_libreoffice", {})
+    office.setdefault("executable_path", values.get("office_runtime_path"))
+    legacy_timeout = values.get("office_timeout_seconds")
+    if isinstance(legacy_timeout, (int, float)) and not isinstance(legacy_timeout, bool):
+        office.setdefault("timeout_seconds", legacy_timeout)
+
+    resolved = {
+        pid: _build_parser_config(pid, entries.get(pid, {}), environment, vlm)
+        for pid in SUPPORTED_PARSER_PROVIDERS
+    }
+    return resolve_parser_provider(values), resolved
 
 
 def update_parser_settings(
@@ -456,17 +536,35 @@ def update_parser_settings(
             existing = target.get("parser_providers")
             merged: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
             for pid, entry in providers.items():
-                if not isinstance(pid, str) or not pid.strip():
-                    raise ValueError("Provider id must be a non-empty string")
+                if pid not in SUPPORTED_PARSER_PROVIDERS:
+                    raise ValueError(f"Unsupported parser provider {pid!r}")
                 prev = merged.get(pid)
                 entry_dict = dict(prev) if isinstance(prev, dict) else {}
                 for k, v in entry.items():
+                    if pid == "vlm_ocr" and k == "credential_endpoint":
+                        continue
                     if v is None:
                         entry_dict.pop(k, None)
                     else:
                         entry_dict[k] = v
                 merged[pid] = entry_dict
             target["parser_providers"] = merged
+            vlm_update = providers.get("vlm_ocr", {})
+            if "api_key" in vlm_update:
+                from ultrakb.parsing.external_providers import vlm_completion_url
+
+                entry_dict = merged["vlm_ocr"]
+                entry_dict.pop("credential_endpoint", None)
+                key = entry_dict.get("api_key")
+                if isinstance(key, str) and key.strip():
+                    inheritance = (cfg.load_global_config(), target) if kb_dir else (target,)
+                    values = {"parser_providers": merge_parser_provider_settings(*inheritance)}
+                    binding = vlm_completion_url(capture_vlm_credential(kb_dir, values).endpoint)
+                    if binding is None:
+                        raise ValueError("保存 VLM OCR 密钥前需要有效的端点")
+                    entry_dict["credential_endpoint"] = binding
+                else:
+                    entry_dict.pop("api_key", None)
 
     if kb_dir is None:
         with cfg._with_global_config_lock():

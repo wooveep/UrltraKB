@@ -15,7 +15,10 @@ from ultrakb.source_context import original_paths
 _WIKI = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
 _PAGE_LIST = r"\d{1,4}(?:\s*[,，、\-–—~]\s*\d{1,4})*"
 _INLINE_PAGES = re.compile(
-    rf"第\s*(?P<cn>{_PAGE_LIST})\s*页|(?<![\w/])[Pp]\.?\s*(?P<en>{_PAGE_LIST})(?!\w)"
+    rf"第\s*(?P<cn>{_PAGE_LIST})\s*页"
+    rf"|(?<![\w/])(?:pages?\s+|pp?\.?\s*)(?P<en>{_PAGE_LIST})"
+    r"(?!\w|\.\d|\s*[,，、\-–—~]\s*\d)",
+    re.IGNORECASE,
 )
 
 

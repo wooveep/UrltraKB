@@ -178,6 +178,9 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
 
   const isLegacyExternalProvider =
     activeProvider !== "builtin_light" && activeProvider !== "local_libreoffice";
+  const vlmConnectionReason = activeProvider === "vlm_ocr"
+    ? parsers.find((provider) => provider.provider_id === activeProvider)?.reason
+    : undefined;
 
   const visionVerified = Boolean(
     visionTestResult?.verified || visionConfig.verified_connection,
@@ -198,7 +201,8 @@ export const ParserSettingsPanel: React.FC<ParserSettingsPanelProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[0.8125rem] text-[var(--text-primary)]">
             <span>
               当前配置仍指定了旧版外部解析器{" "}
-              <code className="font-mono text-xs">{activeProvider}</code>，建议切回内置轻量默认。
+              <code className="font-mono text-xs">{activeProvider}</code>
+              {vlmConnectionReason ? `。 ${vlmConnectionReason}` : "，可切回内置轻量默认。"}
             </span>
             <Button
               variant="secondary"

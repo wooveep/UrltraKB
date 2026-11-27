@@ -66,12 +66,14 @@ class DiagnosticItem:
 
 为兼顾 **Tauri 桌面包轻量化（解绑百兆级私有 LibreOffice）** 与 **复杂学术/扫描文档高保真上限**，在 `ultrakb/parsing/` 建立统一的 **`DocumentParser` Provider 抽象与路由链**。
 
+UltraKB 2.0.0 停止支持本地 Docling、Docling Serve 和 MinerU。旧的全局或知识库配置若选中了 `docling_local`、`docling_serve` 或 `mineru_api`，导入会自动使用内置轻量解析器 `builtin_light`。回退在读取配置时生效。
+
 ### 3.1 统一抽象接口
 
 ```python
 @dataclass(frozen=True)
 class ParserCapabilities:
-    provider_id: str                 # builtin_light | local_libreoffice | mineru_api | docling_serve | vlm_ocr
+    provider_id: str                 # builtin_light | local_libreoffice | rapidocr_local | vlm_ocr
     extensions: tuple[str, ...]      # 支持的扩展名
     supports_layout_pdf: bool        # 是否产出固定版式逐页回读坐标
     supports_ocr: bool               # 是否具备扫描页/图像 OCR 能力
@@ -96,9 +98,9 @@ class DocumentParser(Protocol):
 
 | 文档类型 | 默认内置轻量层（零重型依赖，开箱即用） | 可选增强 Provider（按需配置/本机自动探测） | 异常兜底（永不中断批次） |
 |---|---|---|---|
-| **文本型 PDF** | `builtin_pymupdf`（保留现有 `pymupdf`，可选叠加 `pymupdf4llm` 增强标题/多栏/表格 Markdown 提取） | `mineru_api` / `docling_serve`（学术双栏/复杂公式） | 局部页抽取异常记 `soft_warning`，保留成功页继续编译 |
-| **扫描 / 复杂图文 PDF** | 复用现有 `recognition/` 文本层分析：图文混合走 `ready_with_gaps`；全扫描且未配 OCR 时直接入库 `RETAINED_ONLY` | `vlm_ocr`（Mistral OCR / Qwen-VL / Gemini / 兼容视觉端点）或 `mineru_api` / `docling_serve` | 单页 OCR 失败局部跳过并登记 `recoverable=True`，支持后续配好 OCR 一键补跑 |
-| **Word / PPT（`.docx`/`.pptx`/`.doc`/`.ppt`）** | `builtin_office_light`：`markitdown` + 原生嵌入式图片抽取（`python-docx`/`python-pptx`） | `local_libreoffice`（探测本机已安装 LibreOffice 时可选启用，**基础安装包不再捆绑**）或 `docling_serve` | 增强 Provider 不可用/非 PDF 1.7/失败时自动降级回内置轻量层并记 `auto_repaired` |
+| **文本型 PDF** | `builtin_pymupdf`（保留现有 `pymupdf`，可选叠加 `pymupdf4llm` 增强标题/多栏/表格 Markdown 提取） | — | 局部页抽取异常记 `soft_warning`，保留成功页继续编译 |
+| **扫描 / 复杂图文 PDF** | 复用现有 `recognition/` 文本层分析：图文混合走 `ready_with_gaps`；全扫描且未配 OCR 时直接入库 `RETAINED_ONLY` | `vlm_ocr`（Mistral OCR / Qwen-VL / Gemini / 兼容视觉端点） | 单页 OCR 失败局部跳过并登记 `recoverable=True`，支持后续配好 OCR 一键补跑 |
+| **Word / PPT（`.docx`/`.pptx`/`.doc`/`.ppt`）** | `builtin_office_light`：`markitdown` + 原生嵌入式图片抽取（`python-docx`/`python-pptx`） | `local_libreoffice`（探测本机已安装 LibreOffice 时可选启用，**基础安装包不再捆绑**） | 增强 Provider 不可用/非 PDF 1.7/失败时自动降级回内置轻量层并记 `auto_repaired` |
 | **Excel（`.xlsx`/`.xls`）** | 保留 UltraKB 现有按工作表独立单元处理（`workbooks/` + `openpyxl`/`xlrd`） | — | 单工作表失败隔离，不影响同一工作簿其余工作表 |
 | **Markdown / TXT / HTML / URL** | 保留并放宽现有编码/HTML/trafilatura 链路（支持任意受支持格式 URL 与 BS4 兜底） | — | 编码有损替换或弱提取记 `soft_warning`，继续入库 |
 

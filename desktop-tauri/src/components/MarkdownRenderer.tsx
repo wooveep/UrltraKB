@@ -209,6 +209,72 @@ export function stripFrontmatter(markdown: string): string {
   return match ? markdown.slice(match[0].length) : markdown;
 }
 
+function registerInlineSyntax(md: InstanceType<typeof MarkdownIt>, enableCitations: boolean): void {
+  const wikiLink = /\[\[([^[\]\n]+)\]\]/y;
+  const citation = /\[(\d{1,3})\](?!\()/y;
+  const math = /\$\$([\s\S]+?)\$\$|\$(?!\$)([^\n$]+?)\$(?!\$)/y;
+
+  // Let Markdown parse ordinary links and code first. Render our markup from
+  // inline tokens so source text is never interpolated into rendered attributes.
+  md.inline.ruler.after("link", "ultrakb_inline", (state, silent) => {
+    if (state.linkLevel > 0) return false;
+    const start = state.src[state.pos];
+    if (start !== "[" && start !== "$") return false;
+
+    wikiLink.lastIndex = citation.lastIndex = math.lastIndex = state.pos;
+    const wiki = start === "[" ? wikiLink.exec(state.src) : null;
+    const badge = start === "[" && enableCitations && state.src[state.pos - 1] !== "["
+      ? citation.exec(state.src)
+      : null;
+    const equation = start === "$" && state.src[state.pos - 1] !== "$" ? math.exec(state.src) : null;
+    const match = wiki ?? badge ?? equation;
+    if (!match || state.pos + match[0].length > state.posMax) return false;
+
+    if (!silent) {
+      if (wiki) {
+        const [rawTarget, rawAlias] = wiki[1].split("|");
+        const target = rawTarget.trim();
+        const token = state.push("ultrakb_wikilink", "", 0);
+        token.attrSet("data-wikilink", target);
+        token.content = target && !target.startsWith("original:")
+          ? (rawAlias ?? rawTarget).trim()
+          : wiki[1];
+      } else if (badge) {
+        state.push("ultrakb_citation", "", 0).content = badge[1];
+      } else if (equation) {
+        const token = state.push("ultrakb_math", "span", 0);
+        token.content = (equation[1] ?? equation[2]).trim();
+        token.markup = equation[1] === undefined ? "$" : "$$";
+      }
+    }
+    state.pos += match[0].length;
+    return true;
+  });
+
+  md.renderer.rules.ultrakb_wikilink = (tokens, idx) => {
+    const token = tokens[idx];
+    const target = String(token.attrGet("data-wikilink") ?? "");
+    const label = escapeHtml(token.content);
+    if (!target || target.startsWith("original:")) {
+      return `<span class="inline-block rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-secondary)]">${label}</span>`;
+    }
+    return `<a href="#wikilink" class="ukb-wikilink" data-wikilink="${escapeHtml(target)}">${label}</a>`;
+  };
+
+  md.renderer.rules.ultrakb_citation = (tokens, idx) => {
+    const num = tokens[idx].content;
+    return `<button type="button" class="ukb-citation-badge" data-citation="${num}" aria-label="核对出处 ${num}">${num}</button>`;
+  };
+
+  md.renderer.rules.ultrakb_math = (tokens, idx) => {
+    const { content, markup } = tokens[idx];
+    const display = markup === "$$";
+    const cls = display ? "ukb-math-block" : "ukb-math-inline";
+    const expr = escapeHtml(encodeURIComponent(content));
+    return `<span class="${cls}" data-katex-expr="${expr}" data-katex-display="${display}"><code>${escapeHtml(content)}</code></span>`;
+  };
+}
+
 /**
  * Render markdown with lazy-hydrated KaTeX math markers (`$...$` / `$$...$$`),
  * `[[wikilink]]` pills, enhanced code blocks with language badge + copy button + Shiki
@@ -219,71 +285,12 @@ export function renderMarkdownToHtml(
   markdown: string,
   options: { kb?: string; apiBaseUrl?: string; enableCitations?: boolean } = {},
 ): string {
-  const mathTokens: string[] = [];
-  const stashMath = (expr: string, displayMode: boolean): string => {
-    const idx = mathTokens.length;
-    const trimmed = expr.trim();
-    const encoded = encodeURIComponent(trimmed);
-    const tag = displayMode ? "div" : "span";
-    const cls = displayMode ? "ukb-math-block" : "ukb-math-inline";
-    mathTokens.push(
-      `<${tag} class="${cls}" data-katex-expr="${escapeHtml(encoded)}" data-katex-display="${displayMode ? "true" : "false"}"><code>${escapeHtml(trimmed)}</code></${tag}>`,
-    );
-    return `UKBMATHTOKEN${idx}ENDTOKEN`;
-  };
-
-  // Preserve fenced code blocks so `$` inside code isn't treated as math
-  const codeFenceStash: string[] = [];
-  let preprocessed = stripFrontmatter(markdown).replace(/```[\s\S]*?```/g, (block) => {
-    const idx = codeFenceStash.length;
-    codeFenceStash.push(block);
-    return `UKBCODEFENCE${idx}ENDFENCE`;
-  });
-
-  // Only scan math markers when `$` actually appears outside fenced code
-  if (preprocessed.includes("$")) {
-    // Block math $$...$$
-    preprocessed = preprocessed.replace(/\$\$([\s\S]+?)\$\$/g, (_m, expr: string) =>
-      stashMath(expr, true),
-    );
-    // Inline math $...$
-    preprocessed = preprocessed.replace(
-      /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g,
-      (_m, expr: string) => stashMath(expr, false),
-    );
-  }
-
-  // Convert [[target]] or [[target|label]] outside code blocks
-  preprocessed = preprocessed.replace(/\[\[([^[\]]+)\]\]/g, (_m, inner: string) => {
-    const [rawTarget, rawAlias] = inner.split("|");
-    const target = rawTarget.trim();
-    const label = (rawAlias ?? rawTarget).trim();
-    if (!target || target.startsWith("original:")) {
-      return `<span class="inline-block rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-secondary)]">${escapeHtml(inner)}</span>`;
-    }
-    return `<a href="#wikilink" class="ukb-wikilink" data-wikilink="${escapeHtml(target)}">${escapeHtml(label)}</a>`;
-  });
-
-  // Optional numbered citation pills [1], [2] (skipping markdown links [1](url))
-  if (options.enableCitations) {
-    preprocessed = preprocessed.replace(
-      /(?<!\[)\[(\d{1,3})\](?!\()/g,
-      (_m, num: string) =>
-        `<button type="button" class="ukb-citation-badge" data-citation="${num}" aria-label="核对出处 ${num}">${num}</button>`,
-    );
-  }
-
-  // Restore fenced code blocks
-  preprocessed = preprocessed.replace(
-    /UKBCODEFENCE(\d+)ENDFENCE/g,
-    (_m, idx: string) => codeFenceStash[Number(idx)] ?? "",
-  );
-
   const md = new MarkdownIt({
-    html: true,
+    html: false,
     linkify: true,
     typographer: false,
   });
+  registerInlineSyntax(md, options.enableCitations ?? false);
 
   const defaultImage =
     md.renderer.rules.image ??
@@ -324,12 +331,7 @@ export function renderMarkdownToHtml(
     );
   };
 
-  let html = md.render(preprocessed);
-  html = html.replace(
-    /UKBMATHTOKEN(\d+)ENDTOKEN/g,
-    (_m, idx: string) => mathTokens[Number(idx)] ?? "",
-  );
-  return html;
+  return md.render(stripFrontmatter(markdown));
 }
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
@@ -370,6 +372,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
               displayMode,
               throwOnError: false,
               strict: false,
+              trust: false,
             });
             el.setAttribute("data-katex-rendered", "true");
           } catch {

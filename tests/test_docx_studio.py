@@ -100,6 +100,81 @@ def test_docx_inspect_and_render_placeholder_and_outline_modes() -> None:
     assert "这是正文内容。" in html_builtin
 
 
+def test_docx_inspection_and_rendering_enforce_expanded_size(monkeypatch):
+    from ultrakb.docx_studio import templates
+
+    template = _build_placeholder_docx()
+    inspected = inspect_docx_template(template)
+    with zipfile.ZipFile(io.BytesIO(template)) as archive:
+        expanded = sum(member.file_size for member in archive.infolist())
+    monkeypatch.setattr(templates, "MAX_TEMPLATE_EXPANDED_BYTES", expanded - 1, raising=False)
+
+    with pytest.raises(ValueError, match="解包"):
+        inspect_docx_template(template)
+    with pytest.raises(ValueError, match="解包"):
+        render_docx_from_template(template, {}, inspected=inspected)
+
+
+def test_docx_template_requires_a_word_body_even_with_previous_inspection():
+    template = build_builtin_template_bytes()
+    inspected = inspect_docx_template(template)
+    invalid = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(template)) as source, zipfile.ZipFile(invalid, "w") as target:
+        for name in source.namelist():
+            target.writestr(
+                name,
+                b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>'
+                if name == "word/document.xml"
+                else source.read(name),
+            )
+    with pytest.raises(ValueError, match="正文"):
+        inspect_docx_template(invalid.getvalue())
+    with pytest.raises(ValueError, match="正文"):
+        render_docx_from_template(invalid.getvalue(), {}, inspected=inspected)
+
+
+@pytest.mark.parametrize(
+    ("part", "replacement"),
+    [
+        ("[Content_Types].xml", None),
+        ("_rels/.rels", None),
+        ("_rels/.rels", (b'Target="word/document.xml"', b'Target="word/missing.xml"')),
+        ("[Content_Types].xml", (b"document.main+xml", b"unknown.main+xml")),
+    ],
+)
+def test_docx_upload_validates_the_package_before_replacing_a_template(
+    kb_dir, monkeypatch, part, replacement
+):
+    monkeypatch.setenv("ULTRAKB_KB_ROOT", str(kb_dir.parent))
+    valid = _build_placeholder_docx()
+    invalid = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(valid)) as source, zipfile.ZipFile(invalid, "w") as target:
+        for name in source.namelist():
+            content = source.read(name)
+            if name == part:
+                if replacement is None:
+                    continue
+                content = content.replace(*replacement)
+            target.writestr(name, content)
+
+    with TestClient(create_app()) as client:
+        form = {"kb": kb_dir.name, "template_id": "annual", "name": "Accepted template"}
+        original = client.post(
+            "/api/v1/docx/templates", data=form, files={"file": ("annual.docx", valid)}
+        )
+        assert original.status_code == 200, original.text
+        rejected = client.post(
+            "/api/v1/docx/templates",
+            data={**form, "name": "Invalid replacement"},
+            files={"file": ("broken.docx", invalid.getvalue())},
+        )
+        assert rejected.status_code == 400, rejected.text
+        templates = client.get("/api/v1/docx/templates", params={"kb": kb_dir.name})
+        assert [t for t in templates.json()["templates"] if t["id"] == "annual"] == [
+            original.json()["template"]
+        ]
+
+
 def test_docx_api_upload_template_generate_preview_and_download(
     kb_dir: Path, processing_only, monkeypatch
 ) -> None:
@@ -235,6 +310,35 @@ def _completion(payload):
         model="gpt-4o-mini",
         choices=[{"message": {"role": "assistant", "content": json.dumps(payload)}}],
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("size_known", [True, False])
+async def test_docx_upload_checks_size_before_unbounded_read(tmp_path, monkeypatch, size_known):
+    from fastapi import HTTPException, UploadFile
+
+    from ultrakb.api_docx_router import docx_upload_template_endpoint
+
+    root = _studio_kb(tmp_path, monkeypatch)
+    monkeypatch.setattr("ultrakb.api_docx_router.MAX_TEMPLATE_BYTES", 8)
+    reads = []
+
+    class ObservedUpload(UploadFile):
+        async def read(self, size: int = -1) -> bytes:
+            reads.append(size)
+            return await super().read(size)
+
+    payload = b"oversized template"
+    file = ObservedUpload(
+        io.BytesIO(payload), size=len(payload) if size_known else None, filename="report.docx"
+    )
+    try:
+        with pytest.raises(HTTPException) as exc:
+            await docx_upload_template_endpoint(kb=root.name, name="", template_id="", file=file)
+        assert exc.value.status_code == 413
+        assert reads == ([] if size_known else [9])
+    finally:
+        await file.close()
 
 
 @pytest.mark.parametrize("recreate", (False, True))

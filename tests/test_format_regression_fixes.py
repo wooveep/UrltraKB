@@ -112,6 +112,7 @@ def test_unreadable_pdf_distinguishes_corruption_from_retained_no_text(
 ):
     import pymupdf
 
+    from ultrakb.application.diagnostics import read_source_diagnostics
     from ultrakb.application.documents import import_document
     from ultrakb.application.sources import source_inventory as list_sources
 
@@ -135,9 +136,18 @@ def test_unreadable_pdf_distinguishes_corruption_from_retained_no_text(
         assert not list_sources(kb_dir) and result.source_id is None
         assert "pdf_recognition_anomaly" in result.quality
     else:
-        assert result.status == "blocked" and "资料已保存，未生成知识" in result.message
+        assert "资料已保存，未生成知识" in result.message
         assert len(list_sources(kb_dir)) == 1 and result.source_id
-        assert ("blank_original" if kind == "blank" else "no_reliable_text") in result.quality
+        if kind == "blank":
+            assert result.status == "blocked" and result.units[0].status == "no_usable_content"
+            assert "blank_original" in result.quality and not result.unfinished
+            assert not any(
+                row["code"] == "pdf_scan_only_retained"
+                for row in read_source_diagnostics(kb_dir, result.source_id)["diagnostics"]
+            )
+        else:
+            assert result.status == "added" and result.units[0].status == "retained_only"
+            assert "no_reliable_text" in result.quality
 
 
 def test_valid_hidden_text_and_blank_page_are_preserved(tmp_path):

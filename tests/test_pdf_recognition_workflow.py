@@ -39,36 +39,13 @@ def test_disabled_ocr_keeps_scan_original_and_freezes_required_gaps_without_a_ta
 
 
 def test_v2_predecessor_is_read_only_until_explicit_upgrade_and_keeps_original_ids(tmp_path):
-    import json
-    import sqlite3
+    from test_storage_v40_to_v41 import _downgrade
 
-    from ultrakb.storage.database import (
-        StorageFormatError,
-        _preserve_wal,
-        database_path,
-        open_database,
-    )
+    from ultrakb.storage.database import StorageFormatError, open_database
     from ultrakb.storage.upgrade import upgrade_database
 
     root, identity, catalog, revision = admitted(tmp_path, "native")
-    connection = sqlite3.connect(database_path(root))
-    _preserve_wal(connection)
-    connection.execute("PRAGMA foreign_keys = OFF")
-    recognition_tables = connection.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND "
-        "(name LIKE 'ukb_recognition_%' "
-        "OR name IN ('ukb_processing_recognition','ukb_user_rounds',"
-        "'ukb_ingest_diagnostics','ukb_deferred_pages'))"
-    ).fetchall()
-    for (name,) in recognition_tables:
-        connection.execute(f"DROP TABLE {name}")
-    connection.execute(
-        "UPDATE ukb_meta SET schema_version=39, minimum_writer_version=1, required_capabilities=?",
-        (json.dumps(["cas-v1", "condb-tree-scope-v2", "independent-commits-v1"]),),
-    )
-    connection.execute("UPDATE ukb_schema_versions SET version=39 WHERE component='ultrakb'")
-    connection.commit()
-    connection.close()
+    _downgrade(root, 39)
     assert catalog.read_original(revision.revision_id).startswith(b"%PDF-")
     with pytest.raises(StorageFormatError):
         with open_database(root):

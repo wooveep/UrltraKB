@@ -48,6 +48,7 @@ from ultrakb.config import (
     resolve_kb_alias,
 )
 from ultrakb.config_registry import _is_kb_dir as _is_kb_dir
+from ultrakb.config_registry import root_kb_claims_name
 from ultrakb.knowledge_scope import KnowledgeScope
 
 if TYPE_CHECKING:
@@ -173,7 +174,7 @@ def _init_kb_for_api(
     correct, and avoids blocking the event loop.
     """
     root_candidate = (kb_root_dir() / kb_name).resolve()
-    if root_candidate != kb_dir and _is_kb_dir(root_candidate):
+    if root_candidate != kb_dir and root_kb_claims_name(root_candidate):
         raise ValueError("这个名称已被根目录中的知识库使用，请选择另一个名称。")
     if open_existing and _is_kb_dir(kb_dir):
         from ultrakb.application.knowledge_bases import open_workspace

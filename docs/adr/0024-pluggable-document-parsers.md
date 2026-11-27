@@ -15,11 +15,15 @@ UltraKB Release 2.0.0 在 `ultrakb/parsing/` 建立统一的 `DocumentParser` Pr
   - Word / PowerPoint 使用 `markitdown` 与原生嵌入式图片提取（`python-docx` / `python-pptx`）；
   - Excel 延续按工作表独立单元处理（`workbooks/` + `openpyxl` / `xlrd`）；
   - Markdown / TXT / HTML / URL 保留并放宽编码与网页提取兜底。
-- **可选增强 Provider（按需启用）**：通过统一 `DocumentParser` 协议接入本机 `local_libreoffice`（自动探测用户系统安装）、远程 `mineru_api`、`docling_serve` 与 `vlm_ocr` 等服务，覆盖学术双栏、复杂公式、固定版式分页与扫描件高精度 OCR。
+- **可选增强 Provider（按需启用）**。通过统一 `DocumentParser` 协议接入本机 `local_libreoffice` 生成固定版式分页快照，或通过 `vlm_ocr` 识别扫描页。
 - **自动降级与异常隔离**：当增强 Provider 不可用、超时或输出不符合预期（如非 `%PDF-1.7`）时，自动降级回内置轻量层并记录 `auto_repaired` / `soft_warning` 诊断；全扫描且未配置 OCR 的 PDF 直接保留原件入库为 `RETAINED_ONLY`，标记 `recoverable=True` 供配置 OCR 后一键补跑。
 
 ## 取舍
 
-放弃在默认桌面便携包中内置百兆级私有 LibreOffice，显著降低四平台安装包体积、消除跨平台运行时构建与字体打包维护负担；需要 Office 固定版式分页快照的用户可通过本机安装的 LibreOffice 或 `docling_serve` 等增强 Provider 按需获得完整能力。
+旧版 `vlm_ocr` 配置可填写网关根地址、带 `/v1` 的地址或完整 `/chat/completions` 地址。保存端点和密钥时会固定实际请求地址与凭据的对应关系。部署环境可把 `ULTRAKB_VLM_OCR_ENDPOINT` 和 `ULTRAKB_VLM_OCR_API_KEY` 放在同一配置层，或使用 `ULTRAKB_VLM_OCR_CREDENTIAL_ENDPOINT` 明确声明密钥归属。旧 YAML 仅保存了裸密钥时，需通过解析器设置重新保存当前端点和密钥。
+
+OCR 报告截断时保留候选转写，必要正文继续等待核验。提交状态未知时，资料重试会跳过该页。需要重发时，从资料诊断查看目标页和本轮额度后明确确认。
+
+放弃在默认桌面便携包中内置百兆级私有 LibreOffice，显著降低四平台安装包体积、消除跨平台运行时构建与字体打包维护负担。需要 Office 固定版式分页快照的用户可按需安装 LibreOffice。
 
 契约定义与路由矩阵见 [Release 2.0.0 核心导入层容错化方案](../release2.0.0/01-core-ingest-resilience.md)。

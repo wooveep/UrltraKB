@@ -9,6 +9,67 @@ from ultrakb.runtime.task_actions import preview_retry, retry_task
 from ultrakb.runtime.tasks import TaskManager
 
 
+@pytest.mark.parametrize("restart_state", ["queued", "dispatching", "stopped"])
+def test_queued_page_retry_preserves_exact_selection_after_restart(
+    kb_dir, tmp_path, monkeypatch, restart_state
+):
+    import shutil
+
+    from ultrakb.runtime.requests import RetrySource
+
+    history = tmp_path / "history"
+    resumed_history = tmp_path / "after-restart"
+    resumed_history.mkdir()
+
+    def snapshot_at_spawn(self, identity, **kwargs):
+        name = f"{identity.task_id}.json"
+        shutil.copyfile(history / name, resumed_history / name)
+        raise OSError("Simulated process exit at worker launch")
+
+    if restart_state == "dispatching":
+        monkeypatch.setattr(TaskManager, "spawn_worker_process", snapshot_at_spawn)
+    else:
+        monkeypatch.setattr(TaskManager, "_start", lambda self, task: None)
+    request = RetrySource(
+        "a" * 32,
+        view_id="legacy",
+        source_revision_id="b" * 32,
+        deferred_page_paths=("concepts/selected.md",),
+        deferred_unit_revisions=(("concepts/selected.md", "c" * 32),),
+    )
+    manager = TaskManager(history_dir=history)
+    try:
+        task_id = manager.submit(kb_dir, [request], validation_mode="strict")
+        if restart_state == "dispatching":
+            assert manager.wait(task_id).state == "failed"
+        else:
+            if restart_state == "stopped":
+                manager.stop(task_id)
+            shutil.copyfile(history / f"{task_id}.json", resumed_history / f"{task_id}.json")
+    finally:
+        manager.shutdown(stop=True)
+        assert manager.join(10)
+
+    restored = TaskManager(history_dir=resumed_history)
+    try:
+        preview = preview_retry(restored, task_id)
+        assert restored.retry_inputs(task_id)[1] == (request,)
+        if restart_state == "dispatching":
+            assert not preview.allowed and "未能确认" in preview.reason
+            return
+        assert preview.allowed, preview.reason
+        assert restored.get(task_id).queued_retry_recoverable
+        new_id = retry_task(restored, preview)
+        assert restored.get(new_id).retry_of == task_id
+        assert restored.get_validation_mode(new_id) == "strict"
+        restored.stop(new_id)
+        restored.wait(new_id)
+        assert restored.retry_inputs(new_id)[1] == (request,)
+    finally:
+        restored.shutdown(stop=True)
+        assert restored.join(10)
+
+
 def test_interrupted_history_can_be_reviewed_and_cleared_without_claiming_reaped(kb_dir, tmp_path):
     import json
     import uuid

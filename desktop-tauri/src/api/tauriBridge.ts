@@ -1,3 +1,4 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
 import type { RuntimeEnvironmentInfo, SidecarConnection } from "./types";
 
 declare global {
@@ -159,21 +160,17 @@ export async function subscribeNativeDragDrop(
 }
 
 /**
- * Listen for Rust background Sidecar initialization completion (`sidecar://ready`).
+ * Wake callers to read the latest Sidecar connection from the trusted IPC command.
  */
 export async function listenSidecarReady(
-  handler: (conn: SidecarConnection) => void,
+  handler: () => void,
 ): Promise<() => void> {
   if (!isTauriRuntime()) {
     return () => {};
   }
   try {
     const { listen } = await import("@tauri-apps/api/event");
-    return await listen<SidecarConnection>("sidecar://ready", (event) => {
-      if (event.payload) {
-        handler(event.payload);
-      }
-    });
+    return await listen("sidecar://ready", () => handler());
   } catch {
     return () => {};
   }
@@ -199,7 +196,9 @@ export function buildAssetUrl(
   const suffix = qs ? `${normalizedPath}?${qs}` : normalizedPath;
 
   if (isTauriRuntime()) {
-    return `ultrakb-asset://localhost${suffix}`;
+    // Tauri selects the platform origin. The Sidecar route keeps its path separators.
+    const origin = convertFileSrc("", "ultrakb-asset").replace(/\/$/, "");
+    return `${origin}${suffix}`;
   }
   const base = (fallbackBaseUrl || "http://127.0.0.1:8765").replace(/\/+$/, "");
   return `${base}${suffix}`;

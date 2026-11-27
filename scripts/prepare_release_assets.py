@@ -179,6 +179,23 @@ def collect(artifacts: Path, output: Path, tag: str, commit: str) -> None:
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["verify-materials"]:
+        from scripts.package_desktop import verify_materials_archive
+
+        parser = argparse.ArgumentParser(description="Verify the composed corresponding-source ZIP")
+        parser.add_argument("--directory", type=Path, required=True)
+        parser.add_argument("--tag", required=True)
+        parser.add_argument("--commit", required=True)
+        args = parser.parse_args(sys.argv[2:])
+        if not re.fullmatch(r"v\d+\.\d+\.\d+", args.tag):
+            parser.error("Expected a stable release tag")
+        version = args.tag[1:]
+        verify_materials_archive(
+            args.directory / f"UltraKB-{version}-materials.zip",
+            {"version": version, "commit": args.commit},
+        )
+        write_checksums(args.directory)
+        return
     if sys.argv[1:2] == ["stage"]:
         parser = argparse.ArgumentParser(description=stage_desktop_assets.__doc__)
         parser.add_argument("--receipt", type=Path, required=True)

@@ -5,7 +5,7 @@ from collections import Counter
 
 from ultrakb.knowledge_scope import resolve_scope
 from ultrakb.recognition.claims import require_visible
-from ultrakb.recognition.cloud_state import read_previous_submission
+from ultrakb.recognition.cloud_state import read_previous_submission, unresolved_page_attempts
 from ultrakb.recognition.models import FrozenRecognition, RecognitionSettings
 from ultrakb.storage.blobs import read_bytes
 from ultrakb.storage.coordination import storage_stage
@@ -13,6 +13,33 @@ from ultrakb.storage.recognition_binding import require_processing_visible
 from ultrakb.task_records import TaskBudget
 
 RECORD_LIMIT = 20
+
+
+def current_vlm_recovery(root, identity, source_id):
+    from ultrakb.config import resolve_effective_config
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.recognition_binding import pending_vlm_revalidation
+
+    catalog = CatalogStore(root, identity)
+    unit = catalog.unit_for_source(source_id, key="body")
+    if unit is None:
+        return {}
+    with storage_stage(root, identity, read_only=True) as db:
+        row = db.connection.execute(
+            "SELECT request_id FROM ukb_processing_recognition WHERE processing_id=?",
+            (unit.processing_id,),
+        ).fetchone()
+        if row is None:
+            return {}
+        require_processing_visible(db, unit.processing_id)
+        unresolved = unresolved_page_attempts(db, row[0])
+        revalidation = pending_vlm_revalidation(db, unit.processing_id)
+    result = {}
+    if unresolved and resolve_effective_config(root)[0].get("parser_provider") == "vlm_ocr":
+        result["vlm_unknown_pages"] = sorted({page for _, page in unresolved})
+    if revalidation:
+        result["vlm_revalidation_pages"] = sorted({page for page, _ in revalidation})
+    return result
 
 
 def _budget(identity, maximum, used, deadline):
@@ -135,6 +162,8 @@ def recognition_diagnostics(kb_dir, request_id, *, scope=None):
                 prior = read_previous_submission(db, request_id, input_digest, public_only=True)
                 if prior:
                     submissions[prior[0]] = (prior[3], prior[4] is not None, True)
+            for attempt_id, _ in unresolved_page_attempts(db, request_id):
+                submissions.setdefault(attempt_id, ("unknown", False, True))
         cloud_states = dict(sorted(Counter(row[0] for row in submissions.values()).items()))
         unfinished_known_jobs = sum(
             state in {"job_known", "done"} and job_known and unfinished

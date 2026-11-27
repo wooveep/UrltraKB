@@ -55,12 +55,11 @@ from ultrakb.mutation import (
 from ultrakb.office.convert import _check_pdf_header
 from ultrakb.parsing import (
     BuiltinLightParser,
-    DoclingServeParser,
     LayoutMode,
-    MinerUApiParser,
     ParseOptions,
     ParserConfig,
     ParserRegistry,
+    VlmOcrParser,
 )
 from ultrakb.processing_policy import classify_markdown_tokens
 from ultrakb.recognition.models import RecognitionGap
@@ -159,30 +158,21 @@ def _fake_http_response(*, body: bytes, headers: dict[str, str], final_url: str 
 
 
 @pytest.mark.unit
-def test_parser_registry_chains_secondary_provider_without_truncation(tmp_path: Path):
+def test_parser_registry_falls_back_to_builtin_without_truncation(tmp_path: Path):
     pdf = _make_sample_pdf(tmp_path / "chain.pdf")
-    mineru_cfg = ParserConfig(provider_id="mineru_api", endpoint="http://127.0.0.1:19001")
-    docling_cfg = ParserConfig(provider_id="docling_serve", endpoint="http://127.0.0.1:19002")
+    vlm_config = ParserConfig(provider_id="vlm_ocr", endpoint="http://127.0.0.1:19001")
 
-    failing_mineru = MinerUApiParser(
-        config=mineru_cfg,
+    failing_vlm = VlmOcrParser(
+        config=vlm_config,
         transport=httpx.MockTransport(lambda _req: httpx.Response(503, text="down")),
     )
-    working_docling = DoclingServeParser(
-        config=docling_cfg,
-        transport=httpx.MockTransport(
-            lambda _req: httpx.Response(200, json={"document": {"md_content": "# From Docling"}})
-        ),
-    )
-
-    registry = ParserRegistry(preferred_provider="mineru_api")
+    registry = ParserRegistry(preferred_provider="vlm_ocr")
     registry.register(BuiltinLightParser())
-    registry.register(failing_mineru, mineru_cfg)
-    registry.register(working_docling, docling_cfg)
+    registry.register(failing_vlm, vlm_config)
 
-    doc = registry.parse(pdf, options=ParseOptions(preferred_provider="mineru_api"))
-    assert doc.provider_id == "docling_serve"
-    assert "From Docling" in doc.markdown
+    doc = registry.parse(pdf, options=ParseOptions())
+    assert doc.provider_id == "builtin_light"
+    assert "Sample PDF body text" in doc.markdown
     assert any(
         d.code == "parser_fallback_builtin_light" and d.severity is ValidationSeverity.AUTO_REPAIRED
         for d in doc.diagnostics
@@ -237,8 +227,8 @@ def test_converter_office_lenient_falls_back_to_builtin_light_and_strict_raises(
 def test_converter_external_provider_fallback_and_non_pdf17_check(kb_dir: Path, tmp_path: Path):
     pdf = _make_sample_pdf(tmp_path / "paper.pdf", "Fallback paper content")
     update_parser_settings(
-        "mineru_api",
-        {"mineru_api": {"endpoint": ""}},
+        "vlm_ocr",
+        {"vlm_ocr": {"enabled": False}},
         kb_dir=kb_dir,
     )
     with PrivateMaterialization() as private:

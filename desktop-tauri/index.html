@@ -4,28 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem("ultrakb-theme");
-          var meta = document.querySelector('meta[name="color-scheme"]');
-          if (saved === "dark") {
-            if (meta) meta.content = "dark";
-            document.documentElement.classList.add("dark");
-          } else if (saved === "system") {
-            if (meta) meta.content = "light dark";
-            var prefersDark =
-              window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-            document.documentElement.classList.toggle("dark", prefersDark);
-          } else {
-            if (meta) meta.content = "light";
-            document.documentElement.classList.remove("dark");
-          }
-        } catch (_e) {
-          // Storage blocked; keep default light blue-white scheme
-        }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <title>UltraKB — AI Knowledge Studio</title>
   </head>
   <body class="antialiased">

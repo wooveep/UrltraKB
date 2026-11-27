@@ -3,7 +3,7 @@
 import asyncio
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import unquote
@@ -38,6 +38,49 @@ def retained_input(catalog, revision):
             yield ready
         finally:
             ready.conversion_tasks.close()
+
+
+def _retry_vlm_recognition(scope, catalog, revision, unit, context):
+    original = next(file for file in revision.files if file.kind == "main")
+    if (
+        unit.key != "body"
+        or unit.source_revision_id != revision.revision_id
+        or not original.path.lower().endswith(".pdf")
+        or context.recognition_permission != "allowed"
+    ):
+        return None
+    from ultrakb.storage.recognition_binding import pending_vlm_revalidation, require_binding
+
+    root = scope.kb_dir
+    with storage_stage(root, catalog.identity, read_only=True) as db:
+        gate = require_binding(db, unit.processing_id)
+        needs_revalidation = gate in {"ready", "ready_with_gaps"} and pending_vlm_revalidation(
+            db, unit.processing_id
+        )
+    if (
+        gate != "paused_required_body_gap"
+        and not needs_revalidation
+        and (
+            gate in {"ready", "ready_with_gaps"}
+            or catalog.processing(unit.processing_id).content_state != "unreadable"
+        )
+    ):
+        return None
+
+    from ultrakb.recognition.vlm_bridge import configured_vlm_ocr
+
+    from .recognition_actions import continue_recognition, preview_recognition
+
+    with context.snapshot.activate() if context.snapshot is not None else nullcontext():
+        if configured_vlm_ocr(root) is None:
+            return None
+        preview = preview_recognition(root, revision.source_id, scope=scope)
+    if (
+        preview.source_revision_id != revision.revision_id
+        or preview.unit_revision_id != unit.unit_revision_id
+    ):
+        raise RetryTargetChanged("The recognition target changed; review the remaining work again")
+    return continue_recognition(root, preview, context=context, scope=scope)
 
 
 def retry_stored_source(
@@ -79,6 +122,12 @@ def retry_stored_source(
     if context.storage_identity not in (None, identity):
         raise ValueError("Source retry belongs to another database generation")
     context.storage_identity = identity
+    if len(units) == 1 and not source.contribution_empty:
+        recognized = _retry_vlm_recognition(scope, catalog, revision, units[0], context)
+        if recognized is not None:
+            return confirm_import_usage(
+                replace(recognized, source=source.source_key), context, root, identity
+            )
     if (
         context.storage_execution is None
         and context.resume_storage_execution_id is None

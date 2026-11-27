@@ -6,7 +6,10 @@ import zipfile
 
 import pytest
 
+from scripts.package_desktop import verify_materials_archive
+from scripts.package_installers import stage_distribution
 from scripts.prepare_release_assets import TARGETS, collect, stage_desktop_assets
+from ultrakb.distribution import DistributionError, ReleaseFile, read_distribution
 
 DESKTOP_SUFFIXES = {
     "debian-amd64": ("-desktop.deb", "-desktop.AppImage"),
@@ -124,3 +127,60 @@ def test_stage_missing_debian_bundle_preserves_receipt(tmp_path):
     assert receipt.with_name(receipt.name.replace("-build.json", "-desktop.deb")).read_bytes() == (
         b"UltraKB-1.0.0-debian-amd64-desktop.deb"
     )
+
+
+def test_installers_stage_a_matching_manifest_and_original_notices(tmp_path):
+    source = tmp_path / "source"
+    notice = source / "packaging/desktop/NOTICE.distribution.txt"
+    notice.parent.mkdir(parents=True)
+    notice.write_text("Distribution notice", encoding="utf-8")
+    (source / "LICENSE").write_text("Original license", encoding="utf-8")
+    program = tmp_path / "program"
+    metadata = program / "_internal/pymupdf-1.dist-info"
+    metadata.mkdir(parents=True)
+    (metadata / "COPYING").write_text("PyMuPDF license", encoding="utf-8")
+    identity = {"version": "2.0.0", "commit": "a" * 40}
+    companion = ReleaseFile("UltraKB-2.0.0-source.zip", "source", 10, "b" * 64)
+
+    distribution = read_distribution(
+        stage_distribution(source, program, identity, companion), identity
+    )
+    assert distribution.source_archive == companion
+    with distribution.open_file("UltraKB-LICENSE.txt") as license_file:
+        assert license_file.read() == b"Original license"
+    with (
+        distribution.open_file("Python-runtime-licenses.zip") as archive,
+        zipfile.ZipFile(archive) as licenses,
+    ):
+        assert licenses.read("pymupdf-1.dist-info/COPYING") == b"PyMuPDF license"
+
+
+def test_materials_gate_checks_exact_commit_and_archive_members(tmp_path):
+    identity = {"version": "2.0.0", "commit": "a" * 40}
+    path = tmp_path / "UltraKB-2.0.0-materials.zip"
+    files = []
+    with zipfile.ZipFile(path, "w") as archive:
+        for kind in ("source", "licenses", "notice", "components", "build"):
+            name = f"{kind}.txt"
+            content = kind.encode()
+            files.append(
+                {
+                    "name": name,
+                    "kind": kind,
+                    "size": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                }
+            )
+            archive.writestr(f"UltraKB/distribution/{name}", content)
+        archive.writestr(
+            "UltraKB/distribution/release.json",
+            json.dumps({"schema": 1, **identity, "files": files}),
+        )
+    verify_materials_archive(path, identity)
+    with pytest.raises(DistributionError) as error:
+        verify_materials_archive(path, {**identity, "commit": "b" * 40})
+    assert "do not match this installation" in str(error.value.__cause__)
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("unexpected.txt", "Extra content")
+    with pytest.raises(ValueError, match="Archive members"):
+        verify_materials_archive(path, identity)

@@ -307,7 +307,7 @@ def _import_body(
         from ultrakb.llm_usage import usage_context
 
         root_import = DiscoveryStore(root, identity).import_root(revision.revision_id)
-        with usage_context(root_import_id=root_import or context.storage_execution.model_budget_id):
+        with usage_context(root_import_id=root_import):
             result = process_admitted(
                 scope,
                 ready,
@@ -399,28 +399,14 @@ def process_admitted(
         and needs_reprocessing(catalog, target, reprocessing)
     )
     config = context.snapshot.values()["effective"] if context.snapshot is not None else {}
-    active_parser = config.get("parser_provider")
-    use_external_pdf_parser = ready.source.suffix.lower() == ".pdf" and active_parser in {
-        "docling_local",
-        "docling_serve",
-        "mineru_api",
-        "vlm_ocr",
-    }
-    if (
-        ready.source.suffix.lower() == ".pdf"
-        and not use_external_pdf_parser
-        and (target is None or target.source_revision_id != revision.revision_id or forced)
-    ):
+    needs_processing = target is None or target.source_revision_id != revision.revision_id or forced
+    if ready.source.suffix.lower() == ".pdf" and needs_processing:
         from .recognition import import_recognized_pdf
 
         return import_recognized_pdf(
             scope, ready, context, catalog, revision, target, reprocessing=reprocessing
         )
-    if not use_external_pdf_parser and (
-        text_assessment is not None
-        or (not workbook and (target is None or target.source_revision_id != revision.revision_id))
-        or forced
-    ):
+    if text_assessment is not None or (not workbook and needs_processing):
         assessment = text_assessment or preflight_import_text(
             scope.kb_dir,
             ready,
@@ -464,7 +450,7 @@ def process_admitted(
             source_generation=source_generation,
         )
     root = scope.kb_dir
-    if target is None or target.source_revision_id != revision.revision_id or forced:
+    if needs_processing:
         with task_stage(context, "import.process.v1", source_revision_id=revision.revision_id):
             doc_name = (
                 target.doc_name
@@ -524,7 +510,7 @@ def process_admitted(
                 else:
                     from .storage_processing import convert_native_input
 
-                    decision, body, native, files = convert_native_input(
+                    converted = convert_native_input(
                         scope,
                         ready,
                         baseline,
@@ -535,6 +521,9 @@ def process_admitted(
                         policy=policy.values,
                         revision=revision,
                     )
+                    if converted is None:
+                        raise ValueError("Document conversion has no usable content")
+                    decision, body, native, files = converted
                     files = {
                         name: path for name, path in files.items() if path not in {body, native}
                     }

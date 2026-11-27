@@ -248,7 +248,7 @@ function normalizeRuntimeTaskUnit(
     diagnostics,
     deferred_pages: Array.isArray(rawUnit.deferred_pages)
       ? (rawUnit.deferred_pages as DeferredPageItem[])
-      : [],
+      : undefined,
     message,
     last_heartbeat_at:
       typeof rawUnit.last_heartbeat_at === "string" ? rawUnit.last_heartbeat_at : null,
@@ -279,9 +279,13 @@ export function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskD
       ? raw.units
       : [];
 
-  const units: RuntimeTaskUnit[] = rawList
-    .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-    .map((item, idx) => normalizeRuntimeTaskUnit(item, idx, taskStage));
+  const confirmedUnits = rawList.filter(
+    (item): item is Record<string, unknown> => typeof item === "object" && item !== null,
+  );
+  const units = confirmedUnits.map((item, idx) => normalizeRuntimeTaskUnit(item, idx, taskStage));
+  const sourceIds = confirmedUnits
+    .map((item) => item.source_id ?? extractSourceIdFromChanges(item.changes))
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
 
   const explicitSummary =
     raw.summary && typeof raw.summary === "object"
@@ -411,6 +415,9 @@ export function normalizeRuntimeTask(raw: Record<string, unknown>): RuntimeTaskD
     progress: inferredProgress,
     usage: inferredUsage,
     units,
+    source_ids: [...new Set(sourceIds)],
+    queued_retry_recoverable: raw.queued_retry_recoverable === true,
+    retry_of: typeof raw.retry_of === "string" ? raw.retry_of : null,
     summary: inferredSummary,
   };
 }

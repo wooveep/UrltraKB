@@ -7,7 +7,11 @@ import sys
 
 import pytest
 
+from ultrakb.agent.answer_style import QUERY_SCHEMA_MD
 from ultrakb.agent.query import build_query_agent, run_query
+from ultrakb.agent.query_evidence import restrict_query_agent
+from ultrakb.application.query_views import resolve_query_views
+from ultrakb.application.views import published_scope
 from ultrakb.schema import SCHEMA_MD
 
 
@@ -27,14 +31,22 @@ class TestBuildQueryAgent:
         assert "get_page_content" in names
         assert "get_image" not in names
 
-    def test_instructions_use_bound_native_reading_workflow(self, tmp_path):
-        agent = build_query_agent(str(tmp_path), "gpt-4o-mini")
-        assert "native source actions" in agent.instructions
+    def test_instructions_use_bound_native_reading_workflow(self, kb_dir):
+        scope = published_scope(kb_dir)
+        agent = restrict_query_agent(
+            build_query_agent(str(scope.wiki_dir), "gpt-4o-mini"),
+            resolve_query_views(kb_dir, scope=scope),
+        )
+        assert "reading_action" in agent.instructions
+        assert "continuation_action" in agent.instructions
         assert "pageindex_retrieve" not in agent.instructions
 
-    def test_schema_in_instructions(self, tmp_path):
+    def test_default_schema_is_compact_and_explicit_schema_is_supported(self, tmp_path):
         agent = build_query_agent(str(tmp_path), "gpt-4o-mini")
-        assert SCHEMA_MD in agent.instructions
+        assert QUERY_SCHEMA_MD in agent.instructions
+        assert SCHEMA_MD not in agent.instructions
+        custom = build_query_agent(str(tmp_path), "gpt-4o-mini", schema_md=SCHEMA_MD)
+        assert SCHEMA_MD in custom.instructions
 
     def test_agent_model(self, tmp_path):
         agent = build_query_agent(str(tmp_path), "my-model")

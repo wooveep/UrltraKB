@@ -1,17 +1,15 @@
-"""Tests for P1-2 (QA speed & Wiki recall) and P1-3 (chunking, compile profile, get_image)."""
+"""Tests for QA speed, retained evidence, document chunking, and compile profiles."""
 
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from agents import Agent, ToolOutputImage, ToolOutputText
-from agents.model_settings import ModelSettings
+from agents import Agent
 from agents.tool_context import ToolContext
 from reading_fixtures import publish_original
 from test_answer_evidence_regression import selection
@@ -27,7 +25,7 @@ from ultrakb.agent.compiler import (
     resolve_compile_profile,
 )
 from ultrakb.agent.query import build_query_agent
-from ultrakb.agent.query_evidence import is_vision_capable_model, restrict_query_agent
+from ultrakb.agent.query_evidence import restrict_query_agent
 from ultrakb.config import LlmCredentialBundle, resolve_model_settings, set_parallel_tool_calls
 from ultrakb.converter import _materialize_parsed_document
 from ultrakb.llm_runtime import default_parallel_tool_calls_for_model
@@ -270,7 +268,7 @@ def test_answer_source_rules_compressed_under_1500_chars():
     assert "core conclusion" in lowered
     assert "never fabricate" in lowered
     assert "continuation_action" in lowered
-    assert "get_image" in lowered
+    assert "unread images" in lowered
 
 
 # ---------------------------------------------------------------------------
@@ -324,7 +322,7 @@ def test_materialize_auto_chunks_external_parser_empty_pages_docx(tmp_path: Path
         pages=(),
         assets=(),
         layout_mode=LayoutMode.STRUCTURED_MARKDOWN,
-        provider_id="docling_serve",
+        provider_id="external_parser",
     )
     sources_dir = tmp_path / "wiki/sources"
     images_dir = sources_dir / "images/ext_doc"
@@ -346,92 +344,42 @@ def test_materialize_auto_chunks_external_parser_empty_pages_docx(tmp_path: Path
 
 
 # ---------------------------------------------------------------------------
-# 5. Conditional SHA-256-pinned get_image registration for vision models
+# 5. Text-only evidence for the main answer role
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "model,expected",
-    [
-        ("gpt-4o", True),
-        ("litellm/openai/gpt-4.1-mini", True),
-        ("anthropic/claude-3-7-sonnet", True),
-        ("claude-sonnet-4-5", True),
-        ("gemini/gemini-2.5-pro", True),
-        ("qwen-vl-max", True),
-        ("qwen2.5-vl-72b", True),
-        ("glm-4v-plus", True),
-        ("deepseek/deepseek-chat", False),
-        ("deepseek/deepseek-flash", False),
-        ("deepseek/deepseek-reasoner", False),
-        ("qwen-max", False),
-        (None, False),
-    ],
-)
-def test_vision_model_detection(model, expected):
-    assert is_vision_capable_model(model) is expected
-
-
+@pytest.mark.parametrize("vision_flag", [None, "true"])
 @pytest.mark.asyncio
-async def test_get_image_registered_only_for_vision_models_and_sha256_pinned(kb_dir):
-    img_rel = "sources/images/manual/fig1.png"
-    img_path = kb_dir / "wiki" / img_rel
-    img_path.parent.mkdir(parents=True, exist_ok=True)
-    img_path.write_bytes(_TINY_PNG)
+async def test_main_chat_exposes_only_text_evidence_to_a_multimodal_model(
+    kb_dir, monkeypatch, vision_flag
+):
+    from ultrakb.agent.query import build_chat_agent
+    from ultrakb.application.views import published_scope
+
+    if vision_flag:
+        monkeypatch.setenv("ULTRAKB_VISION_ENABLED", vision_flag)
+    else:
+        monkeypatch.delenv("ULTRAKB_VISION_ENABLED", raising=False)
+    image = "sources/images/manual/fig1.png"
+    path = kb_dir / "wiki" / image
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_TINY_PNG)
     publish_original(
         kb_dir,
-        [
-            {
-                "page": 1,
-                "unit_kind": "page",
-                "content": "See diagram ![fig](images/manual/fig1.png).",
-                "images": [{"path": img_rel}],
-            }
-        ],
+        [{"page": 1, "unit_kind": "page", "content": "See diagram.", "images": [{"path": image}]}],
     )
-    captured = selection(kb_dir)
 
-    # Non-vision model: get_image MUST NOT be registered.
-    text_agent = restrict_query_agent(
-        Agent(name="text-only", instructions="", model="litellm/deepseek/deepseek-chat"),
-        captured,
+    agent = restrict_query_agent(
+        build_chat_agent(kb_dir, "openai/gpt-4o", scope=published_scope(kb_dir)),
+        selection(kb_dir),
     )
-    assert "get_image" not in {t.name for t in text_agent.tools}
 
-    # Vision model: get_image IS registered and returns SHA-256 pinned image payload.
-    vision_agent = restrict_query_agent(
-        Agent(name="vision", instructions="", model="litellm/openai/gpt-4o"),
-        captured,
-    )
-    assert "get_image" in {t.name for t in vision_agent.tools}
-    assert "get_image" in (vision_agent.instructions or "")
-
-    # Mutate working copy on disk after snapshot pinning: get_image MUST still serve exact
-    # pinned snapshot bytes (matching expected SHA-256 digest), never cross-version pixels.
-    img_path.write_bytes(b"corrupted-newer-version")
-    output = await _invoke_tool(vision_agent, "get_image", image_path=img_rel)
-    assert isinstance(output, list)
-    image_part = next(item for item in output if isinstance(item, ToolOutputImage))
-    text_part = next(item for item in output if isinstance(item, ToolOutputText))
-    assert image_part.image_url is not None
-    assert image_part.image_url.startswith("data:image/png;base64,")
-    decoded = base64.b64decode(image_part.image_url.split(",", 1)[1])
-    assert decoded == _TINY_PNG
-    meta = json.loads(text_part.text)
-    assert meta["path"] == img_rel
-    assert meta["content_digest"] == hashlib.sha256(_TINY_PNG).hexdigest()
-
-    # Explicit multimodal flag on an otherwise unrecognized custom model also enables get_image.
-    custom_mm = restrict_query_agent(
-        Agent(
-            name="custom-mm",
-            instructions="",
-            model="litellm/openai/my-internal-model",
-            model_settings=ModelSettings(extra_args={"multimodal": True}),
-        ),
-        captured,
-    )
-    assert "get_image" in {t.name for t in custom_mm.tools}
+    assert "get_page_content" in {tool.name for tool in agent.tools}
+    assert "get_image" not in {tool.name for tool in agent.tools}
+    assert "get_image" not in (agent.instructions or "")
+    evidence = await _invoke_tool(agent, "get_page_content", doc_name="manual", pages="1")
+    assert "See diagram." in evidence and image in evidence
+    assert "data:image/" not in evidence
 
 
 # ---------------------------------------------------------------------------

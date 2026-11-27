@@ -3,7 +3,7 @@
 use crate::sidecar::{SidecarConnection, SidecarManager};
 use serde::Serialize;
 use std::env;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 pub const WEBVIEW2_OFFLINE_DOWNLOAD_URL: &str =
@@ -178,7 +178,8 @@ pub async fn restart_sidecar(
         return Err("Unauthorized window requested Sidecar restart".to_string());
     }
     let mgr = sidecar.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || mgr.restart())
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || crate::restart_sidecar_and_notify(&app, &mgr))
         .await
         .map_err(|e| format!("Failed to join sidecar restart task: {e}"))
 }
@@ -213,7 +214,7 @@ pub async fn pick_import_paths(
                 "UltraKB 文档",
                 &[
                     "pdf", "md", "markdown", "txt", "docx", "doc", "pptx", "ppt", "xlsx", "xls",
-                    "html", "htm", "csv", "json",
+                    "html", "htm", "csv", "xml", "caj", "kdh",
                 ],
             )
             .pick_files(move |files| {

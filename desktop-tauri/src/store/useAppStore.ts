@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { apiClient } from "../api/client";
+import { currentPendingDeferredPages } from "../api/deferredPages";
 import type { StreamConnectionState } from "../api/events";
 import { normalizePipelineStage, normalizeUnitStatus } from "../api/taskNormalizer";
 import type {
@@ -381,10 +382,7 @@ export const useAppStore = create<AppState>((set, get) => {
                   last_heartbeat_at: incoming.last_heartbeat_at ?? prev.last_heartbeat_at,
                   diagnostics:
                     incoming.diagnostics.length > 0 ? incoming.diagnostics : prev.diagnostics,
-                  deferred_pages:
-                    incoming.deferred_pages.length > 0
-                      ? incoming.deferred_pages
-                      : prev.deferred_pages,
+                  deferred_pages: incoming.deferred_pages ?? prev.deferred_pages,
                 };
               }),
             };
@@ -397,12 +395,14 @@ export const useAppStore = create<AppState>((set, get) => {
       }),
 
     upsertSourceDiagnostics: (diag) =>
-      set((state) => ({
-        diagnosticsBySource: {
-          ...state.diagnosticsBySource,
-          [diag.source_id]: diag,
-        },
-      })),
+      set((state) => {
+        const previous = state.diagnosticsBySource[diag.source_id];
+        if (diag.storage_available === false && previous?.kb === diag.kb &&
+            previous.storage_available !== false) return state;
+        return {
+          diagnosticsBySource: { ...state.diagnosticsBySource, [diag.source_id]: diag },
+        };
+      }),
 
     applyRuntimeEvent: (event) =>
       set((state) => {
@@ -555,14 +555,22 @@ export const useAppStore = create<AppState>((set, get) => {
       let running = 0;
       let autoRepaired = 0;
       let softWarnings = 0;
-      let deferredPages = 0;
+      const deferredTargets = new Set<string>();
       let failed = 0;
 
       for (const task of Object.values(state.tasksById)) {
         if (task.status === "running" || task.status === "queued") running += 1;
         for (const unit of task.units) {
           if (unit.status === "FAILED") failed += 1;
-          deferredPages += unit.deferred_pages.length;
+          const diagnostics = state.diagnosticsBySource[unit.source_id];
+          for (const page of currentPendingDeferredPages(
+            diagnostics?.kb === task.kb ? diagnostics : undefined,
+            unit.deferred_pages,
+          )) {
+            deferredTargets.add(JSON.stringify([
+              task.kb, unit.source_id, page.unit_revision_id ?? page.unit_id, page.page_path,
+            ]));
+          }
           for (const d of unit.diagnostics) {
             if (d.severity === "auto_repaired") autoRepaired += 1;
             else if (d.severity === "soft_warning") softWarnings += 1;
@@ -571,7 +579,7 @@ export const useAppStore = create<AppState>((set, get) => {
         }
       }
 
-      return { running, autoRepaired, softWarnings, deferredPages, failed };
+      return { running, autoRepaired, softWarnings, deferredPages: deferredTargets.size, failed };
     },
 
     pushToast: (toast) => {

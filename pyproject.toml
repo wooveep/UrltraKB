@@ -14,7 +14,7 @@ authors = [
     {name = "Ray", email = "ray@vectify.ai"},
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
@@ -37,6 +37,7 @@ dependencies = [
     "regex==2026.5.9",
     "charset-normalizer==3.4.7",
     "defusedxml==0.7.1",
+    "lxml==6.1.1",
     "beautifulsoup4==4.14.3",
     "markdownify==1.2.2",
     "markitdown[docx,pptx,xlsx,xls]==0.1.5",

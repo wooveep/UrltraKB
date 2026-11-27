@@ -81,6 +81,25 @@ def require_gate(db, processing_id):
         return
     if gate not in {"ready", "ready_with_gaps"}:
         raise CatalogConflict("Necessary PDF body is incomplete; recognition must continue first")
+    if pending_vlm_revalidation(db, processing_id):
+        raise CatalogConflict(
+            "Retained VLM OCR has unverified coverage; continue recognition before compiling"
+        )
+
+
+def pending_vlm_revalidation(db, processing_id):
+    from ultrakb.recognition.reuse import unverified_vlm_locations
+
+    from .blobs import read_bytes
+
+    row = db.connection.execute(
+        "SELECT manifest_digest FROM ukb_processing_recognition WHERE processing_id=?",
+        (processing_id,),
+    ).fetchone()
+    if row is None:
+        return set()
+    frozen = FrozenRecognition.model_validate_json(read_bytes(db, row[0]))
+    return unverified_vlm_locations(db, frozen)
 
 
 def _predecessor(db):

@@ -5,6 +5,7 @@ import time
 from uuid import uuid4
 
 from ultrakb.locks import LockCancelled
+from ultrakb.mutation import RecoveryRequired
 from ultrakb.storage.blobs import Blob, put_blob, retain_blob
 from ultrakb.storage.coordination import storage_stage
 from ultrakb.storage.execution_store import ExecutionStore, require_active_execution
@@ -15,6 +16,14 @@ from .policy import digest
 
 class RecognitionLimitReached(RuntimeError):
     """An OCR sublimit prevents another dispatch without changing body evidence."""
+
+
+class RecognitionDispatchUncertain(RecognitionLimitReached):
+    """The local deadline elapsed after submission may have started."""
+
+
+class RecognitionRecoveryRequired(RuntimeError):
+    """A page cannot be dispatched within the current user round."""
 
 
 class RecognitionRuntime:
@@ -107,7 +116,22 @@ class RecognitionRuntime:
                 db.connection, self.store.identity, self.execution.execution_id
             )
 
-    def admit(self, page, *, dispatch=True, region="page"):
+    def admit_ocr(self, page, image, ocr, *, region="page"):
+        profile = getattr(ocr, "profile", None)
+        if getattr(profile, "engine", None) == "vlm_ocr":
+            return self.admit(page, region=region, vlm=profile)
+        lookup = getattr(ocr, "known_submission", None)
+        try:
+            known = lookup(image, self.request_id) if lookup else None
+        except (LockCancelled, RecognitionLimitReached, RecoveryRequired):
+            raise
+        except Exception as exc:
+            raise RecognitionRecoveryRequired(
+                "Previous cloud submission requires explicit recovery; no new POST was made"
+            ) from exc
+        return self.admit(page, dispatch=known is None, region=region)
+
+    def admit(self, page, *, dispatch=True, region="page", vlm=None):
         self.check()
         attempt_id = uuid4().hex
         with (
@@ -116,6 +140,10 @@ class RecognitionRuntime:
         ):
             self.store.require_request(connection, self.request_id, self.owner)
             require_active_execution(connection, self.store.identity, self.execution.execution_id)
+            if vlm is not None:
+                from .cloud_state import insert_submission, require_vlm_dispatch
+
+                require_vlm_dispatch(db, self.request_id, page.page, page.image.digest)
             reserved = (
                 connection.execute(
                     "UPDATE ukb_recognition_quotas SET used=used+1 WHERE model_budget_id=? "
@@ -139,6 +167,10 @@ class RecognitionRuntime:
                     "dispatch_started" if dispatch else "job_known",
                 ),
             )
+            if vlm is not None:
+                insert_submission(
+                    connection, attempt_id, vlm.endpoint, vlm.model, page.image.digest
+                )
         return OcrAttempt(attempt_id, self.request_id, page.page, self, region)
 
     def retain(self, page, image, output, attempt):
@@ -167,6 +199,8 @@ class RecognitionRuntime:
             "input_scope": image.scope,
             "assets": artifacts,
         }
+        if output.candidate_reason:
+            value["candidate_reason"] = output.candidate_reason
         payload = json.dumps(value, ensure_ascii=False, sort_keys=True).encode()
         with storage_stage(self.store.root, self.store.identity) as db:
             content = put_blob(db, payload)
@@ -197,12 +231,20 @@ class RecognitionRuntime:
                         f"artifact:{ordinal}",
                         Blob(artifact["digest"], artifact["byte_count"]),
                     )
-                self._checkpoint(connection, page.page, attempt.region, content.digest)
+                state = "candidate" if output.candidate_reason else "verified"
+                if state == "verified":
+                    self._checkpoint(connection, page.page, attempt.region, content.digest)
                 connection.execute(
-                    "UPDATE ukb_recognition_attempts SET state='verified', result_digest=? "
+                    "UPDATE ukb_recognition_attempts SET state=?, result_digest=? "
                     "WHERE attempt_id=? AND state IN ('dispatch_started','job_known','candidate')",
-                    (content.digest, attempt.attempt_id),
+                    (state, content.digest, attempt.attempt_id),
                 )
+                if output.profile.engine == "vlm_ocr":
+                    connection.execute(
+                        "UPDATE ukb_recognition_cloud_submissions SET state='done', last_capture=? "
+                        "WHERE submission_id=? AND state='dispatch_started' AND job_id IS NULL",
+                        (raw.digest, attempt.attempt_id),
+                    )
         return content.digest, value
 
     def _checkpoint(self, connection, page, region, result_digest):
@@ -221,5 +263,10 @@ class RecognitionRuntime:
             connection.execute(
                 "UPDATE ukb_recognition_attempts SET state=? WHERE attempt_id=? "
                 "AND state='dispatch_started'",
+                ("unknown" if unknown else "failed", attempt.attempt_id),
+            )
+            connection.execute(
+                "UPDATE ukb_recognition_cloud_submissions SET state=? "
+                "WHERE submission_id=? AND state='dispatch_started' AND job_id IS NULL",
                 ("unknown" if unknown else "failed", attempt.attempt_id),
             )

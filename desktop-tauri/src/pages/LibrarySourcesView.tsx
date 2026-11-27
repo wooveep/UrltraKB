@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { apiClient } from "../api/client";
+import { currentPendingDeferredPages } from "../api/deferredPages";
 import { pickImportPaths } from "../api/tauriBridge";
 import type { BatchRemovalPreviewResponse, DocumentItem, ValidationMode } from "../api/types";
 import { DiagnosticInspector } from "../components/DiagnosticInspector";
@@ -185,13 +186,16 @@ export const LibrarySourcesView: React.FC = () => {
     }
   };
 
-  const handleRetryPage = async (sourceId: string, pagePath: string, unitRevisionId?: string) => {
+  const handleRetryPage = async (
+    sourceId: string, pagePath: string, unitRevisionId?: string, deferredOnly?: boolean,
+  ) => {
     if (!activeKb) return;
     setRetryingKey(`page:${sourceId}:${pagePath}${unitRevisionId ? `:${unitRevisionId}` : ""}`);
     try {
       const res = await apiClient.retrySourcePages(sourceId, {
         kb: activeKb,
         page_paths: [pagePath],
+        ...(deferredOnly ? { deferred_only: true } : {}),
         ...(unitRevisionId ? { unit_revision_id: unitRevisionId } : {}),
       });
       upsertTask(res.task);
@@ -498,8 +502,10 @@ export const LibrarySourcesView: React.FC = () => {
             {filteredDocs.map((doc) => {
               const sid = docIdOf(doc);
               const checked = Boolean(selectedIds[sid]);
-              const diag = diagnosticsBySource[sid];
-              const deferredCount = diag?.deferred_pages.length ?? 0;
+              const saved = diagnosticsBySource[sid];
+              const diag = saved?.kb === activeKb ? saved : undefined;
+              const pending = currentPendingDeferredPages(diag);
+              const deferredCount = pending.length;
               const diagCount = diag?.diagnostics.length ?? 0;
               const isExpanded = expandedDiagId === sid;
 
@@ -578,12 +584,16 @@ export const LibrarySourcesView: React.FC = () => {
                   {isExpanded && (
                     <div className="mt-4 border-t border-[var(--border-divider)] pt-4">
                       <DiagnosticInspector
+                        kb={activeKb}
                         sourceId={sid}
                         sourceName={doc.name}
                         diagnostics={diag?.diagnostics ?? []}
-                        deferredPages={diag?.deferred_pages ?? []}
+                        deferredPages={pending}
+                        vlmUnknownPages={diag?.vlm_unknown_pages}
+                        vlmRevalidationPages={diag?.vlm_revalidation_pages}
                         retryingKey={retryingKey}
-                        onRetryPage={(s, p, revision) => void handleRetryPage(s, p, revision)}
+                        onRetryPage={(s, p, revision, deferred) =>
+                          void handleRetryPage(s, p, revision, deferred)}
                         onRetrySource={(s) => void handleRetrySource(s)}
                         onNavigateSettings={() => setActiveNav("settings")}
                       />

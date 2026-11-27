@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from threading import Event
 from typing import TYPE_CHECKING, Any, Literal
@@ -333,16 +333,29 @@ async def parser_probe_endpoint(
 
     def _probe() -> dict[str, Any]:
         from ultrakb.parsing.contracts import ParserConfig
+        from ultrakb.parsing.external_providers import (
+            VLM_NEEDS_KEY_CONFIRMATION,
+            vlm_completion_url,
+        )
         from ultrakb.parsing.registry import create_default_parser_registry
 
         active, configs = resolve_parser_configs(kb_dir)
         registry = create_default_parser_registry(configs=configs, preferred_provider=active)
         base_cfg = configs.get(request.provider_id) or ParserConfig(provider_id=request.provider_id)
-        override = ParserConfig(
-            provider_id=request.provider_id,
+        endpoint = request.endpoint if request.endpoint is not None else base_cfg.endpoint
+        inherit_key = request.provider_id != "vlm_ocr" or (
+            vlm_completion_url(endpoint) == vlm_completion_url(base_cfg.endpoint)
+        )
+        options = base_cfg.options
+        if request.provider_id == "vlm_ocr" and (not inherit_key or request.api_key is not None):
+            options = {**options, VLM_NEEDS_KEY_CONFIRMATION: False}
+        override = replace(
+            base_cfg,
             enabled=request.enabled,
-            endpoint=request.endpoint if request.endpoint is not None else base_cfg.endpoint,
-            api_key=request.api_key if request.api_key is not None else base_cfg.api_key,
+            endpoint=endpoint,
+            api_key=request.api_key
+            if request.api_key is not None
+            else (base_cfg.api_key if inherit_key else None),
             model=request.model if request.model is not None else base_cfg.model,
             executable_path=(
                 request.executable_path
@@ -350,7 +363,7 @@ async def parser_probe_endpoint(
                 else base_cfg.executable_path
             ),
             timeout_seconds=request.timeout_seconds,
-            options=base_cfg.options,
+            options=options,
         )
         result = registry.probe(request.provider_id, config=override, active_network_probe=True)
         return result.to_dict()

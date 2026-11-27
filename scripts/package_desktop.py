@@ -76,6 +76,19 @@ def _material_members(materials, identity):
     return release, members
 
 
+def write_split_manifest(
+    directory: Path, identity: dict, companion: ReleaseFile, files: list[ReleaseFile]
+) -> None:
+    manifest = {
+        "schema": 2,
+        **identity,
+        "source_archive": asdict(companion),
+        "files": [asdict(file) for file in files],
+    }
+    (directory / "release.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    read_distribution(directory, identity)
+
+
 def package_materials(source: Path, materials: Path, output: Path) -> ReleaseFile:
     identity = verify_source(source)
     release, expected = _material_members(materials, identity)
@@ -91,6 +104,21 @@ def package_materials(source: Path, materials: Path, output: Path) -> ReleaseFil
         _zip_members(archive_path, expected)
         archive_path.rename(target)
     return record(target, "source")
+
+
+def verify_materials_archive(path: Path, identity: dict) -> None:
+    expected_name = f"UltraKB-{identity['version']}-materials.zip"
+    if path.name != expected_name or path.is_symlink():
+        raise ValueError("Expected the matching corresponding-source materials archive")
+    with tempfile.TemporaryDirectory(prefix="ultrakb-materials-check-") as directory:
+        root = Path(directory)
+        manifest = "UltraKB/distribution/release.json"
+        with zipfile.ZipFile(path) as archive:
+            if archive.getinfo(manifest).file_size > 1024 * 1024:
+                raise ValueError("Distribution manifest is too large")
+            (root / "release.json").write_bytes(archive.read(manifest))
+        _, expected = _material_members(root, identity)
+        _zip_members(path, expected)
 
 
 def _program_copy(program, inventory, destination, identity):
@@ -232,16 +260,7 @@ def package_runtime(source, program, inventory, materials, source_archive, outpu
         with notice.open("x", encoding="utf-8") as stream:
             stream.write("\n".join(notices))
         bundled.append(record(notice, "notice"))
-        manifest = {
-            "schema": 2,
-            **identity,
-            "source_archive": asdict(companion),
-            "files": [asdict(f) for f in bundled],
-        }
-        (distribution / "release.json").write_text(
-            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-        )
-        read_distribution(distribution, identity)
+        write_split_manifest(distribution, identity, companion, bundled)
         (stage / "README.txt").write_text(
             f"UltraKB {identity['version']}\n\n"
             "UltraKBDaemon 为 Tauri v2 桌面端提供本地 Sidecar 服务。\n"

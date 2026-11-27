@@ -189,9 +189,14 @@ async def test_cancelling_local_generation_recovery_keeps_its_committed_result(
 
 @pytest.mark.parametrize("prefix_completed", [False, True])
 def test_native_task_retry_keeps_original_unit_and_head_after_local_acceptance_failure(
-    tmp_path, prefix_completed
+    tmp_path, prefix_completed, monkeypatch
 ):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from ultrakb.api_runtime_router import build_runtime_router
     from ultrakb.application.generators import preview_generation
+    from ultrakb.runtime.event_bus import RuntimeEventBus
     from ultrakb.runtime.requests import DeleteConversation, GenerateArtifact
     from ultrakb.runtime.task_actions import preview_retry, retry_task
     from ultrakb.runtime.tasks import TaskManager
@@ -229,7 +234,24 @@ def test_native_task_retry_keeps_original_unit_and_head_after_local_acceptance_f
             publish_pages(root, {"concepts/later.md": b"Independent later knowledge."})
             newer = published_scope(root).publication_id
             (root / ".env").unlink()
-            again_id = retry_task(manager, preview_retry(manager, first_id))
+            monkeypatch.delenv("ULTRAKB_API_TOKEN", raising=False)
+            app = FastAPI()
+            app.include_router(build_runtime_router(lambda: manager, RuntimeEventBus()))
+            submit = manager.submit
+            execution_id = first.results[-1].generation["execution_id"]
+
+            def submit_reviewed(root, requests, **kwargs):
+                assert requests[0].resume_execution_id == execution_id
+                return submit(root, requests, **kwargs)
+
+            with monkeypatch.context() as capture:
+                capture.setattr(manager, "submit", submit_reviewed)
+                response = TestClient(app).post(
+                    f"/api/v1/runtime/tasks/{first_id}/retry",
+                    json={"indices": [int(prefix_completed)]},
+                )
+            assert response.status_code == 200, response.text
+            again_id = response.json()["task_id"]
             again = manager.wait(again_id, timeout=30)
             assert again.state == "failed", again
             assert again.results[0].generation["execution_id"]

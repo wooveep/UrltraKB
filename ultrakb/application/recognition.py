@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from ultrakb.compilation_report import report_diagnostic
 from ultrakb.config import resolve_effective_config, resolve_validation_mode
 from ultrakb.ingest_result import ImportUnitOutcome, IngestResult
+from ultrakb.llm_usage import usage_context
 from ultrakb.locks import atomic_write_bytes, atomic_write_json, atomic_write_text
 from ultrakb.parsing.contracts import LayoutMode
 from ultrakb.processing_policy import classify_pdf
@@ -175,6 +176,7 @@ def import_recognized_pdf(
     expected_unit_generation=None,
     compile_after=True,
     reprocessing=None,
+    approved_vlm_attempts=(),
 ):
     from ultrakb.converter import _sanitize_stem
     from ultrakb.recognition import prepare_pdf
@@ -183,12 +185,11 @@ def import_recognized_pdf(
     from .storage_ingestion import compile_stored_unit
 
     root, identity = scope.kb_dir, catalog.identity
-    settings = settings_from_values(context.snapshot.values()["effective"])
+    values = context.snapshot.values()["effective"]
+    settings = settings_from_values(values)
     from ultrakb.recognition_config import VisionConfig
 
-    vision_config = VisionConfig.model_validate(
-        context.snapshot.values()["effective"].get("vision") or {}
-    )
+    vision_config = VisionConfig.model_validate(values.get("vision") or {})
     if settings.vision:
         settings = settings.model_copy(
             update={
@@ -200,12 +201,28 @@ def import_recognized_pdf(
                 ),
             }
         )
-    adapter = context.recognition_ocr
+    permission = context.recognition_permission
+    adapter = context.recognition_ocr if permission == "allowed" else None
+    switching_to_local = (
+        action == "switch_route" and settings.ocr == "auto" and settings.route == "local_light"
+    )
+    if values.get("parser_provider") == "vlm_ocr" and not switching_to_local:
+        from ultrakb.recognition.vlm_bridge import configured_vlm_ocr
+
+        vlm = configured_vlm_ocr(root)
+        adapter = vlm if permission == "allowed" else None
+        settings = settings.model_copy(
+            update={
+                "ocr": "auto" if vlm is not None else "off",
+                "route": "cloud_full",
+                "profile": digest(vlm.profile.model_dump(mode="json")) if vlm else "vlm_ocr",
+            }
+        )
     if (
         adapter is None
         and settings.ocr == "auto"
         and settings.route == "cloud_full"
-        and (context.recognition_permission == "allowed")
+        and permission == "allowed"
     ):
         connection = context.snapshot.values().get("recognition_connections", {}).get("ocr")
         if connection and connection["key"]:
@@ -228,7 +245,8 @@ def import_recognized_pdf(
     if (
         adapter is None
         and settings.ocr == "auto"
-        and (settings.route == "local_light" and context.recognition_permission == "allowed")
+        and settings.route == "local_light"
+        and permission == "allowed"
     ):
         from ultrakb.recognition.local import LocalOCR, LocalOcrUnavailable
 
@@ -243,8 +261,8 @@ def import_recognized_pdf(
             adapter = RapidOcrRecognitionAdapter() if is_rapidocr_installed() else None
     if (
         adapter is None
-        and context.recognition_permission == "allowed"
-        and context.snapshot.values()["effective"].get("parser_provider") == "rapidocr_local"
+        and permission == "allowed"
+        and values.get("parser_provider") == "rapidocr_local"
     ):
         from ultrakb.recognition.rapidocr_bridge import (
             RapidOcrRecognitionAdapter,
@@ -255,7 +273,9 @@ def import_recognized_pdf(
             adapter = RapidOcrRecognitionAdapter()
     if action == "reparse_local":
         adapter = None
-    if action == "collect_assets" and settings.route != "cloud_full":
+    if action == "collect_assets" and (
+        settings.route != "cloud_full" or values.get("parser_provider") == "vlm_ocr"
+    ):
         raise ValueError(
             "Asset collection requires the original paired cloud endpoint; no local OCR is started"
         )
@@ -287,7 +307,13 @@ def import_recognized_pdf(
         except ModelBudgetExceeded:
             pass
     try:
-        with store.scope(operation, resume=True) as owner:
+        with (
+            store.scope(operation, resume=True) as owner,
+            usage_context(
+                source_id=revision.source_id,
+                source_revision_id=revision.revision_id,
+            ),
+        ):
             vision = None
             if (
                 settings.vision
@@ -311,13 +337,14 @@ def import_recognized_pdf(
                 ocr=adapter,
                 execution=context.storage_execution,
                 cancelled=context.cancelled,
-                permission=context.recognition_permission,
+                permission=permission,
                 vision=vision,
                 previous_request_id=previous_request_id,
                 action=action,
                 intent_digest=intent_digest,
                 expected_source_generation=expected_source_generation,
                 expected_unit_generation=expected_unit_generation,
+                approved_vlm_attempts=approved_vlm_attempts,
             )
             context.check_stop()
             target = retain_recognition(
@@ -380,6 +407,7 @@ def import_recognized_pdf(
                     )
                 except Exception:
                     pass
+            observed_blank = all(p.no_body_basis == "pixel_blank" for p in frozen_result.pages)
             outcome = ImportUnitOutcome(
                 target.unit_id,
                 status,
@@ -393,15 +421,15 @@ def import_recognized_pdf(
                 else ("recognition",)
                 if status == "paused_required_body_gap"
                 else (("connection_setup",) if status == "awaiting_model_configuration" else ()),
-                message=("资料已保存，未生成知识：原件及固定识别结果可读。" + status),
+                message=(
+                    "资料已保存，未生成知识：PDF 所有页面均为空白。"
+                    if observed_blank
+                    else "资料已保存，未生成知识：原件及固定识别结果可读。" + status
+                ),
                 recovery_point=result.request_id,
             )
             quality_tags: tuple[str, ...] = (
-                (
-                    "blank_original"
-                    if all(p.no_body_basis == "pixel_blank" for p in frozen_result.pages)
-                    else "no_reliable_text",
-                )
+                ("blank_original" if observed_blank else "no_reliable_text",)
                 if result.gate in {"paused_required_body_gap", "no_usable_content"}
                 else ()
             )

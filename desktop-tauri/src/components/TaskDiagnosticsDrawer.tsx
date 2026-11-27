@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { apiClient } from "../api/client";
+import { currentPendingDeferredPages, hasPersistedDiagnostics } from "../api/deferredPages";
 import type { PipelineStage } from "../api/types";
 import { useAppStore } from "../store/useAppStore";
 import { DiagnosticInspector } from "./DiagnosticInspector";
@@ -74,7 +75,7 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
 
-  const [selectedRetrySources, setSelectedRetrySources] = useState<Record<string, boolean>>({});
+  const [selectedRetrySources, setSelectedRetrySources] = useState<Record<string, string>>({});
   const [retryingKey, setRetryingKey] = useState<string | null>(null);
   const [expandedSourceId, setExpandedSourceId] = useState<string | null>(null);
 
@@ -174,7 +175,34 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
   }, [tasksById]);
   const currentTask = activeTaskId ? tasksById[activeTaskId] : allTasks[0];
   const effectiveUsage = liveUsage.calls > 0 ? liveUsage : (currentTask?.usage ?? liveUsage);
-  const selectedCount = Object.values(selectedRetrySources).filter(Boolean).length;
+  const unitViews = useMemo(() => (currentTask?.units ?? []).map((unit) => {
+    const saved = diagnosticsBySource[unit.source_id];
+    const persisted = saved?.kb === currentTask?.kb ? saved : undefined;
+    const mergedDiags = persisted?.diagnostics.length ? persisted.diagnostics : unit.diagnostics;
+    const mergedDeferred = currentPendingDeferredPages(persisted, unit.deferred_pages);
+    const resolvedPartial = unit.status.toUpperCase() === "PARTIAL_PUBLISHED" &&
+      hasPersistedDiagnostics(persisted) && mergedDeferred.length === 0 &&
+      !mergedDiags.some((diag) => diag.severity === "hard_error");
+    const canRetry = !resolvedPartial && isUnitRetryable(unit.status, mergedDeferred.length);
+    const retryTarget = JSON.stringify([
+      currentTask?.task_id, unit.status,
+      mergedDeferred.map((page) => [page.unit_revision_id, page.page_path]).sort(),
+    ]);
+    return { unit, mergedDiags, mergedDeferred, canRetry, retryTarget, persisted };
+  }), [currentTask, diagnosticsBySource]);
+  const selectedUnits = unitViews.filter(({ unit, canRetry, retryTarget }) =>
+    canRetry && selectedRetrySources[unit.source_id] === retryTarget
+  );
+  const selectedCount = selectedUnits.length;
+
+  useEffect(() => {
+    setSelectedRetrySources((previous) => {
+      const entries = unitViews.filter(({ unit, canRetry, retryTarget }) =>
+        canRetry && previous[unit.source_id] === retryTarget
+      ).map(({ unit, retryTarget }) => [unit.source_id, retryTarget]);
+      return entries.length === Object.keys(previous).length ? previous : Object.fromEntries(entries);
+    });
+  }, [unitViews]);
 
   const handleStopTask = async (taskId: string) => {
     try {
@@ -190,24 +218,45 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
     }
   };
 
+  const handleResumeQueuedRetry = async (taskId: string) => {
+    setRetryingKey(taskId);
+    try {
+      const resumed = await apiClient.retryRuntimeTask(taskId);
+      upsertTask(resumed.task);
+      setActiveTaskId(resumed.task_id);
+    } catch (err) {
+      pushToast({
+        title: "继续待补页失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setRetryingKey(null);
+    }
+  };
+
   const handleRetrySelectedSources = async () => {
     if (!currentTask || !activeKb) return;
-    const ids = Object.entries(selectedRetrySources)
-      .filter(([, checked]) => checked)
-      .map(([id]) => id);
-    if (ids.length === 0) return;
+    if (selectedUnits.length === 0) return;
 
     setRetryingKey("batch");
     try {
       let lastId = currentTask.task_id;
-      for (const sid of ids) {
-        const res = await apiClient.retrySourcePages(sid, { kb: activeKb });
+      for (const { unit, mergedDeferred } of selectedUnits) {
+        const paths = [...new Set(mergedDeferred.map((page) => page.page_path))];
+        const revision = mergedDeferred[0]?.unit_revision_id;
+        const oneRevision = revision && mergedDeferred.every((page) => page.unit_revision_id === revision);
+        const res = await apiClient.retrySourcePages(unit.source_id, {
+          kb: currentTask.kb || activeKb,
+          ...(paths.length ? { page_paths: paths, deferred_only: true } : { full_source: true }),
+          ...(oneRevision ? { unit_revision_id: revision } : {}),
+        });
         upsertTask(res.task);
         lastId = res.task_id;
       }
       setActiveTaskId(lastId);
       setSelectedRetrySources({});
-      pushToast({ title: `已提交 ${ids.length} 篇文档断点补跑`, tone: "success" });
+      pushToast({ title: `已提交 ${selectedUnits.length} 篇文档断点补跑`, tone: "success" });
     } catch (err) {
       pushToast({
         title: "批量重试失败",
@@ -219,13 +268,16 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
     }
   };
 
-  const handleRetryPage = async (sourceId: string, pagePath: string, unitRevisionId?: string) => {
+  const handleRetryPage = async (
+    sourceId: string, pagePath: string, unitRevisionId?: string, deferredOnly?: boolean,
+  ) => {
     if (!activeKb) return;
     setRetryingKey(`page:${sourceId}:${pagePath}${unitRevisionId ? `:${unitRevisionId}` : ""}`);
     try {
       const res = await apiClient.retrySourcePages(sourceId, {
         kb: activeKb,
         page_paths: [pagePath],
+        ...(deferredOnly ? { deferred_only: true } : {}),
         ...(unitRevisionId ? { unit_revision_id: unitRevisionId } : {}),
       });
       upsertTask(res.task);
@@ -363,6 +415,17 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {currentTask?.queued_retry_recoverable &&
+              !allTasks.some((task) => task.retry_of === currentTask.task_id) && (
+                <Button
+                  variant="primary"
+                  size="xs"
+                  loading={retryingKey === currentTask.task_id}
+                  onClick={() => void handleResumeQueuedRetry(currentTask.task_id)}
+                >
+                  继续已选待补页
+                </Button>
+              )}
             {selectedCount > 0 && (
               <Button
                 variant="primary"
@@ -398,23 +461,14 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
             description="把 PDF / Office / Markdown 拖入窗口任意位置，或点击侧栏「导入资料」即可实时追踪 6 阶段编译进度与容错修复。"
           />
         ) : (
-          currentTask.units.map((unit) => {
-            const persisted = diagnosticsBySource[unit.source_id];
-            const mergedDiags =
-              persisted && persisted.diagnostics.length > 0
-                ? persisted.diagnostics
-                : unit.diagnostics;
-            const mergedDeferred =
-              persisted && persisted.deferred_pages.length > 0
-                ? persisted.deferred_pages
-                : unit.deferred_pages;
+          unitViews.map(({ unit, mergedDiags, mergedDeferred, canRetry, retryTarget, persisted }) => {
             const stageIdx = unit.stage ? STAGE_ORDER.indexOf(unit.stage) : -1;
-            const canRetry = isUnitRetryable(unit.status, mergedDeferred.length);
             const succeeded = isUnitSucceeded(unit.status);
             const failed = isUnitFailed(unit.status);
             const expanded =
               expandedSourceId === unit.source_id ||
               failed ||
+              Boolean(persisted?.vlm_unknown_pages?.length || persisted?.vlm_revalidation_pages?.length) ||
               mergedDiags.length > 0 ||
               mergedDeferred.length > 0;
 
@@ -429,11 +483,11 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                       <input
                         type="checkbox"
                         aria-label={`勾选补跑 ${unit.name}`}
-                        checked={Boolean(selectedRetrySources[unit.source_id])}
+                        checked={selectedRetrySources[unit.source_id] === retryTarget}
                         onChange={(e) =>
                           setSelectedRetrySources((prev) => ({
                             ...prev,
-                            [unit.source_id]: e.target.checked,
+                            [unit.source_id]: e.target.checked ? retryTarget : "",
                           }))
                         }
                         className="h-4 w-4 cursor-pointer rounded"
@@ -565,13 +619,17 @@ export const TaskDiagnosticsDrawer: React.FC<TaskDiagnosticsDrawerProps> = ({
                 {expanded && (
                   <div className="mt-3.5">
                     <DiagnosticInspector
+                      kb={currentTask.kb || activeKb}
                       sourceId={unit.source_id}
                       sourceName={unit.name}
                       diagnostics={mergedDiags}
                       deferredPages={mergedDeferred}
+                      vlmUnknownPages={persisted?.vlm_unknown_pages}
+                      vlmRevalidationPages={persisted?.vlm_revalidation_pages}
                       retryingKey={retryingKey}
                       collapsible
-                      onRetryPage={(sid, path, revision) => void handleRetryPage(sid, path, revision)}
+                      onRetryPage={(sid, path, revision, deferred) =>
+                        void handleRetryPage(sid, path, revision, deferred)}
                       onRetrySource={(sid) => void handleRetrySource(sid)}
                       onNavigateSettings={() => {
                         onOpenChange(false);

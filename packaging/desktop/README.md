@@ -48,25 +48,25 @@ All stages export `COMMIT=HEAD` by default; commit changes before building.
 `BUILD_DIR` and `DIST_DIR` override `build/packages` and `dist`. Windows users
 can run `python scripts/make_packages.py desktop` and `bundle` without Make.
 
-CI extracts and smoke-tests the standalone CLI and Sidecar package for each
-platform. The Debian jobs also install and uninstall it in a clean container and
-run the Sidecar from the extracted Tauri installer.
+CI smoke-tests the standalone CLI and Sidecar and starts the desktop from the
+native installers and portable bundles. The Debian jobs use `apt` to install the
+desktop `.deb` in a clean Debian container. The desktop checks verify a visible
+window, a matching Sidecar and the public distribution manifest and downloads.
 
 Branch builds are development artifacts retained in Actions for 14 days. An
 exact stable tag such as `v2.0.0` sets the Sidecar and release version to `2.0.0`.
 After all four builds pass, the release job verifies each receipt's version,
-commit and SHA256 hashes. It uploads the nine desktop assets, four CLI/Sidecar
-packages, four matching source archives, four build receipts and
-`SHA256SUMS.txt`, then publishes the draft release.
-Failed or incomplete builds cannot pass this publication check. The comprehensive
-third-party material audit below remains a separate process.
+commit and SHA-256 hashes. A draft release for that tag must contain the reviewed
+`UltraKB-VERSION-materials.zip` for the same commit. The workflow verifies its
+manifest and file hashes, uploads the desktop packages, CLI/Sidecar packages,
+source exports and build receipts, and then publishes the release.
 
 ## Source and license materials
 
-Build and package the actual UltraKB desktop, CLI, REST and acceptance entry
-points. Runtime archives contain the program, original licenses and a reference
-to a separate matching source/build archive. Complete source materials are not
-bundled into the runtime archive.
+Runtime packages include the original UltraKB license, available Python package
+license texts, a notice and a manifest with the version, commit and application
+source archive checksum. The separate reviewed materials archive covers the
+complete source and license mappings for the distributed components.
 
 PageIndex, ChatIndex, ConDB and LiteLLM are built from tracked `vendor/` sources.
 The root `uv.lock` resolves them as editable local dependencies. Both the build

@@ -9,6 +9,7 @@ import {
   Wrench,
   XCircle,
 } from "lucide-react";
+import { pendingDeferredPages } from "../api/deferredPages";
 import type {
   DeferredPageItem,
   DiagnosticItem,
@@ -16,6 +17,7 @@ import type {
   SuggestedAction,
 } from "../api/types";
 import { Badge, Button, type BadgeTone } from "./ui";
+import { OcrRecoveryNotice } from "./OcrRecoveryNotice";
 
 export type DiagnosticCategory =
   | "all"
@@ -25,14 +27,19 @@ export type DiagnosticCategory =
   | "hard_error";
 
 export interface DiagnosticInspectorProps {
+  kb?: string;
   sourceId?: string;
   sourceName?: string;
   diagnostics: DiagnosticItem[];
   deferredPages?: DeferredPageItem[];
+  vlmUnknownPages?: number[];
+  vlmRevalidationPages?: number[];
   retryingKey?: string | null;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
-  onRetryPage?: (sourceId: string, pagePath: string, unitRevisionId?: string) => void;
+  onRetryPage?: (
+    sourceId: string, pagePath: string, unitRevisionId?: string, deferredOnly?: boolean,
+  ) => void;
   onRetrySource?: (sourceId: string) => void;
   onNavigateSettings?: () => void;
 }
@@ -55,10 +62,13 @@ const ACTION_LABELS: Record<SuggestedAction, string> = {
 };
 
 export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
+  kb,
   sourceId = "",
   sourceName,
   diagnostics,
   deferredPages = [],
+  vlmUnknownPages = [],
+  vlmRevalidationPages = [],
   retryingKey = null,
   collapsible = false,
   defaultCollapsed = false,
@@ -68,6 +78,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
 }) => {
   const [category, setCategory] = useState<DiagnosticCategory>("all");
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const pendingPages = useMemo(() => pendingDeferredPages(deferredPages, true), [deferredPages]);
 
   const counts = useMemo(() => {
     let autoRepaired = 0;
@@ -79,13 +90,13 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
       else if (d.severity === "hard_error") hardError += 1;
     }
     return {
-      all: diagnostics.length + deferredPages.length,
+      all: diagnostics.length + pendingPages.length,
       auto_repaired: autoRepaired,
       soft_warning: softWarning,
-      deferred_pages: deferredPages.length,
+      deferred_pages: pendingPages.length,
       hard_error: hardError,
     };
-  }, [diagnostics, deferredPages]);
+  }, [diagnostics, pendingPages]);
 
   const filteredDiagnostics = useMemo(() => {
     if (category === "deferred_pages") return [];
@@ -148,7 +159,8 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {sourceId && onRetrySource && (counts.hard_error > 0 || counts.deferred_pages > 0) && (
+          {sourceId && onRetrySource &&
+            (counts.hard_error > 0 || counts.deferred_pages > 0 || vlmRevalidationPages.length > 0) && (
             <Button
               variant="subtle"
               size="xs"
@@ -164,6 +176,12 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
 
       {!collapsed && (
         <div className="mt-3 space-y-3">
+          {kb && sourceId && vlmUnknownPages.length > 0 && (
+            <OcrRecoveryNotice key={`${kb}:${sourceId}`} kb={kb} sourceId={sourceId} pages={vlmUnknownPages} />
+          )}
+          {vlmRevalidationPages.length > 0 && (
+            <p className="text-sm">第 {vlmRevalidationPages.join("、")} 页的旧 OCR 结果需要重新核验。</p>
+          )}
           {/* Category Filter Pills */}
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="诊断分类筛选">
             {tabs.map((tab) => {
@@ -197,7 +215,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
           </div>
 
           {/* Empty State */}
-          {filteredDiagnostics.length === 0 && (!showDeferred || deferredPages.length === 0) ? (
+          {filteredDiagnostics.length === 0 && (!showDeferred || pendingPages.length === 0) ? (
             <div className="flex items-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)]/60 px-3.5 py-4 text-[0.8125rem] text-[var(--text-muted)]">
               <CheckCircle2
                 className="h-4 w-4 shrink-0 text-[var(--status-repaired)]"
@@ -209,7 +227,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
             <div className="space-y-2.5">
               {/* Deferred pages cards */}
               {showDeferred &&
-                deferredPages.map((page) => {
+                pendingPages.map((page) => {
                   const revision = page.unit_revision_id ?? undefined;
                   const pageKey = revision ? `${page.page_path}:${revision}` : page.page_path;
                   const busy = retryingKey === `page:${sourceId}:${pageKey}`;
@@ -247,10 +265,7 @@ export const DiagnosticInspector: React.FC<DiagnosticInspectorProps> = ({
                           size="xs"
                           loading={busy}
                           icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-                          onClick={() => {
-                            if (revision) onRetryPage(sourceId, page.page_path, revision);
-                            else onRetryPage(sourceId, page.page_path);
-                          }}
+                          onClick={() => onRetryPage(sourceId, page.page_path, revision, true)}
                         >
                           重试单页
                         </Button>

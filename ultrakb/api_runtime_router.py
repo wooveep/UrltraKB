@@ -22,6 +22,7 @@ from ultrakb.application.diagnostics import (
     read_source_diagnostics as _read_source_diagnostics,
 )
 from ultrakb.inputs import SUPPORTED_EXTENSIONS
+from ultrakb.lifecycle import KnowledgeBaseRemoved
 from ultrakb.runtime.event_bus import RuntimeEventBus
 from ultrakb.runtime.events import RuntimeEventType
 from ultrakb.runtime.pending_control import PendingDispatcher
@@ -32,7 +33,7 @@ from ultrakb.runtime.requests import (
     RetrySource,
     UnitRequest,
 )
-from ultrakb.runtime.task_actions import preview_retry, retry_task
+from ultrakb.runtime.task_actions import InvalidRetrySelection, preview_retry, retry_task
 from ultrakb.runtime.task_status import serialize_task_view
 from ultrakb.runtime.tasks import TaskManager
 
@@ -59,6 +60,7 @@ class RetrySourcePagesRequest(BaseModel):
     view_id: str | None = None
     retry_failed_response: bool = False
     full_source: bool = False
+    deferred_only: bool = False
 
 
 class ShutdownRequest(BaseModel):
@@ -223,26 +225,15 @@ def build_runtime_router(
                 raise HTTPException(
                     status.HTTP_409_CONFLICT, preview.reason or "Task cannot be retried"
                 )
-            if request and request.indices is not None:
-                selected = tuple(sorted(set(request.indices)))
-                invalid = set(selected) - set(preview.indices)
-                if not selected or invalid:
-                    raise HTTPException(
-                        status.HTTP_400_BAD_REQUEST, f"Invalid retry indices: {sorted(invalid)}"
-                    )
-                _view, requests, _ids = await asyncio.to_thread(manager.retry_inputs, task_id)
-                new_task_id = await asyncio.to_thread(
-                    manager.submit,
-                    Path(preview.kb_dir),
-                    [requests[i] for i in selected],
-                    retry_of=task_id,
-                )
-            else:
-                new_task_id = await asyncio.to_thread(retry_task, manager, preview)
+            new_task_id = await asyncio.to_thread(
+                retry_task, manager, preview, indices=request.indices if request else None
+            )
             view = await asyncio.to_thread(manager.get, new_task_id)
         except KeyError as exc:
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"Task not found: {task_id}") from exc
-        except ValueError as exc:
+        except InvalidRetrySelection as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+        except (KnowledgeBaseRemoved, ValueError) as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
         return {
             "task_id": new_task_id,
@@ -265,6 +256,7 @@ def build_runtime_router(
                 page_paths=request.page_paths,
                 full_source=request.full_source,
                 unit_revision_id=request.unit_revision_id,
+                deferred_only=request.deferred_only,
             )
             if plan.mode == "refresh_pages":
                 unit: UnitRequest = RefreshKnowledge(

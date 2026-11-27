@@ -22,6 +22,7 @@ import type {
   ConnectionTemplate,
   DeckListResponse,
   DeckResponse,
+  DistributionSummary,
   DocumentSourceResponse,
   DocxDocumentItem,
   DocxDocumentPreview,
@@ -136,6 +137,8 @@ export interface ClientOptions {
 
 export class UltraKbClient {
   private connection: SidecarConnection | null = null;
+  private connectionRequest: Promise<SidecarConnection> | null = null;
+  private connectionRevision = 0;
   private readyWaiters: Array<(conn: SidecarConnection) => void> = [];
   private readonly connectionProvider: () => Promise<SidecarConnection>;
   private readonly fetchImpl: typeof fetch;
@@ -153,7 +156,16 @@ export class UltraKbClient {
       this.connection.port === 0 ||
       this.connection.version === "initializing"
     ) {
-      this.connection = await this.connectionProvider();
+      if (this.connectionRequest) return this.connectionRequest;
+      const revision = this.connectionRevision;
+      const pending = this.connectionProvider().then((conn) => {
+        if (revision === this.connectionRevision) this.setConnection(conn);
+        return this.connection ?? conn;
+      }).finally(() => {
+        if (this.connectionRequest === pending) this.connectionRequest = null;
+      });
+      this.connectionRequest = pending;
+      return pending;
     }
     return this.connection;
   }
@@ -164,6 +176,7 @@ export class UltraKbClient {
 
   setConnection(conn: SidecarConnection): void {
     this.connection = conn;
+    this.connectionRevision += 1;
     if (conn.online || conn.version !== "initializing") {
       const waiters = this.readyWaiters.splice(0, this.readyWaiters.length);
       for (const resolve of waiters) {
@@ -214,6 +227,20 @@ export class UltraKbClient {
     const conn = await restartSidecarHost();
     this.setConnection(conn);
     return conn;
+  }
+
+  getDistribution(signal?: AbortSignal): Promise<DistributionSummary> {
+    return this.request("GET", "/api/v1/distribution", { signal });
+  }
+
+  async getDistributionFile(name: string, signal?: AbortSignal): Promise<Response> {
+    const { baseUrl } = await this.waitForReadyConnection(signal);
+    const url = `${baseUrl.replace(/\/+$/, "")}/api/v1/distribution/files/${encodeURIComponent(name)}`;
+    const response = await this.fetchImpl(url, { signal });
+    if (!response.ok) {
+      throw new ApiError(response.status, "发行文件无法读取或未通过校验。");
+    }
+    return response;
   }
 
   requestJson<T>(
@@ -467,6 +494,7 @@ export class UltraKbClient {
       view_id?: string | null;
       retry_failed_response?: boolean;
       full_source?: boolean;
+      deferred_only?: boolean;
     },
   ): Promise<RetrySourcePagesResponse> {
     const raw = await this.request<Record<string, unknown>>(
@@ -496,6 +524,20 @@ export class UltraKbClient {
       `/api/v1/runtime/sources/${encodeURIComponent(sourceId)}/diagnostics`,
       { query: { kb } },
     );
+  }
+
+  previewVlmResubmission(
+    kb: string, sourceId: string,
+  ): Promise<import("./types").VlmResubmissionPreview> {
+    return this.request("POST", "/api/v1/recognition/preview", {
+      body: { kb, source_id: sourceId, action: "resubmit_unknown" },
+    });
+  }
+
+  async confirmVlmResubmission(
+    kb: string, preview: import("./types").VlmResubmissionPreview,
+  ): Promise<void> {
+    await this.request("POST", "/api/v1/recognition/continue", { body: { kb, preview } });
   }
 
   /* ==================== Watch ==================== */

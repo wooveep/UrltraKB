@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, apiClient } from "../api/client";
 import { useAppStore } from "../store/useAppStore";
@@ -119,6 +119,26 @@ describe("StudioPage (Deck, Word DOCX Templates & Universal Skill Gallery)", () 
         replace: true,
       });
     });
+  });
+
+  it("sends a desktop Deck only to the initial sandboxed loopback frame", async () => {
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    try {
+      renderStudio();
+      const iframe = await screen.findByTitle<HTMLIFrameElement>("Deck 幻灯片沙箱预览：topic-briefing");
+      expect(iframe).toHaveAttribute("src", "http://127.0.0.1:8765/api/v1/deck-preview-frame");
+      expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+      expect(iframe).not.toHaveAttribute("srcdoc");
+      const send = vi.spyOn(iframe.contentWindow!, "postMessage");
+      fireEvent.load(iframe);
+      fireEvent.load(iframe);
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: "ultrakb-deck",
+        html: expect.stringContaining("Overview"),
+      }, "*");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("provides 5 domain-agnostic Skill presets, previews SKILL.md, and displays clear inline error feedback on RateLimitError", async () => {

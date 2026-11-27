@@ -80,7 +80,7 @@
 |---|---|
 | `ultrakb/daemon.py` | Sidecar 启动握手、动态端口、Token 中间件、父进程看护 |
 | `ultrakb/api_runtime_router.py` | `POST /api/v1/runtime/tasks/import-local`（零拷贝路径/目录/URL）、`POST /api/v1/runtime/tasks/{id}/stop`、`POST /api/v1/runtime/tasks/{id}/retry`、`POST /api/v1/runtime/sources/{source_id}/retry-pages`（单页补跑）、`GET /api/v1/runtime/sources/{source_id}/diagnostics`、`GET /api/v1/runtime/events`（统一 SSE）、`POST /api/v1/runtime/shutdown` |
-| `ultrakb/api_connections_router.py` | 模型连接测试与预设模板、解析器 Provider（MinerU / Docling / VLM-OCR / 本机 LibreOffice）探活与配置、校验严格度（`lenient`/`strict`）读写 |
+| `ultrakb/api_connections_router.py` | 模型连接测试与预设模板、解析器 Provider（VLM-OCR / RapidOCR / 本机 LibreOffice）探活与配置、校验严格度（`lenient`/`strict`）读写 |
 | `ultrakb/api_admin_router.py` | 批量移除预览、损坏 KB 无打开诊断与缺失 `-wal/-shm` 一键恢复、原文引用核对（`answer_citations.py`） |
 
 ---
@@ -99,7 +99,7 @@
   4. **Wiki 浏览、编辑与内嵌图谱**：三栏布局（分类目录 + 分屏 Markdown/KaTeX/Mermaid 编辑器 + 来源/双链/反链/人工编辑冲突 Diff 面板）；将 `ultrakb/templates/graph.html` 组件化迁入前端，点击节点直达编辑。
   5. **对话工作台**：历史会话管理、流式回答 + 折叠工具轨迹 + 出处徽章、右侧原文核对抽屉（按页按需加载 PDF/文档快照）、聚焦单文档提问、`ChatOutbox` 忙碌自动排队。
   6. **Lint 健康检查与创作工作台**：结构/语义 Lint 与预览修复；Deck HTML 沙箱 `<iframe>` 内嵌实时预览与 Skill 导出。
-  7. **设置中心**：全局默认 / 本库覆盖三态继承、模型预设与连通测试、**导入严格度模式（`lenient` 默认 / `strict`）**、**可插拔文档解析器配置（内置轻量 / MinerU / Docling / VLM-OCR / 本机 LibreOffice 探测）**、折叠高级容量配置。
+  7. **设置中心**：全局默认 / 本库覆盖三态继承、模型预设与连通测试、**导入严格度模式（`lenient` 默认 / `strict`）**、**文档解析设置（内置轻量 / 本机 LibreOffice 探测 / RapidOCR / 百度 PaddleOCR / 视觉模型）**、折叠高级容量配置。
 
 ---
 

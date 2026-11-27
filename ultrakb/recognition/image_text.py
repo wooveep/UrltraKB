@@ -4,11 +4,16 @@ import pymupdf
 
 from ultrakb.import_text import assess_import_text
 from ultrakb.locks import LockCancelled
+from ultrakb.mutation import RecoveryRequired
 
 from .models import Evidence, RecognitionGap
 from .ocr import OcrInput
 from .policy import digest
-from .runtime import RecognitionLimitReached
+from .runtime import (
+    RecognitionDispatchUncertain,
+    RecognitionLimitReached,
+    RecognitionRecoveryRequired,
+)
 
 
 def recognize_image_text(store, request_id, owner, runtime, figures, evidence, gaps, ocr):
@@ -45,6 +50,8 @@ def recognize_image_text(store, request_id, owner, runtime, figures, evidence, g
             ]
             completed.append(figure)
             continue
+        attempt = None
+        returned = False
         try:
             runtime.check()
             pixels = store.read_input(request_id, figure.image.digest, owner)
@@ -56,13 +63,9 @@ def recognize_image_text(store, request_id, owner, runtime, figures, evidence, g
             if cached is not None:
                 result, _, output = cached
             else:
-                known = (
-                    ocr.known_submission(image, request_id)
-                    if hasattr(ocr, "known_submission")
-                    else None
-                )
-                attempt = runtime.admit(figure, dispatch=known is None, region=region)
+                attempt = runtime.admit_ocr(figure, image, ocr, region=region)
                 output = ocr(image, attempt)
+                returned = True
                 result, _ = runtime.retain(figure, image, output, attempt)
             if output.page_verified and output.text.strip():
                 figure = figure.model_copy(update={"has_text_candidate": True})
@@ -100,19 +103,33 @@ def recognize_image_text(store, request_id, owner, runtime, figures, evidence, g
                         region=region,
                         status="unverified",
                         required=True,
-                        reason="Image-internal text remains unverified",
+                        reason=output.candidate_reason or "Image-internal text remains unverified",
                     )
                 )
-        except LockCancelled:
+        except (LockCancelled, RecoveryRequired):
             raise
         except Exception as error:
+            if attempt is not None:
+                runtime.failure(
+                    attempt,
+                    unknown=runtime.settings.route == "cloud_full"
+                    and (
+                        returned
+                        or isinstance(error, RecognitionDispatchUncertain)
+                        or not isinstance(error, RecognitionLimitReached)
+                    ),
+                )
             remaining.append(
                 RecognitionGap(
                     page=figure.page,
                     region=region,
                     status="unverified",
                     required=True,
-                    reason="Image-internal OCR did not complete",
+                    reason=(
+                        str(error)
+                        if isinstance(error, RecognitionRecoveryRequired)
+                        else "Image-internal OCR did not complete"
+                    ),
                 )
             )
             if isinstance(error, RecognitionLimitReached):

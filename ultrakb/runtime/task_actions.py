@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -29,6 +30,10 @@ class RetryPreview:
         return self.reason is None and bool(self.indices)
 
 
+class InvalidRetrySelection(ValueError):
+    """The requested units are outside the reviewed retry scope."""
+
+
 def preview_retry(manager: TaskManager, task_id: str) -> RetryPreview:
     view, requests, identities = manager.retry_inputs(task_id)
     root = Path(view.kb_dir)
@@ -45,7 +50,11 @@ def preview_retry(manager: TaskManager, task_id: str) -> RetryPreview:
         reason = None
         if len(results) < len(view.results):
             reason = "结果凭据缺失或损坏。请先检查任务成果和诊断，不能据此重复执行。"
-        elif view.state == "interrupted" and len(results) < view.total:
+        elif (
+            view.state == "interrupted"
+            and len(results) < view.total
+            and not view.queued_retry_recoverable
+        ):
             reason = "上次执行仍有未能确认的成果。请检查产物后从相应操作界面重新发起。"
         elif not requests:
             reason = "历史只保存结果摘要。请从相应操作界面重新输入请求并发起新任务。"
@@ -76,18 +85,24 @@ def preview_retry(manager: TaskManager, task_id: str) -> RetryPreview:
         )
 
 
-def retry_task(manager: TaskManager, preview: RetryPreview) -> str:
+def retry_task(
+    manager: TaskManager, preview: RetryPreview, *, indices: Sequence[int] | None = None
+) -> str:
     """Create a new task after rechecking the reviewed outcomes and KB health."""
     current = preview_retry(manager, preview.task_id)
     if current.version != preview.version or current.indices != preview.indices:
         raise ValueError("任务成果已变化，请重新查看重试预览")
     if not current.allowed:
         raise ValueError(current.reason)
-    view, requests, _identities = manager.retry_inputs(preview.task_id)
+    selected_indices = current.indices if indices is None else tuple(sorted(set(indices)))
+    invalid = set(selected_indices).difference(current.indices)
+    if not selected_indices or invalid:
+        raise InvalidRetrySelection(f"Invalid retry indices: {sorted(invalid)}")
+    view, requests, identities = manager.retry_inputs(preview.task_id)
     from ultrakb.runtime.requests import GenerateArtifact
 
     selected = []
-    for index in current.indices:
+    for index in selected_indices:
         request = requests[index]
         if isinstance(request, GenerateArtifact) and index < len(view.results):
             execution = (view.results[index].generation or {}).get("execution_id")
@@ -100,6 +115,7 @@ def retry_task(manager: TaskManager, preview: RetryPreview) -> str:
         Path(current.kb_dir),
         selected,
         retry_of=preview.task_id,
+        expected_kb_generation=identities[selected_indices[0]].generation,
     )
 
 

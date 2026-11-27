@@ -1,4 +1,4 @@
-"""Durable task summaries and per-unit receipts, without replayable requests."""
+"""Durable task summaries and per-unit receipts."""
 
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ class UnitResult:
     import_units: tuple = ()
     removal_items: tuple = ()
     generation: dict | None = None
+    source_id: str | None = None
 
     def __post_init__(self) -> None:
         from ultrakb.application.batch_removal import BatchRemovalItem
@@ -91,7 +92,7 @@ class UnitResult:
             raise ValueError("Invalid unit counts or halt flag")
         if any(
             value is not None and not isinstance(value, str)
-            for value in (self.error, self.session_id, self.revision)
+            for value in (self.error, self.session_id, self.revision, self.source_id)
         ):
             raise ValueError("Invalid unit details")
         if not isinstance(self.output, str):
@@ -136,6 +137,7 @@ class UnitResult:
             model_usage=value.get("model_usage"),
             context=value.get("context"),
             generation=value.get("generation"),
+            source_id=value.get("source_id"),
             quality_known=value.get("quality_known"),
             answer_outcome=value.get("answer_outcome"),
             import_units=TypeAdapter(tuple[ImportUnitOutcome, ...]).validate_python(
@@ -210,6 +212,8 @@ class TaskView:
     current_source: str | None = None
     compile_work: dict | None = None
     pending_stops: tuple[PendingStop, ...] = ()
+    queued_retry_recoverable: bool = False
+    kb: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.pending_stops, tuple) or not all(
@@ -226,6 +230,8 @@ class TaskView:
             raise ValueError("Invalid reviewed exclusions")
         if self.current_source is not None and not isinstance(self.current_source, str):
             raise ValueError("Invalid current source")
+        if self.kb is not None and not isinstance(self.kb, str):
+            raise ValueError("Invalid knowledge-base name")
         if any(type(n) is not int or n < 0 for n in (self.source_count, self.unit_count)):
             raise ValueError("Invalid reading counts")
         validate_receipt(self.model_usage)
@@ -243,7 +249,12 @@ class TaskView:
             raise ValueError("Invalid task count")
         if any(
             type(v) is not bool
-            for v in (self.stop_requested, self.processes_reaped, self.text_truncated)
+            for v in (
+                self.stop_requested,
+                self.processes_reaped,
+                self.text_truncated,
+                self.queued_retry_recoverable,
+            )
         ):
             raise ValueError("Invalid task flags")
         if any(v is not None and not isinstance(v, str) for v in (self.started_at, self.error)):

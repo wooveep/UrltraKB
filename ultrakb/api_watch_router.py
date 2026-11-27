@@ -6,7 +6,6 @@ import asyncio
 import os
 import threading
 import time
-import uuid
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import asdict, dataclass, field
@@ -21,7 +20,7 @@ from ultrakb.api_models import KbRequest, WatchStartRequest, WatchStatusResponse
 from ultrakb.runtime.event_bus import RuntimeEventBus
 from ultrakb.runtime.events import RuntimeEventType
 from ultrakb.runtime.pending_control import PendingDispatcher
-from ultrakb.runtime.records import TERMINAL, TaskView, UnitResult
+from ultrakb.runtime.records import TERMINAL, TaskView
 from ultrakb.runtime.requests import ImportFile, UnitRequest
 from ultrakb.runtime.tasks import TaskManager
 from ultrakb.runtime.watch import NativeWatch, NativeWatchRegistry
@@ -44,8 +43,12 @@ class _WatchedEntry:
     )
     seq: int = 0
     tracked_tasks: dict[str, str] = field(default_factory=dict)
-    reaped_tasks: set[str] = field(default_factory=set)
+    stopping: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def append_locked(self, event: str, data: dict[str, Any]) -> None:
+        self.seq += 1
+        self.events.append({"seq": self.seq, "ts": time.time(), "event": event, "data": data})
 
 
 class _WatchTaskBridge:
@@ -58,108 +61,31 @@ class _WatchTaskBridge:
     ) -> None:
         self._get_task_manager = get_task_manager
         self._coordinator = coordinator
-        self._synthetic: dict[str, TaskView] = {}
-        self._lock = threading.Lock()
-
-    @staticmethod
-    def _legacy_add_override() -> Callable[..., Any] | None:
-        from ultrakb import watch_service
-        from ultrakb.application.documents import _add_for_api
-
-        current = getattr(watch_service, "_add_for_api", None)
-        if current is not None and current is not _add_for_api:
-            return current
-        return None
 
     def submit(self, kb_dir: Path, requests: Sequence[UnitRequest], **kwargs: Any) -> str:
         root = kb_dir.expanduser().resolve()
         source_path = (
             requests[0].source if requests and isinstance(requests[0], ImportFile) else str(root)
         )
-        self._coordinator._record_file_start(root, source_path)
-
-        override = self._legacy_add_override()
-        if override is not None and requests and isinstance(requests[0], ImportFile):
-            task_id = uuid.uuid4().hex
-            path = Path(requests[0].source)
-            try:
-                result = override(path, root, bundle=None)
-                status_str = str(getattr(result, "status", "added"))
-                message = str(getattr(result, "message", ""))
-                unit_status = "completed" if status_str == "added" else status_str
-                if unit_status not in {
-                    "completed",
-                    "skipped",
-                    "failed",
-                    "stopped",
-                    "blocked",
-                    "partial",
-                }:
-                    unit_status = "completed"
-                view = TaskView(
-                    task_id,
-                    str(root),
-                    "ImportFile",
-                    "completed" if unit_status in {"completed", "skipped"} else "failed",
-                    "completed" if unit_status in {"completed", "skipped"} else "failed",
-                    1,
-                    (UnitResult(unit_status, resources=(str(path),)),),
-                    False,
-                    True,
-                    current_source=str(path),
-                )
-                self._coordinator._record_file_done(
-                    root,
-                    str(path),
-                    status_str=status_str,
-                    message=message,
-                    extra={
-                        "source_id": getattr(result, "source_id", None),
-                        "source_revision_id": getattr(result, "source_revision_id", None),
-                    },
-                )
-            except Exception as exc:
-                view = TaskView(
-                    task_id,
-                    str(root),
-                    "ImportFile",
-                    "failed",
-                    "failed",
-                    1,
-                    (UnitResult("failed", error=str(exc)),),
-                    False,
-                    True,
-                    error=str(exc),
-                    current_source=str(path),
-                )
-                self._coordinator._record_file_done(
-                    root,
-                    str(path),
-                    status_str="failed",
-                    message=f"Failed to add: {path.name}: {exc}",
-                )
-            with self._lock:
-                self._synthetic[task_id] = view
-            return task_id
+        entry = self._coordinator._entry_for_root(root)
+        if entry is not None:
+            self._coordinator._record_file_start(entry, source_path)
 
         manager = self._get_task_manager()
         task_id = manager.submit(root, requests, **kwargs)
-        self._coordinator._track_task(root, task_id, source_path)
+        if entry is not None:
+            self._coordinator._track_task(entry, task_id, source_path)
         return task_id
 
     def get(self, task_id: str) -> TaskView:
-        with self._lock:
-            synthetic = self._synthetic.get(task_id)
-        if synthetic is not None:
-            return synthetic
-        view = self._get_task_manager().get(task_id)
+        view = self.read_task(task_id)
         self._coordinator._sync_task_view(task_id, view)
         return view
 
+    def read_task(self, task_id: str) -> TaskView:
+        return self._get_task_manager().get(task_id)
+
     def release_input_wait(self, task_id: str) -> bool:
-        with self._lock:
-            if task_id in self._synthetic:
-                return False
         return self._get_task_manager().release_input_wait(task_id)
 
 
@@ -197,97 +123,89 @@ class SidecarWatchCoordinator:
 
     def _append_event(self, entry: _WatchedEntry, event: str, data: dict[str, Any]) -> None:
         with entry.lock:
-            entry.seq += 1
-            entry.events.append({"seq": entry.seq, "ts": time.time(), "event": event, "data": data})
+            entry.append_locked(event, data)
 
-    def _record_file_start(self, root: Path, source_path: str) -> None:
+    def _entry_for_root(self, root: Path) -> _WatchedEntry | None:
         with self._lock:
-            entry = self._entries_by_root.get(root)
-        if entry is None:
-            return
-        path = Path(source_path)
-        self._append_event(entry, "file_start", {"path": str(path), "original_name": path.name})
-        self._publish_watch_event(entry, "watching", f"Detected changed file: {path.name}")
+            return self._entries_by_root.get(root)
 
-    def _record_file_done(
+    def _is_current(self, entry: _WatchedEntry) -> bool:
+        return self._entries_by_root.get(entry.kb_dir) is entry and not entry.stopping
+
+    def _record_file_start(self, entry: _WatchedEntry, source_path: str) -> None:
+        path = Path(source_path)
+        with self._lock:
+            if self._is_current(entry):
+                data = {"path": str(path), "original_name": path.name}
+                self._append_event(entry, "file_start", data)
+                self._publish_watch_event(entry, "watching", f"Detected changed file: {path.name}")
+
+    def _track_task(self, entry: _WatchedEntry, task_id: str, source_path: str) -> None:
+        with self._lock:
+            if self._is_current(entry):
+                with entry.lock:
+                    entry.tracked_tasks[task_id] = source_path
+
+    def _sync_task_view(
         self,
-        root: Path,
-        source_path: str,
+        task_id: str,
+        view: TaskView,
         *,
-        status_str: str,
-        message: str = "",
-        extra: dict[str, Any] | None = None,
+        entry: _WatchedEntry | None = None,
     ) -> None:
-        with self._lock:
-            entry = self._entries_by_root.get(root)
-        if entry is None:
-            return
-        path = Path(source_path)
-        bucket = (
-            "added"
-            if status_str in {"added", "completed"}
-            else ("skipped" if status_str == "skipped" else "failed")
-        )
-        with entry.lock:
-            entry.counters[bucket] = entry.counters.get(bucket, 0) + 1
-        payload: dict[str, Any] = {
-            "path": str(path),
-            "original_name": path.name,
-            "status": status_str,
-            "message": message,
-        }
-        if extra:
-            payload.update(extra)
-        self._append_event(entry, "file_done", payload)
-        self._publish_watch_event(entry, "watching", f"Processed {path.name} ({status_str})")
-
-    def _track_task(self, root: Path, task_id: str, source_path: str) -> None:
-        with self._lock:
-            entry = self._entries_by_root.get(root)
-        if entry is None:
-            return
-        with entry.lock:
-            entry.tracked_tasks[task_id] = source_path
-
-    def _sync_task_view(self, task_id: str, view: TaskView) -> None:
         if view.state not in TERMINAL:
             return
-        root = Path(view.kb_dir).expanduser().resolve()
-        with self._lock:
-            entry = self._entries_by_root.get(root)
+        if entry is None:
+            entry = self._entry_for_root(Path(view.kb_dir).expanduser().resolve())
         if entry is None:
             return
-        with entry.lock:
-            if task_id in entry.reaped_tasks or task_id not in entry.tracked_tasks:
-                return
-            source_path = entry.tracked_tasks[task_id]
-            entry.reaped_tasks.add(task_id)
-        unit = view.results[-1] if view.results else None
+        results = view.results
+        unit = results[-1] if results else None
         status_str = (
             "added"
             if view.state == "completed" and (unit is None or unit.status == "completed")
             else (unit.status if unit is not None else view.state)
         )
-        self._record_file_done(
-            root,
-            source_path,
-            status_str=status_str,
-            message=view.error or "",
-            extra={
-                "task_id": task_id,
-                "units": [asdict(u) for u in (unit.import_units if unit else ())],
-            },
+        bucket = (
+            "added"
+            if status_str in {"added", "completed"}
+            else "skipped"
+            if status_str == "skipped"
+            else "failed"
         )
+        units = [asdict(item) for item in (unit.import_units if unit else ())]
+        with self._lock:
+            if not self._is_current(entry):
+                return
+            with entry.lock:
+                source_path = entry.tracked_tasks.pop(task_id, None)
+                if source_path is None:
+                    return
+                path = Path(source_path)
+                entry.counters[bucket] += 1
+                entry.append_locked(
+                    "file_done",
+                    {
+                        "path": str(path),
+                        "original_name": path.name,
+                        "status": status_str,
+                        "message": view.error or "",
+                        "task_id": task_id,
+                        "source_id": unit.source_id if unit else None,
+                        "units": units,
+                    },
+                )
+            self._publish_watch_event(entry, "watching", f"Processed {path.name} ({status_str})")
 
     def _sync_entry_tasks(self, entry: _WatchedEntry) -> None:
         with entry.lock:
-            pending_ids = [tid for tid in entry.tracked_tasks if tid not in entry.reaped_tasks]
+            pending_ids = tuple(entry.tracked_tasks)
         for task_id in pending_ids:
             try:
-                view = self._bridge.get(task_id)
+                view = self._bridge.read_task(task_id)
             except KeyError:
                 continue
-            self._sync_task_view(task_id, view)
+            self._sync_task_view(task_id, view, entry=entry)
 
     def start(self, kb: str, kb_dir: Path, *, debounce: float = 2.0) -> _WatchedEntry:
         root = kb_dir.expanduser().resolve()
@@ -300,18 +218,7 @@ class SidecarWatchCoordinator:
             if existing is not None and not existing.watch.join(0):
                 self._roots_by_kb[kb] = root
                 return existing
-            if debounce == 2.0:
-                watch = self.native_registry.start(root)
-            else:
-                if not self.native_registry._accepting:
-                    raise RuntimeError("Application is no longer accepting subscriptions")
-                watch = NativeWatch(
-                    root,
-                    self.native_registry.manager,
-                    debounce=debounce,
-                    scan_interval=min(1.0, debounce),
-                )
-                self.native_registry._watches[root] = watch
+            watch = self.native_registry.start(root, debounce=debounce)
             entry = _WatchedEntry(
                 kb=kb,
                 kb_dir=root,
@@ -322,9 +229,9 @@ class SidecarWatchCoordinator:
             )
             self._entries_by_root[root] = entry
             self._roots_by_kb[kb] = root
+            self._publish_watch_event(entry, "watching", f"Started directory watch for {kb}")
         if self._pending_dispatcher is not None:
             self._pending_dispatcher.watch(root)
-        self._publish_watch_event(entry, "watching", f"Started directory watch for {kb}")
         return entry
 
     def get(self, kb: str) -> _WatchedEntry | None:
@@ -333,7 +240,7 @@ class SidecarWatchCoordinator:
             if root is None:
                 return None
             entry = self._entries_by_root.get(root)
-            if entry is None or entry.watch.join(0):
+            if entry is None or entry.stopping or entry.watch.join(0):
                 return None
             return entry
 
@@ -344,7 +251,7 @@ class SidecarWatchCoordinator:
         if entry is None:
             return {"kb": kb, "active": False}
         self._sync_entry_tasks(entry)
-        active = not entry.watch.join(0)
+        active = not entry.stopping and not entry.watch.join(0)
         with entry.lock:
             counters = dict(entry.counters)
             recent = [
@@ -365,18 +272,20 @@ class SidecarWatchCoordinator:
         with self._lock:
             root = self._roots_by_kb.get(kb)
             entry = self._entries_by_root.get(root) if root is not None else None
-        if entry is None or entry.watch.join(0):
-            return False
+            if entry is None or entry.watch.join(0):
+                return False
+            entry.stopping = True
         entry.watch.stop()
-        entry.watch.join(timeout=5.0)
+        if not entry.watch.join(timeout=5.0):
+            return True
         self._append_event(entry, "watcher_stopped", {"kb": kb})
-        self._publish_watch_event(entry, "stopped", f"Stopped directory watch for {kb}")
         with self._lock:
             if root is not None and self._entries_by_root.get(root) is entry:
-                self._entries_by_root.pop(root, None)
-                self.native_registry._watches.pop(root, None)
-            if self._roots_by_kb.get(kb) == root:
-                self._roots_by_kb.pop(kb, None)
+                del self._entries_by_root[root]
+                self.native_registry.discard(entry.watch)
+                for alias in [alias for alias, path in self._roots_by_kb.items() if path == root]:
+                    del self._roots_by_kb[alias]
+                self._publish_watch_event(entry, "stopped", f"Stopped directory watch for {kb}")
         return True
 
     def stop_all(self) -> None:

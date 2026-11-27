@@ -1,11 +1,14 @@
 """Internal OCR boundary. Local workers and cloud jobs have distinct receipts."""
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field, model_validator
 
 from ultrakb.source_records import Digest, Record
+
+if TYPE_CHECKING:
+    from .runtime import RecognitionRuntime
 
 
 class GenerationProfile(Record):
@@ -51,6 +54,7 @@ class OcrOutput:
     assets: tuple[tuple[str, bytes, str], ...] = ()
     page_verified: bool = True
     content_format: Literal["literal", "markdown"] = "literal"
+    candidate_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,7 +62,7 @@ class OcrAttempt:
     attempt_id: str
     request_id: str
     page: int
-    runtime: object = field(repr=False)
+    runtime: "RecognitionRuntime" = field(repr=False)
     region: str = "page"
 
     def check_stop(self):

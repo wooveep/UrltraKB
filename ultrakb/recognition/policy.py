@@ -56,12 +56,6 @@ def determine_gate(
             return LayoutMode.RETAINED_ONLY.value
         return "paused_required_body_gap"
     if not any(item.text.strip() for item in evidence):
-        if (
-            validation_mode is not None
-            and parse_validation_mode(validation_mode) is ValidationMode.LENIENT
-            and classification in {"scan_only", "unresolved"}
-        ):
-            return LayoutMode.RETAINED_ONLY.value
         return "no_usable_content"
     return "ready_with_gaps" if any(g.status != "not_required" for g in gaps) else "ready"
 

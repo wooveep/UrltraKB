@@ -19,13 +19,9 @@ from ultrakb.parsing.contracts import (
     ParserProviderStatus,
     ProviderHealth,
 )
-from ultrakb.parsing.external_providers import (
-    DoclingServeParser,
-    MinerUApiParser,
-    VlmOcrParser,
-)
+from ultrakb.parsing.external_providers import VlmOcrParser
 from ultrakb.parsing.libreoffice_provider import LocalLibreOfficeParser
-from ultrakb.parsing.local_engines import DoclingLocalParser, RapidOcrLocalParser
+from ultrakb.parsing.local_engines import RapidOcrLocalParser
 from ultrakb.validation_policy import (
     DiagnosticItem,
     PipelineStage,
@@ -206,6 +202,10 @@ class ParserRegistry:
         preferred_provider: str | None = None,
     ) -> ParsedDocument:
         """Parse ``source_path`` through the candidate chain with guaranteed fallback."""
+        from ultrakb.llm_execution import ModelBudgetExceeded, ModelDeadlineExceeded
+        from ultrakb.locks import LockCancelled
+        from ultrakb.mutation import RecoveryRequired
+
         path = Path(source_path)
         if not path.exists() or not path.is_file():
             raise FileNotFoundError(f"Source file not found: {path}")
@@ -283,6 +283,8 @@ class ParserRegistry:
                         metadata=metadata,
                     )
                 return doc
+            except (LockCancelled, ModelBudgetExceeded, ModelDeadlineExceeded, RecoveryRequired):
+                raise
             except Exception as exc:
                 last_error = exc
                 if pid == "builtin_light":
@@ -332,20 +334,8 @@ def create_default_parser_registry(
         cfg_map.get("local_libreoffice"),
     )
     registry.register(
-        DoclingLocalParser(config=cfg_map.get("docling_local")),
-        cfg_map.get("docling_local"),
-    )
-    registry.register(
         RapidOcrLocalParser(config=cfg_map.get("rapidocr_local")),
         cfg_map.get("rapidocr_local"),
-    )
-    registry.register(
-        MinerUApiParser(config=cfg_map.get("mineru_api")),
-        cfg_map.get("mineru_api"),
-    )
-    registry.register(
-        DoclingServeParser(config=cfg_map.get("docling_serve")),
-        cfg_map.get("docling_serve"),
     )
     registry.register(
         VlmOcrParser(config=cfg_map.get("vlm_ocr")),

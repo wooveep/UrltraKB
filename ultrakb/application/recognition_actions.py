@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ultrakb.knowledge_scope import resolve_scope
 from ultrakb.lifecycle import read_lifecycle
@@ -41,17 +41,58 @@ class RecognitionPreview(Record):
     settings_digest: Digest
     action: Action = "continue_gaps"
     parent_application_task_id: RecordId | None = None
+    vlm_resubmission: "VlmResubmission | None" = None
 
 
-def _settings_digest(values):
+class VlmResubmission(Record):
+    attempt_ids: tuple[RecordId, ...]
+    pages: tuple[int, ...]
+    max_ocr_calls: int
+    max_model_calls: int | None
+
+    @field_validator("attempt_ids", "pages", mode="before")
+    @classmethod
+    def read_json_arrays(cls, value):
+        return tuple(value) if isinstance(value, list) else value
+
+
+def _vlm_resubmission(db, request_id, values):
+    from ultrakb.config_validation import validate_model_policy
+    from ultrakb.recognition.cloud_state import unresolved_page_attempts
+    from ultrakb.recognition_config import settings_from_values
+
+    targets = unresolved_page_attempts(db, request_id) if request_id else []
+    if not targets:
+        raise ValueError("There are no unknown OCR submissions to resubmit")
+    return VlmResubmission(
+        attempt_ids=tuple(attempt_id for attempt_id, _ in targets),
+        pages=tuple(sorted({page for _, page in targets})),
+        max_ocr_calls=settings_from_values(values).max_ocr_calls,
+        max_model_calls=validate_model_policy(values).get("max_calls"),
+    )
+
+
+def _settings_digest(kb_dir, values):
     from ultrakb.recognition_config import OcrConfig, VisionConfig
 
-    return digest(
-        [
-            OcrConfig.model_validate(values.get("ocr") or {}).model_dump(mode="json"),
-            VisionConfig.model_validate(values.get("vision") or {}).model_dump(mode="json"),
-        ]
-    )
+    settings = [
+        OcrConfig.model_validate(values.get("ocr") or {}).model_dump(mode="json"),
+        VisionConfig.model_validate(values.get("vision") or {}).model_dump(mode="json"),
+    ]
+    if values.get("parser_provider") == "vlm_ocr":
+        from ultrakb.config import resolve_parser_configs
+
+        config = resolve_parser_configs(kb_dir)[1]["vlm_ocr"]
+        settings.append(
+            {
+                "parser_provider": config.provider_id,
+                "enabled": config.enabled,
+                "endpoint": config.endpoint,
+                "model": config.model,
+                "timeout_seconds": config.timeout_seconds,
+            }
+        )
+    return digest(settings)
 
 
 def preview_recognition(
@@ -68,6 +109,7 @@ def preview_recognition(
     if not next(f.path for f in revision.files if f.kind == "main").lower().endswith(".pdf"):
         raise ValueError("Recognition actions apply only to original PDF sources")
     unit = catalog.unit_for_source(source_id, key="body")
+    values = resolve_effective_config(kb_dir)[0]
     with storage_stage(kb_dir, catalog.identity, read_only=True) as db:
         if request_id is None:
             latest = db.connection.execute(
@@ -101,6 +143,11 @@ def preview_recognition(
             if request_id
             else None
         )
+        vlm_resubmission = (
+            _vlm_resubmission(db, request_id, values)
+            if action == "resubmit_unknown" and values.get("parser_provider") == "vlm_ocr"
+            else None
+        )
     return RecognitionPreview(
         operation_id=operation_id or uuid4().hex,
         generation=catalog.identity.generation,
@@ -112,9 +159,10 @@ def preview_recognition(
         source_generation=source.generation,
         unit_generation=unit.generation if unit else 0,
         publication_id=scope.publication_id,
-        settings_digest=_settings_digest(resolve_effective_config(kb_dir)[0]),
+        settings_digest=_settings_digest(kb_dir, values),
         action=action,
         parent_application_task_id=parent[0] if parent else None,
+        vlm_resubmission=vlm_resubmission,
     )
 
 
@@ -124,7 +172,10 @@ def continue_recognition(kb_dir, preview, *, context=None, scope=None):
     preview = RecognitionPreview.model_validate_json(preview.model_dump_json())
     if preview.generation != identity.generation:
         raise CatalogConflict("The knowledge base was restored or replaced after preview")
-    intent = digest(preview.model_dump(mode="json"))
+    intent_fields = preview.model_dump(mode="json")
+    if preview.vlm_resubmission is None:
+        intent_fields.pop("vlm_resubmission")
+    intent = digest(intent_fields)
     store = RecognitionStore(kb_dir, identity)
     from ultrakb.recognition.recovery import reconcile
 
@@ -171,8 +222,17 @@ def continue_recognition(kb_dir, preview, *, context=None, scope=None):
         )
         context.recognition_phase = True
         with context.begin(kb_dir):
-            if _settings_digest(context.snapshot.values()["effective"]) != preview.settings_digest:
+            values = context.snapshot.values()["effective"]
+            if _settings_digest(kb_dir, values) != preview.settings_digest:
                 raise CatalogConflict("Recognition settings changed after preview")
+            if preview.action == "resubmit_unknown" and values.get("parser_provider") == "vlm_ocr":
+                if preview.vlm_resubmission is None:
+                    raise CatalogConflict("Prepare a fresh preview of the unknown OCR submissions")
+                if own_target is None:
+                    with storage_stage(kb_dir, identity, read_only=True) as db:
+                        approval = _vlm_resubmission(db, preview.request_id, values)
+                    if approval != preview.vlm_resubmission:
+                        raise CatalogConflict("Unknown OCR submissions or their budget changed")
             if preview.action == "downstream_only":
                 if unit is None:
                     raise ValueError("There is no fixed downstream target to continue")
@@ -201,4 +261,7 @@ def continue_recognition(kb_dir, preview, *, context=None, scope=None):
                     intent_digest=intent,
                     expected_source_generation=preview.source_generation,
                     expected_unit_generation=preview.unit_generation,
+                    approved_vlm_attempts=(
+                        preview.vlm_resubmission.attempt_ids if preview.vlm_resubmission else ()
+                    ),
                 )

@@ -15,7 +15,7 @@ from ultrakb.cnki.engine import convert as cnki_convert
 from ultrakb.cnki.engine import detect_format
 from ultrakb.parsing.builtin_light import BuiltinLightParser
 from ultrakb.parsing.contracts import ParseOptions, ParserConfig
-from ultrakb.parsing.local_engines import DoclingLocalParser, RapidOcrLocalParser
+from ultrakb.parsing.local_engines import RapidOcrLocalParser
 from ultrakb.parsing.mhtml_doc import is_mhtml_or_html_doc, parse_mhtml_or_html_doc
 from ultrakb.parsing.registry import create_default_parser_registry
 from ultrakb.parsing.spreadsheets import parse_spreadsheet
@@ -165,33 +165,17 @@ def test_mhtml_confluence_doc_extracts_markdown_and_embedded_images(tmp_path: Pa
     assert parsed.assets[0].filename in parsed.markdown
 
 
-def test_local_docling_and_rapidocr_providers_register_and_fallback_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_local_rapidocr_provider_registers_without_optional_package(
+    monkeypatch: pytest.MonkeyPatch,
 ):
     registry = create_default_parser_registry()
-    provider_ids = {cap.provider_id for cap in registry.list_capabilities()}
-    assert {"docling_local", "rapidocr_local"} <= provider_ids
+    provider = registry.get("rapidocr_local")
+    assert isinstance(provider, RapidOcrLocalParser)
 
-    # Simulate missing optional packages → graceful unavailability + fallback to builtin_light
     monkeypatch.setattr("importlib.util.find_spec", lambda _name: None)
-    ok_docling, reason_docling = DoclingLocalParser().is_available(
-        ParserConfig(provider_id="docling_local")
-    )
-    assert ok_docling is False
-    assert "pip install docling" in (reason_docling or "")
-
-    ok_ocr, reason_ocr = RapidOcrLocalParser().is_available(
-        ParserConfig(provider_id="rapidocr_local")
-    )
+    ok_ocr, reason_ocr = provider.is_available(ParserConfig(provider_id="rapidocr_local"))
     assert ok_ocr is False
     assert "pip install rapidocr-onnxruntime" in (reason_ocr or "")
-
-    sample_md = tmp_path / "note.md"
-    sample_md.write_text("# Hello\n\nBody text.", encoding="utf-8")
-    parsed = registry.parse(sample_md, options=ParseOptions(preferred_provider="docling_local"))
-    assert parsed.provider_id == "builtin_light"
-    assert "Body text." in parsed.markdown
-    assert any(d.code == "parser_fallback_builtin_light" for d in parsed.diagnostics)
 
 
 def test_builtin_light_pdf_preserves_tables_and_slide_deck_passes_recognition(tmp_path: Path):

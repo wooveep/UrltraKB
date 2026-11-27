@@ -1,19 +1,16 @@
 """Tests for the watch REST endpoints (lifecycle + SSE), isolated per app.
 
-Mirrors the helpers/patterns in tests/test_api.py. Ingest is mocked so no real
-LLM/compilation runs.
+Exercises the native watch and worker with input that needs no model calls.
 """
 
 from __future__ import annotations
 
 import json
-import time
 from typing import Any
 
 from fastapi.testclient import TestClient
 
 from ultrakb.api import create_app
-from ultrakb.application.documents import AddFileResult
 
 
 def _client(monkeypatch, token: str | None = "secret") -> TestClient:
@@ -49,13 +46,6 @@ def _events_from_sse(text: str) -> list[dict[str, Any]]:
     return events
 
 
-def _mock_add(monkeypatch, status: str = "added"):
-    monkeypatch.setattr(
-        "ultrakb.watch_service._add_for_api",
-        lambda path, kb, bundle=None, **kwargs: AddFileResult(path.name, str(path), status, "msg"),
-    )
-
-
 def test_watch_endpoints_require_token(monkeypatch, kb_dir):
     """Auth is opt-in, but once ULTRAKB_API_TOKEN is set the watch endpoints
     reject unauthenticated requests (401 at the dependency, before any watcher
@@ -75,7 +65,6 @@ def test_watch_endpoints_require_token(monkeypatch, kb_dir):
 def test_watch_start_status_stop_lifecycle(monkeypatch, kb_dir):
     client = _client(monkeypatch)
     kb = _use_named_kb(monkeypatch, kb_dir)
-    _mock_add(monkeypatch)
 
     started = client.post("/api/v1/watch/start", json={"kb": kb}, headers=_auth())
     assert started.status_code == 200, started.text
@@ -103,13 +92,111 @@ def test_watch_start_status_stop_lifecycle(monkeypatch, kb_dir):
 def test_watch_start_is_idempotent(monkeypatch, kb_dir):
     client = _client(monkeypatch)
     kb = _use_named_kb(monkeypatch, kb_dir)
-    _mock_add(monkeypatch)
 
     first = client.post("/api/v1/watch/start", json={"kb": kb}, headers=_auth())
     second = client.post("/api/v1/watch/start", json={"kb": kb}, headers=_auth())
     assert first.status_code == 200 and second.status_code == 200
     assert first.json() == second.json()
     client.post("/api/v1/watch/stop", json={"kb": kb}, headers=_auth())
+
+
+def test_watch_restart_keeps_the_new_subscription_when_the_old_stop_returns(
+    monkeypatch, kb_dir, tmp_path
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from ultrakb.api_watch_router import SidecarWatchCoordinator
+    from ultrakb.runtime.tasks import TaskManager
+
+    manager = TaskManager(history_dir=tmp_path / "tasks")
+    coordinator = SidecarWatchCoordinator(lambda: manager)
+    stopped, release = Event(), Event()
+    try:
+        original = coordinator.start("test-kb", kb_dir, debounce=0.1)
+
+        join = original.watch.join
+
+        def pause_after_join(timeout=None):
+            joined = join(timeout)
+            if joined and timeout == 5.0:
+                stopped.set()
+                assert release.wait(5)
+            return joined
+
+        monkeypatch.setattr(original.watch, "join", pause_after_join)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            stopping = executor.submit(coordinator.stop, "test-kb")
+            try:
+                assert stopped.wait(5)
+                replacement = coordinator.start("test-kb", kb_dir, debounce=0.1)
+                assert replacement is not original
+            finally:
+                release.set()
+            assert stopping.result(timeout=5)
+
+        assert coordinator.get("test-kb") is replacement
+        assert coordinator.stop("test-kb")
+    finally:
+        coordinator.stop_all()
+        manager.shutdown(stop=True)
+        assert manager.join(5)
+
+
+def test_terminal_task_cannot_increment_replacement_watch(kb_dir):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event, current_thread
+    from types import SimpleNamespace
+
+    from ultrakb.api_watch_router import SidecarWatchCoordinator
+
+    tracked, finishing, release = Event(), Event(), Event()
+    root_label = str(kb_dir)
+
+    class TerminalView:
+        state = "completed"
+        kb_dir = root_label
+        error = None
+
+        @property
+        def results(self):
+            finishing.set()
+            assert release.wait(5)
+            return ()
+
+    class Manager:
+        def submit(self, *_args, **_kwargs):
+            return "watch-task"
+
+        def get(self, _task_id):
+            if current_thread().name.startswith("watch-status"):
+                return TerminalView()
+            tracked.set()
+            return SimpleNamespace(state="running")
+
+    manager = Manager()
+    coordinator = SidecarWatchCoordinator(lambda: manager)
+    source = kb_dir / "raw" / "one.md"
+    try:
+        coordinator.start("test-kb", kb_dir, debounce=0.1)
+        source.write_text("A synthetic watched file", encoding="utf-8")
+        assert tracked.wait(5)
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="watch-status") as pool:
+            reading = pool.submit(coordinator.status, "test-kb")
+            try:
+                assert finishing.wait(5)
+                assert coordinator.stop("test-kb")
+                source.unlink()
+                coordinator.start("test-kb", kb_dir, debounce=0.1)
+            finally:
+                release.set()
+            assert reading.result(timeout=5)
+        current = coordinator.status("test-kb")
+        assert current["active"]
+        assert current["counters"] == {"added": 0, "skipped": 0, "failed": 0}
+        assert current["recent_events"] == []
+    finally:
+        coordinator.stop_all()
 
 
 def test_watch_stop_unknown_returns_404(monkeypatch, kb_dir):
@@ -129,41 +216,54 @@ def test_watch_start_rejects_invalid_debounce(monkeypatch, kb_dir):
     assert resp.status_code == 422
 
 
-def _wait_for_added(client, kb: str, timeout: float = 6.0) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        st = client.post("/api/v1/watch/status", json={"kb": kb}, headers=_auth())
-        if st.json().get("counters", {}).get("added", 0) >= 1:
-            return True
-        time.sleep(0.1)
-    return False
+def test_watch_events_stream_file_done_and_persisted_source_after_drop(
+    monkeypatch, kb_dir, tmp_path
+):
+    from test_pluggable_parsers import _create_scan_only_pdf
 
+    from ultrakb.runtime.event_bus import RuntimeEventBus
+    from ultrakb.runtime.events import RuntimeEventType
+    from ultrakb.runtime.tasks import TaskManager
 
-def test_watch_events_streams_file_done_after_drop(monkeypatch, kb_dir):
-    client = _client(monkeypatch)
     kb = _use_named_kb(monkeypatch, kb_dir)
-    _mock_add(monkeypatch)
-
-    started = client.post("/api/v1/watch/start", json={"kb": kb, "debounce": 0.1}, headers=_auth())
-    assert started.status_code == 200
+    monkeypatch.setenv("ULTRAKB_API_TOKEN", "secret")
+    bus = RuntimeEventBus()
+    manager = TaskManager(history_dir=tmp_path / "tasks", event_bus=bus)
     try:
-        (kb_dir / "raw" / "dropped.md").write_text("# hi", encoding="utf-8")
-        assert _wait_for_added(client, kb), "file was not processed in time"
-
-        resp = client.get(
-            "/api/v1/watch/events",
-            params={"kb": kb, "max_events": 2, "timeout_seconds": 5},
-            headers=_auth(),
-        )
-        assert resp.status_code == 200
-        assert resp.headers["content-type"].startswith("text/event-stream")
-        events = _events_from_sse(resp.text)
-        names = [e["event"] for e in events]
-        assert names[0] == "start"
-        assert names[-1] == "done"
-        assert "file_start" in names and "file_done" in names
+        with TestClient(create_app(task_manager=manager, event_bus=bus)) as client:
+            request = {"kb": kb, "debounce": 0.1}
+            started = client.post("/api/v1/watch/start", json=request, headers=_auth())
+            assert started.status_code == 200
+            _create_scan_only_pdf(kb_dir / "raw" / "dropped.pdf")
+            resp = client.get(
+                "/api/v1/watch/events",
+                params={"kb": kb, "max_events": 2, "timeout_seconds": 20},
+                headers=_auth(),
+            )
+            assert resp.status_code == 200
+            assert resp.headers["content-type"].startswith("text/event-stream")
+            events = _events_from_sse(resp.text)
+            assert [event["event"] for event in events] == [
+                "start",
+                "file_start",
+                "file_done",
+                "done",
+            ]
+            completed = events[2]["data"]
+            task_id = completed["task_id"]
+            source_id = completed["source_id"]
+            assert source_id
+            detail = client.get(f"/api/v1/runtime/tasks/{task_id}", headers=_auth()).json()
+            assert detail["results"][0]["source_id"] == source_id
+            terminal = [
+                event
+                for event in bus.history(since_seq=0, task_id=task_id)
+                if event.type == RuntimeEventType.UNIT_FINISHED
+            ]
+            assert [event.source_id for event in terminal] == [source_id]
     finally:
-        client.post("/api/v1/watch/stop", json={"kb": kb}, headers=_auth())
+        manager.shutdown(stop=True)
+        assert manager.join(10)
 
 
 def test_watch_events_inactive_returns_error(monkeypatch, kb_dir):

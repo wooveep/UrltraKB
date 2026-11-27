@@ -30,11 +30,17 @@ from ultrakb.validation_policy import (
 )
 
 
-def _make_kb(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str = "demo") -> Path:
+def _make_kb(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str = "demo",
+    *,
+    directory_name: str | None = None,
+) -> Path:
     global_dir = tmp_path / "global-cfg"
     monkeypatch.setattr(config, "GLOBAL_CONFIG_DIR", global_dir)
     monkeypatch.setattr(config, "GLOBAL_CONFIG_PATH", global_dir / "global.yaml")
-    kb_dir = tmp_path / "kbs" / name
+    kb_dir = tmp_path / "kbs" / (directory_name or name)
     initialize_kb(kb_dir, seed_environment=False)
     register_kb_alias(name, kb_dir)
     return kb_dir
@@ -129,7 +135,7 @@ def test_runtime_outbox_and_task_status_and_retired_desktop():
 def test_sidecar_auth_runtime_routes_sse_and_shutdown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    kb_dir = _make_kb(tmp_path, monkeypatch, "sidecar-kb")
+    kb_dir = _make_kb(tmp_path, monkeypatch, "sidecar-kb", directory_name="disk-directory")
     token = "test-secret-sidecar-token-256bit"
     monkeypatch.setenv("ULTRAKB_API_TOKEN", token)
     headers = {"Authorization": f"Bearer {token}"}
@@ -152,6 +158,14 @@ def test_sidecar_auth_runtime_routes_sse_and_shutdown(
 
             # Protected routes reject missing/invalid token
             assert client.get("/api/v1/runtime/tasks").status_code == 401
+            frame = client.get("/api/v1/deck-preview-frame")
+            assert frame.status_code == 200
+            assert frame.headers["content-security-policy"].startswith(
+                "sandbox allow-scripts; default-src 'none';"
+            )
+            assert (
+                client.get("/api/v1/deck/example", params={"kb": "sidecar-kb"}).status_code == 401
+            )
             assert (
                 client.get(
                     "/api/v1/runtime/tasks",
@@ -195,6 +209,18 @@ def test_sidecar_auth_runtime_routes_sse_and_shutdown(
             detail_resp = client.get(f"/api/v1/runtime/tasks/{task_id}", headers=headers)
             assert detail_resp.status_code == 200
             assert detail_resp.json()["id"] == task_id
+            assert detail_resp.json()["kb"] == "sidecar-kb"
+
+            from ultrakb.runtime.records import UnitResult
+            from ultrakb.runtime.scheduler import emit_unit_finished
+
+            emit_unit_finished(bus, tm.get(task_id), UnitResult("completed", source_id="src123"))
+            (finished,) = (
+                event
+                for event in bus.history(since_seq=0)
+                if event.type == RuntimeEventType.UNIT_FINISHED
+            )
+            assert finished.kb_id == "sidecar-kb"
 
             # Stop task
             stop_resp = client.post(f"/api/v1/runtime/tasks/{task_id}/stop", headers=headers)
@@ -204,7 +230,7 @@ def test_sidecar_auth_runtime_routes_sse_and_shutdown(
             # Diagnostics endpoint gracefully returns empty list when table/store absent
             diag_resp = client.get(
                 "/api/v1/runtime/sources/src123/diagnostics",
-                params={"kb": "sidecar-kb"},
+                params={"kb": finished.kb_id},
                 headers=headers,
             )
             assert diag_resp.status_code == 200
@@ -285,6 +311,37 @@ def test_sidecar_auth_runtime_routes_sse_and_shutdown(
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("provider_id", ["docling_local", "docling_serve", "mineru_api"])
+def test_parser_api_rejects_retired_provider(tmp_path, monkeypatch, provider_id):
+    monkeypatch.delenv("ULTRAKB_API_TOKEN", raising=False)
+    app = build_sidecar_app(task_history_dir=tmp_path / "tasks")
+    endpoint = "http://retired.test"
+
+    with TestClient(app) as client:
+        selection = client.put("/api/v1/parsers/providers", json={"parser_provider": provider_id})
+        assert selection.status_code == 400
+        assert provider_id in selection.json()["detail"]
+
+        settings = client.put(
+            "/api/v1/parsers/providers",
+            json={"providers": {provider_id: {"endpoint": endpoint}}},
+        )
+        assert settings.status_code == 400
+        assert provider_id in settings.json()["detail"]
+
+        probe = client.post(
+            "/api/v1/parsers/probe",
+            json={
+                "provider_id": provider_id,
+                "endpoint": endpoint,
+            },
+        )
+        assert probe.status_code == 404
+
+    assert not config.GLOBAL_CONFIG_PATH.exists()
+
+
+@pytest.mark.integration
 def test_connections_parsers_validation_and_admin_wal_recovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
@@ -325,10 +382,9 @@ def test_connections_parsers_validation_and_admin_wal_recovery(
         assert {
             "builtin_light",
             "local_libreoffice",
-            "mineru_api",
-            "docling_serve",
+            "rapidocr_local",
             "vlm_ocr",
-        } <= provider_ids
+        } == provider_ids
 
         p_probe = client.post(
             "/api/v1/parsers/probe",

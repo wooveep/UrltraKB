@@ -26,8 +26,9 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             "restart_sidecar" => {
                 if let Some(mgr) = app.try_state::<SidecarManager>() {
                     let mgr_clone = mgr.inner().clone();
+                    let app = app.clone();
                     std::thread::spawn(move || {
-                        mgr_clone.restart();
+                        crate::restart_sidecar_and_notify(&app, &mgr_clone);
                     });
                 }
             }

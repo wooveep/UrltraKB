@@ -121,7 +121,7 @@ def apply_validation_mode_override(
 
 
 def _kb_id_for_view(view: TaskView) -> str:
-    return Path(view.kb_dir).name or view.kb_dir
+    return view.kb or Path(view.kb_dir).name or view.kb_dir
 
 
 def _usage_from_dict(raw: dict[str, Any] | None) -> EventUsage | None:
@@ -207,8 +207,6 @@ def emit_unit_finished(
     event_bus: RuntimeEventBus | None,
     view: TaskView,
     result: UnitResult,
-    *,
-    source_id: str | None = None,
 ) -> None:
     """Publish a ``unit.finished`` event after a unit receipt is confirmed."""
     if event_bus is None:
@@ -218,7 +216,7 @@ def emit_unit_finished(
             RuntimeEventType.UNIT_FINISHED,
             kb_id=_kb_id_for_view(view),
             task_id=view.id,
-            source_id=source_id,
+            source_id=result.source_id,
             status=result.status,
             message=result.error,
             usage=_usage_from_dict(result.usage),
@@ -234,6 +232,9 @@ def emit_unit_finished(
 
 def load_task_history(history_dir: Path, receipt_dir: Path) -> dict[str, _Task]:
     """Load persisted terminal/interrupted task summaries and recover confirmed receipts."""
+    from ultrakb.runtime.history import restore_page_retries, with_retained_usage
+    from ultrakb.validation_policy import parse_validation_mode
+
     tasks: dict[str, _Task] = {}
     for path in history_dir.glob("*.json"):
         try:
@@ -246,9 +247,24 @@ def load_task_history(history_dir: Path, receipt_dir: Path) -> dict[str, _Task]:
                 if result is None:
                     break
                 results.append(result)
-            view = replace(view, results=tuple(results))
-            from ultrakb.runtime.history import with_retained_usage
-
+            requests = restore_page_retries(saved.get("page_retry_requests"), view, identities)
+            saved_state = saved["view"]["state"]
+            queued_retry = (
+                bool(requests)
+                and len(results) < view.total
+                and (
+                    (
+                        saved_state in {"queued", "waiting"}
+                        and saved.get("page_retry_queued") is True
+                    )
+                    or (
+                        saved_state == "stopped"
+                        and view.processes_reaped
+                        and not view.pending_stops
+                    )
+                )
+            )
+            view = replace(view, results=tuple(results), queued_retry_recoverable=queued_retry)
             view = with_retained_usage(view, results)
             if view.state == "interrupted" and len(results) == view.total:
                 view = replace(
@@ -256,23 +272,41 @@ def load_task_history(history_dir: Path, receipt_dir: Path) -> dict[str, _Task]:
                     stage="results-confirmed",
                     error="Business results confirmed; previous process cleanup is unverified",
                 )
-            tasks[view.id] = _Task(view, identities=identities)
+            mode = saved.get("validation_mode") if requests else None
+            tasks[view.id] = _Task(
+                view,
+                requests,
+                identities,
+                validation_mode=parse_validation_mode(mode).value if mode is not None else None,
+                require_verified_connection=saved.get("require_verified_connection") is True,
+            )
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             continue
     return tasks
 
 
-def persist_task(history_dir: Path, task: _Task) -> None:
+def persist_task(history_dir: Path, task: _Task, *, dispatching: bool = False) -> None:
     """Atomically write the task summary and unit identities."""
-    atomic_write_json(
-        history_dir / f"{task.view.id}.json",
-        {"view": task.view.summary(), "identities": [asdict(i) for i in task.identities]},
-    )
+    from ultrakb.runtime.history import retained_page_retries
+
+    record: dict[str, Any] = {
+        "view": task.view.summary(),
+        "identities": [asdict(i) for i in task.identities],
+    }
+    if requests := retained_page_retries(task.requests):
+        record.update(
+            page_retry_requests=[asdict(request) for request in requests],
+            page_retry_queued=not dispatching and task.view.state in {"queued", "waiting"},
+            validation_mode=task.validation_mode,
+            require_verified_connection=task.require_verified_connection,
+        )
+    atomic_write_json(history_dir / f"{task.view.id}.json", record)
 
 
 def start_attempt(manager: TaskManager, task: _Task) -> None:
     """Spawn a fresh worker process for the next uncompleted unit of ``task``."""
     import ultrakb.runtime.tasks as tasks_module
+    from ultrakb.runtime.history import retained_page_retries
 
     if not prepare_batch(task, manager.update_task):
         return
@@ -280,6 +314,9 @@ def start_attempt(manager: TaskManager, task: _Task) -> None:
     identity = task.identities[index]
     request = task.requests[index]
     try:
+        if retained_page_retries(task.requests):
+            # Mark the launch before the child can start any paid work.
+            persist_task(manager.history_dir, task, dispatching=True)
         process, parent, events = manager.spawn_worker_process(
             identity,
             target=tasks_module.run_unit,

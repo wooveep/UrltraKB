@@ -23,6 +23,7 @@ from ultrakb.docx_studio import (
 )
 from ultrakb.docx_studio.documents import DocumentVersionChanged
 from ultrakb.docx_studio.generator import InvalidDocxResponse
+from ultrakb.docx_studio.templates import MAX_TEMPLATE_BYTES
 from ultrakb.lifecycle import KnowledgeBaseRemoved, read_lifecycle
 from ultrakb.mutation import RecoveryRequired
 from ultrakb.storage.database import DatabaseIdentity, StorageFormatError, open_database
@@ -116,7 +117,11 @@ async def docx_upload_template_endpoint(
     display_name = name.strip() or re.sub(r"\.docx$", "", filename, flags=re.IGNORECASE)
     try:
         kb_dir, expected = await asyncio.to_thread(_resolve_write_target, kb)
-        raw_bytes = await file.read()
+        if file.size is not None and file.size > MAX_TEMPLATE_BYTES:
+            raise HTTPException(status_code=413, detail="模板文件超过 20 MB 限制")
+        raw_bytes = await file.read(MAX_TEMPLATE_BYTES + 1)
+        if len(raw_bytes) > MAX_TEMPLATE_BYTES:
+            raise HTTPException(status_code=413, detail="模板文件超过 20 MB 限制")
         if not raw_bytes:
             raise HTTPException(status_code=400, detail="上传的模板文件为空")
         meta = await asyncio.to_thread(

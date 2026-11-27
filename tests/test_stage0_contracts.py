@@ -308,14 +308,14 @@ class TestParsingContracts:
 
     def test_provider_status_and_protocol_conformance(self, tmp_path: Path) -> None:
         caps = ParserCapabilities(
-            provider_id="mineru_api",
+            provider_id="test_parser",
             extensions=(".pdf",),
             supports_layout_pdf=True,
             supports_ocr=True,
             requires_network=True,
         )
         status = ParserProviderStatus(
-            provider_id="mineru_api",
+            provider_id=caps.provider_id,
             capabilities=caps,
             available=False,
             health=ProviderHealth.UNAVAILABLE,
@@ -332,7 +332,7 @@ class TestParsingContracts:
             )
         with pytest.raises(ValueError, match="non-negative"):
             ParserProviderStatus(
-                provider_id="mineru_api",
+                provider_id=caps.provider_id,
                 capabilities=caps,
                 available=True,
                 latency_ms=-1.0,
@@ -355,7 +355,7 @@ class TestParsingContracts:
 
         parser = _DummyParser()
         assert isinstance(parser, DocumentParser)
-        ok, reason = parser.is_available(ParserConfig(provider_id="mineru_api"))
+        ok, reason = parser.is_available(ParserConfig(provider_id=caps.provider_id))
         assert (ok, reason) == (True, None)
         parsed = parser.parse(tmp_path / "demo.pdf", options=ParseOptions())
         assert parsed.markdown == "demo.pdf"

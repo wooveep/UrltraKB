@@ -115,7 +115,7 @@ class ParserConfig:
     provider_id: str
     enabled: bool = True
     endpoint: str | None = None
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     model: str | None = None
     executable_path: str | None = None
     timeout_seconds: float = 120.0

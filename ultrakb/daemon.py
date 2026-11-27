@@ -27,6 +27,7 @@ from starlette.responses import JSONResponse
 
 from ultrakb import __version__
 from ultrakb.api import create_app
+from ultrakb.api_artifacts_router import DECK_PREVIEW_FRAME_PATH
 from ultrakb.api_helpers import validate_bearer_token
 from ultrakb.locks import atomic_write_json
 from ultrakb.runtime.chat_outbox import ChatOutbox
@@ -36,7 +37,7 @@ from ultrakb.runtime.tasks import TaskManager
 
 logger = logging.getLogger(__name__)
 
-_PUBLIC_PATHS = frozenset({"/api/v1/health"})
+_PUBLIC_PATHS = frozenset({"/api/v1/health", DECK_PREVIEW_FRAME_PATH})
 _PUBLIC_PREFIXES = ("/api/v1/distribution",)
 
 

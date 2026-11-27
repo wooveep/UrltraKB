@@ -20,11 +20,111 @@ def begin_submission(attempt, endpoint, model, input_digest):
     runtime, store = attempt.runtime, attempt.runtime.store
     with storage_stage(store.root, store.identity) as db, db.transaction() as connection:
         _owned(connection, runtime)
-        connection.execute(
-            "INSERT INTO ukb_recognition_cloud_submissions "
-            "VALUES (?, ?, ?, ?, 'dispatch_started', NULL, NULL)",
-            (attempt.attempt_id, endpoint, model, input_digest),
-        )
+        insert_submission(connection, attempt.attempt_id, endpoint, model, input_digest)
+
+
+def insert_submission(connection, attempt_id, endpoint, model, input_digest):
+    connection.execute(
+        "INSERT INTO ukb_recognition_cloud_submissions "
+        "VALUES (?, ?, ?, ?, 'dispatch_started', NULL, NULL)",
+        (attempt_id, endpoint, model, input_digest),
+    )
+
+
+def latest_page_submission(db, request_id, page, input_digest):
+    """Read attempts for this original, including legacy VLM attempts without a submission row."""
+    return db.connection.execute(
+        "SELECT a.attempt_id,a.request_id,a.state,s.state,s.job_id,scope.state "
+        "FROM ukb_recognition_attempts a "
+        "JOIN ukb_recognition_requests req ON req.request_id=a.request_id "
+        "JOIN ukb_recognition_runs r ON r.run_id=a.run_id "
+        "JOIN ukb_recognition_scopes scope ON scope.scope_id=r.scope_id "
+        "LEFT JOIN ukb_recognition_cloud_submissions s ON s.submission_id=a.attempt_id "
+        "WHERE req.source_revision_id=(SELECT source_revision_id FROM ukb_recognition_requests "
+        "WHERE request_id=?) AND a.page=? AND a.input_digest=? AND a.backend='cloud_full' "
+        "AND (a.state NOT IN ('failed','interrupted') "
+        "OR s.state IN ('unknown','job_known','done')) "
+        "ORDER BY a.rowid DESC LIMIT 1",
+        (request_id, page, input_digest),
+    ).fetchone()
+
+
+def unresolved_page_attempts(db, request_id):
+    """Return closed, unresolved remote sends for the retained original."""
+    candidates = db.connection.execute(
+        "SELECT DISTINCT a.page,a.input_digest FROM ukb_recognition_attempts a "
+        "JOIN ukb_recognition_requests q ON q.request_id=a.request_id "
+        "WHERE q.source_revision_id=(SELECT source_revision_id FROM ukb_recognition_requests "
+        "WHERE request_id=?) AND a.backend='cloud_full' "
+        "AND a.state IN ('dispatch_started','unknown') ORDER BY a.page,a.input_digest",
+        (request_id,),
+    ).fetchall()
+    if not candidates:
+        return []
+    from .models import FrozenRecognition
+
+    row = db.connection.execute(
+        "SELECT manifest_digest FROM ukb_recognition_requests WHERE request_id=?", (request_id,)
+    ).fetchone()
+    if row and row[0]:
+        frozen = FrozenRecognition.model_validate_json(read_bytes(db, row[0]))
+        gaps = {
+            (gap.page, gap.region)
+            for gap in frozen.gaps
+            if gap.kind == "body" and gap.required and gap.status != "not_required"
+        }
+        pending = {
+            (page.page, page.image.digest) for page in frozen.pages if (page.page, "page") in gaps
+        } | {
+            (figure.page, figure.image.digest)
+            for figure in frozen.figures
+            if (figure.page, f"figure:{figure.ordinal}") in gaps
+        }
+        candidates = [pair for pair in candidates if pair in pending]
+    unresolved = []
+    for page, pixels in candidates:
+        prior = latest_page_submission(db, request_id, page, pixels)
+        if prior is None:
+            continue
+        attempt_id, _, state, submission_state, job_id, scope_state = prior
+        if (
+            not job_id
+            and scope_state != "active"
+            and (state in {"dispatch_started", "unknown"} or submission_state == "unknown")
+        ):
+            unresolved.append((attempt_id, page))
+    return unresolved
+
+
+def require_vlm_dispatch(db, request_id, page, input_digest):
+    from .runtime import RecognitionRecoveryRequired
+
+    prior = latest_page_submission(db, request_id, page, input_digest)
+    if prior is None:
+        return
+    prior_id, previous, attempt_state, submission_state, job_id, scope_state = prior
+    if attempt_state == "candidate" and previous == request_id:
+        raise RecognitionRecoveryRequired("This round already retained a candidate for this page")
+    if job_id and attempt_state != "verified":
+        raise RecognitionRecoveryRequired("Continue the known job at its original OCR endpoint")
+    if attempt_state not in {"dispatch_started", "unknown"} and submission_state != "unknown":
+        return
+
+    message = "Previous cloud submission is unknown; no new POST was made"
+    if previous == request_id or scope_state == "active":
+        raise RecognitionRecoveryRequired(message)
+    payload = _request_intent(db, request_id)
+    if payload.get("action") != "resubmit_unknown" or prior_id not in payload.get(
+        "approved_vlm_attempts", ()
+    ):
+        raise RecognitionRecoveryRequired(message)
+
+
+def _request_intent(db, request_id):
+    row = db.connection.execute(
+        "SELECT payload_digest FROM ukb_recognition_requests WHERE request_id=?", (request_id,)
+    ).fetchone()
+    return json.loads(read_bytes(db, row[0])) if row else {}
 
 
 def update_submission(attempt, submission_id, *, state, job_id=None, capture=None):

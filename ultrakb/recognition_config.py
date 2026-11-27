@@ -92,8 +92,23 @@ class VisionConfig(Record):
 @dataclass(frozen=True)
 class PairedCredential:
     endpoint: str
-    key: str | None = field(repr=False)
+    key: str | None = field(default=None, repr=False)
     source: str = "unconfigured"
+
+
+def match_paired_credential(endpoint, layers, *, identify=endpoint_identity):
+    """Resolve a key from independent, explicitly paired configuration layers."""
+    target = identify(endpoint)
+    for source, binding, key in layers:
+        if not isinstance(key, str) or not key.strip() or not binding:
+            continue
+        try:
+            match = target is not None and identify(binding) == target
+        except ValueError:
+            match = False
+        if match:
+            return PairedCredential(endpoint, key.strip(), source)
+    return PairedCredential(endpoint)
 
 
 def paired_credential(root, role, endpoint, *, environment=None):
@@ -110,18 +125,13 @@ def paired_credential(root, role, endpoint, *, environment=None):
             ("global", dotenv_values(config.GLOBAL_CONFIG_DIR / ".env")),
         ]
     )
-    target = endpoint_identity(endpoint)
-    for source, values in layers:
-        key, binding = values.get(prefix + "_API_KEY"), values.get(prefix + "_CREDENTIAL_ENDPOINT")
-        if not key or not binding:
-            continue
-        try:
-            match = endpoint_identity(binding) == target
-        except ValueError:
-            match = False
-        if match:
-            return PairedCredential(endpoint, key, source)
-    return PairedCredential(endpoint, None)
+    return match_paired_credential(
+        endpoint,
+        (
+            (source, values.get(prefix + "_CREDENTIAL_ENDPOINT"), values.get(prefix + "_API_KEY"))
+            for source, values in layers
+        ),
+    )
 
 
 def vision_connection_identity(model, endpoint):

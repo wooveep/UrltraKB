@@ -1825,7 +1825,6 @@ def skill_validate(ctx, name, strict):
     help="Number of should-trigger + should-not prompts (each).",
 )
 @click.pass_context
-@_with_kb_lock(exclusive=True)
 def skill_eval(ctx, name, save_flag, eval_set_path, count):
     """Measure how accurately a compiled skill's description fires.
 
@@ -1844,12 +1843,6 @@ def skill_eval(ctx, name, save_flag, eval_set_path, count):
         click.echo("No knowledge base found. Run `ultrakb init` first.", err=True)
         ctx.exit(1)
 
-    try:
-        _setup_llm_key(kb_dir)
-    except RuntimeError as exc:
-        click.echo(f"[ERROR] {exc}", err=True)
-        ctx.exit(1)
-
     eval_set = None
     if eval_set_path:
         eval_set = load_skill_eval_prompts(Path(eval_set_path))
@@ -1865,7 +1858,7 @@ def skill_eval(ctx, name, save_flag, eval_set_path, count):
             count=count,
             save_eval=save_flag,
         )
-    except (FileNotFoundError, RuntimeError) as exc:
+    except (FileNotFoundError, RuntimeError, ValueError) as exc:
         click.echo(f"[ERROR] {exc}", err=True)
         ctx.exit(1)
 

@@ -14,10 +14,10 @@ RUN rm /etc/apt/sources.list.d/debian.sources \
         libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libsoup-3.0-dev \
         libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev \
         libglib2.0-0t64 libdbus-1-3 libfontconfig1 libsqlite3-0 \
-        nodejs npm \
-    && npm install -g pnpm@10 \
+        nodejs npm libfuse2t64 \
+    && npm install -g pnpm@10.33.0 \
     && rm -rf /var/lib/apt/lists/*
 
 # Linux GPU fallback guard for WebKitGTK on headless/VM/older drivers (Release 2.0.0 D6).
-ENV PYTHONUTF8=1 CARGO_BUILD_JOBS=2 WEBKIT_DISABLE_DMABUF_RENDERER=1
+ENV PYTHONUTF8=1 CARGO_BUILD_JOBS=2 WEBKIT_DISABLE_DMABUF_RENDERER=1 APPIMAGE_EXTRACT_AND_RUN=1
 WORKDIR /workspace

@@ -36,6 +36,7 @@ def prepare_pdf(
     intent_digest=None,
     expected_source_generation=None,
     expected_unit_generation=None,
+    approved_vlm_attempts=(),
 ):
     """Fix an admitted PDF's recognition input and close this attempt's content.
 
@@ -50,6 +51,7 @@ def prepare_pdf(
         action or ("continue_gaps" if previous_request_id else "recognize"),
         previous_request_id,
         intent_digest,
+        approved_vlm_attempts,
     )
     with read_lifecycle(root, database_identity=identity):
         existing = store.existing(operation_id, payload)

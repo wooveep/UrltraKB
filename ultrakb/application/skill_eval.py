@@ -6,10 +6,13 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
-from ultrakb.config import DEFAULT_CONFIG, resolve_effective_config
+from ultrakb.config_state import capture_config
+from ultrakb.lifecycle import read_lifecycle
 from ultrakb.skill import evaluator as skill_evaluator
 from ultrakb.skill import skill_dir as resolve_skill_dir
 from ultrakb.skill.evaluator import EVAL_DEFAULT_COUNT, EvalPrompt, EvalResult
+
+from .execution import ExecutionContext
 
 
 @dataclass(frozen=True)
@@ -61,34 +64,27 @@ async def evaluate_skill(
     """Run trigger-accuracy and body-coverage evaluation for ``name``."""
     root = kb_dir.expanduser().resolve()
     target_dir = resolve_skill_dir(root, name)
-    if not target_dir.is_dir():
-        raise FileNotFoundError(f"Skill '{name}' not found.")
-
-    resolved_model = model
-    if resolved_model is None:
-        config = resolve_effective_config(root)[0]
-        resolved_model = str(config.get("model", DEFAULT_CONFIG["model"]))
-
-    loaded_prompts = eval_set
-    source_path: Path | None = None
-    loaded_count: int | None = None
-    if loaded_prompts is None and eval_set_path is not None:
-        source_path = Path(eval_set_path)
-        loaded_prompts = skill_evaluator.load_eval_set(source_path)
-        loaded_count = len(loaded_prompts)
-    elif loaded_prompts is not None:
-        loaded_count = len(loaded_prompts)
-
-    result = await skill_evaluator.run_eval(
-        target_dir,
-        model=resolved_model,
-        eval_set=loaded_prompts,
-        count=count,
-    )
-
     saved_path: Path | None = None
-    if save_eval and loaded_prompts is None:
-        saved_path = skill_evaluator.save_eval_set(root, name, result.prompts)
+    with read_lifecycle(root):
+        if not target_dir.is_dir():
+            raise FileNotFoundError(f"Skill '{name}' not found.")
+        loaded_prompts = eval_set
+        source_path: Path | None = None
+        if loaded_prompts is None and eval_set_path is not None:
+            source_path = Path(eval_set_path)
+            loaded_prompts = skill_evaluator.load_eval_set(source_path)
+        loaded_count = len(loaded_prompts) if loaded_prompts is not None else None
+
+        snapshot = capture_config(root, model_override=model) if model is not None else None
+        context = ExecutionContext(snapshot=snapshot)
+        with context.begin(root):
+            assert context.snapshot is not None
+            resolved_model = context.snapshot.values()["effective"]["model"]
+            result = await skill_evaluator.run_eval(
+                target_dir, model=resolved_model, eval_set=loaded_prompts, count=count
+            )
+            if save_eval and loaded_prompts is None:
+                saved_path = skill_evaluator.save_eval_set(root, name, result.prompts)
 
     return SkillEvalOutcome(
         skill_name=name,
