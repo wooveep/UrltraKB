@@ -43,7 +43,10 @@ pub fn run() {
             let app_handle = app.handle().clone();
             // Non-blocking background Sidecar startup so the main window renders immediately.
             std::thread::spawn(move || {
-                setup_sidecar.initialize(resource_dir);
+                let connection = setup_sidecar.initialize(resource_dir);
+                if let Some(reason) = connection.status_message {
+                    eprintln!("UltraKB Sidecar startup: {reason}");
+                }
                 notify_sidecar_changed(&app_handle);
             });
             // System tray setup is best-effort on headless Linux environments.

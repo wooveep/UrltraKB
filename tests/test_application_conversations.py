@@ -1,6 +1,7 @@
 """Conversation outcomes through shared use cases and the external SDK seam."""
 
 import asyncio
+from threading import Event
 
 import pytest
 from agents import Runner
@@ -36,7 +37,7 @@ def original_for_conversation(kb_dir):
 
 @pytest.mark.asyncio
 async def test_concurrent_continuations_reload_completed_history(kb_dir, monkeypatch):
-    first_running, finish_first, second_waiting = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    first_running, finish_first, second_waiting = Event(), Event(), Event()
     session = TerminalConversation.new(kb_dir, "deepseek/deepseek-flash", "en")
     _record_turn(session, "Original", "Saved")
     inputs = []
@@ -51,7 +52,7 @@ async def test_concurrent_continuations_reload_completed_history(kb_dir, monkeyp
             question = history[-1]["content"][-1]["text"]
             if question == "First":
                 first_running.set()
-                await finish_first.wait()
+                assert await asyncio.to_thread(finish_first.wait, 30)
             async for event in genuine_events():
                 yield event
 
@@ -61,14 +62,14 @@ async def test_concurrent_continuations_reload_completed_history(kb_dir, monkeyp
     monkeypatch.setattr(Runner, "run_streamed", observe)
     first = asyncio.create_task(continue_conversation(kb_dir, "First", session_id=session.id))
     try:
-        await asyncio.wait_for(first_running.wait(), 30)
+        assert await asyncio.to_thread(first_running.wait, 30)
         context = ExecutionContext(
             on_event=lambda event: second_waiting.set() if event.get("stage") == "waiting" else None
         )
         second = asyncio.create_task(
             continue_conversation(kb_dir, "Second", session_id=session.id, context=context)
         )
-        await asyncio.wait_for(second_waiting.wait(), 30)
+        assert await asyncio.to_thread(second_waiting.wait, 30)
         assert len(inputs) == 1
     finally:
         finish_first.set()

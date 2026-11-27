@@ -310,14 +310,17 @@ jobs:
         run: |
           receipt=(dist/*/UltraKB-*-macos-arm64-build.json)
           mount=$(mktemp -d)
+          installed=$(mktemp -d)
           hdiutil attach dist/*/UltraKB-*-desktop.dmg -readonly -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
-          codesign --verify --deep --strict "$mount/UltraKB.app"
-          "$RELEASE_PYTHON" scripts/smoke_desktop.py "$mount/UltraKB.app/Contents/MacOS/ultrakb-desktop" "${receipt[@]}"
+          ditto "$mount/UltraKB.app" "$installed/UltraKB.app"
           unpacked=$(mktemp -d)
           ditto -x -k dist/*/UltraKB-*-desktop-app.zip "$unpacked"
-          codesign --verify --deep --strict "$unpacked/UltraKB.app"
-          "$RELEASE_PYTHON" scripts/smoke_desktop.py "$unpacked/UltraKB.app/Contents/MacOS/ultrakb-desktop" "${receipt[@]}"
+          for app in "$installed/UltraKB.app" "$unpacked/UltraKB.app"; do
+            codesign --verify --deep --strict "$app"
+            "$app/Contents/Resources/resources/sidecar/UltraKBDaemon" --verify-sqlite
+            "$RELEASE_PYTHON" scripts/smoke_desktop.py "$app/Contents/MacOS/ultrakb-desktop" "${receipt[@]}"
+          done
       - name: Upload application and source
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
