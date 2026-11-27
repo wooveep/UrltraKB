@@ -58,15 +58,18 @@ def test_unreadable_inputs_remain_managed_and_readable_without_model_work(tmp_pa
     with StreamTransport([{"content": "Unexpected model request"}]) as service:
         (root / ".env").write_text(f"LLM_API_KEY=offline-test-key\nOPENAI_API_BASE={service.url}\n")
         result = import_document(root, source, scope=before, context=context)
-        assert result.status == ("added" if is_pdf else "blocked"), result.message
+        assert result.status == ("added" if kind == "image_pdf" else "blocked"), result.message
         assert result.source_id is not None
         assert len(result.units) == 1
         unit = result.units[0]
-        if is_pdf:
+        if kind == "image_pdf":
             retained = LayoutMode.RETAINED_ONLY.value
-            expected_quality = "blank_original" if kind == "blank_pdf" else "no_reliable_text"
             assert unit.status == retained
-            assert {retained, expected_quality} <= set(result.quality)
+            assert {retained, "no_reliable_text"} <= set(result.quality)
+            assert result.unfinished == unit.unfinished == ()
+        elif kind == "blank_pdf":
+            assert unit.status == "no_usable_content"
+            assert result.quality == ("blank_original",)
             assert result.unfinished == unit.unfinished == ()
         assert unit.knowledge_revision_id is None
         assert storage_scope(root, identity).publication_id == before.publication_id

@@ -1,6 +1,5 @@
 """Office inputs retain original bytes and use the common physical PDF readback."""
 
-import os
 import sys
 import zipfile
 from pathlib import Path
@@ -19,27 +18,6 @@ def isolated_global_settings(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(config, "GLOBAL_CONFIG_DIR", directory)
     monkeypatch.setattr(config, "GLOBAL_CONFIG_PATH", directory / "global.yaml")
     monkeypatch.setattr(config, "GLOBAL_CONFIG_LOCK_PATH", directory / ".lock")
-
-
-@pytest.fixture
-def office_runtime(kb_dir):
-    from ultrakb.application.settings import apply_kb_config_patch
-    from ultrakb.application.settings_data import KbConfigPatchRequest
-
-    value = os.environ.get("ULTRAKB_TEST_OFFICE_RUNTIME")
-    if not value:
-        pytest.skip("Real Office integration needs a prepared ULTRAKB_TEST_OFFICE_RUNTIME")
-    root = Path(value).resolve()
-    apply_kb_config_patch(
-        kb_dir,
-        KbConfigPatchRequest(
-            kb=str(kb_dir),
-            config={
-                "office_runtime_path": str(root),
-            },
-        ),
-    )
-    return root
 
 
 @pytest.fixture
