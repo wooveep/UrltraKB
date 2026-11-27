@@ -37,12 +37,11 @@ concurrency:
 
 jobs:
   import-regressions:
-    name: Verify release quality checks before packaging
+    name: Verify release quality checks
     uses: ./.github/workflows/import-regressions.yml
 
   targets:
     name: Select native targets
-    needs: import-regressions
     runs-on: ubuntu-24.04
     outputs:
       debian: ${{ steps.matrix.outputs.debian }}
@@ -92,6 +91,7 @@ jobs:
           TAURI_TARGET: ${{ matrix.tauri_target }}
           ARCH: ${{ matrix.arch }}
         run: |
+          mkdir -p build/installed-check dist
           docker run --rm -e APPIMAGE_EXTRACT_AND_RUN=1 -e TAURI_TARGET="$TAURI_TARGET" -e ARCH="$ARCH" -v "$PWD:/workspace" ultrakb-builder bash -euc '
             git config --global --add safe.directory /workspace
             # 1. Freeze slim Python Sidecar (`UltraKBDaemon` onedir) with libsqlite3 >= 3.51.3 check
@@ -157,7 +157,7 @@ jobs:
               chmod +x UltraKB.AppImage
               ./UltraKB.AppImage --appimage-extract >/dev/null
               ./squashfs-root/usr/libexec/ultrakb/sidecar/UltraKBDaemon --verify-sqlite
-              runuser -u nobody -- xvfb-run -a python3 /smoke_desktop.py "$run_dir/squashfs-root/AppRun" "${receipt[@]}"
+              runuser -u nobody -- xvfb-run -a python3 /smoke_desktop.py "$run_dir/UltraKB.AppImage" "${receipt[@]}"
               apt-get remove -y "$package"
               test ! -e /usr/bin/ultrakb-desktop
             ' 2>&1 | tee build/installed-check/smoke.log
@@ -336,7 +336,7 @@ jobs:
 
   release:
     name: Publish four-platform release assets
-    needs: [debian, desktop]
+    needs: [import-regressions, debian, desktop]
     if: startsWith(github.ref, 'refs/tags/v') && (inputs.target || 'all') == 'all'
     runs-on: ubuntu-24.04
     timeout-minutes: 20

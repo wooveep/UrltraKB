@@ -15,9 +15,10 @@ from ultrakb.terminal_chat_state import TerminalConversation
 
 @pytest.fixture(autouse=True)
 def original_for_conversation(kb_dir):
+    import yaml
     from verification_data import retain_document
 
-    from ultrakb.config import load_config, save_config
+    from ultrakb.config import save_config
 
     retain_document(
         kb_dir,
@@ -27,7 +28,7 @@ def original_for_conversation(kb_dir):
         summary="# Measurement\n\nThe recorded answer is 42.",
     )
     path = kb_dir / ".ultrakb/config.yaml"
-    config = load_config(path)
+    config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     config.update(model="deepseek/deepseek-flash", language="en")
     config["role_generation"] = {"answer": {"max_tokens": 256, "reasoning_effort": "none"}}
     save_config(path, config)

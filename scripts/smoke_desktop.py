@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -139,16 +140,35 @@ def smoke(executable: Path, receipt: dict) -> None:
             LITELLM_LOCAL_MODEL_COST_MAP="true",
             WEBKIT_DISABLE_DMABUF_RENDERER="1",
         )
-        application = subprocess.Popen([str(executable)], cwd=root, env=environment)
+        if sys.platform == "linux":
+            runtime = root / "runtime"
+            runtime.mkdir(mode=0o700)
+            environment["XDG_RUNTIME_DIR"] = str(runtime)
+            if executable.suffix == ".AppImage":
+                # Keep extracted files available until the Sidecar exits after
+                # this smoke test terminates its parent. The temp dir owns them.
+                environment["NO_CLEANUP"] = "1"
+        application = subprocess.Popen(
+            [str(executable)], cwd=root, env=environment, start_new_session=os.name != "nt"
+        )
+        host_pid = application.pid
+        sidecar_pid = None
         try:
             deadline = time.monotonic() + 60
             base = None
             while time.monotonic() < deadline and application.poll() is None:
-                handshake = next(
-                    root.glob(f"ultrakb-sidecar-handshake-{application.pid}-*.json"), None
-                )
-                if handshake and _has_window(application.pid):
-                    port = json.loads(handshake.read_text("utf-8"))["port"]
+                handshake = next(root.glob("ultrakb-sidecar-handshake-*.json"), None)
+                if handshake:
+                    # An AppImage launcher can fork the actual Tauri executable.
+                    observed_pid = int(handshake.name.split("-")[3])
+                    if observed_pid != application.pid and (
+                        sys.platform != "linux" or os.getpgid(observed_pid) != application.pid
+                    ):
+                        raise RuntimeError("Sidecar handshake is not owned by the launched desktop")
+                    host_pid = observed_pid
+                if handshake and _has_window(host_pid):
+                    payload = json.loads(handshake.read_text("utf-8"))
+                    port, sidecar_pid = payload["port"], payload["pid"]
                     base = f"http://127.0.0.1:{port}/api/v1"
                     _verify_http(base, identity, receipt["source_sha256"])
                     print(
@@ -163,11 +183,20 @@ def smoke(executable: Path, receipt: dict) -> None:
                 )
         finally:
             if application.poll() is None:
-                application.terminate()
+                try:
+                    if host_pid == application.pid:
+                        application.terminate()
+                    else:
+                        os.kill(host_pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
                 try:
                     application.wait(timeout=10)
                 except subprocess.TimeoutExpired:
-                    application.kill()
+                    if os.name == "nt":
+                        application.kill()
+                    else:
+                        os.killpg(application.pid, signal.SIGKILL)
                     application.wait(timeout=5)
         if base:
             client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -176,10 +205,11 @@ def smoke(executable: Path, receipt: dict) -> None:
                 try:
                     client.open(base + "/health", timeout=2).close()
                 except urllib.error.URLError:
-                    break
+                    if sys.platform != "linux" or not Path(f"/proc/{sidecar_pid}/exe").is_symlink():
+                        break
                 time.sleep(0.25)
             else:
-                raise RuntimeError("Sidecar kept listening after the desktop exited")
+                raise RuntimeError("Sidecar did not shut down after the desktop exited")
 
 
 def main() -> None:
