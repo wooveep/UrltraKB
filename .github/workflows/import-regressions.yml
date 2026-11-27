@@ -10,9 +10,13 @@ permissions:
 
 jobs:
   offline:
-    name: Python checks and offline tests
+    name: Python offline tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       PYTHON_DOTENV_DISABLED: '1'
       OPENAI_AGENTS_DISABLE_TRACING: '1'
@@ -29,22 +33,43 @@ jobs:
       - name: Install pinned test dependencies
         run: python3 scripts/release_python.py uv sync --locked --python 3.12.13 --extra dev --extra api
       - name: Lint, type-check and verify source dependencies
+        if: matrix.shard == 1
         run: |
           uv lock --check
           uv run --offline --no-sync python scripts/local_vendors.py
           uv run --offline --no-sync ruff check .
           uv run --offline --no-sync ruff format --check .
           uv run --offline --no-sync mypy ultrakb
-      - name: Run the complete offline suite
+      - name: Collect offline test files for the shard
+        env:
+          OFFLINE_SHARD: ${{ matrix.shard }}
         run: |
-          uv run --offline --no-sync pytest --test-layer=offline -q -ra \
+          mkdir -p build/import-regressions
+          uv run --offline --no-sync pytest --test-layer=offline --collect-only -q \
+            --test-layer-report=build/import-regressions/collection.json \
+            > build/import-regressions/collection.log
+          python3 - <<'PY' > build/import-regressions/files.txt
+          import json
+          import os
+          from pathlib import Path
+
+          collection = json.loads(Path("build/import-regressions/collection.json").read_text())
+          files = sorted({row["nodeid"].split("::", 1)[0] for row in collection["nodes"] if row["selected"]})
+          for filename in files[int(os.environ["OFFLINE_SHARD"]) - 1::4]:
+              print(filename)
+          PY
+      - name: Run the offline suite shard
+        run: |
+          mapfile -t test_files < build/import-regressions/files.txt
+          test "${#test_files[@]}" -gt 0
+          uv run --offline --no-sync pytest --test-layer=offline -q -ra "${test_files[@]}" \
             --junitxml=build/import-regressions/junit.xml \
             --test-layer-report=build/import-regressions/layers.json
       - name: Retain offline test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: import-regression-evidence
+          name: import-regression-evidence-${{ matrix.shard }}
           path: build/import-regressions/
           if-no-files-found: warn
           retention-days: 14
