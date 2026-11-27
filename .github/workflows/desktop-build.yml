@@ -299,7 +299,9 @@ jobs:
           $msi = (Get-ChildItem dist -Recurse -Filter '*-desktop.msi').FullName
           Invoke-Installer 'msiexec.exe' @('/i', "`"$msi`"", '/qn', '/norestart')
           try {
-            Test-Desktop (Join-Path $env:ProgramFiles 'UltraKB/ultrakb-desktop.exe')
+            # WiX can reuse the previous NSIS location. Read the MSI's recorded installation path.
+            $msiDir = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\ultrakb\UltraKB' -Name InstallDir
+            Test-Desktop (Join-Path $msiDir 'ultrakb-desktop.exe')
           } finally {
             Invoke-Installer 'msiexec.exe' @('/x', "`"$msi`"", '/qn', '/norestart')
           }
