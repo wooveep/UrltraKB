@@ -11,6 +11,7 @@ import subprocess
 import sys
 import urllib.request
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
 from desktop_platform import desktop_target
@@ -62,7 +63,12 @@ def main() -> None:
         for key in (sys.platform, "source"):
             record = lock[key]
             path = cache / Path(urlsplit(record["url"]).path).name
-            download(record["url"], path, record["sha256"])
+            try:
+                download(record["url"], path, record["sha256"])
+            except HTTPError as error:
+                if error.code not in {404, 410}:
+                    raise
+                download(lock["archive_urls"][key], path, record["sha256"])
             verify(path, record)
             artifacts.append(path)
         run(

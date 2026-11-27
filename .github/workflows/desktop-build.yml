@@ -109,6 +109,8 @@ jobs:
             cp -a dist/"${COMMIT_SHORT}"/UltraKB-*-debian-"${ARCH}"-distribution "${STAGE_RES}/distribution"
 
             # 3. Build React 19 frontend + Tauri v2 .deb / .AppImage
+            dpkg-query -W -f="\${binary:Package}\t\${Version}\t\${source:Package}\t\${source:Version}\n" \
+              > "build/installed-check/build-packages-${ARCH}.tsv"
             pushd desktop-tauri
             pnpm install --frozen-lockfile
             pnpm tauri build --target "${TAURI_TARGET}" --bundles deb
