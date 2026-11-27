@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -88,6 +89,16 @@ def _has_window(pid: int) -> bool:
     if sys.platform == "darwin":
         return _mac_has_window(pid)
     return "UltraKB" in subprocess.check_output(["xwininfo", "-root", "-tree"], text=True)
+
+
+def _windows_process_exited(pid: int) -> bool:
+    rows = subprocess.check_output(
+        ["tasklist.exe", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+        text=True,
+        errors="replace",
+        timeout=5,
+    )
+    return not any(len(row) >= 2 and row[1] == str(pid) for row in csv.reader(rows.splitlines()))
 
 
 def _verify_http(base: str, identity: dict, source_sha256: str) -> None:
@@ -208,8 +219,13 @@ def smoke(executable: Path, receipt: dict) -> None:
                 try:
                     with socket.create_connection(("127.0.0.1", port), timeout=2):
                         pass
-                except ConnectionRefusedError:
-                    if sys.platform != "linux" or not Path(f"/proc/{sidecar_pid}/exe").is_symlink():
+                except (ConnectionRefusedError, TimeoutError) as error:
+                    if sys.platform == "win32":
+                        if _windows_process_exited(sidecar_pid):
+                            break
+                    elif isinstance(error, ConnectionRefusedError) and (
+                        sys.platform != "linux" or not Path(f"/proc/{sidecar_pid}/exe").is_symlink()
+                    ):
                         break
                 time.sleep(0.25)
             else:
