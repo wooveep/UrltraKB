@@ -1,48 +1,29 @@
 """Ordinary documents share a KB without product/version admission requirements."""
 
 import json
+from functools import partial
 
 import pytest
 
 
 @pytest.fixture
-def import_note(kb_dir, monkeypatch, live_llm):
-    import pymupdf
-    from publication_fixtures import publish_document
+def import_note(kb_dir):
+    from publication_fixtures import publish_rule
 
-    from ultrakb.knowledge_scope import resolve_scope
-    from ultrakb.locks import atomic_write_text
-
-    live_llm.install(monkeypatch)
-    atomic_write_text(
-        kb_dir / ".ultrakb/config.yaml",
-        "model: deepseek/deepseek-flash\nlanguage: en\n"
-        "role_generation:\n  compile:\n    max_tokens: 512\n    reasoning_effort: none\n"
-        "model_capacity:\n  max_input_tokens: 65536\n  tokenizer_model: gpt-4o-mini\n",
-    )
-
-    before = len(live_llm.calls)
-
-    def run(name, text, *, scope=None):
-        resolve_scope(kb_dir, scope, writable=True)
-        path = kb_dir / name
-        with pymupdf.open() as pdf:
-            pdf.new_page().insert_text((72, 72), text)
-            pdf.save(path)
-        return publish_document(kb_dir, path, text, bundle=live_llm.credentials)
-
-    yield run
-    assert len(live_llm.calls) == before
+    return partial(publish_rule, kb_dir)
 
 
 def test_unrelated_documents_share_the_ordinary_wiki(kb_dir, import_note):
-    first = import_note("garden.pdf", "Water the seedlings twice per week.")
-    second = import_note("budget.pdf", "The project budget is 420 units.")
+    from ultrakb.application.query_views import resolve_query_views
+
+    first = import_note("garden", "Water the seedlings twice per week.")
+    second = import_note("budget", "The project budget is 420 units.")
 
     assert first.status == second.status == "added"
     assert first.units[0].view_id == second.units[0].view_id == "legacy"
-    assert (kb_dir / "wiki/sources/garden.md").is_file()
-    assert (kb_dir / "wiki/sources/budget.md").is_file()
+    [view] = resolve_query_views(kb_dir).views
+    for result in (first, second):
+        assert f"sources/{result.units[0].doc_name}.md" in view.files
 
 
 @pytest.mark.parametrize("explicit_scope", [False, True])
@@ -51,14 +32,14 @@ def test_titles_never_create_product_catalogs_or_gate_import(
     kb_dir, import_note, explicit_scope, title
 ):
     from native_catalog_fixtures import read_source
+    from processing_fixtures import source_processing_context
 
     from ultrakb.application.documents import import_document
     from ultrakb.documents import read_document_source
     from ultrakb.knowledge_scope import live_scope
 
-    scope = live_scope(kb_dir) if explicit_scope else None
-    first = import_note("notes.pdf", title + "\nA documented observation.", scope=scope)
-    second = import_note("other.pdf", title + "\nAnother independent observation.", scope=scope)
+    first = import_note("notes", title + "\nA documented observation.")
+    second = import_note("other", title + "\nAnother independent observation.")
     assert first.status == second.status == "added"
     assert first.units[0].view_id == second.units[0].view_id == "legacy"
     source = read_source(kb_dir, first.source_id)
@@ -74,7 +55,10 @@ def test_titles_never_create_product_catalogs_or_gate_import(
         "family-defaults",
     ):
         assert not (kb_dir / ".ultrakb/catalog" / collection).exists()
-    retry = import_document(kb_dir, kb_dir / "notes.pdf", scope=scope)
+    scope = live_scope(kb_dir) if explicit_scope else None
+    retry = import_document(
+        kb_dir, kb_dir / "notes.pdf", scope=scope, context=source_processing_context()
+    )
     assert retry.status == "skipped"
     assert retry.source_revision_id == first.source_revision_id
     assert retry.units[0].successful_revision_id == first.units[0].successful_revision_id
@@ -84,7 +68,7 @@ def test_question_wording_does_not_gate_available_documents(kb_dir, import_note)
     from ultrakb.application.query_views import resolve_query_views
 
     result = import_note(
-        "atlas.pdf",
+        "atlas",
         "Atlas Engine supports weekly exports.",
     )
     selection = resolve_query_views(kb_dir, "Does Atlas V2 support exports?")
@@ -97,12 +81,13 @@ def test_question_wording_does_not_gate_available_documents(kb_dir, import_note)
 async def test_query_keeps_generated_text_without_a_fact_registration_protocol(
     kb_dir, monkeypatch, live_llm
 ):
+    from verification_data import publish_pages, retain_document
+
     from ultrakb.agent.query import build_query_agent, build_run_config_from_bundle, run_query
-    from ultrakb.locks import atomic_write_text
 
     live_llm.install(monkeypatch)
-    atomic_write_text(kb_dir / "wiki/sources/note.md", "The supported command is export --all.")
-    atomic_write_text(kb_dir / "wiki/index.md", "# Index\n\nCommand: [[sources/note]].")
+    retain_document(kb_dir, "note.md", "note", "The supported command is export --all.")
+    publish_pages(kb_dir, {"index.md": b"# Index\n\nCommand: [[sources/note]]."})
     agent = build_query_agent(
         str(kb_dir / "wiki"), "deepseek/deepseek-flash", bundle=live_llm.credentials
     )
@@ -171,14 +156,15 @@ def test_long_document_plan_does_not_require_added_evidence_fields(kb_dir):
 def test_question_never_filters_the_shared_sources(kb_dir, import_note, question):
     from ultrakb.application.query_views import read_query_page, resolve_query_views
 
-    first = import_note("garden-v1.pdf", "Seedlings need two litres of water.")
-    second = import_note("garden-v2.pdf", "Seedlings need three litres of water.")
+    first = import_note("garden-v1", "Seedlings need two litres of water.")
+    second = import_note("garden-v2", "Seedlings need three litres of water.")
     selected = resolve_query_views(kb_dir, question)
     assert len(selected.views) == 1 and not selected.missing
     view = selected.views[0]
     assert set(view.source_revision_ids) == {first.source_revision_id, second.source_revision_id}
-    for name, amount in (("garden-v1", "two"), ("garden-v2", "three")):
-        assert amount in read_query_page(selected, f"sources/{name}.md", view_id=view.view_id)
+    for result, amount in ((first, "two"), (second, "three")):
+        path = f"sources/{result.units[0].doc_name}.md"
+        assert amount in read_query_page(selected, path, view_id=view.view_id)
     assert not list((kb_dir / ".ultrakb/catalog/views").glob("*.json"))
     assert not list((kb_dir / ".ultrakb/catalog/version-reviews").glob("*.json"))
 

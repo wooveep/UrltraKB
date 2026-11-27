@@ -65,10 +65,13 @@ def publish_document(
         status="added",
         unfinished=(),
         message=None,
+        publication_id=publication.publication_id,
         units=tuple(
             replace(
                 item,
                 status="completed",
+                successful_revision_id=unit.unit_revision_id,
+                successful_source_revision_id=unit.source_revision_id,
                 error_type=None,
                 unfinished=(),
                 knowledge_revision_id=publication.revision_id,
@@ -76,6 +79,32 @@ def publish_document(
             for item in retained.units
         ),
     )
+
+
+def write_rule_pdf(path, fact):
+    import pymupdf
+
+    from ultrakb.locks import atomic_write_bytes
+
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((72, 72), f"{fact}\nFollow the documented operating procedure.")
+        atomic_write_bytes(path, pdf.tobytes())
+
+
+def publish_rule(kb_dir, name, fact):
+    """Publish retained factual input for view tests without repeating compilation."""
+    from ultrakb.config import LlmCredentialBundle
+
+    path = kb_dir / f"{name}.pdf"
+    write_rule_pdf(path, fact)
+    result = publish_document(
+        kb_dir,
+        path,
+        fact,
+        bundle=LlmCredentialBundle(),
+    )
+    assert result.status == "added", result.message
+    return result
 
 
 def fail_document(kb, path, *, bundle):

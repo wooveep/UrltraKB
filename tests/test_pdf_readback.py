@@ -28,25 +28,6 @@ def _client(storage_path, **kwargs):
 
 
 @pytest.fixture
-def physical_pdf(tmp_path):
-    import pymupdf
-
-    target = tmp_path / "manual.pdf"
-    with pymupdf.open() as pdf:
-        pdf.new_page().insert_text((72, 72), "First section\nPhysical page one.")
-        pdf.new_page()
-        last = pdf.new_page()
-        last.insert_text((72, 72), "Last section\nPhysical page three.")
-        pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 64, 64), False)
-        pixmap.clear_with(128)
-        last.insert_image(pymupdf.Rect(72, 120, 136, 184), stream=pixmap.tobytes("png"))
-        pdf.set_page_labels([{"startpage": 0, "style": "r", "firstpagenum": 1}])
-        pdf.set_metadata({"title": "Readback V1 Manual"})
-        pdf.save(target)
-    return target
-
-
-@pytest.fixture
 def pdf_model(request, monkeypatch, live_llm):
     from application_llm_fixtures import configure_application_model
 

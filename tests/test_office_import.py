@@ -20,53 +20,6 @@ def isolated_global_settings(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(config, "GLOBAL_CONFIG_LOCK_PATH", directory / ".lock")
 
 
-@pytest.fixture
-def writer_document(tmp_path):
-    path = tmp_path / "writer sample.docx"
-    parts = {
-        "[Content_Types].xml": (
-            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            '<Default Extension="rels" '
-            'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            '<Default Extension="xml" ContentType="application/xml"/>'
-            '<Override PartName="/word/document.xml" '
-            'ContentType="application/vnd.openxmlformats-officedocument.'
-            'wordprocessingml.document.main+xml"/>'
-            "</Types>"
-        ),
-        "_rels/.rels": (
-            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Id="rId1" '
-            'Type="http://schemas.openxmlformats.org/officeDocument/2006/'
-            'relationships/officeDocument" '
-            'Target="word/document.xml"/>'
-            "</Relationships>"
-        ),
-        "word/document.xml": (
-            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-            "<w:body><w:p><w:r><w:rPr><w:rFonts "
-            'w:ascii="Source Code Pro" w:eastAsia="Source Han Sans CN"/></w:rPr>'
-            "<w:t>First section hello 中文</w:t></w:r></w:p>"
-            '<w:p><w:del w:id="1" w:author="Fixture">'
-            "<w:r><w:delText>DELETED_MARKER</w:delText></w:r></w:del>"
-            '<w:ins w:id="2" w:author="Fixture"><w:r><w:t>INSERTED_MARKER</w:t></w:r></w:ins></w:p>'
-            "<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>HIDDEN_MARKER</w:t></w:r></w:p>"
-            '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
-            '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
-            '<w:p><w:r><w:rPr><w:rFonts w:ascii="Missing UltraKB Font"/></w:rPr>'
-            "<w:t>Last section with fallback font.</w:t></w:r></w:p>"
-            '<w:p><w:r><w:rPr><w:rFonts w:eastAsia="Missing CJK Font"/></w:rPr>'
-            "<w:t>中文缺失字体</w:t></w:r></w:p>"
-            '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
-            "</w:body></w:document>"
-        ),
-    }
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as package:
-        for name, content in parts.items():
-            package.writestr(name, content)
-    return path
-
-
 def test_missing_office_runtime_keeps_raw_docx_and_pdf_still_imports(
     kb_dir, writer_document, physical_pdf, pdf_model
 ):

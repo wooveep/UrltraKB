@@ -9,7 +9,7 @@ import pytest
 from native_catalog_fixtures import original_bytes
 from openpyxl import Workbook
 
-pytest_plugins = ("pending_fixtures", "processing_fixtures")
+pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize("host, prefix", [("docx", "word"), ("pptx", "ppt"), ("xlsx", "xl")])
@@ -17,12 +17,10 @@ def test_chart_workbook_in_any_host_uses_actual_payload_type_and_frozen_bytes(
     kb_dir,
     tmp_path,
     writer_document,
-    pdf_model,
     host,
     prefix,
     processing_only,
-    processing_context,
-    live_llm,
+    pending_processing_context,
 ):
     from native_catalog_fixtures import list_sources
     from processing_fixtures import finish_recovered_sources
@@ -47,12 +45,11 @@ def test_chart_workbook_in_any_host_uses_actual_payload_type_and_frozen_bytes(
     nested.save(payload)
     with ZipFile(path, "a") as package:
         package.writestr(prefix + "/embeddings/chart-data.bin", payload.getvalue())
-    calls_before = len(live_llm.calls)
     parent = processing_only(path)
     assert pending_status(kb_dir)["discovery_pending"] == 1
     remove_document(kb_dir, parent.source_id)
     path.unlink()
-    finish_recovered_sources(kb_dir, parent.source_id, processing_context)
+    finish_recovered_sources(kb_dir, parent.source_id, pending_processing_context)
     recovered = next(s for s in list_sources(kb_dir) if s.source_id != parent.source_id)
     source = read_document_source(kb_dir, recovered.source_id)
     assert recovered.label == "chart-data.xlsx"
@@ -60,11 +57,10 @@ def test_chart_workbook_in_any_host_uses_actual_payload_type_and_frozen_bytes(
     assert "Recovered independent marker" in source["content"]
     assert original_bytes(kb_dir, source["source_revision_id"]) == payload.getvalue()
     assert pending_status(kb_dir)["runnable"] == 0
-    assert len(live_llm.calls) == calls_before
 
 
 def test_distinct_parts_keep_identity_and_diagnostics_do_not_hide_complete_files(
-    kb_dir, writer_document, physical_pdf, pdf_model, processing_only, processing_context, live_llm
+    kb_dir, writer_document, physical_pdf, processing_only, pending_processing_context
 ):
     from native_catalog_fixtures import list_sources
     from processing_fixtures import finish_recovered_sources
@@ -91,10 +87,8 @@ def test_distinct_parts_keep_identity_and_diagnostics_do_not_hide_complete_files
                 "</Relationships>"
             ),
         )
-    calls_before = len(live_llm.calls)
     parent = processing_only(writer_document)
-    result = finish_recovered_sources(kb_dir, parent.source_id, processing_context)
-    assert result["imports_pending"] == 0
+    finish_recovered_sources(kb_dir, parent.source_id, pending_processing_context)
     recovered = [s for s in list_sources(kb_dir) if s.source_id != parent.source_id]
     assert sorted(s.label for s in recovered) == ["first.pdf", "second.pdf"]
     assert len({s.source_id for s in recovered}) == 2
@@ -110,11 +104,10 @@ def test_distinct_parts_keep_identity_and_diagnostics_do_not_hide_complete_files
         "corrupt_object",
         "external_reference",
     }
-    assert len(live_llm.calls) == calls_before
 
 
 def test_complete_binary_workbook_in_ooxml_is_detected_as_xls(
-    kb_dir, writer_document, pdf_model, processing_only, processing_context, live_llm
+    kb_dir, writer_document, processing_only, pending_processing_context
 ):
     from native_catalog_fixtures import list_sources
     from processing_fixtures import finish_recovered_sources
@@ -124,31 +117,26 @@ def test_complete_binary_workbook_in_ooxml_is_detected_as_xls(
     payload = (Path(__file__).parent / "fixtures/office/typed-sheets.xls").read_bytes()
     with ZipFile(writer_document, "a") as package:
         package.writestr("word/embeddings/old.bin", payload)
-    calls_before = len(live_llm.calls)
     parent = processing_only(writer_document)
-    result = finish_recovered_sources(kb_dir, parent.source_id, processing_context)
-    assert result["imports_pending"] == 0
+    finish_recovered_sources(kb_dir, parent.source_id, pending_processing_context)
     recovered = next(s for s in list_sources(kb_dir) if s.source_id != parent.source_id)
     assert recovered.label == "old.xls"
     saved = read_document_source(kb_dir, recovered.source_id)
     assert saved["status"] == "completed"
     assert original_bytes(kb_dir, saved["source_revision_id"]) == payload
-    assert len(live_llm.calls) == calls_before
 
 
 @pytest.mark.parametrize("host", ["docx", "pptx", "xlsx", "doc", "xls", "ppt"])
 def test_real_ole_package_preserves_counted_native_text_file(
-    kb_dir, pdf_model, host, processing_only, processing_context, live_llm
+    kb_dir, host, processing_only, pending_processing_context
 ):
     from native_catalog_fixtures import list_sources
     from processing_fixtures import finish_recovered_sources
 
     from ultrakb.documents import read_document_source
 
-    calls_before = len(live_llm.calls)
     parent = processing_only(Path(__file__).parent / ("fixtures/office/package-text." + host))
-    result = finish_recovered_sources(kb_dir, parent.source_id, processing_context)
-    assert result["imports_pending"] == 0
+    finish_recovered_sources(kb_dir, parent.source_id, pending_processing_context)
     child = next(s for s in list_sources(kb_dir) if s.source_id != parent.source_id)
     saved = read_document_source(kb_dir, child.source_id)
     expected = (
@@ -159,4 +147,3 @@ def test_real_ole_package_preserves_counted_native_text_file(
     assert saved["content"] == expected
     assert saved["status"] == "completed"
     assert original_bytes(kb_dir, saved["source_revision_id"]).decode("ascii") == expected
-    assert len(live_llm.calls) == calls_before

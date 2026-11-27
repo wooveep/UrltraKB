@@ -52,9 +52,8 @@ The desktop **预览重新处理** action displays this same plan. HTTP clients 
 
 Execution validates the plan inside the actual execution configuration snapshot
 and the knowledge-base write lease. A changed plan must be reviewed again. The
-request creates a new source/processing revision envelope over the same original
-and asset blobs, recording `reprocessed_from`, the request token, and its policy.
-It does not change the source identity or claim that the original bytes changed.
+request creates a new processing revision for the same source revision and
+original and asset blobs. It records the request token and the reviewed policy.
 Request IDs and timestamps do not enter content/index policy fingerprints.
 
 Repeating a submitted token resumes only its current admitted target. Failed or

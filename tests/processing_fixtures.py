@@ -67,11 +67,20 @@ def processing_context():
     return source_processing_context()
 
 
+@pytest.fixture
+def pending_processing_context(kb_dir, processing_context):
+    from application_llm_fixtures import configure_application_model
+
+    # Pending jobs start with their own execution and use the KB's model policy.
+    configure_application_model(kb_dir, max_calls=0)
+    return processing_context
+
+
 def publish_processed_text(kb_dir, source_id):
     return publish_processed_source(kb_dir, source_id)
 
 
-def publish_processed_source(kb_dir, source_id):
+def publish_processed_source(kb_dir, source_id, *, root_import_id=None):
     """Publish retained input as explicit fixture data without a model response."""
     from types import SimpleNamespace
 
@@ -90,7 +99,9 @@ def publish_processed_source(kb_dir, source_id):
     for target in targets:
         processing = catalog.processing(target.processing_id)
         body = catalog.read_processed(processing.processing_id, processing.body_path).decode()
-        with publication_workspace(kb_dir, target.unit_revision_id) as (wiki, target):
+        with publication_workspace(
+            kb_dir, target.unit_revision_id, root_import_id=root_import_id
+        ) as (wiki, target):
             original = source_paths(target, processing)[-1][0]
             _write_summary(
                 wiki, target.doc_name, body, description=target.doc_name, full_text=original
@@ -107,20 +118,37 @@ def publish_processed_source(kb_dir, source_id):
 
 
 def finish_recovered_sources(kb_dir, parent_source_id, context):
-    from ultrakb.application.pending import process_pending
+    from ultrakb.application.pending import pending_status, process_pending, retry_pending_job
     from ultrakb.application.sources import source_inventory
     from ultrakb.application.views import published_scope
     from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.discovery_store import DiscoveryStore
 
     process_pending(kb_dir, context=context)
     bound = published_scope(kb_dir).knowledge
     catalog = CatalogStore(kb_dir, bound.identity)
+    discovery = DiscoveryStore(kb_dir, bound.identity)
+    children = set()
     for source in source_inventory(kb_dir):
-        if source["source_id"] == parent_source_id or source.get("removed"):
+        source_id = source["source_id"]
+        if source_id == parent_source_id or source.get("removed"):
             continue
-        units = catalog.source_units(source["source_id"])
+        units = catalog.source_units(source_id)
         if units and not all(u.unit_revision_id in bound.unit_revisions() for u in units):
-            publish_processed_source(kb_dir, source["source_id"])
+            publish_processed_source(
+                kb_dir,
+                source_id,
+                root_import_id=discovery.import_root(source["source_revision_id"]),
+            )
+        if units:
+            children.add(source_id)
+    for job in pending_status(kb_dir)["jobs"]:
+        if job["kind"] == "import" and job["source_id"] in children and job["status"] == "blocked":
+            retry_pending_job(kb_dir, job["id"])
     result = process_pending(kb_dir, context=context)
     assert context.executor.calls == 0
+    assert result["discovery_pending"] == result["runnable"] == 0, result["jobs"]
+    assert all(
+        job["status"] == "completed" for job in result["jobs"] if job["source_id"] in children
+    ), result["jobs"]
     return result

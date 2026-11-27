@@ -4,31 +4,33 @@ import json
 import re
 
 import pytest
+from processing_fixtures import source_processing_context
 from test_answer_evidence_regression import selection
-from test_llm_execution import executor_for
+from verification_data import retain_document
 
-pytest_plugins = ("test_vendor_sdk", "processing_fixtures")
+pytest_plugins = ("test_vendor_sdk",)
 
 
-def _complementary_originals(kb_dir):
-    from ultrakb.locks import atomic_write_json, atomic_write_text
-
+def _complementary_originals(kb_dir, extra=()):
     paragraphs = [
         "Step 1: drain active sessions before starting Alpha maintenance.",
         "Step 2: inspect the Alpha valve only while the line is cold.",
         "Step 3: restart Alpha only after pressure has stabilised.",
+        *extra,
     ]
-    atomic_write_json(
-        kb_dir / "wiki/sources/alpha.json",
-        [{"page": 1, "unit_kind": "page", "content": "\n\n".join(paragraphs)}],
+    text = "\n\n".join(paragraphs)
+    retain_document(
+        kb_dir,
+        "alpha.pdf",
+        "alpha",
+        text,
+        pages=[{"page": 1, "unit_kind": "page", "content": text}],
     )
-    atomic_write_text(
-        kb_dir / "wiki/sources/beta.md", "Beta requires the complementary second step."
-    )
+    retain_document(kb_dir, "beta.md", "beta", "Beta requires the complementary second step.")
     return paragraphs
 
 
-def test_retrieval_fits_complementary_originals_and_reduces_navigation(kb_dir, model_service):
+def test_retrieval_fits_complementary_originals_and_reduces_navigation(kb_dir):
     from native_catalog_fixtures import knowledge_forest
 
     from ultrakb.config_state import capture_config
@@ -37,7 +39,7 @@ def test_retrieval_fits_complementary_originals_and_reduces_navigation(kb_dir, m
     from ultrakb.model_tokenizer import question_measure
 
     paragraphs = _complementary_originals(kb_dir)
-    executor = executor_for(model_service)
+    executor = source_processing_context().executor
     with kb_ingest_lock(kb_dir / ".ultrakb"):
         executor.question_capacity = question_measure(capture_config(kb_dir))
     search = KnowledgeRetrieval(selection(kb_dir), executor)
@@ -48,7 +50,7 @@ def test_retrieval_fits_complementary_originals_and_reduces_navigation(kb_dir, m
     result = search.search("Give the complete steps for Alpha and Beta")
     assert result["status"] == "completed", result
     assert result["coverage"] == "selected_candidates"
-    assert len(model_service.requests) == 0
+    assert executor.calls == 0
     hits = {hit["doc_name"]: hit for hit in result["hits"]}
     assert all(paragraph in hits["alpha"]["content"] for paragraph in paragraphs)
     assert hits["alpha"]["coverage"] == "complete"
@@ -56,37 +58,30 @@ def test_retrieval_fits_complementary_originals_and_reduces_navigation(kb_dir, m
     assert hits["beta"]["content"] == "Beta requires the complementary second step."
     measure = executor.question_capacity
     assert result["question_context_tokens"] <= min(6000, measure.input_limit)
-    assert all(
-        measure.payload_tokens(request) <= measure.input_limit for request in model_service.requests
-    )
-    sent = len(model_service.requests)
     repeated = search.search("Give the complete steps for Alpha and Beta")
     assert repeated["cache_hit"]
-    assert len(model_service.requests) == sent
+    assert executor.calls == 0
     assert all(hit["coverage"] == "already_returned" for hit in repeated["hits"])
 
 
-def test_token_fit_limits_original_delivery_and_keeps_exact_continuation(kb_dir, model_service):
+def test_token_fit_limits_original_delivery_and_keeps_exact_continuation(kb_dir):
     from native_catalog_fixtures import knowledge_forest
 
     from ultrakb.agent.evidence_payload import project_evidence
     from ultrakb.context.knowledge import KnowledgeRetrieval
-    from ultrakb.locks import atomic_write_json
     from ultrakb.model_tokenizer import TokenMeasure
     from ultrakb.source_pages import read_page_selection
 
-    paragraphs = _complementary_originals(kb_dir)
-    paragraphs += [
-        "Step 4: confirm that Alpha's drain valve remains closed before reconnecting "
-        "the cold line.",
-        "Step 5: record the stabilised pressure and the operator's sign-off before returning "
-        "Alpha to service.",
-    ]
-    atomic_write_json(
-        kb_dir / "wiki/sources/alpha.json",
-        [{"page": 1, "unit_kind": "page", "content": "\n\n".join(paragraphs)}],
+    paragraphs = _complementary_originals(
+        kb_dir,
+        extra=(
+            "Step 4: confirm that Alpha's drain valve remains closed before reconnecting "
+            "the cold line.",
+            "Step 5: record the stabilised pressure and the operator's sign-off before returning "
+            "Alpha to service.",
+        ),
     )
-    executor = executor_for(model_service)
+    executor = source_processing_context().executor
     measure = executor.question_capacity = TokenMeasure(
         {"unknown_reason": None, "input_limit": 65536, "measurement_model": "gpt-4o-mini"}
     )
@@ -111,14 +106,15 @@ def test_token_fit_limits_original_delivery_and_keeps_exact_continuation(kb_dir,
     assert action["tool"] == "get_page_content"
     assert action["arguments"] == {
         "doc_name": "alpha",
-        "pages": "1",
+        "pages": "1-1",
         "offset": partial["continuation"],
     }
-    source = read_page_selection(json.loads((kb_dir / "wiki/sources/alpha.json").read_text()))
+    bound = search.selection.views[0].scope.knowledge
+    source = read_page_selection(json.loads(bound.read("sources/alpha.json")))
     remainder = project_evidence(source, offset=action["arguments"]["offset"])
     assert partial["content"] + remainder["content"] == complete["content"]
     assert partial["page_spans"][-1]["end"] == remainder["page_spans"][0]["start"]
-    assert model_service.requests == []
+    assert executor.calls == 0
 
 
 def test_token_projection_preserves_table_rows_headers_and_continuation(kb_dir):
@@ -163,20 +159,41 @@ def test_token_projection_preserves_table_rows_headers_and_continuation(kb_dir):
         [{"page": 1, "unit_kind": "page", "content": "Duplicate."}] * 2,
     ],
 )
-def test_projection_rejects_corrupt_native_pages_before_retrieval(kb_dir, model_service, pages):
-    from ultrakb.context.knowledge import KnowledgeRetrieval
-    from ultrakb.locks import atomic_write_json
+def test_publication_rejects_invalid_native_pages_before_retrieval(kb_dir, pages):
+    from ultrakb.application.views import published_scope
+    from ultrakb.processing_policy import classify_markdown_tokens
+    from ultrakb.storage.catalog_store import CatalogStore
+    from ultrakb.storage.knowledge_store import KnowledgeStore
 
-    atomic_write_json(kb_dir / "wiki/sources/broken.json", pages)
-    search = KnowledgeRetrieval(selection(kb_dir), executor_for(model_service))
+    bound = published_scope(kb_dir).knowledge
+    original = kb_dir / "original.md"
+    original.write_bytes(b"Retained original.")
+    native = kb_dir / "pages.json"
+    native.write_text(json.dumps(pages), encoding="utf-8")
+    catalog = CatalogStore(kb_dir, bound.identity)
+    source = catalog.admit(original, source_key="broken")
+    processing = catalog.retain_processing(
+        source.revision_id,
+        {"body.md": original, "pages.json": native},
+        body_path="body.md",
+        source_path="pages.json",
+        source_kind="pages",
+        decision=classify_markdown_tokens(4),
+        fingerprint="invalid-native-pages",
+        operation_id="invalid-native-pages",
+    )
+    unit = catalog.plan_unit(processing.processing_id, key="body", doc_name="broken")
+    store = KnowledgeStore(kb_dir, bound.identity)
     with pytest.raises(ValueError, match="Stored source"):
-        search.ensure_projection()
-    assert model_service.requests == []
+        store.prepare_revision(
+            {}, expected=bound.publication_id, unit_revisions=(unit.unit_revision_id,)
+        )
+    assert published_scope(kb_dir).publication_id == bound.publication_id
 
 
 @pytest.mark.parametrize("cell_size", [19610, 19615, 19617])
 def test_bounded_worksheet_retrieval_does_not_cover_unread_values(
-    kb_dir, tmp_path, model_service, cell_size, processing_only
+    kb_dir, tmp_path, cell_size, processing_only
 ):
     from pathlib import Path
 
@@ -198,7 +215,7 @@ def test_bounded_worksheet_retrieval_does_not_cover_unread_values(
     publish_processed_source(kb_dir, retained.source_id)
     captured = selection(kb_dir)
     assert any(Path(p).name.endswith(".content.json") for p in captured.views[0].files)
-    executor = executor_for(model_service)
+    executor = source_processing_context().executor
     with kb_ingest_lock(kb_dir / ".ultrakb"):
         executor.question_capacity = question_measure(capture_config(kb_dir))
     search = KnowledgeRetrieval(captured, executor)
@@ -230,14 +247,23 @@ def test_bounded_worksheet_retrieval_does_not_cover_unread_values(
                 assert f"{cell['coordinate']}: {json.dumps(value)}" in hit.get("content", "")
             else:
                 assert cell.get("value") != "x" * cell_size
-    assert model_service.requests == []
+    assert executor.calls == 0
 
 
-def test_condb_adapter_preserves_tools_and_shares_retrieval_stage_budget(kb_dir, model_service):
+def test_condb_adapter_preserves_tools_and_shares_retrieval_stage_budget():
+    from ultrakb.config import LlmCredentialBundle
     from ultrakb.context.condb_llm import ConDBLLMAdapter
-    from ultrakb.llm_execution import StageBudgetExceeded
+    from ultrakb.llm_execution import (
+        CompletionExecutor,
+        ModelCallPolicy,
+        RoleBindings,
+        StageBudgetExceeded,
+    )
 
-    executor = executor_for(model_service, max_calls=20, retries=1, backoff=0)
+    executor = CompletionExecutor(
+        RoleBindings("deepseek/deepseek-flash", LlmCredentialBundle()),
+        ModelCallPolicy(max_calls=20, retries=1, backoff=0),
+    )
     adapter = ConDBLLMAdapter(executor, "knowledge_retrieval")
     request = adapter.request(
         [
@@ -268,30 +294,26 @@ def test_condb_adapter_preserves_tools_and_shares_retrieval_stage_budget(kb_dir,
     executor.reserve("answer")
     assert executor.calls == 9
     assert executor.stage_calls == {"retrieval": 8, "answer": 1}
-    assert model_service.requests == []
 
 
-def test_knowledge_projection_retrieves_multiple_sources_and_invalidates_changed_bytes(
-    kb_dir, model_service
-):
-    from ultrakb.context.knowledge import KnowledgeRetrieval
-    from ultrakb.locks import atomic_write_text
+def test_knowledge_projection_reads_committed_sources_after_working_copy_edits(kb_dir):
+    from native_catalog_fixtures import knowledge_forest
 
-    atomic_write_text(kb_dir / "wiki/sources/alpha.md", "Alpha requires 12 slots.")
-    atomic_write_text(kb_dir / "wiki/sources/beta.md", "Beta recommends 24 slots.")
-    captured = selection(kb_dir)
-    executor = executor_for(model_service)
+    from ultrakb.application.query_views import read_selected_file
     from ultrakb.config_state import capture_config
+    from ultrakb.context.knowledge import KnowledgeRetrieval
     from ultrakb.locks import atomic_write_text, kb_ingest_lock
     from ultrakb.model_tokenizer import question_measure
+
+    retain_document(kb_dir, "alpha.md", "alpha", "Alpha requires 12 slots.")
+    retain_document(kb_dir, "beta.md", "beta", "Beta recommends 24 slots.")
+    captured = selection(kb_dir)
+    executor = source_processing_context().executor
 
     with kb_ingest_lock(kb_dir / ".ultrakb"):
         executor.question_capacity = question_measure(capture_config(kb_dir))
     search = KnowledgeRetrieval(captured, executor)
     search.ensure_projection()
-    assert model_service.requests == []
-    from native_catalog_fixtures import knowledge_forest
-
     navigation = knowledge_forest(captured)["children"]
     assert any(node.get("source_ref") for node in navigation.values())
     result = search.search("Compare slots")
@@ -299,14 +321,10 @@ def test_knowledge_projection_retrieves_multiple_sources_and_invalidates_changed
     assert {hit["doc_name"] for hit in result["hits"]} == {"alpha", "beta"}
     assert "Alpha requires 12 slots." in json.dumps(result)
     assert "Beta recommends 24 slots." in json.dumps(result)
-    sent = len(model_service.requests)
-    assert sent == 0
-    assert search.search("Compare slots")["cache_hit"] is True
-    assert len(model_service.requests) == sent
     atomic_write_text(kb_dir / "wiki/sources/alpha.md", "Changed after selection")
-    stale = search.search("Compare slots")
-    assert stale["status"] == "evidence_rejected"
-    assert "Alpha requires 12 slots." not in json.dumps(stale)
+    assert search.search("Compare slots")["cache_hit"] is True
+    assert read_selected_file(captured.views[0], "sources/alpha.md") == b"Alpha requires 12 slots."
+    assert executor.calls == 0
 
 
 @pytest.mark.asyncio
@@ -315,7 +333,6 @@ async def test_application_uses_real_retrieval_and_reuses_tool_results(kb_dir, m
 
     from ultrakb.application.conversations import ask_question
     from ultrakb.application.execution import ExecutionContext
-    from ultrakb.locks import atomic_write_text
 
     (kb_dir / ".ultrakb/config.yaml").write_text(
         "model: deepseek/deepseek-flash\nmodel_capacity:\n"
@@ -324,8 +341,8 @@ async def test_application_uses_real_retrieval_and_reuses_tool_results(kb_dir, m
     from agents import set_tracing_disabled
 
     set_tracing_disabled(True)
-    atomic_write_text(kb_dir / "wiki/sources/alpha.md", "Alpha requires 12 slots.")
-    atomic_write_text(kb_dir / "wiki/sources/beta.md", "Beta recommends 24 slots.")
+    retain_document(kb_dir, "alpha.md", "alpha", "Alpha requires 12 slots.")
+    retain_document(kb_dir, "beta.md", "beta", "Beta recommends 24 slots.")
     query = (
         "Use search_knowledge with query Compare slots twice in separate turns to verify "
         "cached original delivery, then briefly compare Alpha and Beta slots."
@@ -397,7 +414,7 @@ async def test_one_answer_loop_retains_comparison_calculation_and_local_unknown(
         ("beta", "# Beta\n\nBeta has 24 slots at full load. Drain sessions before maintenance."),
     ]
     for name, text in reversed(documents) if reverse else documents:
-        atomic_write_text(kb_dir / f"wiki/sources/{name}.md", text)
+        retain_document(kb_dir, f"{name}.md", name, text)
     question = {
         "en": "Compare capacity and maintenance, calculate the ratio, and advise. "
         "What is the price?",
@@ -426,55 +443,37 @@ async def test_one_answer_loop_retains_comparison_calculation_and_local_unknown(
     assert 2 <= len(model_service.requests) <= 10
 
 
-def test_projection_keeps_selected_publication_identity_after_source_update(kb_dir, model_service):
-    import pymupdf
+def test_projection_keeps_selected_publication_identity_after_source_update(kb_dir):
     from native_catalog_fixtures import knowledge_forest, publication
-    from publication_fixtures import publish_document
+    from publication_fixtures import publish_rule
 
     from ultrakb.application.query_views import resolve_query_views
     from ultrakb.application.views import view_scope
-    from ultrakb.locks import atomic_write_bytes, atomic_write_text, kb_ingest_lock
 
-    atomic_write_text(
-        kb_dir / ".ultrakb/config.yaml",
-        "model: deepseek/deepseek-flash\nmodel_capacity:\n"
-        "  max_input_tokens: 65536\n  tokenizer_model: gpt-4o-mini\n",
-    )
-
-    def publish(name, text):
-        path = kb_dir / name
-        with pymupdf.open() as pdf:
-            pdf.new_page().insert_text((72, 72), text)
-            atomic_write_bytes(path, pdf.tobytes())
-        result = publish_document(kb_dir, path, text, bundle=model_service.credentials)
-        assert result.status == "added", result
-        return result
-
-    first = publish("alpha.pdf", "Original Alpha requires 12 slots.")
-    publish("beta.pdf", "Beta recommends 24 slots.")
+    first = publish_rule(kb_dir, "alpha", "Original Alpha requires 12 slots.")
+    publish_rule(kb_dir, "beta", "Beta recommends 24 slots.")
     revision = publication(kb_dir, "legacy").revision_id
     snapshot = view_scope(kb_dir, "legacy", historical_revision=revision)
-    latest = publish("alpha.pdf", "Updated Alpha requires 36 slots.")
-    with kb_ingest_lock(kb_dir / ".ultrakb"):
-        old_selection = resolve_query_views(kb_dir, "Compare slots", scope=snapshot)
-        new_selection = resolve_query_views(kb_dir, "Compare slots")
-        old = knowledge_forest(old_selection)
-        new = knowledge_forest(new_selection)
+    latest = publish_rule(kb_dir, "alpha", "Updated Alpha requires 36 slots.")
+    old_selection = resolve_query_views(kb_dir, "Compare slots", scope=snapshot)
+    new_selection = resolve_query_views(kb_dir, "Compare slots")
+    old = knowledge_forest(old_selection)
+    new = knowledge_forest(new_selection)
+    doc_name = first.units[0].doc_name
     old_refs = [
         leaf["source_ref"]
         for doc in old["children"].values()
         for leaf in [doc, *doc.get("children", {}).values()]
-        if leaf.get("source_ref", {}).get("doc_name") == "alpha"
+        if leaf.get("source_ref", {}).get("doc_name") == doc_name
     ]
     new_refs = [
         leaf["source_ref"]
         for doc in new["children"].values()
         for leaf in [doc, *doc.get("children", {}).values()]
-        if leaf.get("source_ref", {}).get("doc_name") == "alpha"
+        if leaf.get("source_ref", {}).get("doc_name") == doc_name
     ]
     assert old_refs and new_refs
     assert {ref["source_revision_id"] for ref in old_refs} == {first.source_revision_id}
     assert {ref["unit_revision_id"] for ref in old_refs} == {first.units[0].successful_revision_id}
     assert {ref["source_revision_id"] for ref in new_refs} == {latest.source_revision_id}
     assert {ref["unit_revision_id"] for ref in new_refs} == {latest.units[0].successful_revision_id}
-    assert model_service.requests == []

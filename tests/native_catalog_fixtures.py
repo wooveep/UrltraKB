@@ -108,7 +108,7 @@ def knowledge_forest(selection):
 
         def node(value):
             return {
-                **value["attrs"],
+                **(value.get("attrs") or {}),
                 "children": {
                     child["node_id"]: node(child) for child in tree.children(value["node_id"])
                 },

@@ -14,13 +14,19 @@ from ultrakb.storage.wiki_projection import ProjectionStore
 
 
 @contextmanager
-def publication_workspace(root, unit_revision_id, *, context=None, index_revisions=()):
+def publication_workspace(
+    root, unit_revision_id, *, context=None, index_revisions=(), root_import_id=None
+):
     from processing_fixtures import source_processing_context
 
     base = published_scope(root).knowledge
     target = CatalogStore(root, base.identity).unit_revision(unit_revision_id)
     pending = PendingStore(root, base.identity)
-    work = pending.enqueue(target.source_revision_id, unit_revision_id=unit_revision_id)
+    work = pending.enqueue(
+        target.source_revision_id, unit_revision_id=unit_revision_id, root_import_id=root_import_id
+    )
+    if work.status in {"blocked", "failed"}:
+        work = pending.retry(work.intent_id)
     work = pending.start(pending.claim(intent_id=work.intent_id))
     assert work is not None and work.status == "started"
     context = context or source_processing_context()

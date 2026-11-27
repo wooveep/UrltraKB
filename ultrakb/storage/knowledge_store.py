@@ -185,6 +185,20 @@ class BoundKnowledge:
                 ).fetchall()
             )
 
+    def published_unit(self, unit_id):
+        """Find the processing revision that this publication accepted for one unit."""
+        from .catalog_store import CatalogStore
+
+        with storage_stage(self.root, self.identity, read_only=True) as db:
+            self._require_publication(db)
+            row = db.connection.execute(
+                "SELECT r.unit_revision_id FROM ukb_revision_inputs i "
+                "JOIN ukb_unit_revisions r USING (unit_revision_id) "
+                "WHERE i.revision_id = ? AND r.unit_id = ?",
+                (self.publication.revision_id, unit_id),
+            ).fetchone()
+            return CatalogStore._unit_revision(db, row[0]) if row else None
+
     @contextmanager
     def navigation(self):
         with storage_stage(self.root, self.identity, read_only=True) as db:

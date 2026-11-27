@@ -408,10 +408,19 @@ def import_recognized_pdf(
                 except Exception:
                     pass
             observed_blank = all(p.no_body_basis == "pixel_blank" for p in frozen_result.pages)
+            published_unit = scope.knowledge.published_unit(target.unit_id)
             outcome = ImportUnitOutcome(
                 target.unit_id,
                 status,
                 target.unit_revision_id,
+                successful_revision_id=published_unit.unit_revision_id if published_unit else None,
+                successful_source_revision_id=(
+                    published_unit.source_revision_id if published_unit else None
+                ),
+                knowledge_revision_id=(
+                    scope.knowledge.publication.revision_id if published_unit else None
+                ),
+                view_id=scope.view_id,
                 doc_name=doc_name,
                 name=ready.source.name,
                 pages=len(frozen_result.pages),

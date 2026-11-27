@@ -2,17 +2,21 @@
 
 import pytest
 from application_llm_fixtures import real_application_model  # noqa: F401
-from test_query_views import _import_rule
+from native_catalog_fixtures import published_files
+from publication_fixtures import publish_rule, write_rule_pdf
+
+from ultrakb.application.views import published_scope, view_scope
 
 
+@pytest.mark.integration
 def test_withdrawal_marks_old_evidence_and_preserves_history(kb_dir, monkeypatch):
     from ultrakb.application.query_views import resolve_query_views
     from ultrakb.application.refresh import refresh_status
     from ultrakb.application.removal import preview_removal, remove_document
-    from ultrakb.application.views import view_scope
     from ultrakb.documents import read_document_source
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
     scope = view_scope(kb_dir, first.units[0].view_id)
     historical = view_scope(
         kb_dir, scope.view_id, historical_revision=first.units[0].knowledge_revision_id
@@ -26,11 +30,13 @@ def test_withdrawal_marks_old_evidence_and_preserves_history(kb_dir, monkeypatch
     preview = preview_removal(kb_dir, first.source_id, scope=scope)
     removed = remove_document(kb_dir, first.source_id, version=preview.version, scope=scope)
     assert removed.status == "removed"
+    scope = published_scope(kb_dir)
     status = refresh_status(kb_dir, scope=scope)
-    reasons = status["needs_refresh"]["summaries/install.md"]
+    reasons = status["needs_refresh"][summary]
     assert reasons[0]["source_revision_id"] == first.source_revision_id
     assert reasons[0]["kind"] == "withdrawn"
-    assert resolve_query_views(kb_dir, "WinStack V1 TLS?", scope=scope).views == ()
+    [view] = resolve_query_views(kb_dir, "WinStack V1 TLS?", scope=scope).views
+    assert view.validity == "needs_refresh" and status["effective_inputs"] == ()
     assert (
         "TLS is required."
         in read_document_source(kb_dir, first.source_id, scope=historical)["content"]
@@ -38,33 +44,33 @@ def test_withdrawal_marks_old_evidence_and_preserves_history(kb_dir, monkeypatch
     assert removed.retained
 
 
+@pytest.mark.integration
 def test_failed_update_keeps_old_body_with_pending_refresh(kb_dir, monkeypatch):
-    import pymupdf
-
     from ultrakb.application.documents import import_document
     from ultrakb.application.query_views import resolve_query_views
     from ultrakb.application.refresh import refresh_status
-    from ultrakb.application.views import view_scope
+    from ultrakb.config import LlmCredentialBundle
     from ultrakb.documents import read_document_source
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
-    with pymupdf.open() as pdf:
-        pdf.new_page().insert_text((72, 72), "TLS is forbidden.")
-        (kb_dir / "install.pdf").write_bytes(pdf.tobytes())
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
+    write_rule_pdf(kb_dir / "install.pdf", "TLS is forbidden.")
 
-    def fail_summary_publication(*args, **kwargs):
+    async def fail_summary_publication(*args, **kwargs):
         raise OSError("summary storage unavailable")
 
-    monkeypatch.setattr("ultrakb.agent.compiler._write_summary", fail_summary_publication)
+    monkeypatch.setattr("ultrakb.agent.compiler.compile_short_doc", fail_summary_publication)
 
     failed = import_document(
         kb_dir,
         kb_dir / "install.pdf",
+        bundle=LlmCredentialBundle(api_key="offline-test-key", base_url="http://127.0.0.1:1/v1"),
     )
     scope = view_scope(kb_dir, first.units[0].view_id)
-    assert failed.status == "failed"
-    assert refresh_status(kb_dir, scope=scope)["needs_refresh"]["summaries/install.md"]
-    assert resolve_query_views(kb_dir, "WinStack V1 TLS?", scope=scope).views == ()
+    assert failed.status == "blocked" and failed.units[0].error_type == "OSError", failed
+    assert refresh_status(kb_dir, scope=scope)["needs_refresh"][summary]
+    [view] = resolve_query_views(kb_dir, "WinStack V1 TLS?", scope=scope).views
+    assert view.validity == "needs_refresh"
     assert "TLS is required." in read_document_source(kb_dir, first.source_id)["content"]
     import asyncio
 
@@ -75,15 +81,16 @@ def test_failed_update_keeps_old_body_with_pending_refresh(kb_dir, monkeypatch):
     assert refresh_status(kb_dir, scope=scope) == before
 
 
+@pytest.mark.integration
 def test_refresh_retires_pages_without_sources_and_keeps_a_snapshot(kb_dir, monkeypatch):
     import asyncio
 
     from ultrakb.application.pages import read_page
     from ultrakb.application.refresh import refresh_knowledge_view, refresh_status
     from ultrakb.application.removal import remove_document
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
     scope = view_scope(kb_dir, first.units[0].view_id)
     history = view_scope(
         kb_dir, scope.view_id, historical_revision=first.units[0].knowledge_revision_id
@@ -93,38 +100,46 @@ def test_refresh_retires_pages_without_sources_and_keeps_a_snapshot(kb_dir, monk
         "litellm.completion",
         lambda **kwargs: (_ for _ in ()).throw(AssertionError("No source means no model call")),
     )
-    result = asyncio.run(refresh_knowledge_view(kb_dir, scope=scope))
+    result = asyncio.run(refresh_knowledge_view(kb_dir, scope=published_scope(kb_dir)))
     assert result.status == "completed"
-    assert not (scope.wiki_dir / "summaries/install.md").exists()
-    assert "TLS is required." in read_page(kb_dir, "summaries/install", scope=history).content
+    assert summary not in published_files(kb_dir)
+    assert "TLS is required." in read_page(kb_dir, summary, scope=history).content
+    scope = published_scope(kb_dir)
     assert refresh_status(kb_dir, scope=scope)["needs_refresh"] == {}
+    from ultrakb.application.knowledge_history import history_pages
     from ultrakb.application.refresh import list_knowledge_history
 
     history = list_knowledge_history(kb_dir, scope=scope)
-    assert history[-1]["knowledge_revision_id"] == first.units[0].knowledge_revision_id
-    assert "summaries/install.md" in history[-1]["pages"]
+    initial = next(
+        row
+        for row in history
+        if row["knowledge_revision_id"] == first.units[0].knowledge_revision_id
+    )
+    assert summary in history_pages(kb_dir, initial["knowledge_revision_id"], scope=scope)
 
 
+@pytest.mark.integration
 def test_reader_reports_pending_evidence_and_historical_status(kb_dir, monkeypatch):
     from ultrakb.application.pages import read_page
     from ultrakb.application.query_views import read_query_page, resolve_query_views
     from ultrakb.application.removal import remove_document
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
     scope = view_scope(kb_dir, first.units[0].view_id)
     history = view_scope(
         kb_dir, scope.view_id, historical_revision=first.units[0].knowledge_revision_id
     )
     remove_document(kb_dir, first.source_id, scope=scope)
-    page = read_page(kb_dir, "summaries/install", scope=scope)
+    page = read_page(kb_dir, summary)
     assert page.validity == "needs_refresh"
     assert page.source_revision_ids == (first.source_revision_id,)
-    assert read_page(kb_dir, "summaries/install", scope=history).validity == "historical"
+    assert read_page(kb_dir, summary, scope=history).validity == "historical"
     selection = resolve_query_views(kb_dir, "WinStack V1", scope=history)
-    assert "historical" in read_query_page(selection, "summaries/install.md", view_id=scope.view_id)
+    assert "historical" in read_query_page(selection, summary, view_id=scope.view_id)
 
 
+@pytest.mark.integration
 def test_confirming_empty_contribution_requires_current_source(kb_dir, monkeypatch):
     import asyncio
 
@@ -135,20 +150,25 @@ def test_confirming_empty_contribution_requires_current_source(kb_dir, monkeypat
         refresh_knowledge_view,
         refresh_status,
     )
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
     scope = view_scope(kb_dir, first.units[0].view_id)
     generation = read_source(kb_dir, first.source_id).generation
     result = confirm_empty_source(kb_dir, first.source_id, generation=generation)
     assert result.status == "completed"
+    assert refresh_status(kb_dir, scope=scope)["needs_refresh"][summary][0]["kind"] == "empty"
+    replay = confirm_empty_source(kb_dir, first.source_id, generation=generation)
+    assert replay.status == "completed" and replay.publication_id == result.publication_id
     assert (
-        refresh_status(kb_dir, scope=scope)["needs_refresh"]["summaries/install.md"][0]["kind"]
-        == "empty"
+        confirm_empty_source(kb_dir, first.source_id, generation=generation - 1).status
+        == "conflict"
     )
-    assert confirm_empty_source(kb_dir, first.source_id, generation=generation).status == "conflict"
-    assert asyncio.run(refresh_knowledge_view(kb_dir, scope=scope)).status == "completed"
-    assert not (scope.wiki_dir / "summaries/install.md").exists()
+    assert (
+        asyncio.run(refresh_knowledge_view(kb_dir, scope=published_scope(kb_dir))).status
+        == "completed"
+    )
+    assert summary not in published_files(kb_dir)
 
 
 def test_refresh_uses_only_the_remaining_sources(kb_dir, monkeypatch, live_llm):
@@ -157,31 +177,32 @@ def test_refresh_uses_only_the_remaining_sources(kb_dir, monkeypatch, live_llm):
     from ultrakb.application.query_views import read_query_page, resolve_query_views
     from ultrakb.application.refresh import refresh_knowledge_view, refresh_status
     from ultrakb.application.removal import remove_document
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
-    second = _import_rule(
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    second = publish_rule(
         kb_dir,
-        monkeypatch,
         "operate",
         "Port 443 is open.",
     )
     scope = view_scope(kb_dir, first.units[0].view_id)
     remove_document(kb_dir, first.source_id, scope=scope)
+    scope = published_scope(kb_dir)
     before = len(live_llm.calls)
 
     result = asyncio.run(refresh_knowledge_view(kb_dir, scope=scope))
     assert result.status == "completed", result.message
     prompts = str([call["messages"] for call in live_llm.calls[before:]])
     assert len(live_llm.calls) > before and "TLS is required" not in prompts
+    scope = published_scope(kb_dir)
     selection = resolve_query_views(kb_dir, "WinStack V1 ports?", scope=scope)
     assert "Port 443 is open" in read_query_page(
-        selection, "summaries/operate.md", view_id=scope.view_id
+        selection, f"summaries/{second.units[0].doc_name}.md", view_id=scope.view_id
     )
     assert selection.views[0].source_revision_ids == (second.source_revision_id,)
     assert refresh_status(kb_dir, scope=scope)["needs_refresh"] == {}
 
 
+@pytest.mark.integration
 def test_refresh_protects_manual_pages_until_the_saved_diff_is_accepted(kb_dir, monkeypatch):
     import asyncio
 
@@ -193,15 +214,16 @@ def test_refresh_protects_manual_pages_until_the_saved_diff_is_accepted(kb_dir, 
         refresh_status,
     )
     from ultrakb.application.removal import remove_document
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
     scope = view_scope(kb_dir, first.units[0].view_id)
-    page = read_page(kb_dir, "summaries/install", scope=scope)
+    page = read_page(kb_dir, summary, scope=scope)
     save_page(
         kb_dir, page.path, "Human-reviewed connection policy.", version=page.version, scope=scope
     )
-    remove_document(kb_dir, first.source_id, scope=scope)
+    remove_document(kb_dir, first.source_id)
+    scope = published_scope(kb_dir)
     result = asyncio.run(refresh_knowledge_view(kb_dir, scope=scope))
     assert result.status == "awaiting_confirmation"
     proposal = read_refresh_proposal(kb_dir, result.proposal_id, scope=scope)
@@ -211,43 +233,47 @@ def test_refresh_protects_manual_pages_until_the_saved_diff_is_accepted(kb_dir, 
         kb_dir, result.proposal_id, version=proposal["version"], scope=scope
     )
     assert accepted.status == "completed"
-    assert not (scope.wiki_dir / "summaries/install.md").exists()
-    assert not refresh_status(kb_dir, scope=scope)["needs_refresh"]
+    assert summary not in published_files(kb_dir)
+    assert not refresh_status(kb_dir, scope=published_scope(kb_dir))["needs_refresh"]
 
 
+@pytest.mark.integration
 def test_failed_refresh_preserves_the_old_result_and_reasons(kb_dir, monkeypatch):
     import asyncio
 
     from ultrakb.application.refresh import refresh_knowledge_view, refresh_status
     from ultrakb.application.removal import remove_document
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
-    _import_rule(
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
+    publish_rule(
         kb_dir,
-        monkeypatch,
         "operate",
         "Port 443 is open.",
     )
     scope = view_scope(kb_dir, first.units[0].view_id)
     remove_document(kb_dir, first.source_id, scope=scope)
+    scope = published_scope(kb_dir)
     before = refresh_status(kb_dir, scope=scope)
 
-    def fail_summary_publication(*args, **kwargs):
+    async def fail_summary_publication(*args, **kwargs):
         raise OSError("summary storage unavailable")
 
-    monkeypatch.setattr("ultrakb.agent.compiler._write_summary", fail_summary_publication)
+    monkeypatch.setattr("ultrakb.agent.compiler.compile_short_doc", fail_summary_publication)
     result = asyncio.run(refresh_knowledge_view(kb_dir, scope=scope))
     assert result.status == "failed"
     assert refresh_status(kb_dir, scope=scope) == before
-    assert "TLS is required" in (scope.wiki_dir / "summaries/install.md").read_text()
+    assert "TLS is required" in published_scope(kb_dir).knowledge.read(summary).decode()
 
 
+@pytest.mark.integration
 def test_late_refresh_acceptance_cannot_clear_new_reasons(kb_dir, monkeypatch):
     import asyncio
 
     from native_catalog_fixtures import read_source
+    from processing_fixtures import source_processing_context
 
+    from ultrakb.application.documents import import_document
     from ultrakb.application.pages import read_page, save_page
     from ultrakb.application.refresh import (
         accept_refresh_proposal,
@@ -256,18 +282,27 @@ def test_late_refresh_acceptance_cannot_clear_new_reasons(kb_dir, monkeypatch):
         refresh_knowledge_view,
         refresh_status,
     )
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
     scope = view_scope(kb_dir, first.units[0].view_id)
-    page = read_page(kb_dir, "summaries/install", scope=scope)
+    page = read_page(kb_dir, summary, scope=scope)
     save_page(kb_dir, page.path, "Human policy", version=page.version, scope=scope)
     generation = read_source(kb_dir, first.source_id).generation
     confirm_empty_source(kb_dir, first.source_id, generation=generation)
+    scope = published_scope(kb_dir)
     result = asyncio.run(refresh_knowledge_view(kb_dir, scope=scope))
+    assert result.status == "awaiting_confirmation", result
     proposal = read_refresh_proposal(kb_dir, result.proposal_id, scope=scope)
-    confirm_empty_source(kb_dir, first.source_id, generation=generation + 1)
+    path = kb_dir / "install.pdf"
+    write_rule_pdf(path, "TLS is now optional.")
+    replacement = import_document(kb_dir, path, context=source_processing_context())
+    assert replacement.status == "blocked" and replacement.source_id == first.source_id
+    scope = published_scope(kb_dir)
     newer = refresh_status(kb_dir, scope=scope)
+    assert (
+        newer["needs_refresh"][summary][0]["target_revision_id"] == replacement.source_revision_id
+    )
     accepted = accept_refresh_proposal(
         kb_dir, result.proposal_id, version=proposal["version"], scope=scope
     )
@@ -275,12 +310,13 @@ def test_late_refresh_acceptance_cannot_clear_new_reasons(kb_dir, monkeypatch):
     assert refresh_status(kb_dir, scope=scope) == newer
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("entrypoint", ["cli", "api", "worker"])
 def test_withdraw_and_refresh_are_available_in_each_adapter(kb_dir, monkeypatch, entrypoint):
     from ultrakb.application.refresh import refresh_status
-    from ultrakb.application.views import view_scope
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
+    first = publish_rule(kb_dir, "install", "TLS is required.")
+    summary = f"summaries/{first.units[0].doc_name}.md"
     scope = view_scope(kb_dir, first.units[0].view_id)
     if entrypoint == "cli":
         from click.testing import CliRunner
@@ -339,32 +375,43 @@ def test_withdraw_and_refresh_are_available_in_each_adapter(kb_dir, monkeypatch,
             assert manager.wait(task, timeout=20).state == "completed"
         finally:
             manager.shutdown()
-    assert not (scope.wiki_dir / "summaries/install.md").exists()
-    assert refresh_status(kb_dir, scope=scope)["needs_refresh"] == {}
+    assert summary not in published_files(kb_dir)
+    assert refresh_status(kb_dir, scope=published_scope(kb_dir))["needs_refresh"] == {}
 
 
-def test_unchanged_pending_page_keeps_its_old_input_revision(kb_dir, monkeypatch):
-    import pymupdf
+@pytest.mark.integration
+def test_unchanged_pending_page_keeps_its_old_input_revision(kb_dir):
+    from publication_fixtures import publish_document
 
-    from ultrakb.application.documents import import_document
     from ultrakb.application.pages import read_page
-    from ultrakb.application.views import view_scope
+    from ultrakb.config import LlmCredentialBundle
 
-    first = _import_rule(kb_dir, monkeypatch, "install", "TLS is required.")
-    second = _import_rule(
+    install = kb_dir / "install.pdf"
+    write_rule_pdf(install, "TLS is required.")
+    first = publish_document(
         kb_dir,
-        monkeypatch,
-        "operate",
+        install,
+        "TLS is required.",
+        bundle=LlmCredentialBundle(),
+        shared_body="Require TLS for maintenance.",
+    )
+    path = kb_dir / "operate.pdf"
+    write_rule_pdf(path, "Port 443 is open.")
+    second = publish_document(
+        kb_dir,
+        path,
         "Port 443 is open.",
+        bundle=LlmCredentialBundle(),
+        shared_body="Require TLS for connections on port 443.",
+        shared_sources=[f"summaries/{first.units[0].doc_name}.md"],
     )
-    with pymupdf.open() as pdf:
-        pdf.new_page().insert_text((72, 72), "TLS is optional.")
-        (kb_dir / "install.pdf").write_bytes(pdf.tobytes())
-    updated = import_document(
-        kb_dir,
-        kb_dir / "install.pdf",
+    original = read_page(kb_dir, "concepts/shared.md")
+    updated = publish_rule(kb_dir, "install", "TLS is optional.")
+    assert (
+        updated.source_id == first.source_id
+        and updated.source_revision_id != first.source_revision_id
     )
-    assert updated.status == "added", updated.message
-    page = read_page(kb_dir, "summaries/operate", scope=view_scope(kb_dir, first.units[0].view_id))
+    page = read_page(kb_dir, original.path)
+    assert page.content == original.content
     assert page.validity == "needs_refresh"
     assert set(page.source_revision_ids) == {first.source_revision_id, second.source_revision_id}

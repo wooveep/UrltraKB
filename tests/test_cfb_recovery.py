@@ -7,7 +7,10 @@ import pytest
 from native_catalog_fixtures import original_bytes
 
 pytest_plugins = ("pending_fixtures", "processing_fixtures")
-pytestmark = pytest.mark.usefixtures("prepared_cfb_helper")
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.usefixtures("prepared_cfb_helper"),
+]
 
 
 @pytest.mark.parametrize(
@@ -19,14 +22,12 @@ pytestmark = pytest.mark.usefixtures("prepared_cfb_helper")
 )
 def test_doc_substorage_recovers_a_standard_file_then_ordinary_knowledge(
     kb_dir,
-    pdf_model,
     office_runtime,
     fixture,
     extension,
     marker,
-    live_llm,
     processing_only,
-    processing_context,
+    pending_processing_context,
 ):
     from native_catalog_fixtures import list_source_units, list_sources
     from processing_fixtures import finish_recovered_sources
@@ -34,11 +35,9 @@ def test_doc_substorage_recovers_a_standard_file_then_ordinary_knowledge(
     from ultrakb.application.pending import pending_status
     from ultrakb.documents import read_document_source
 
-    calls_before = len(live_llm.calls)
     parent = processing_only(Path(__file__).parent / "fixtures/office" / fixture)
     assert pending_status(kb_dir)["discovery_pending"] == 1
-    result = finish_recovered_sources(kb_dir, parent.source_id, processing_context)
-    assert result["imports_pending"] == 0, result
+    finish_recovered_sources(kb_dir, parent.source_id, pending_processing_context)
     recovered = next(s for s in list_sources(kb_dir) if s.source_id != parent.source_id)
     assert recovered.label.endswith("." + extension)
     source = read_document_source(kb_dir, recovered.source_id)
@@ -49,23 +48,23 @@ def test_doc_substorage_recovers_a_standard_file_then_ordinary_knowledge(
         (kb_dir / f"wiki/summaries/{unit.doc_name}.md").read_text("utf-8") for unit in units
     )
     assert marker in published
-    assert len(live_llm.calls) == calls_before
 
 
 def test_reconstruction_preserves_nested_streams_metadata_and_zero_root_creation(
-    kb_dir, pdf_model, processing_only, processing_context
+    kb_dir, processing_only, pending_processing_context
 ):
     import olefile
-    from native_catalog_fixtures import list_sources
+    from native_catalog_fixtures import list_source_units, list_sources
 
     from ultrakb.application.pending import process_pending
     from ultrakb.documents import read_document_source
 
     parent = processing_only(Path(__file__).parent / "fixtures/office/embedded-metadata.doc")
-    process_pending(kb_dir, context=processing_context)
-    assert processing_context.executor.calls == 0
+    process_pending(kb_dir, context=pending_processing_context)
+    assert pending_processing_context.executor.calls == 0
     child = next(s for s in list_sources(kb_dir) if s.source_id != parent.source_id)
-    result = read_document_source(kb_dir, child.source_id)
+    [unit] = list_source_units(kb_dir, child.source_id)
+    result = read_document_source(kb_dir, child.source_id, unit_revision_id=unit.unit_revision_id)
     assert "EMBEDDED_CALC_STANDARD_MARKER" in result["content"]
     with olefile.OleFileIO(
         BytesIO(original_bytes(kb_dir, result["source_revision_id"])),
@@ -83,20 +82,20 @@ def test_reconstruction_preserves_nested_streams_metadata_and_zero_root_creation
 
 
 def test_nested_actual_object_is_imported_only_by_its_nearest_document(
-    kb_dir, pdf_model, processing_only, processing_context
+    kb_dir, processing_only, pending_processing_context
 ):
-    from native_catalog_fixtures import list_sources
+    from native_catalog_fixtures import list_source_units, list_sources
 
     from ultrakb.application.pending import process_pending
     from ultrakb.documents import read_document_source
 
     processing_only(Path(__file__).parent / "fixtures/office/embedded-nested.doc")
-    result = process_pending(kb_dir, context=processing_context)
-    assert processing_context.executor.calls == 0
+    result = process_pending(kb_dir, context=pending_processing_context)
+    assert pending_processing_context.executor.calls == 0
     children = [s for s in list_sources(kb_dir) if s.label.endswith(".xls")]
     assert len(children) == 1, result
     assert result["groups"][0]["sources"] == 3
-    assert (
-        "EMBEDDED_CALC_STANDARD_MARKER"
-        in read_document_source(kb_dir, children[0].source_id)["content"]
-    )
+    source_id = children[0].source_id
+    [unit] = list_source_units(kb_dir, source_id)
+    reading = read_document_source(kb_dir, source_id, unit_revision_id=unit.unit_revision_id)
+    assert "EMBEDDED_CALC_STANDARD_MARKER" in reading["content"]

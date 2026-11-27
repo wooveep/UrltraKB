@@ -139,6 +139,7 @@ def retain_unreadable_input(
     message = (
         "资料已保存，未生成知识：没有可靠的原生文字；原件及可用原图仍可阅读。已有知识尚未刷新。"
     )
+    previous = scope.knowledge.published_unit(target.unit_id)
     return IngestResult(
         str(ready.identity),
         "blocked",
@@ -157,6 +158,9 @@ def retain_unreadable_input(
                 target.unit_id,
                 "blocked",
                 target.unit_revision_id,
+                successful_revision_id=previous.unit_revision_id if previous else None,
+                successful_source_revision_id=previous.source_revision_id if previous else None,
+                knowledge_revision_id=scope.knowledge.publication.revision_id if previous else None,
                 view_id=scope.view_id,
                 key=target.key,
                 doc_name=target.doc_name,
