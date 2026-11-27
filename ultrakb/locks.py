@@ -598,8 +598,9 @@ def sync_file_and_parents(path: Path, *, ancestor: Path) -> None:
         if path.is_dir():
             _fsync_directory(path)
         else:
-            with path.open("rb") as reader:
-                os.fsync(reader.fileno())
+            # Windows FlushFileBuffers requires a write-capable handle.
+            with path.open("r+b" if os.name == "nt" else "rb") as handle:
+                os.fsync(handle.fileno())
     for directory in path.parents:
         if directory.is_dir():
             _fsync_directory(directory)

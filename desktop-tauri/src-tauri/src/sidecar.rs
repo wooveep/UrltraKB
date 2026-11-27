@@ -508,7 +508,8 @@ impl SidecarManager {
             Ok(handshake) => {
                 let base_url = format!("http://127.0.0.1:{}", handshake.port);
                 let health = wait_for_health(&base_url, &token, HEALTH_TIMEOUT);
-                let _ = fs::remove_file(&handshake_path);
+                // Keep the non-secret endpoint metadata for the daemon's lifetime.
+                // Normal shutdown removes the file from both sides.
                 ManagedSidecar {
                     connection: SidecarConnection {
                         base_url,

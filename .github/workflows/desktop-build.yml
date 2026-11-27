@@ -148,7 +148,7 @@ jobs:
               "$SIDECAR" --verify-sqlite
               apt-get install -y --no-install-recommends python3 xvfb xauth x11-utils dbus-x11
               receipt=(/artifacts/*/UltraKB-*-debian-"$ARCH"-build.json)
-              runuser -u nobody -- xvfb-run -a python3 /smoke_desktop.py /usr/bin/ultrakb-desktop "${receipt[@]}"
+              runuser -u nobody -- dbus-run-session -- xvfb-run -a python3 /smoke_desktop.py /usr/bin/ultrakb-desktop "${receipt[@]}"
               test -x /usr/bin/ultrakb-desktop
               run_dir=$(mktemp -d)
               cd "$run_dir"
@@ -157,7 +157,7 @@ jobs:
               chmod +x UltraKB.AppImage
               ./UltraKB.AppImage --appimage-extract >/dev/null
               ./squashfs-root/usr/libexec/ultrakb/sidecar/UltraKBDaemon --verify-sqlite
-              runuser -u nobody -- xvfb-run -a python3 /smoke_desktop.py "$run_dir/UltraKB.AppImage" "${receipt[@]}"
+              runuser -u nobody -- dbus-run-session -- xvfb-run -a python3 /smoke_desktop.py "$run_dir/UltraKB.AppImage" "${receipt[@]}"
               apt-get remove -y "$package"
               test ! -e /usr/bin/ultrakb-desktop
             ' 2>&1 | tee build/installed-check/smoke.log

@@ -156,6 +156,7 @@ def smoke(executable: Path, receipt: dict) -> None:
         try:
             deadline = time.monotonic() + 60
             base = None
+            handshake = None
             while time.monotonic() < deadline and application.poll() is None:
                 handshake = next(root.glob("ultrakb-sidecar-handshake-*.json"), None)
                 if handshake:
@@ -178,8 +179,10 @@ def smoke(executable: Path, receipt: dict) -> None:
                     break
                 time.sleep(0.25)
             else:
+                reason = "window unavailable" if handshake else "Sidecar handshake unavailable"
                 raise RuntimeError(
-                    f"Desktop or its bundled Sidecar did not start ({application.poll()})"
+                    f"{executable.name} did not finish starting: {reason} "
+                    f"(launcher exit code {application.poll()})"
                 )
         finally:
             if application.poll() is None:

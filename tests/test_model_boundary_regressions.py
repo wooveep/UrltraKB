@@ -1,5 +1,7 @@
 """Real SDK regressions for task settings and provider usage boundaries."""
 
+import asyncio
+
 import pytest
 from agents import RunConfig, Runner
 from test_managed_agent import agent_for
@@ -8,6 +10,29 @@ from ultrakb.config import LlmCredentialBundle
 from ultrakb.llm_execution import CompletionExecutor, ModelCallPolicy, RoleBindings
 
 pytest_plugins = ("test_vendor_sdk",)
+
+
+def _index_executor(service, concurrency):
+    from ultrakb.execution_capacity import capacity_policy
+
+    model = "deepseek/deepseek-flash"
+    executor = CompletionExecutor(
+        RoleBindings(model, service.credentials),
+        ModelCallPolicy(concurrency=concurrency, retries=0),
+    )
+    executor.index_capacity_policy = capacity_policy(
+        {"model": model, "model_capacity": {"max_input_bytes": 16384}}, custom_endpoint=True
+    )
+    return executor
+
+
+async def _wait_for_request(service, task):
+    async with asyncio.timeout(20):
+        while not service.requests:
+            if task.done():
+                await task
+                pytest.fail("Index task completed before reaching the model gateway")
+            await asyncio.sleep(0.01)
 
 
 @pytest.mark.parametrize(
@@ -60,13 +85,11 @@ def test_indexing_respects_both_document_and_task_concurrency(
     source.write_text("\n".join(f"# Section {i}\nContent for section {i}." for i in range(4)))
     model_service.delay = 0.1
     bundle = model_service.credentials
-    executor = CompletionExecutor(
-        RoleBindings("deepseek/deepseek-flash", bundle), ModelCallPolicy(concurrency=task_limit)
-    )
+    executor = _index_executor(model_service, task_limit)
     with executor.activate():
         options = _build_index_config(
             {"model": "deepseek/deepseek-flash", "concurrency": index_limit}, bundle=bundle
-        )
+        ).model_copy(update={"node_batch_size": 1})
         with create_index_client(storage_path=tmp_path / "index", index_config=options) as client:
             collection = client.collection()
             document_id = collection.add(str(source))
@@ -82,7 +105,6 @@ def test_indexing_respects_both_document_and_task_concurrency(
 
 @pytest.mark.asyncio
 async def test_pdf_structure_and_async_verification_share_the_index_limit(model_service):
-    import asyncio
     import logging
     from types import SimpleNamespace
 
@@ -94,19 +116,12 @@ async def test_pdf_structure_and_async_verification_share_the_index_limit(model_
     from ultrakb.index_llm import PageIndexLLM
 
     model_service.delay = 0.15
-    executor = CompletionExecutor(
-        RoleBindings(
-            "deepseek/deepseek-flash",
-            model_service.credentials,
-        ),
-        ModelCallPolicy(concurrency=5, retries=0),
-    )
+    executor = _index_executor(model_service, 5)
     with max_concurrency_scope(1), llm_client_scope(PageIndexLLM(executor)):
         verification = asyncio.create_task(
             llm_acompletion("deepseek/deepseek-flash", "Reply exactly ok in lowercase.")
         )
-        while not model_service.requests:
-            await asyncio.sleep(0.01)
+        await _wait_for_request(model_service, verification)
         structure = await meta_processor(
             [("Section", 1)],
             opt=SimpleNamespace(model="deepseek/deepseek-flash"),
@@ -128,8 +143,6 @@ async def test_pdf_structure_and_async_verification_share_the_index_limit(model_
 
 @pytest.mark.asyncio
 async def test_cancelled_index_stage_settles_its_sync_request(model_service):
-    import asyncio
-
     from pageindex.config import max_concurrency_scope
     from pageindex.index.utils import llm_completion
     from pageindex.llm import llm_client_scope, run_sync
@@ -137,19 +150,12 @@ async def test_cancelled_index_stage_settles_its_sync_request(model_service):
     from ultrakb.index_llm import PageIndexLLM
 
     model_service.delay = 0.15
-    executor = CompletionExecutor(
-        RoleBindings(
-            "deepseek/deepseek-flash",
-            model_service.credentials,
-        ),
-        ModelCallPolicy(concurrency=1, retries=0),
-    )
+    executor = _index_executor(model_service, 1)
     with max_concurrency_scope(1), llm_client_scope(PageIndexLLM(executor)):
         pending = asyncio.create_task(
             run_sync(llm_completion, "deepseek/deepseek-flash", "Reply exactly ok in lowercase.")
         )
-        while not model_service.requests:
-            await asyncio.sleep(0.01)
+        await _wait_for_request(model_service, pending)
         pending.cancel()
         await asyncio.sleep(0.01)
         assert not pending.done()
@@ -159,7 +165,7 @@ async def test_cancelled_index_stage_settles_its_sync_request(model_service):
         assert model_service.intervals[0][1] != float("inf")
         assert (
             await run_sync(
-                llm_completion, "deepseek/deepseek-flash", "Reply exactly ok in lowercase."
+                llm_completion, "deepseek/deepseek-flash", "Return only the lowercase word ok."
             )
             == "ok"
         )
@@ -167,7 +173,6 @@ async def test_cancelled_index_stage_settles_its_sync_request(model_service):
 
 
 def test_index_waiters_do_not_starve_the_sdk_thread_pool(model_service):
-    import asyncio
     from concurrent.futures import ThreadPoolExecutor
 
     from pageindex.config import max_concurrency_scope
@@ -176,13 +181,7 @@ def test_index_waiters_do_not_starve_the_sdk_thread_pool(model_service):
 
     from ultrakb.index_llm import PageIndexLLM
 
-    executor = CompletionExecutor(
-        RoleBindings(
-            "deepseek/deepseek-flash",
-            model_service.credentials,
-        ),
-        ModelCallPolicy(concurrency=5, retries=0),
-    )
+    executor = _index_executor(model_service, 5)
 
     async def run():
         asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=1))
@@ -192,7 +191,9 @@ def test_index_waiters_do_not_starve_the_sdk_thread_pool(model_service):
                     run_sync(
                         llm_completion, "deepseek/deepseek-flash", "Reply exactly ok in lowercase."
                     ),
-                    llm_acompletion("deepseek/deepseek-flash", "Reply exactly ok in lowercase."),
+                    llm_acompletion(
+                        "deepseek/deepseek-flash", "Return only the lowercase word ok."
+                    ),
                 ),
                 timeout=30,
             )

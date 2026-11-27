@@ -17,7 +17,12 @@ from fastapi.testclient import TestClient
 from ultrakb import config
 from ultrakb.application.knowledge_bases import initialize_kb
 from ultrakb.config import register_kb_alias
-from ultrakb.daemon import ParentProcessMonitor, build_sidecar_app, write_handshake_file
+from ultrakb.daemon import (
+    ParentProcessMonitor,
+    build_sidecar_app,
+    is_process_alive,
+    write_handshake_file,
+)
 from ultrakb.runtime.event_bus import RuntimeEventBus
 from ultrakb.runtime.events import RUNTIME_EVENT_SCHEMA, RuntimeEventType
 from ultrakb.runtime.tasks import TaskManager
@@ -468,7 +473,10 @@ def test_daemon_cli_handshake_auth_and_graceful_shutdown(tmp_path: Path):
         assert handshake_file.exists(), "Handshake file was not written in time"
 
         handshake = json.loads(handshake_file.read_text(encoding="utf-8"))
-        assert handshake["pid"] == proc.pid
+        # A Windows virtualenv can start CPython through a redirector process.
+        assert is_process_alive(handshake["pid"])
+        if sys.platform != "win32":
+            assert handshake["pid"] == proc.pid
         assert isinstance(handshake["port"], int) and handshake["port"] > 0
         assert handshake["version"]
 
@@ -490,6 +498,7 @@ def test_daemon_cli_handshake_auth_and_graceful_shutdown(tmp_path: Path):
             assert sd.status_code == 200
 
         assert proc.wait(timeout=10.0) == 0
+        assert not is_process_alive(handshake["pid"])
     finally:
         if proc.poll() is None:
             proc.terminate()
