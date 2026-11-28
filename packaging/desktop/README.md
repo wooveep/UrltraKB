@@ -2,7 +2,7 @@
 
 ## Four-platform GitHub releases
 
-The `Desktop packages` workflow builds the UltraKB 2.0.0 Tauri desktop and
+The `Desktop packages` workflow builds the UltraKB Tauri desktop and
 its bundled Python Sidecar from committed sources and pinned dependencies.
 The CPython 3.12.13 builds and SHA256 hashes are pinned in
 [`cpython-20260623.json`](cpython-20260623.json). The freezer verifies the SQLite
@@ -55,7 +55,7 @@ desktop `.deb` in a clean Debian container. The desktop checks verify a visible
 window, a matching Sidecar and the public distribution manifest and downloads.
 
 Branch builds are development artifacts retained in Actions for 14 days. An
-exact stable tag such as `v2.0.0` sets the Sidecar and release version to `2.0.0`.
+exact stable tag such as `v2.0.1` sets the Sidecar and release version to `2.0.1`.
 After the quality checks and all four native smoke tests pass, the release job
 verifies each receipt's version, commit and SHA-256 hashes. It creates a draft
 GitHub Release for the tag, uploads the desktop and CLI/Sidecar packages,

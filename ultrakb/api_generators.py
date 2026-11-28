@@ -15,6 +15,19 @@ from ultrakb.context.workers import run_blocking, settle_tasks
 
 async def iter_generation(request, root, kind, *, bundle=None):
     yield {"event": "start", "endpoint": kind}
+    try:
+        options = GenerationOptions(
+            kind,
+            request.name,
+            request.intent,
+            overwrite="archive" if request.replace else "refuse",
+            version=request.version,
+            skill_name=getattr(request, "skill_name", None),
+        )
+    except ValueError as error:
+        yield {"event": "error", "code": 400, "message": str(error)}
+        return
+
     scope = None
 
     async def run(context):
@@ -22,14 +35,7 @@ async def iter_generation(request, root, kind, *, bundle=None):
             lambda: asyncio.run(
                 generate_artifact(
                     root,
-                    GenerationOptions(
-                        kind,
-                        request.name,
-                        request.intent,
-                        overwrite="archive" if request.replace else "refuse",
-                        version=request.version,
-                        skill_name=getattr(request, "skill_name", None),
-                    ),
+                    options,
                     scope=scope,
                     bundle=bundle,
                     context=context,

@@ -10,6 +10,7 @@ import {
   Upload,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
+import { exportOfficeFile } from "../../api/officeExport";
 import { Badge, Button, Card, CardHeader, EmptyState, SkeletonBlock } from "../ui";
 
 interface DocxStudioTabProps {
@@ -19,7 +20,6 @@ interface DocxStudioTabProps {
     description?: string;
     tone: "success" | "error" | "info" | "warning";
   }) => void;
-  onDownloadBlob: (blob: Blob, filename: string) => void;
 }
 
 function wrapDocxPreviewHtml(bodyHtml: string, title: string): string {
@@ -58,7 +58,6 @@ function wrapDocxPreviewHtml(bodyHtml: string, title: string): string {
 export const DocxStudioTab: React.FC<DocxStudioTabProps> = ({
   activeKb,
   onNotify,
-  onDownloadBlob,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("builtin-report");
@@ -187,12 +186,13 @@ export const DocxStudioTab: React.FC<DocxStudioTabProps> = ({
 
   const handleDownload = async () => {
     const preview = previewQuery.data;
-    if (!activeKb || !preview || preview.name !== previewDocName || previewQuery.isError) return;
+    if (!activeKb || !preview?.content_version || preview.name !== previewDocName || previewQuery.isError) return;
     setDownloading(true);
     try {
-      const blob = await apiClient.downloadDocxDocument(activeKb, preview.name, preview.content_version);
-      onDownloadBlob(blob, `${previewDocName}.docx`);
-      onNotify({ title: `已导出 ${previewDocName}.docx`, tone: "success" });
+      const name = await exportOfficeFile({
+        kb: activeKb, name: preview.name, format: "docx", contentVersion: preview.content_version,
+      });
+      if (name) onNotify({ title: `已导出 ${name}`, tone: "success" });
     } catch (err) {
       onNotify({
         title: "导出 .docx 失败",

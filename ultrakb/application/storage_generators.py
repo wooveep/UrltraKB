@@ -174,7 +174,7 @@ async def generate_stored_artifact(scope, options, context, *, bundle=None, mode
                 message=str(recovery_error),
                 unfinished=("accept retained generation",),
             )
-    error = preflight_generation(root, options.name, scope=scope)
+    error = preflight_generation(root, options.name, target_type=options.target_type, scope=scope)
     if error:
         return GenerationResult("invalid", message=error)
     if previous is None:

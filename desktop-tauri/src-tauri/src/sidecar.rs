@@ -21,6 +21,7 @@ use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -223,9 +224,13 @@ fn poll_handshake_file(
     path: &Path,
     child: &mut Child,
     timeout: Duration,
+    stopping: impl Fn() -> bool,
 ) -> Result<HandshakePayload, String> {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
+        if stopping() {
+            return Err("Sidecar startup cancelled".into());
+        }
         if let Ok(Some(status)) = child.try_wait() {
             return Err(format!(
                 "Sidecar process exited prematurely before handshake (status: {status})"
@@ -249,6 +254,15 @@ fn poll_handshake_file(
 
 /// Probe `GET /api/v1/health` with Bearer authentication until healthy or timeout expires.
 pub fn wait_for_health(base_url: &str, token: &str, timeout: Duration) -> Result<(), String> {
+    wait_for_health_until(base_url, token, timeout, || false)
+}
+
+fn wait_for_health_until(
+    base_url: &str,
+    token: &str,
+    timeout: Duration,
+    stopping: impl Fn() -> bool,
+) -> Result<(), String> {
     let url = format!("{}/api/v1/health", base_url.trim_end_matches('/'));
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(2))
@@ -258,6 +272,9 @@ pub fn wait_for_health(base_url: &str, token: &str, timeout: Duration) -> Result
     let mut last_err = String::from("health probe not started");
 
     while Instant::now() < deadline {
+        if stopping() {
+            return Err("Sidecar startup cancelled".into());
+        }
         match agent
             .get(&url)
             .set("Authorization", &format!("Bearer {token}"))
@@ -360,7 +377,8 @@ struct ManagedSidecar {
 #[derive(Clone)]
 pub struct SidecarManager {
     inner: Arc<Mutex<ManagedSidecar>>,
-    closed: Arc<Mutex<bool>>,
+    lifecycle: Arc<Mutex<()>>,
+    stopping: Arc<AtomicBool>,
 }
 
 impl SidecarManager {
@@ -385,19 +403,15 @@ impl SidecarManager {
                 #[cfg(windows)]
                 _job_guard: None,
             })),
-            closed: Arc::new(Mutex::new(false)),
+            lifecycle: Arc::new(Mutex::new(())),
+            stopping: Arc::new(AtomicBool::new(false)),
         }
     }
 
     /// Initialize a deferred manager with Tauri's resolved `resource_dir` and launch Sidecar.
     /// Returns the resulting `SidecarConnection` so callers can emit `sidecar://ready`.
     pub fn initialize(&self, resource_dir: Option<PathBuf>) -> SidecarConnection {
-        let closed = self.closed.lock().expect("sidecar lifecycle mutex poisoned");
-        if *closed {
-            return self.connection();
-        }
-        self.stop_managed();
-        self.install(Self::launch_internal(resource_dir))
+        self.restart_with(|_| self.launch_internal(resource_dir))
     }
 
     /// Start or attach to the Sidecar backend immediately (without Tauri `resource_dir`).
@@ -405,14 +419,12 @@ impl SidecarManager {
     /// instead records `online = false` and an actionable `status_message` so the UI
     /// can surface offline guidance and a retry/restart button.
     pub fn start_or_attach() -> Self {
-        let managed = Self::launch_internal(None);
-        Self {
-            inner: Arc::new(Mutex::new(managed)),
-            closed: Arc::new(Mutex::new(false)),
-        }
+        let manager = Self::new_deferred();
+        manager.initialize(None);
+        manager
     }
 
-    fn launch_internal(resource_dir: Option<PathBuf>) -> ManagedSidecar {
+    fn launch_internal(&self, resource_dir: Option<PathBuf>) -> ManagedSidecar {
         // Dev mode shortcut: direct attach to a running local backend via ULTRAKB_DEV_PORT.
         if let Ok(port_str) = env::var("ULTRAKB_DEV_PORT") {
             if let Ok(port) = port_str.trim().parse::<u16>() {
@@ -422,7 +434,10 @@ impl SidecarManager {
                         .filter(|s| !s.trim().is_empty())
                         .unwrap_or_else(generate_api_token);
                     let base_url = format!("http://127.0.0.1:{port}");
-                    let health = wait_for_health(&base_url, &token, Duration::from_secs(3));
+                    let health =
+                        wait_for_health_until(&base_url, &token, Duration::from_secs(3), || {
+                            self.is_stopping()
+                        });
                     return ManagedSidecar {
                         connection: SidecarConnection {
                             base_url,
@@ -504,10 +519,20 @@ impl SidecarManager {
         #[cfg(windows)]
         let job_guard = WindowsJobGuard::attach_child(&child);
 
-        match poll_handshake_file(&handshake_path, &mut child, HANDSHAKE_TIMEOUT) {
-            Ok(handshake) => {
-                let base_url = format!("http://127.0.0.1:{}", handshake.port);
-                let health = wait_for_health(&base_url, &token, HEALTH_TIMEOUT);
+        let endpoint = poll_handshake_file(&handshake_path, &mut child, HANDSHAKE_TIMEOUT, || {
+            self.is_stopping()
+        })
+        .and_then(|handshake| {
+            let base_url = format!("http://127.0.0.1:{}", handshake.port);
+            let health =
+                wait_for_health_until(&base_url, &token, HEALTH_TIMEOUT, || self.is_stopping());
+            if self.is_stopping() {
+                return Err("Sidecar startup cancelled".into());
+            }
+            Ok((handshake, base_url, health))
+        });
+        match endpoint {
+            Ok((handshake, base_url, health)) => {
                 // Keep the non-secret endpoint metadata for the daemon's lifetime.
                 // Normal shutdown removes the file from both sides.
                 ManagedSidecar {
@@ -562,15 +587,18 @@ impl SidecarManager {
     }
 
     pub fn restart(&self) -> SidecarConnection {
-        self.restart_with(Self::launch_internal)
+        self.restart_with(|resource_dir| self.launch_internal(resource_dir))
     }
 
     fn restart_with(
         &self,
         launch: impl FnOnce(Option<PathBuf>) -> ManagedSidecar,
     ) -> SidecarConnection {
-        let closed = self.closed.lock().expect("sidecar lifecycle mutex poisoned");
-        if *closed {
+        let _lifecycle = self
+            .lifecycle
+            .lock()
+            .expect("sidecar lifecycle mutex poisoned");
+        if self.is_stopping() {
             return self.connection();
         }
         let resource_dir = {
@@ -578,6 +606,9 @@ impl SidecarManager {
             guard.resource_dir.clone()
         };
         self.stop_managed();
+        if self.is_stopping() {
+            return self.connection();
+        }
         self.install(launch(resource_dir))
     }
 
@@ -588,12 +619,21 @@ impl SidecarManager {
         conn
     }
 
+    fn is_stopping(&self) -> bool {
+        self.stopping.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn request_shutdown(&self) {
+        self.stopping.store(true, Ordering::Release);
+    }
+
     pub fn shutdown(&self) {
-        let mut closed = self.closed.lock().expect("sidecar lifecycle mutex poisoned");
-        if !*closed {
-            *closed = true;
-            self.stop_managed();
-        }
+        self.request_shutdown();
+        let _lifecycle = self
+            .lifecycle
+            .lock()
+            .expect("sidecar lifecycle mutex poisoned");
+        self.stop_managed();
     }
 
     // Called only while holding the lifecycle mutex. Connection reads can proceed
@@ -613,7 +653,7 @@ impl SidecarManager {
             stopped
         };
         let connection = &managed.connection;
-        if connection.online && !connection.dev_mode && connection.port > 0 {
+        if managed.child.is_some() && connection.online && connection.port > 0 {
             let _ = request_graceful_shutdown(&connection.base_url, &connection.token);
         }
         if let Some(mut child) = managed.child.take() {

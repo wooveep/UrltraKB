@@ -415,6 +415,12 @@ code 409); send `replace: true` to archive and replace. An optional `version`
 binds the request to a previously reviewed target. Skill ZIP downloads use the
 same validated file set and top-level artifact directory as desktop exports.
 
+In **创作工坊**, use **导出 PPTX** to save the selected deck as a PowerPoint file.
+The export reflows the slide text, tables and embedded raster images. The HTML
+export retains its web layout and interactions. In the Word tab, **导出 .docx**
+saves the generated Word document from the revision shown in the preview.
+Both Office formats use the native save dialog in the desktop app.
+
 Opening an HTML deck or graph in the default external browser is an explicit
 preview action. The workbench itself does not embed a browser. Advanced Skill
 evaluation, validation, history and rollback remain available in the CLI.

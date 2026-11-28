@@ -8,9 +8,10 @@ from typing import TYPE_CHECKING, Literal
 
 from ultrakb.application.execution import ExecutionContext
 from ultrakb.config import LlmCredentialBundle
+from ultrakb.deck import validate_deck_name
 from ultrakb.knowledge_scope import KnowledgeScope, resolve_scope
 from ultrakb.schema import PAGE_CONTENT_DIRS
-from ultrakb.skill import validate_skill_name as validate_name
+from ultrakb.skill import validate_skill_name
 
 if TYPE_CHECKING:
     from ultrakb.skill.generator import AnyValidationResult
@@ -19,10 +20,18 @@ if TYPE_CHECKING:
 TargetType = Literal["skill", "deck"]
 
 
+def validate_name(name: str, *, target_type: TargetType = "skill") -> str | None:
+    return validate_deck_name(name) if target_type == "deck" else validate_skill_name(name)
+
+
 def preflight_generation(
-    kb_dir: Path, name: str, *, scope: KnowledgeScope | None = None
+    kb_dir: Path,
+    name: str,
+    *,
+    target_type: TargetType = "skill",
+    scope: KnowledgeScope | None = None,
 ) -> str | None:
-    error = validate_name(name)
+    error = validate_name(name, target_type=target_type)
     if error:
         return error
     from ultrakb.application.query_views import resolve_query_views
@@ -53,7 +62,7 @@ class GenerationOptions:
     def __post_init__(self) -> None:
         if self.target_type not in {"skill", "deck"}:
             raise ValueError("Unknown artifact type")
-        error = validate_name(self.name)
+        error = validate_name(self.name, target_type=self.target_type)
         if error:
             raise ValueError(error)
         if not isinstance(self.intent, str) or not self.intent.strip():

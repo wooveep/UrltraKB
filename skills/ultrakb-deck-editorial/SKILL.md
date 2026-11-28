@@ -32,8 +32,8 @@ tool that can write under `output/**`, plus a shell tool you can use to
 read this SKILL.md and any files in `skills/ultrakb-deck-editorial/` if
 needed.
 
-Pick a kebab-case slug for the deck (e.g. `transformers-pitch`) and
-write the output to `output/decks/<slug>/index.html`.
+Write to the exact output path UltraKB supplies, preserving the Deck name.
+If no path is supplied, use a kebab-case slug in `output/decks/<slug>/index.html`.
 
 ## Required output
 

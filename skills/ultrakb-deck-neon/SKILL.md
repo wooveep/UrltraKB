@@ -34,8 +34,8 @@ neon / 科技 look) inside `ultrakb chat`. You have wiki-read tools in your norm
 tool set, plus a `write_file` tool that can write under `output/**`, plus a
 tool to read this SKILL.md and files in `skills/ultrakb-deck-neon/` if needed.
 
-Pick a kebab-case slug (e.g. `okf-pitch`) and write the output to
-`output/decks/<slug>/index.html`.
+Write to the exact output path UltraKB supplies, preserving the Deck name.
+If no path is supplied, use a kebab-case slug in `output/decks/<slug>/index.html`.
 
 ## Required output
 

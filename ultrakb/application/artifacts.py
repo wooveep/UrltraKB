@@ -102,6 +102,16 @@ def read_artifact(
     raise ValueError("Select a generated artifact or a saved report")
 
 
+def export_deck_pptx(kb_dir: Path, name: str, *, scope: KnowledgeScope | None = None) -> bytes:
+    from ultrakb.deck import validate_deck_name
+    from ultrakb.deck.pptx_export import render_deck_pptx
+
+    if error := validate_deck_name(name):
+        raise ValueError(error)
+    html = read_artifact(kb_dir, f"output/decks/{name}/index.html", scope=scope)
+    return render_deck_pptx(html, name)
+
+
 def write_artifact_archive(
     kb_dir: Path,
     relative: str,

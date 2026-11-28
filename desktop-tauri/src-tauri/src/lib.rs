@@ -1,10 +1,13 @@
 pub mod asset_proxy;
 pub mod commands;
+mod office_export;
 pub mod sidecar;
 pub mod tray;
 
 use crate::asset_proxy::handle_asset_protocol;
 use crate::sidecar::{SidecarConnection, SidecarManager};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 pub const SIDECAR_READY_EVENT: &str = "sidecar://ready";
@@ -27,6 +30,7 @@ pub fn run() {
     let sidecar_manager = SidecarManager::new_deferred();
     let protocol_sidecar = sidecar_manager.clone();
     let setup_sidecar = sidecar_manager.clone();
+    let exit_sidecar = sidecar_manager.clone();
 
     let app = tauri::Builder::default()
         .manage(sidecar_manager)
@@ -59,15 +63,36 @@ pub fn run() {
             commands::pick_import_paths,
             commands::pick_directory,
             commands::get_runtime_environment,
+            office_export::save_office_export,
         ])
         .build(tauri::generate_context!())
         .expect("error while building UltraKB Tauri application");
 
-    app.run(|app_handle, event| {
-        if let RunEvent::Exit = event {
-            if let Some(mgr) = app_handle.try_state::<SidecarManager>() {
-                mgr.shutdown();
+    let exit_ready = Arc::new(AtomicBool::new(false));
+    let mut shutting_down = false;
+    app.run(move |app_handle, event| {
+        if let RunEvent::ExitRequested { api, code, .. } = event {
+            if exit_ready.load(Ordering::Acquire) || code == Some(tauri::RESTART_EXIT_CODE) {
+                return;
             }
+            api.prevent_exit();
+            if shutting_down {
+                return;
+            }
+            shutting_down = true;
+            exit_sidecar.request_shutdown();
+            // Destroy the WebView before stopping the Sidecar so open event streams close.
+            if let Some(window) = app_handle.get_webview_window("main") {
+                let _ = window.destroy();
+            }
+            let manager = exit_sidecar.clone();
+            let app = app_handle.clone();
+            let ready = exit_ready.clone();
+            std::thread::spawn(move || {
+                manager.shutdown();
+                ready.store(true, Ordering::Release);
+                app.exit(code.unwrap_or(0));
+            });
         }
     });
 }

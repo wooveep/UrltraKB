@@ -31,8 +31,9 @@ technical / product / architecture briefings.
 
 The user asked to build a deck from the compiled KB via Studio or `ultrakb chat`.
 You have wiki-read tools in your normal tool set, plus `write_file` under
-`output/**`. Pick a kebab-case slug (e.g. `winsphere-briefing`) and write the
-output to `output/decks/<slug>/index.html`.
+`output/**`. Write to the exact output path UltraKB supplies, preserving the
+Deck name. If no path is supplied, use a kebab-case slug in
+`output/decks/<slug>/index.html`.
 
 ## Required output
 

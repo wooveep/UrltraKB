@@ -2,6 +2,8 @@
 
 import json
 import multiprocessing
+from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +16,88 @@ from ultrakb.storage.artifact_store import ArtifactStore
 from ultrakb.storage.wiki_projection import ProjectionStore
 
 pytestmark = pytest.mark.integration
+
+
+def test_chinese_deck_name_is_preserved_in_creation_gallery_and_preview(tmp_path, monkeypatch):
+    from ultrakb.api import create_app
+
+    root, identity = deck_knowledge(tmp_path)
+    monkeypatch.setenv("ULTRAKB_KB_ROOT", str(root.parent))
+    monkeypatch.delenv("ULTRAKB_API_TOKEN", raising=False)
+    name = "季度复盘 2026"
+    target = f"output/decks/{name}/index.html"
+    html = GOOD_DECK.replace("Title", name)
+    updated_html = html.replace("Claim A", "Updated claim")
+    responses = [
+        tool_response("write_file", {"path": target, "content": html}, "deliver-deck"),
+        {"content": "Delivered."},
+        tool_response("write_file", {"path": target, "content": updated_html}, "update-deck"),
+        {"content": "Updated."},
+    ]
+    with StreamTransport(responses) as service:
+        (root / ".env").write_text(f"LLM_API_KEY=test-key\nOPENAI_API_BASE={service.url}\n")
+        with TestClient(create_app()) as client:
+            payload = {
+                "kb": root.name,
+                "name": name,
+                "intent": "Present the recorded value.",
+                "skill_name": "ultrakb-deck-business",
+                "stream": False,
+            }
+            created = client.post("/api/v1/deck", json=payload)
+            assert created.status_code == 200, created.text
+            assert created.json()["name"] == name
+            assert Path(created.json()["path"]) == (root / target).parent
+            assert created.json()["generation"]["validation"]["errors"] == []
+
+            gallery = client.get("/api/v1/deck", params={"kb": root.name})
+            assert gallery.json() == {"decks": [{"name": name}]}
+            preview = client.get(f"/api/v1/deck/{quote(name)}", params={"kb": root.name})
+            assert preview.status_code == 200 and preview.text == html
+
+            conflict = client.post("/api/v1/deck", json=payload)
+            assert conflict.status_code == 409
+            assert len(service.requests) == 2
+
+            updated = client.post("/api/v1/deck", json={**payload, "replace": True})
+            assert updated.status_code == 200, updated.text
+            assert updated.json()["name"] == name
+            archive = f"output/decks/{name}-workspace/iteration-1/index.html"
+            assert ArtifactStore(root, identity).read(archive) == html.encode()
+    assert len(service.requests) == 4
+    assert target in service.requests[0]["messages"][0]["content"]
+    assert ArtifactStore(root, identity).read(target) == updated_html.encode()
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_invalid_deck_name_is_a_client_error_before_generation(tmp_path, monkeypatch, stream):
+    from ultrakb.api import create_app
+
+    root, _ = deck_knowledge(tmp_path)
+    monkeypatch.setenv("ULTRAKB_KB_ROOT", str(root.parent))
+    monkeypatch.delenv("ULTRAKB_API_TOKEN", raising=False)
+
+    async def unexpected_generation(*args, **kwargs):
+        pytest.fail("Invalid names must stop before artifact generation")
+
+    monkeypatch.setattr("ultrakb.api_generators.generate_artifact", unexpected_generation)
+    with TestClient(create_app()) as client:
+        response = client.post(
+            "/api/v1/deck",
+            json={"kb": root.name, "name": "汇报/初稿", "intent": "Present.", "stream": stream},
+        )
+    if stream:
+        assert response.status_code == 200
+        error = next(
+            frame for frame in response.text.split("\n\n") if frame.startswith("event: error\n")
+        )
+        detail = json.loads(error.split("data: ", 1)[1])
+        assert detail["code"] == 400
+        message = detail["message"]
+    else:
+        assert response.status_code == 400, response.text
+        message = response.json()["detail"]
+    assert "Invalid deck name" in message
 
 
 @pytest.mark.parametrize("entry", ["http", "sse", "cli", "native"])

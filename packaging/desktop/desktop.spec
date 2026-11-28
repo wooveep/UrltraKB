@@ -86,6 +86,7 @@ for package in (
     )
     hidden += collect_submodules(package, on_error="warn once")
 datas += collect_data_files("agents")
+datas += collect_data_files("pptx")
 
 # Explicitly exclude retired Qt / GUI / static rendering stacks and optional private Office.
 excludes = [

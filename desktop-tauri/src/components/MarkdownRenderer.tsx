@@ -334,6 +334,67 @@ export function renderMarkdownToHtml(
   return md.render(stripFrontmatter(markdown));
 }
 
+function enhanceVisibleBlocks(
+  root: HTMLElement,
+  selector: string,
+  enhance: (block: HTMLElement, isCurrent: () => boolean) => Promise<void>,
+) {
+  const blocks = root.querySelectorAll<HTMLElement>(selector);
+  if (blocks.length === 0) return;
+
+  const pending = new Set<HTMLElement>();
+  let disposed = false;
+  let running = false;
+  let frame: number | undefined;
+  let observer: IntersectionObserver | undefined;
+
+  // Allow browser input and painting between formula, code, and diagram renders.
+  const schedule = () => {
+    if (disposed || running || frame !== undefined || pending.size === 0) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      const block = pending.values().next().value;
+      if (!block || disposed) return;
+      pending.delete(block);
+      observer?.unobserve(block);
+      running = true;
+      void enhance(block, () => !disposed && root.contains(block))
+        .catch(() => {
+          // The Markdown already contains a readable fallback.
+        })
+        .finally(() => {
+          running = false;
+          schedule();
+        });
+    });
+  };
+
+  if (typeof IntersectionObserver === "function") {
+    const visibility = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const block = entry.target as HTMLElement;
+        if (entry.isIntersecting) pending.add(block);
+        else pending.delete(block);
+      }
+      schedule();
+    });
+    observer = visibility;
+    blocks.forEach((block) => visibility.observe(block));
+  } else {
+    blocks.forEach((block) => pending.add(block));
+    schedule();
+  }
+
+  return () => {
+    disposed = true;
+    observer?.disconnect();
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    pending.clear();
+  };
+}
+
+let mermaidRenderId = 0;
+
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
   kb,
@@ -351,114 +412,59 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
     [content, kb, apiBaseUrl, enableCitations],
   );
 
-  // Lazily hydrate KaTeX math only when `$`/`$$` markers exist in the rendered markdown
   useEffect(() => {
     const root = containerRef.current;
     if (!root) return;
-    const mathNodes = root.querySelectorAll<HTMLElement>("[data-katex-expr]");
-    if (mathNodes.length === 0) return;
-
-    let cancelled = false;
-    void loadKatex()
-      .then((katex) => {
-        if (cancelled) return;
-        for (const el of Array.from(mathNodes)) {
-          if (cancelled) break;
-          const encoded = el.getAttribute("data-katex-expr") ?? "";
-          const displayMode = el.getAttribute("data-katex-display") === "true";
-          try {
-            const expr = decodeURIComponent(encoded);
-            el.innerHTML = katex.renderToString(expr, {
-              displayMode,
-              throwOnError: false,
-              strict: false,
-              trust: false,
-            });
-            el.setAttribute("data-katex-rendered", "true");
-          } catch {
-            // Keep inline code fallback on malformed expression
-          }
-        }
-      })
-      .catch(() => {
-        // Keep code fallback if KaTeX fails to load
+    return enhanceVisibleBlocks(root, "[data-katex-expr]", async (el, isCurrent) => {
+      const katex = await loadKatex();
+      if (!isCurrent()) return;
+      const encoded = el.getAttribute("data-katex-expr") ?? "";
+      el.innerHTML = katex.renderToString(decodeURIComponent(encoded), {
+        displayMode: el.getAttribute("data-katex-display") === "true",
+        throwOnError: false,
+        strict: false,
+        trust: false,
       });
-
-    return () => {
-      cancelled = true;
-    };
+      el.setAttribute("data-katex-rendered", "true");
+    });
   }, [html]);
 
-  // Hydrate Shiki syntax highlighting with light/dark theme support and graceful fallback
   useEffect(() => {
     const root = containerRef.current;
     if (!root) return;
-    const codeNodes = root.querySelectorAll<HTMLElement>("[data-shiki-lang]");
-    if (codeNodes.length === 0) return;
-
-    let cancelled = false;
-    void Promise.all(
-      Array.from(codeNodes).map(async (el) => {
-        const lang = el.getAttribute("data-shiki-lang") ?? "";
-        const encoded = el.getAttribute("data-shiki-code") ?? "";
-        let rawCode = "";
-        try {
-          rawCode = decodeURIComponent(encoded);
-        } catch {
-          return;
-        }
-        const highlighted = await highlightCodeWithShiki(rawCode, lang, theme);
-        if (!cancelled && highlighted) {
-          el.innerHTML = highlighted;
-          el.setAttribute("data-shiki-highlighted", theme);
-        }
-      }),
-    );
-
-    return () => {
-      cancelled = true;
-    };
+    return enhanceVisibleBlocks(root, "[data-shiki-lang]", async (el, isCurrent) => {
+      if (!isCurrent()) return;
+      const lang = el.getAttribute("data-shiki-lang") ?? "";
+      const encoded = el.getAttribute("data-shiki-code") ?? "";
+      const highlighted = await highlightCodeWithShiki(decodeURIComponent(encoded), lang, theme);
+      if (isCurrent() && highlighted) {
+        el.innerHTML = highlighted;
+        el.setAttribute("data-shiki-highlighted", theme);
+      }
+    });
   }, [html, theme]);
 
-  // Hydrate Mermaid diagrams
   useEffect(() => {
     const root = containerRef.current;
     if (!root) return;
-    const nodes = root.querySelectorAll<HTMLElement>("[data-mermaid]");
-    if (nodes.length === 0) return;
-
-    let cancelled = false;
-    void import("mermaid")
-      .then(async ({ default: mermaid }) => {
-        if (cancelled) return;
-        mermaid.initialize({
+    let mermaid: (typeof import("mermaid"))["default"] | undefined;
+    return enhanceVisibleBlocks(root, "[data-mermaid]", async (el, isCurrent) => {
+      const definition = el.getAttribute("data-mermaid");
+      if (!definition) return;
+      if (!mermaid) {
+        const { default: loaded } = await import("mermaid");
+        if (!isCurrent()) return;
+        loaded.initialize({
           startOnLoad: false,
           securityLevel: "strict",
           theme: theme === "dark" ? "dark" : "neutral",
         });
-        let counter = 0;
-        for (const el of Array.from(nodes)) {
-          if (cancelled) break;
-          const definition = el.getAttribute("data-mermaid") ?? "";
-          if (!definition) continue;
-          try {
-            const id = `ukb-mmd-${Date.now()}-${counter++}`;
-            const rendered = await mermaid.render(id, definition);
-            if (!cancelled) {
-              el.innerHTML = rendered.svg;
-            }
-          } catch {
-            // Keep preformatted source fallback when diagram syntax is incomplete.
-          }
-        }
-      })
-      .catch(() => {
-        // Mermaid failed to load in restricted environment; fallback stays visible.
-      });
-
-    return () => {
-      cancelled = true;
-    };
+        mermaid = loaded;
+      }
+      if (!isCurrent()) return;
+      const rendered = await mermaid.render(`ukb-mmd-${++mermaidRenderId}`, definition);
+      if (isCurrent()) el.innerHTML = rendered.svg;
+    });
   }, [html, theme]);
 
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {

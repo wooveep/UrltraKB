@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { ApiError, apiClient } from "../api/client";
 import { useAppStore } from "../store/useAppStore";
 import { SKILL_PRESET_TEMPLATES, StudioPage } from "./StudioPage";
@@ -87,10 +88,11 @@ describe("StudioPage (Deck, Word DOCX Templates & Universal Skill Gallery)", () 
 
   it("renders authenticated Deck srcDoc preview, theme selector, and submits selected skill_name", async () => {
     const user = userEvent.setup();
+    const name = "季度复盘 2026";
     const createDeckSpy = vi.spyOn(apiClient, "createDeck").mockResolvedValue({
       status: "ok",
-      name: "q4-review",
-      path: "output/decks/q4-review/index.html",
+      name,
+      path: `output/decks/${name}/index.html`,
     });
 
     renderStudio();
@@ -106,18 +108,19 @@ describe("StudioPage (Deck, Word DOCX Templates & Universal Skill Gallery)", () 
     await user.click(screen.getByRole("radio", { name: /暖白杂志/ }));
     expect(screen.getByRole("radio", { name: /暖白杂志/ })).toHaveAttribute("aria-checked", "true");
 
-    await user.type(screen.getByLabelText("Deck 名称"), "q4-review");
+    await user.type(screen.getByLabelText("Deck 名称"), name);
     await user.type(screen.getByLabelText("演示意图与大纲"), "面向决策层的 10 页专题汇报");
     await user.click(screen.getByRole("button", { name: "生成幻灯片" }));
 
     await waitFor(() => {
       expect(createDeckSpy).toHaveBeenCalledWith({
         kb: "demo-kb",
-        name: "q4-review",
+        name,
         intent: "面向决策层的 10 页专题汇报",
         skill_name: "ultrakb-deck-editorial",
         replace: true,
       });
+      expect(apiClient.getDeckHtml).toHaveBeenCalledWith("demo-kb", name);
     });
   });
 
@@ -222,5 +225,28 @@ describe("StudioPage (Deck, Word DOCX Templates & Universal Skill Gallery)", () 
     await screen.findByTitle("Word 文档预览：study-report");
     await user.click(screen.getByRole("button", { name: /导出 \.docx/ }));
     expect(download).toHaveBeenCalledWith("demo-kb", "study-report", "previewed-revision");
+  });
+
+  it("opens native save for PPTX and for the displayed DOCX revision", async () => {
+    const user = userEvent.setup();
+    const invoke = vi.fn(() => null);
+    mockIPC(invoke);
+    try {
+      renderStudio();
+      await user.click(await screen.findByRole("button", { name: "导出 PPTX" }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith("save_office_export", {
+        request: { format: "pptx", kb: "demo-kb", name: "topic-briefing" },
+      }));
+      await user.click(screen.getByRole("tab", { name: /文档 Word/ }));
+      await screen.findByTitle("Word 文档预览：study-report");
+      await user.click(screen.getByRole("button", { name: /导出 \.docx/ }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith("save_office_export", {
+        request: {
+          format: "docx", kb: "demo-kb", name: "study-report", contentVersion: "previewed-revision",
+        },
+      }));
+    } finally {
+      clearMocks();
+    }
   });
 });

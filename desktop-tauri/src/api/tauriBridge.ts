@@ -106,6 +106,14 @@ export async function saveFile(options?: {
   return typeof selected === "string" ? selected : null;
 }
 
+export type OfficeExportRequest =
+  | { format: "pptx"; kb: string; name: string }
+  | { format: "docx"; kb: string; name: string; contentVersion: string };
+
+export async function saveOfficeExport(request: OfficeExportRequest): Promise<string | null> {
+  return tauriInvoke("save_office_export", { request });
+}
+
 export async function getRuntimeEnvironment(): Promise<RuntimeEnvironmentInfo> {
   if (isTauriRuntime()) {
     return tauriInvoke<RuntimeEnvironmentInfo>("get_runtime_environment");

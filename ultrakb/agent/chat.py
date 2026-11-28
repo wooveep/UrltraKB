@@ -476,15 +476,14 @@ async def _handle_slash_deck(
     name = filtered[0]
     intent = " ".join(filtered[1:])
 
-    # Reuse the shared safety gates from the CLI (name validation,
-    # wiki dir, wiki content). Chat has no -y flag, so existing decks
-    # block with a clear instruction to delete first.
-    from ultrakb.application.generators import preflight_generation as _preflight_skill_new
+    from ultrakb.application.generators import (
+        GenerationOptions,
+        generate_artifact,
+        preflight_generation,
+    )
 
-    err = _preflight_skill_new(kb_dir, name, scope=scope)
+    err = preflight_generation(kb_dir, name, target_type="deck", scope=scope)
     if err:
-        # Reword "Skill name" → "Deck name" so error matches the command.
-        err = err.replace("Skill name", "Deck name")
         _fmt(style, ("class:error", f"[ERROR] {err}\n"))
         return
 
@@ -496,13 +495,11 @@ async def _handle_slash_deck(
             style,
             (
                 "class:error",
-                f"[ERROR] output/decks/{name}/ already exists. Remove it first "
-                f"with `rm -rf output/decks/{name}` and re-run.\n",
+                f"[ERROR] output/decks/{name}/ already exists. Choose a new Deck name.\n",
             ),
         )
         return
 
-    from ultrakb.application.generators import GenerationOptions, generate_artifact
     from ultrakb.deck.creator import DEFAULT_DECK_SKILL
 
     skill_label = skill_name if skill_name else f"{DEFAULT_DECK_SKILL} (default)"

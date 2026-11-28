@@ -682,6 +682,10 @@ export class UltraKbClient {
     return res.text();
   }
 
+  downloadDeckPptx(kb: string, name: string, signal?: AbortSignal): Promise<Blob> {
+    return this.downloadOfficeFile(`/api/v1/deck/${encodeURIComponent(name)}/pptx`, { kb }, signal);
+  }
+
   listSkills(kb: string): Promise<SkillListResponse> {
     return this.request<SkillListResponse>("GET", "/api/v1/skill", { query: { kb } });
   }
@@ -802,13 +806,22 @@ export class UltraKbClient {
     );
   }
 
-  async downloadDocxDocument(
+  downloadDocxDocument(
     kb: string, name: string, contentVersion: string, signal?: AbortSignal,
+  ): Promise<Blob> {
+    return this.downloadOfficeFile(
+      `/api/v1/docx/documents/${encodeURIComponent(name)}/download`,
+      { kb, content_version: contentVersion },
+      signal,
+    );
+  }
+
+  private async downloadOfficeFile(
+    path: string, query: Record<string, string>, signal?: AbortSignal,
   ): Promise<Blob> {
     const conn = await this.waitForReadyConnection(signal);
     const base = conn.baseUrl.replace(/\/+$/, "");
-    const search = new URLSearchParams({ kb, content_version: contentVersion });
-    const url = `${base}/api/v1/docx/documents/${encodeURIComponent(name)}/download?${search.toString()}`;
+    const url = `${base}${path}?${new URLSearchParams(query)}`;
     const headers: Record<string, string> = {};
     if (conn.token) {
       headers.Authorization = `Bearer ${conn.token}`;

@@ -24,7 +24,7 @@ import { useAppStore } from "../store/useAppStore";
 export const WikiPage: React.FC = () => {
   const {
     activeKb,
-    selectedWikiPath,
+    selectedWikiPath: activePath,
     navigateToWikiPage,
     focusContextInChat,
     connection,
@@ -32,7 +32,6 @@ export const WikiPage: React.FC = () => {
   } = useAppStore();
 
   const [search, setSearch] = useState("");
-  const [activePath, setActivePath] = useState<string | null>(selectedWikiPath);
   const [viewMode, setViewMode] = useState<"preview" | "split" | "edit">("preview");
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
@@ -41,10 +40,6 @@ export const WikiPage: React.FC = () => {
   const [baselineContent, setBaselineContent] = useState("");
   const [saving, setSaving] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (selectedWikiPath) setActivePath(selectedWikiPath);
-  }, [selectedWikiPath]);
 
   const listQuery = useQuery({
     queryKey: ["kb-list", activeKb],
@@ -76,9 +71,9 @@ export const WikiPage: React.FC = () => {
   useEffect(() => {
     if (!activePath && sections.length > 0) {
       const first = sections.flatMap((s) => s.items)[0];
-      if (first) setActivePath(first);
+      if (first) navigateToWikiPage(first);
     }
-  }, [sections, activePath]);
+  }, [sections, activePath, navigateToWikiPage]);
 
   const pageQuery = useQuery({
     queryKey: ["wiki-page", activeKb, activePath],
@@ -239,7 +234,7 @@ export const WikiPage: React.FC = () => {
                               <li key={itemPath}>
                                 <button
                                   type="button"
-                                  onClick={() => setActivePath(itemPath)}
+                                  onClick={() => navigateToWikiPage(itemPath)}
                                   className={`flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors ${
                                     selected
                                       ? "bg-[var(--accent-soft)] font-medium text-[var(--accent-text-soft)]"
@@ -420,7 +415,7 @@ export const WikiPage: React.FC = () => {
                     content={draft}
                     kb={activeKb}
                     apiBaseUrl={connection?.baseUrl}
-                    onWikilinkClick={(target) => navigateToWikiPage(target)}
+                    onWikilinkClick={navigateToWikiPage}
                   />
                 </article>
               ) : (
@@ -457,7 +452,7 @@ export const WikiPage: React.FC = () => {
                   <button
                     key={target}
                     type="button"
-                    onClick={() => setActivePath(target)}
+                    onClick={() => navigateToWikiPage(target)}
                     className="ukb-btn ukb-btn-subtle ukb-interactive block w-full cursor-pointer truncate rounded-xl px-3 py-2 text-left font-mono text-xs font-medium"
                   >
                     [[{target}]]
@@ -482,7 +477,7 @@ export const WikiPage: React.FC = () => {
                   <button
                     key={src}
                     type="button"
-                    onClick={() => setActivePath(src.replace(/\.md$/i, ""))}
+                    onClick={() => navigateToWikiPage(src)}
                     className="block w-full cursor-pointer truncate rounded-xl bg-[var(--bg-elevated)]/75 px-3 py-2 text-left font-mono text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
                   >
                     {src}

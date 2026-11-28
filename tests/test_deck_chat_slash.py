@@ -22,8 +22,8 @@ def _make_kb(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("critique", [False, True])
-async def test_slash_deck_new_invokes_the_shared_generator(tmp_path, critique):
+@pytest.mark.parametrize("critique,name", [(False, "demo"), (True, "季度复盘 2026")])
+async def test_slash_deck_new_invokes_the_shared_generator(tmp_path, critique, name):
     from types import SimpleNamespace
 
     kb = _make_kb(tmp_path)
@@ -36,12 +36,12 @@ async def test_slash_deck_new_invokes_the_shared_generator(tmp_path, critique):
         return_value=result,
     ) as generate:
         flag = "--critique " if critique else ""
-        action = await _handle_slash(f'/deck new {flag}demo "test intent"', kb, session, style)
+        action = await _handle_slash(f'/deck new {flag}"{name}" "test intent"', kb, session, style)
     assert action is None
     generate.assert_awaited_once()
     called_root, options = generate.call_args.args
     assert called_root == kb
-    assert options.target_type == "deck" and options.name == "demo"
+    assert options.target_type == "deck" and options.name == name
     assert options.intent == "test intent" and options.critique is critique
 
 

@@ -17,6 +17,7 @@ import {
   Tablet,
 } from "lucide-react";
 import { apiClient } from "../api/client";
+import { exportOfficeFile, triggerBlobDownload } from "../api/officeExport";
 import { isTauriRuntime } from "../api/tauriBridge";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import { DeckPreviewFrame } from "../components/studio/DeckPreviewFrame";
@@ -117,17 +118,6 @@ function formatStudioError(err: unknown): string {
   return raw;
 }
 
-function triggerBlobDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export const StudioPage: React.FC = () => {
   const { activeKb, connection, pushToast } = useAppStore();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -143,6 +133,7 @@ export const StudioPage: React.FC = () => {
   const [skillReplace, setSkillReplace] = useState(true);
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
   const [deckBusy, setDeckBusy] = useState(false);
+  const [exportingPptx, setExportingPptx] = useState(false);
   const [skillBusy, setSkillBusy] = useState(false);
   const [downloadingSkill, setDownloadingSkill] = useState<string | null>(null);
   const [deckFeedback, setDeckFeedback] = useState<InlineFeedback | null>(null);
@@ -261,6 +252,23 @@ export const StudioPage: React.FC = () => {
     const blob = new Blob([deckHtmlQuery.data], { type: "text/html;charset=utf-8" });
     triggerBlobDownload(blob, `${previewDeckName}.html`);
     pushToast({ title: `已导出 ${previewDeckName}.html`, tone: "success" });
+  };
+
+  const handleExportDeckPptx = async () => {
+    if (!activeKb || !previewDeckName) return;
+    setExportingPptx(true);
+    try {
+      const name = await exportOfficeFile({ kb: activeKb, name: previewDeckName, format: "pptx" });
+      if (name) pushToast({ title: `已导出 ${name}`, tone: "success" });
+    } catch (err) {
+      pushToast({
+        title: "导出 PPTX 失败",
+        description: err instanceof Error ? err.message : String(err),
+        tone: "error",
+      });
+    } finally {
+      setExportingPptx(false);
+    }
   };
 
   const handleDownloadSkillZip = async (name: string) => {
@@ -409,7 +417,7 @@ export const StudioPage: React.FC = () => {
                       required
                       value={deckName}
                       onChange={(e) => setDeckName(e.target.value)}
-                      placeholder="如 topic-briefing"
+                      placeholder="如 季度复盘 2026"
                       className="ukb-field min-h-9 w-full rounded-[10px] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                     />
                   </div>
@@ -559,6 +567,18 @@ export const StudioPage: React.FC = () => {
                   )}
 
                   {previewDeckName && (
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      loading={exportingPptx}
+                      icon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onClick={() => void handleExportDeckPptx()}
+                    >
+                      导出 PPTX
+                    </Button>
+                  )}
+
+                  {previewDeckName && (
                     <button
                       type="button"
                       onClick={() => setIframeKey((k) => k + 1)}
@@ -619,11 +639,7 @@ export const StudioPage: React.FC = () => {
 
           {/* Word DOCX Document Studio */}
           <Tabs.Content value="docx" className="flex min-h-0 flex-1 flex-col">
-            <DocxStudioTab
-              activeKb={activeKb}
-              onNotify={pushToast}
-              onDownloadBlob={triggerBlobDownload}
-            />
+            <DocxStudioTab activeKb={activeKb} onNotify={pushToast} />
           </Tabs.Content>
 
           {/* Skill Gallery */}

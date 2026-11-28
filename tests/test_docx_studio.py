@@ -262,7 +262,10 @@ def test_docx_api_upload_template_generate_preview_and_download(
 
     res_dl = client.get("/api/v1/docx/documents/grid-report/download", params={"kb": kb_dir.name})
     assert res_dl.status_code == 200
-    assert zipfile.is_zipfile(io.BytesIO(res_dl.content))
+    assert res_dl.headers["content-type"].endswith(".wordprocessingml.document")
+    assert res_dl.headers["content-disposition"] == 'attachment; filename="grid-report.docx"'
+    with zipfile.ZipFile(io.BytesIO(res_dl.content)) as package:
+        assert "储能调峰评估报告" in package.read("word/document.xml").decode("utf-8")
     # The committed preview remains available with the physical copy missing.
     (kb_dir / doc_meta["path"]).unlink(missing_ok=True)
     assert (

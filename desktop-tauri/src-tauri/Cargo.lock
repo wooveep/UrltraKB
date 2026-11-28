@@ -4357,7 +4357,7 @@ dependencies = [
 
 [[package]]
 name = "ultrakb-desktop"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "rand",
  "serde",
@@ -4367,6 +4367,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "tempfile",
  "ureq",
  "url",
  "windows-sys 0.59.0",

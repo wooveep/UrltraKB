@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from artifact_fixtures import publish_artifacts
 from click.testing import CliRunner
 from stream_transport import StreamTransport
@@ -101,7 +102,7 @@ def test_deck_new_rejects_invalid_name(tmp_path: Path, monkeypatch):
     assert "kebab" in result.output.lower() or "invalid" in result.output.lower()
 
 
-def _generate_deck(root, *, critique=False, valid=True):
+def _generate_deck(root, *, name="my-deck", critique=False, valid=True):
     from ultrakb.config import save_config
 
     save_config(
@@ -112,7 +113,7 @@ def _generate_deck(root, *, critique=False, valid=True):
             "model_policy": {"max_calls": 8, "retries": 0},
         },
     )
-    target = "output/decks/my-deck/index.html"
+    target = f"output/decks/{name}/index.html"
     content = GOOD_DECK if valid else "<html><body>No slides.</body></html>"
     responses = [
         tool_response("write_file", {"path": target, "content": content}, "deliver"),
@@ -126,22 +127,23 @@ def _generate_deck(root, *, critique=False, valid=True):
         ]
     with StreamTransport(responses) as service:
         (root / ".env").write_text(f"LLM_API_KEY=test-key\nOPENAI_API_BASE={service.url}\n")
-        args = ["--kb-dir", str(root), "deck", "new", "my-deck", "Present foo."]
+        args = ["--kb-dir", str(root), "deck", "new", name, "Present foo."]
         result = CliRunner().invoke(cli, args + (["--critique"] if critique else []))
     assert len(service.requests) == len(responses), result.output
     return result, (reviewed if critique else content)
 
 
-def test_deck_new_happy_path(tmp_path):
+@pytest.mark.parametrize("name", ["my-deck", "季度复盘 2026"])
+def test_deck_new_happy_path(tmp_path, name):
     from ultrakb.application.views import published_scope
     from ultrakb.storage.artifact_store import ArtifactStore
 
     root = _init_kb(tmp_path)
-    result, content = _generate_deck(root)
+    result, content = _generate_deck(root, name=name)
     assert result.exit_code == 0, result.output
     assert (
         ArtifactStore(root, published_scope(root).knowledge.identity).read(
-            "output/decks/my-deck/index.html"
+            f"output/decks/{name}/index.html"
         )
         == content.encode()
     )

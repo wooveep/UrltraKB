@@ -32,12 +32,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     });
                 }
             }
-            "quit" => {
-                if let Some(mgr) = app.try_state::<SidecarManager>() {
-                    mgr.shutdown();
-                }
-                app.exit(0);
-            }
+            "quit" => app.exit(0),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

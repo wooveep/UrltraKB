@@ -1,4 +1,11 @@
-# UltraKB 2.0.0
+# UltraKB 2.0.1
+
+- 创作工坊支持将幻灯片导出为 `.pptx`。PPTX 采用统一版式，文字和表格可编辑。Deck 名称和导出文件名支持中文。
+- Word 文档通过系统保存对话框导出当前预览版本的 `.docx`。
+- Wiki 笔记按需渲染可见的公式、代码高亮和图表，减少切换阅读模式时的界面卡顿。
+- 关闭桌面窗口后，应用在后台停止本地 Sidecar，窗口无需等待 Sidecar 启动或退出。
+
+## 2.0 系列更新
 
 - Tauri v2 桌面工作台提供知识库、任务、对话、Wiki 和设置界面，使用随包提供的本地 Python Sidecar。
 - 导入默认使用宽松校验。可先发布摘要和通过校验的衍生页，再从任务诊断补跑选中的待补页。设置中可切换为严格校验。
@@ -17,10 +24,10 @@
 
 | 平台 | 附件 | 安装方式 |
 | --- | --- | --- |
-| Debian 13 amd64 | `UltraKB-2.0.0-debian-amd64-desktop.deb` / `UltraKB-2.0.0-debian-amd64-desktop.AppImage` | 用 `apt` 安装 `.deb`，或授予 AppImage 执行权限后运行 |
-| Debian 13 arm64 | `UltraKB-2.0.0-debian-arm64-desktop.deb` / `UltraKB-2.0.0-debian-arm64-desktop.AppImage` | 用 `apt` 安装 `.deb`，或授予 AppImage 执行权限后运行 |
-| Windows x64 | `UltraKB-2.0.0-windows-x64-desktop-setup.exe` / `UltraKB-2.0.0-windows-x64-desktop.msi` / `UltraKB-2.0.0-windows-x64-desktop-portable.zip` | 运行安装包，或将便携包完整解压后运行 `Launch UltraKB.cmd`。缺少 WebView2 时，启动脚本会给出官方下载入口 |
-| macOS arm64 | `UltraKB-2.0.0-macos-arm64-desktop.dmg` / `UltraKB-2.0.0-macos-arm64-desktop-app.zip` | 打开磁盘映像或解压，将 `UltraKB.app` 移到 Applications |
+| Debian 13 amd64 | `UltraKB-2.0.1-debian-amd64-desktop.deb` / `UltraKB-2.0.1-debian-amd64-desktop.AppImage` | 用 `apt` 安装 `.deb`，或授予 AppImage 执行权限后运行 |
+| Debian 13 arm64 | `UltraKB-2.0.1-debian-arm64-desktop.deb` / `UltraKB-2.0.1-debian-arm64-desktop.AppImage` | 用 `apt` 安装 `.deb`，或授予 AppImage 执行权限后运行 |
+| Windows x64 | `UltraKB-2.0.1-windows-x64-desktop-setup.exe` / `UltraKB-2.0.1-windows-x64-desktop.msi` / `UltraKB-2.0.1-windows-x64-desktop-portable.zip` | 运行安装包，或将便携包完整解压后运行 `Launch UltraKB.cmd`。缺少 WebView2 时，启动脚本会给出官方下载入口 |
+| macOS arm64 | `UltraKB-2.0.1-macos-arm64-desktop.dmg` / `UltraKB-2.0.1-macos-arm64-desktop-app.zip` | 打开磁盘映像或解压，将 `UltraKB.app` 移到 Applications |
 
 附件另含命令行和 Sidecar 包、对应的源码归档、构建收据与 `SHA256SUMS.txt`。
 

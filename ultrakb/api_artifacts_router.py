@@ -4,6 +4,7 @@ import asyncio
 import io
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -11,7 +12,12 @@ from fastapi.responses import Response
 from ultrakb.api_artifact_reads import artifact_read
 from ultrakb.api_helpers import _resolve_kb, require_bearer_token
 from ultrakb.api_models import DeckListResponse, SkillListResponse
-from ultrakb.application.artifacts import list_artifacts, read_artifact, write_artifact_archive
+from ultrakb.application.artifacts import (
+    export_deck_pptx,
+    list_artifacts,
+    read_artifact,
+    write_artifact_archive,
+)
 from ultrakb.application.generators import validate_name
 
 artifacts_router = APIRouter()
@@ -64,8 +70,8 @@ async def deck_download_endpoint(
     kb: str = Query(...),
     _: None = Depends(require_bearer_token),
 ) -> Any:
-    if validate_name(name):
-        raise HTTPException(status_code=400, detail="Invalid deck name.")
+    if error := validate_name(name, target_type="deck"):
+        raise HTTPException(status_code=400, detail=error)
     kb_dir = await asyncio.to_thread(_resolve_kb, kb)
     try:
         content = await artifact_read(read_artifact, kb_dir, f"output/decks/{name}/index.html")
@@ -74,6 +80,32 @@ async def deck_download_endpoint(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(content, media_type="text/html")
+
+
+@artifacts_router.get("/api/v1/deck/{name}/pptx")
+async def deck_pptx_endpoint(
+    name: str,
+    kb: str = Query(...),
+    _: None = Depends(require_bearer_token),
+) -> Response:
+    from ultrakb.deck.pptx_export import PPTX_MEDIA_TYPE
+
+    if error := validate_name(name, target_type="deck"):
+        raise HTTPException(status_code=400, detail=error)
+    kb_dir = await asyncio.to_thread(_resolve_kb, kb)
+    try:
+        content = await artifact_read(export_deck_pptx, kb_dir, name)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"Deck not found: {name}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return Response(
+        content,
+        media_type=PPTX_MEDIA_TYPE,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name, safe='')}.pptx"
+        },
+    )
 
 
 @artifacts_router.get("/api/v1/skill", response_model=SkillListResponse)

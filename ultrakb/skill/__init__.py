@@ -32,7 +32,7 @@ __all__ = [
 
 
 def validate_skill_name(name: str) -> str | None:
-    """Existing public Skill/deck slug rules and error messages."""
+    """Validate a kebab-case Skill name."""
     if not name:
         return "Skill name must not be empty."
     if len(name) > 64:

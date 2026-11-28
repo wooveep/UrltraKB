@@ -1912,12 +1912,13 @@ def deck():
 def deck_new(ctx, name, intent, yes_flag, critique_flag, skill_name, json_output):
     """Generate a new HTML deck from this KB's wiki.
 
-    NAME is a kebab-case slug used for the output directory.
+    NAME is the output directory name and can contain Chinese characters.
     INTENT is a natural-language description of what the deck is about.
 
     Example:
 
       ultrakb deck new transformers-pitch "Explain attention to engineers"
+      ultrakb deck new "季度复盘 2026" "汇报项目成果"
       ultrakb deck new transformers-pitch "Explain attention to engineers" --critique
       ultrakb deck new transformers-pitch "..." --skill deck-guizang-editorial
     """
@@ -1926,27 +1927,19 @@ def deck_new(ctx, name, intent, yes_flag, critique_flag, skill_name, json_output
         click.echo("No knowledge base found. Run `ultrakb init` first.", err=True)
         ctx.exit(1)
 
-    # Reuse the shared safety gates: name validation + wiki content check.
-    # Matches chat's `/deck new` so users see the same errors in both UIs.
-    scope = _selected_scope(ctx, kb_dir)
-    err = _preflight_skill_new(kb_dir, name, scope=scope)
-    if err:
-        # _preflight_skill_new returns messages like "Skill name must not be empty."
-        # and "Wiki at ... is empty — add documents with `ultrakb add` first."
-        err = err.replace("Skill name", "Deck name")
-        # Only append the kebab-case hint when the failure is actually about
-        # the slug, not the wiki-content gate.
-        if "kebab" not in err.lower() and "Wiki" not in err and "wiki" not in err:
-            err = err + " Use a kebab-case slug like 'my-deck'."
-        click.echo(f"[ERROR] {err}", err=True)
-        ctx.exit(1)
-
     from ultrakb.application.generators import (
         GenerationOptions,
         generate_artifact,
+        preflight_generation,
         preview_generation,
     )
     from ultrakb.deck.creator import DEFAULT_DECK_SKILL
+
+    scope = _selected_scope(ctx, kb_dir)
+    err = preflight_generation(kb_dir, name, target_type="deck", scope=scope)
+    if err:
+        click.echo(f"[ERROR] {err}", err=True)
+        ctx.exit(1)
 
     try:
         preview = preview_generation(kb_dir, "deck", name, skill_name=skill_name, scope=scope)

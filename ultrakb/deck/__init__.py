@@ -10,13 +10,39 @@ at ``<kb>/output/decks/<name>-workspace/iteration-N/``.
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 
 __all__ = [
     "decks_root",
     "deck_dir",
     "deck_workspace_dir",
+    "validate_deck_name",
 ]
+
+
+def validate_deck_name(name: str) -> str | None:
+    """Validate a Deck name used as one portable output directory component."""
+    if not name:
+        return "Deck name must not be empty."
+    if len(name) > 64:
+        return "Deck name must be at most 64 characters."
+    if (
+        name != name.strip()
+        or name.startswith("-")
+        or name.endswith("-")
+        or "--" in name
+        or name != name.casefold()
+        or not unicodedata.is_normalized("NFC", name)
+        or any(not (char.isalpha() or char.isdecimal() or char in " -") for char in name)
+    ):
+        return (
+            "Invalid deck name. Use Chinese or lowercase letters, digits, spaces, "
+            "and single dashes between words."
+        )
+    if len(name.encode("utf-8")) + len("-workspace") > 255:
+        return "Deck name is too long for an output directory."
+    return None
 
 
 def decks_root(kb_dir: Path) -> Path:
